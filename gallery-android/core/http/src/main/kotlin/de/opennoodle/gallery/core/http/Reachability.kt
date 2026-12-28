@@ -17,7 +17,8 @@ import kotlinx.coroutines.withTimeout
 
 /**
  * Whether the server answers, learned from every request and from probes. After one failure requests fail at once; a probe
- * tries again with growing pauses while a screen is up, and at once when the network changes or a screen comes up.
+ * tries again while a screen is up, and at once when the network changes or a screen comes up. A VPN that passes traffic again
+ * after a while is no network change, so the pauses stay short for the first minutes and grow only then.
  *
  * [probe] is true when the server itself answered, null when there is none to ask.
  */
@@ -48,11 +49,12 @@ class Reachability(
         .distinctUntilChanged()
         .collectLatest { due ->
           if (due == null) return@collectLatest
+          val since = now()
           var pause = FIRST_PAUSE
           while (true) {
             delay(pause)
             if (check()) break
-            pause = minOf(pause * 2, LONGEST_PAUSE)
+            pause = minOf(pause * 2, if (now() - since < SHORT_PAUSES_FOR) SHORT_PAUSE else LONGEST_PAUSE)
           }
         }
     }
@@ -130,6 +132,8 @@ class Reachability(
     const val PROBE_TIMEOUT = 3_000L
     const val DOUBT_AGAIN = 5_000L
     const val FIRST_PAUSE = 1_000L
+    const val SHORT_PAUSE = 5_000L
+    const val SHORT_PAUSES_FOR = 120_000L
     const val LONGEST_PAUSE = 60_000L
     const val RETRY_IN_BACKGROUND = 30_000L
   }

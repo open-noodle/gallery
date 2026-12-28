@@ -66,16 +66,18 @@ export const escapeLikePattern = (value: string): string =>
     .replaceAll('%', String.raw`\%`)
     .replaceAll('_', String.raw`\_`);
 
-export function withAnyTagId<O>(qb: SelectQueryBuilder<DB, 'asset', O>, tagIds: string[]) {
-  return qb.where((eb) =>
-    eb.exists(
-      eb
-        .selectFrom('tag_closure')
-        .innerJoin('tag_asset', 'tag_asset.tagId', 'tag_closure.id_descendant')
-        .whereRef('tag_asset.assetId', '=', 'asset.id')
-        .where('tag_closure.id_ancestor', '=', anyUuid(tagIds)),
-    ),
+/** The asset carries one of the tags or a tag below one: what picking a tag matches, a parent included (#891). */
+export const hasAnyTagOrChild = (eb: ExpressionBuilder<DB, 'asset'>, tagIds: string[]) =>
+  eb.exists(
+    eb
+      .selectFrom('tag_closure')
+      .innerJoin('tag_asset', 'tag_asset.tagId', 'tag_closure.id_descendant')
+      .whereRef('tag_asset.assetId', '=', 'asset.id')
+      .where('tag_closure.id_ancestor', '=', anyUuid(tagIds)),
   );
+
+export function withAnyTagId<O>(qb: SelectQueryBuilder<DB, 'asset', O>, tagIds: string[]) {
+  return qb.where((eb) => hasAnyTagOrChild(eb, tagIds));
 }
 
 /** A pet face: has a pet embedding, or is assigned to a pet person. Pet faces share

@@ -92,6 +92,20 @@ class SquareStoreTest {
     assertArrayEquals(square(1), store.read(id(1)))
   }
 
+  /** Those of version 1 may hold the detail of a much smaller picture (#1545). */
+  @Test fun `a square of an earlier version is a miss, and is made again`() {
+    store().put(id(1), square(1))
+    RandomAccessFile(folder.resolve("squares.index"), "rw").use {
+      it.seek(20)
+      it.writeInt(0x51750001)
+    }
+    val store = store()
+    assertFalse(id(1) in store)
+    assertNull(store.read(id(1)))
+    store.put(id(1), square(2))
+    assertArrayEquals(square(2), store().read(id(1)))
+  }
+
   @Test fun `the system may take the files away`() {
     val store = store()
     store.put(id(1), square(1))

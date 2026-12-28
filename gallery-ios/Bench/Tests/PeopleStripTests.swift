@@ -35,12 +35,16 @@ import XCTest
     func everybody(_ filter: PeopleFilter) async throws -> [Person] { [] }
     func people(of space: RemoteId, _ filter: PeopleFilter) async throws -> [Person] { [] }
     func person(_ ref: PersonRef) async throws -> Person { throw AppError.gone }
+    func photos(of person: RemoteId, in space: RemoteId) async throws -> [RemoteId] { [] }
     func people(on asset: RemoteId, ownedByViewer: Bool) async throws -> [Person] {
       server.append(asset)
       return [anna, ben]
     }
     func rename(_ ref: PersonRef, to name: String) async throws -> Person? { nil }
     func setBirthday(_ ref: PersonRef, to day: BirthDay) async throws -> Person? { nil }
+    func faces(of ref: PersonRef, page: Int) async throws -> PersonFaces { PersonFaces() }
+    func face(of ref: PersonRef, on asset: RemoteId) async throws -> RemoteId? { nil }
+    func setPicture(_ ref: PersonRef, to face: RemoteId) async throws -> Person? { nil }
     func picture(of ref: PersonRef, version: String?) async -> Data? { nil }
   }
 

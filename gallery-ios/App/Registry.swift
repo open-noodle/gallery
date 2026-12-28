@@ -99,7 +99,7 @@ enum Registry {
     let spaces = hasSpaces && f.spaces.list.shown.isEmpty
       ? [LibraryRow("spaces", "person.2", S.spaces, .spaces, place: .spaces)] : []
     let device = LibraryRow(
-      "device", "iphone", S.on_this_device, .deviceAlbums, detail: { library.deviceAlbums.map { $0.count.formatted() } }
+      "device", "iphone", S.on_this_device, .deviceAlbums, detail: { library.deviceAlbumCount?.formatted() }
     )
     // A page with a stack of its own. Nothing is made while the app only shows photos.
     let create = main.shell.readOnly ? [] : [
@@ -174,7 +174,7 @@ enum Registry {
         case .places: AnyView(PlacesPage(f.places))
         case let .place(city):
           AnyView(PlacePage(f.places, city: city) {
-            list(main, .library, opening: ViewerOpening(ActionPlace(.place))) { viewer in PlaceTimeline(viewer: viewer, city: city) }
+            list(main, nil, opening: ViewerOpening(ActionPlace(.place))) { viewer in PlaceTimeline(viewer: viewer, city: city) }
           })
         case .map, .mapAt:
           AnyView(MapPage(f.map, whereabouts: f.whereabouts, at: route.coordinate) { bounds in
@@ -215,11 +215,15 @@ enum Registry {
   private static func person(_ main: MainModel, _ f: Features, _ ref: PersonRef) -> AnyView {
     AnyView(Kept { PersonModel(f.people, ref) } content: { model in
       PersonPage(model) {
-        if ref.space == nil {
-          list(main, .library, opening: ViewerOpening(ActionPlace(.person))) { _ in PersonTimeline(person: ref.id) }
+        let opening = ViewerOpening(ActionPlace(.person))
+        if let space = ref.space {
+          let timelines = main.core.library.timelines, server = f.people.services.server
+          ListPhotosGrid(
+            { timelines.spacePerson(ref.id, in: space) { try await server.photos(of: ref.id, in: space) } }, main.pictures,
+            place: nil
+          ) { key, rect, _, grid in f.show(key, rect, over: grid, opening: opening) }
         } else {
-          // No photos of theirs are here, but the grid is: a search shows what the server finds in it.
-          list(main, .library, opening: ViewerOpening(ActionPlace(.person)), empty: ("person.crop.rectangle.stack", "", "")) { _ in NoPhotos() }
+          list(main, nil, opening: opening) { _ in PersonTimeline(person: ref.id) }
         }
       }
     })
@@ -228,12 +232,12 @@ enum Registry {
   /// A list with no page of its own, as a grid whose photos open in the viewer as the list's (`opening`: the trash's with
   /// Restore, the others' with View in timeline).
   private static func list(
-    _ main: MainModel, _ place: ShellPlace, opening: ViewerOpening, key: AnyHashable? = nil, empty: (symbol: String, title: String, text: String)? = nil,
+    _ main: MainModel, _ place: ShellPlace?, opening: ViewerOpening, key: AnyHashable? = nil, empty: (symbol: String, title: String, text: String)? = nil,
     made: @escaping (ListPhotos) -> Void = { _ in }, _ query: @escaping @Sendable (RemoteId) -> any DatabaseTimeline
   ) -> some View {
     let f = main.features!, timelines = main.core.library.timelines
     return ListPhotosGrid(
-      { timelines.open(.main(.both), query) }, main.pictures, place: place.rawValue, key: key, empty: empty, made: made
+      { timelines.open(.main(.both), query) }, main.pictures, place: place?.rawValue, key: key, empty: empty, made: made
     ) { key, rect, _, grid in f.show(key, rect, over: grid, opening: opening) }
   }
 

@@ -4,6 +4,8 @@ import de.opennoodle.gallery.core.api.AlbumOrder
 import de.opennoodle.gallery.core.api.HidePreview
 import de.opennoodle.gallery.core.api.MemberPermission
 import de.opennoodle.gallery.core.api.Person
+import de.opennoodle.gallery.core.api.PersonFace
+import de.opennoodle.gallery.core.api.PersonFaces
 import de.opennoodle.gallery.core.api.PersonRef
 import de.opennoodle.gallery.core.api.Tag
 import de.opennoodle.gallery.core.db.NewAlbum
@@ -229,6 +231,35 @@ internal class CollectionServer(private val transport: HttpTransport) {
     }
   }
 
+  /** The faces found of somebody, for the web's picker. */
+  suspend fun facesOf(person: PersonRef, page: Int): PersonFaces {
+    val answer = json("GET", pathOf(person) + "faces", query = listOf("page" to page, "size" to FACES)) as? JsonObject ?: throw AppException(AppError.Unreachable)
+    val said = Payload(answer)
+    return PersonFaces(
+      said.list("faces").filterIsInstance<JsonObject>().map(::Payload).mapNotNull { face ->
+        PersonFace(face.idOrNull("id") ?: return@mapNotNull null, face.timeOrNull("fileCreatedAt")?.let { LocalDate.ofEpochDay(Math.floorDiv(it, DAY)) }, face.bool("isRepresentative"))
+      },
+      said.bool("hasNextPage"),
+    )
+  }
+
+  /** Their face on a photo; null where there is none. A space's faces name its own people, the others the viewer's own. */
+  suspend fun faceOn(asset: RemoteId, person: PersonRef): RemoteId? {
+    val space = person.space
+    val answer = if (space != null) json("GET", SPACES + listOf("$space", "assets", "$asset", "faces")) else json("GET", listOf("faces"), query = listOf("id" to "$asset"))
+    val faces = answer as? JsonArray ?: throw AppException(AppError.Unreachable)
+    return faces.filterIsInstance<JsonObject>().firstOrNull { face ->
+      val whose = if (space != null) Payload(face).idOrNull("spacePersonId") else (face["person"] as? JsonObject)?.let { Payload(it).idOrNull("id") }
+      whose == person.id
+    }?.let { Payload(it).idOrNull("id") }
+  }
+
+  /** One of their faces becomes their picture. Returns their `updatedAt` then. */
+  suspend fun setPicture(person: PersonRef, face: RemoteId): Long? =
+    (json("PUT", pathOf(person) + "representative-face", "assetFaceId" to JsonPrimitive("$face")) as? JsonObject)?.let { Payload(it).timeOrNull("updatedAt") }
+
+  private fun pathOf(person: PersonRef) = (person.space?.let { SPACES + "$it" }.orEmpty()) + listOf("people", "${person.id}")
+
   // Tags
 
   /** Those on a photo, by value. A server that sends none has none (`tags` is left out where tags are off). */
@@ -249,15 +280,15 @@ internal class CollectionServer(private val transport: HttpTransport) {
     execute(method, path, body)
   }
 
-  private suspend fun json(method: String, path: List<String>, vararg body: Pair<String, JsonElement?>): JsonElement? = try {
-    Json.parseToJsonElement(execute(method, path, body))
+  private suspend fun json(method: String, path: List<String>, vararg body: Pair<String, JsonElement?>, query: List<Pair<String, Any?>> = emptyList()): JsonElement? = try {
+    Json.parseToJsonElement(execute(method, path, body, query))
   } catch (_: SerializationException) {
     null
   }
 
-  private suspend fun execute(method: String, path: List<String>, body: Array<out Pair<String, JsonElement?>>): String {
+  private suspend fun execute(method: String, path: List<String>, body: Array<out Pair<String, JsonElement?>>, query: List<Pair<String, Any?>> = emptyList()): String {
     val fields = buildMap { for ((name, value) in body) if (value != null) put(name, value) }
-    return transport.execute(ApiRequest(method, path, body = if (fields.isEmpty()) null else JsonObject(fields).toString()))
+    return transport.execute(ApiRequest(method, path, query, body = if (fields.isEmpty()) null else JsonObject(fields).toString()))
   }
 
   private fun ids(ids: Collection<RemoteId>) = JsonArray(ids.map { JsonPrimitive("$it") })
@@ -267,6 +298,9 @@ internal class CollectionServer(private val transport: HttpTransport) {
     private val SPACES = listOf("shared-spaces")
     private val PARTNERS = listOf("partners")
     private const val DAY = 86_400_000L
+
+    /** The web's picker reads as many at a time. */
+    private const val FACES = 50
     private fun folders(space: RemoteId) = SPACES + listOf("$space", "album-folders")
 
     fun wire(order: AlbumOrder) = if (order == AlbumOrder.OldestFirst) "asc" else "desc"

@@ -188,7 +188,7 @@ struct BenchShell: View {
           return AnyView(spaces.albumPage(id, album: album))
         },
         { [acting] route in
-          // A person of the People page's own (`BenchPeople`): the app's person page, its Search button among its tools.
+          // A person of the People page's own (`BenchPeople`): the app's person page.
           guard case let .person(id) = route, id.high == 2, let book = acting?.peopling.book else { return nil }
           return AnyView(KeptPersonPage(book: book, ref: PersonRef(id)) { Color.clear })
         },
