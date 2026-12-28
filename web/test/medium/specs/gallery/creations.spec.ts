@@ -234,7 +234,7 @@ test('a flipbook stands still for those who want less motion', async ({ page, da
   const art = page.getByTestId('creation-art');
   await expect.poll(() => countColors(art)).toBeGreaterThan(1);
   const first = JSON.stringify(await pixelsOf(art));
-  // Long enough for the whole flipbook at its usual speed.
+  // Long enough for three of its photos at the usual speed.
   await page.waitForTimeout(1500);
   expect(JSON.stringify(await pixelsOf(art))).toBe(first);
 });
@@ -344,6 +344,14 @@ test('a then and now is only offered where it can be made', async ({ page, api }
     'creation_make_strip',
     'creation_make_styled',
   ]);
+});
+
+test('the rules lead back to the creations', async ({ page, api }) => {
+  api.on({ getCreationRules: () => ({ json: [rule()] }), getCreations: () => ({ json: [] }) });
+  await page.goto('/create/creations/rules');
+  await page.getByRole('link', { name: 'back' }).click();
+  await expect(page).toHaveURL(/\/create\/creations$/);
+  await expect(page.getByText('creations_empty')).toBeVisible();
 });
 
 test('turns a ready-made rule off, and back when that fails', async ({ page, api, logger }) => {

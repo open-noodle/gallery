@@ -1,5 +1,6 @@
 <script lang="ts">
   import UserPageLayout from '#lib/components/layouts/UserPageLayout.svelte';
+  import { CreateRoute } from '#lib/gallery/create/create-route.ts';
   import RuleModal from '#lib/gallery/creations/RuleModal.svelte';
   import { ruleName, ruleText } from '#lib/gallery/creations/creation-text.ts';
   import {
@@ -11,7 +12,7 @@
   import { createMutation, createQuery } from '#lib/queries/client.ts';
   import type { CreationRuleResponseDto } from '@immich/sdk';
   import { Alert, Button, IconButton, LoadingSpinner, Switch, modalManager } from '@immich/ui';
-  import { mdiPencilOutline, mdiPlus, mdiTrashCanOutline } from '@mdi/js';
+  import { mdiArrowLeft, mdiPencilOutline, mdiPlus, mdiTrashCanOutline } from '@mdi/js';
   import { t } from 'svelte-i18n';
 
   type Props = {
@@ -80,6 +81,16 @@
 {/snippet}
 
 <UserPageLayout {title}>
+  {#snippet leading()}
+    <IconButton
+      href={CreateRoute.creations()}
+      icon={mdiArrowLeft}
+      aria-label={$t('back')}
+      shape="round"
+      variant="ghost"
+      color="secondary"
+    />
+  {/snippet}
   {#snippet buttons()}
     <Button shape="round" size="small" leadingIcon={mdiPlus} onclick={() => modalManager.show(RuleModal, {})}>
       {$t('creation_rule_new')}
