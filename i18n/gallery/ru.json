@@ -2393,7 +2393,7 @@
   "spaces_unpin": "Открепить",
   "spaces_was_removed": "Удалён(а) из Space",
   "spaces_your_preferences": "Ваши настройки",
-  "spaces_your_preferences_description": "Эти настройки касаются только вас.",
+  "spaces_your_preferences_description": "Каждый участник выбирает эти настройки для себя.",
   "spatial_scene": "Пространственная сцена",
   "spatial_scene_automatic_photo": "Пространственная сцена снова выбирается автоматически для этого фото",
   "spatial_scene_depth_map_queued": "Создаётся карта глубины. Пространственная сцена появится, когда она будет готова.",

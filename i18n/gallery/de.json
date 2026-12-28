@@ -2395,7 +2395,7 @@
   "spaces_unpin": "Lösen",
   "spaces_was_removed": "Wurde aus dem Space entfernt",
   "spaces_your_preferences": "Deine Einstellungen",
-  "spaces_your_preferences_description": "Diese Einstellungen betreffen nur dich.",
+  "spaces_your_preferences_description": "Jedes Mitglied legt diese Einstellungen für sich selbst fest.",
   "spatial_scene": "Räumliche Szene",
   "spatial_scene_automatic_photo": "Die räumliche Szene wird für dieses Foto wieder automatisch gewählt",
   "spatial_scene_depth_map_queued": "Tiefenkarte wird erstellt. Die räumliche Szene erscheint, sobald sie fertig ist.",

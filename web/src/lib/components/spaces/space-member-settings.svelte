@@ -14,7 +14,7 @@
   import { t } from 'svelte-i18n';
   import { invalidateAll } from '$app/navigation';
 
-  // The member's own switches for a space ("Your preferences" in the Settings tab). Each affects only them.
+  // The member's own switches for a space ("Your preferences" in the Settings tab). Every member sets their own.
   interface Props {
     space: SharedSpaceResponseDto;
     member: SharedSpaceMemberResponseDto;
