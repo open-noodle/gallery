@@ -115,8 +115,10 @@ class TypingPanelTest {
     ) { GalleryTheme { content() } }
   }
 
-  private fun show(model: SearchModel, typing: TypingModel, selected: Int = 0, onClose: () -> Unit = {}) {
-    compose.setContent { Window { SearchControls(model, onClose, selected = selected, typing = typing) } }
+  private fun show(model: SearchModel, typing: TypingModel, selected: Int = 0, policy: MotionPolicy = MotionPolicy.Reduced, onClose: () -> Unit = {}) {
+    compose.setContent {
+      Window { CompositionLocalProvider(LocalMotionPolicy provides policy) { SearchControls(model, onClose, selected = selected, typing = typing) } }
+    }
     compose.waitUntil(5_000) { model.options.value.people != null && model.options.value.countries != null }
   }
 
@@ -260,28 +262,43 @@ class TypingPanelTest {
     compose.onNodeWithTag("search-field").assertIsNotFocused()
   }
 
-  @Test fun `the field waits for the keyboard where it was while a filter covers it, then goes with it`() {
+  /** Given a filter opened from above the keyboard, when it starts to leave, then the keyboard is asked for at once, not once it has gone. */
+  @Test fun `the keyboard is asked for while the filter still leaves`() {
+    val model = model()
+    model.prefs { it.copy(searchLayout = layout("when")) }
+    show(model, TypingModel(work), policy = MotionPolicy(false))
+    type()
+    for ((button, leaving) in listOf("quick-when" to "picker-when", "search-filters" to "filters-page")) {
+      compose.onNodeWithTag(button).performClick()
+      compose.waitForIdle()
+      compose.onNodeWithTag("search-field").assertIsNotFocused()
+      compose.mainClock.autoAdvance = false
+      goBack()
+      repeat(2) { compose.mainClock.advanceTimeByFrame() }
+      compose.onNodeWithTag(leaving).assertExists()
+      compose.onNodeWithTag("search-field").assertIsFocused()
+      compose.mainClock.autoAdvance = true
+      compose.waitUntil(5_000) { compose.onAllNodes(hasTestTag(leaving)).fetchSemanticsNodes().isEmpty() }
+      compose.waitForIdle()
+      compose.onNodeWithTag("search-field").assertIsFocused()
+    }
+  }
+
+  @Test fun `the field goes down and up with the keyboard as a filter opens and closes`() {
     val model = model()
     model.prefs { it.copy(searchLayout = layout("when")) }
     show(model, TypingModel(work))
     val down = bar()
+    fun follows(vararg heights: Int) = heights.forEach { height ->
+      keyboard(height)
+      assertEquals("keyboard $height", height.toFloat(), (down.bottom - bar().bottom).value, 1f)
+    }
     type()
-    keyboard(300)
-    val up = bar()
-    assertEquals(300f, (down.bottom - up.bottom).value, 1f)
+    follows(300)
     compose.onNodeWithTag("quick-when").performClick()
-    for (height in listOf(200, 0)) {
-      keyboard(height)
-      assertEquals("keyboard $height", up, bar())
-    }
+    follows(200, 0)
     closes("picker-when", ::goBack)
-    for (height in listOf(100, 300)) {
-      keyboard(height)
-      assertEquals("coming back, $height", up, bar())
-    }
-    // Back and up: from here on the field goes where the keyboard goes.
-    keyboard(0)
-    assertEquals(down, bar())
+    follows(0, 100, 300)
   }
 
   private fun keyboard(height: Int) {
