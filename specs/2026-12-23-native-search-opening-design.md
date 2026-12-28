@@ -36,9 +36,10 @@ The lists (Albums, Spaces, People, Places) already open the keyboard at once in 
    - The iOS lists use `scrollDismissesKeyboard(.interactively)`, where the finger has to reach the keyboard to push it down. The
      photos show only in the upper part of the screen while it is up, so here the start of the scroll is enough.
    - On iOS the button that hides the keyboard still takes the text with it, as before. Only scrolling keeps it.
-5. **The field rises into place.** The field and the quick filters slide up and fade in as search opens. With reduced motion they
-   only fade. A search that moves to another page does not play it again. Closing is unchanged. On Android the lists' field does the
-   same; on iOS it already did.
+5. **The field rises into place.** On Android the field and the quick filters slide up and fade in as search opens, and the lists'
+   field does the same. On iOS they fade in at the bottom, and the keyboard lifts them in one piece, the lists' field too:
+   they are never above their place. With reduced motion they only fade. A search that moves to another page does not play it again.
+   On iOS ✕ takes them down with the keyboard, as it already did on the lists, instead of at once. On Android closing is unchanged.
 
 ## A choice this reverses
 
@@ -55,7 +56,7 @@ room until the keyboard goes; Return, scrolling the photos or picking a filter g
 | After a filter | `SearchSessionModel.filtersOpened` and `filtersClosed`, from the sheet's and the page's `onDismiss` | `SearchControls`, from their `onLeave` (below) |
 | Scrolling     | `TimelineModel.onDrag`, told by the grid's `scrollViewWillBeginDragging`, by the scroll phase of Months and Years and by the scrubber; `SearchSessionModel.scrolled` | `LocalTimelineDrag`, told by `TimelineLayers`, which watches the finger and takes nothing; `TypingModel.scrolled` |
 | Round button  | `SearchSessionModel.leavesAtOnce`                                                                          | `SearchBar`                                                                                                                                                                              |
-| Entrance      | the transition moves to `SearchOverlay`, animated on the session being there                               | `Modifier.rising()`, shared with `ListSearchBar`                                                                                                                                         |
+| Entrance      | `MotionPolicy.searchField`, shared by `SearchOverlay` and `ListSearchLayer`: a fade, the keyboard does the rest | `Modifier.rising()`, shared with `ListSearchBar`                                                                                                                                         |
 
 On Android:
 

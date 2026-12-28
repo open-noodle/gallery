@@ -38,6 +38,8 @@ struct QuickFilterBar: View {
   @Environment(\.colorScheme) private var scheme
 
   static let side: CGFloat = 44
+  private static let inset: CGFloat = 3
+  static let height = side + 2 * inset
 
   var body: some View {
     HStack(spacing: 2) {
@@ -45,7 +47,7 @@ struct QuickFilterBar: View {
       Rectangle().fill(.separator).frame(width: 1, height: 26).padding(.horizontal, 3).accessibilityHidden(true)
       ForEach(bar.filters, id: \.id) { icon($0) }
     }
-    .padding(3)
+    .padding(Self.inset)
     .glassEffect(.regular.interactive(), in: .capsule)
     .animation(policy.move(Motion.snappy), value: bar)
     .accessibilityElement(children: .contain)
