@@ -3,7 +3,6 @@ sidebar_position: 1
 ---
 
 import AppArchitecture from './img/app-architecture.webp';
-import MobileArchitecture from './img/immich_mobile_architecture.svg';
 
 # Architecture
 
@@ -19,7 +18,7 @@ The diagram shows clients communicating with the server's API via REST. The serv
 
 Gallery has three main clients:
 
-1. Mobile app - Android, iOS
+1. Mobile apps - Android, iOS and iPadOS
 2. Web app - Responsive website
 3. CLI - Command-line utility for bulk upload
 
@@ -27,16 +26,13 @@ Gallery has three main clients:
 All three clients use [OpenAPI](/api.md) to auto-generate rest clients for easy integration. For more information about this process, see [OpenAPI](/api.md).
 :::
 
-### Mobile app
+### Mobile apps
 
-The mobile app is written in [Dart](https://dart.dev/) using [Flutter](https://flutter.dev/). Below is an architecture overview:
-
-<MobileArchitecture className="p-4 dark:bg-immich-dark-primary my-4" />
-
-The diagrams shows the target architecture, the current state of the code-base is not always following the architecture yet. New code and contributions should follow this architecture.
-Currently, it uses [Drift](https://drift.simonbinder.eu/) (SQLite) for a local database and [Riverpod](https://riverpod.dev/) for state management (providers).
-Entities and Models are the two types of data classes used. While entities are stored in the on-device database, models are ephemeral and only kept in memory.
-The Repositories should be the only place where other data classes are used internally (such as OpenAPI DTOs). However, their interfaces must not use foreign data classes!
+There are two native apps, one written in [Swift](https://developer.apple.com/swift/) with SwiftUI for iPhone and iPad
+(`gallery-ios/`) and one in [Kotlin](https://kotlinlang.org/) with Jetpack Compose for Android (`gallery-android/`). They
+share no code: shared behaviour is pinned by JSON fixtures that both test suites replay, and both use the same strings. Each
+keeps a local SQLite database of the library, filled by syncing from the server, so the timeline works without a connection.
+The Flutter app in `mobile/` is **deprecated**: mobile work goes into the native apps.
 
 ### Web client
 
@@ -75,7 +71,7 @@ The server uses [Domain Transfer Objects](https://en.wikipedia.org/wiki/Data_tra
 
 ### Background jobs
 
-Gallery uses a [worker](https://github.com/immich-app/immich/blob/main/server/src/utils/misc.ts#L266) to run background jobs. These jobs include:
+Gallery uses a worker to run background jobs. These jobs include:
 
 - Thumbnail Generation
 - Metadata Extraction

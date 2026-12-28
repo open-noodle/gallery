@@ -6,6 +6,7 @@ import de.opennoodle.gallery.core.api.PeopleFilter
 import de.opennoodle.gallery.core.api.PeopleOrigin
 import de.opennoodle.gallery.core.api.PeopleQuery
 import de.opennoodle.gallery.core.api.PeopleSort
+import de.opennoodle.gallery.core.api.PersonFace
 import de.opennoodle.gallery.core.api.PersonRef
 import de.opennoodle.gallery.core.api.ServerList
 import de.opennoodle.gallery.core.api.ServerListState
@@ -39,6 +40,7 @@ import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import mockwebserver3.MockResponse
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -204,6 +206,42 @@ class PeopleTest {
       app.sync.status.value = SyncStatus(completedAt = 2)
       until(count, 2)
     }
+  }
+
+  // Their picture
+
+  @Test
+  fun `a face on a photo becomes their picture, each at the endpoint of the profile, and nothing where they are not on it`() = world {
+    val space = id("space")
+    for (person in listOf(PersonRef(id("ann")), PersonRef(id("ann"), space))) {
+      calls.clear()
+      val whose = if (person.space == null) "person" to JsonObject(data("id" to "${id("ann")}")) else "spacePersonId" to JsonPrimitive("${id("ann")}")
+      answer = { call ->
+        if (call.startsWith("GET")) SyncServerModel.json(JsonArray(listOf(JsonObject(data("id" to "${id("other")}")), JsonObject(data("id" to "${id("face")}") + whose))))
+        else SyncServerModel.json(data("id" to "${id("ann")}", "updatedAt" to "1970-01-01T00:00:00.007Z"))
+      }
+      val result = collections.start(CollectionChange.SetPersonPicture(person, asset = id("mine"))).await()
+      assertEquals(Triple(null, id("face"), 7L), Triple(result.error, result.created, result.version))
+      val base = person.space?.let { "/shared-spaces/$it" }.orEmpty()
+      assertTrue("${calls.toList()}", calls.size == 2 && calls[1] == """PUT $base/people/${id("ann")}/representative-face {"assetFaceId":"${id("face")}"}""")
+    }
+    calls.clear()
+    answer = { SyncServerModel.json(JsonArray(emptyList())) }
+    assertEquals(AppError.Gone, collections.start(CollectionChange.SetPersonPicture(PersonRef(id("ann")), asset = id("mine"))).await().error)
+    assertEquals("nothing is sent", 1, calls.size)
+  }
+
+  @Test
+  fun `their faces are read a page at a time, the broken ones left out`() = world {
+    answer = {
+      SyncServerModel.json(JsonObject(mapOf("hasNextPage" to JsonPrimitive(true), "faces" to JsonArray(listOf(
+        JsonObject(data("id" to "${id("face")}", "fileCreatedAt" to "2026-01-02T03:04:05.000Z") + ("isRepresentative" to JsonPrimitive(true))), JsonObject(data("id" to "x")),
+      )))))
+    }
+    val page = people.faces(PersonRef(id("ann")), 2)
+    assertEquals(listOf(PersonFace(id("face"), LocalDate.of(2026, 1, 2), true)) to true, page.faces to page.hasMore)
+    answer = { refused(403) }
+    assertEquals(AppError.Forbidden, people.faces(PersonRef(id("ann")), 1).error)
   }
 
   // Lists

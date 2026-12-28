@@ -8,7 +8,7 @@ export const load = (async ({ url }) => {
 
   return {
     meta: {
-      title: $t('import'),
+      title: $t('import_title'),
     },
   };
 }) satisfies PageLoad;

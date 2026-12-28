@@ -251,6 +251,15 @@ public final class ShellModel {
   /// A list's search began or ended: App starts or ends it on the list's model.
   @ObservationIgnored public var listSearchChanged: (_ was: ListSearchOpen?, _ now: ListSearchOpen?) -> Void = { _, _ in }
 
+  /// Whose page is on top of the place the user is in.
+  public var personOnTop: PersonRef? {
+    switch paths[place]?.last {
+    case let .person(id): PersonRef(id)
+    case let .spacePerson(id, space): PersonRef(id, space: space)
+    default: nil
+    }
+  }
+
   /// The list being searched is on top of the place the user is in: its field shows and the tab bar gives way to it.
   public var isListSearchShown: Bool {
     guard let listSearch else { return false }

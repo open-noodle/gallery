@@ -827,14 +827,13 @@ describe('POST /search/options (GallerySearchService.getSearchOptions)', () => {
       expect(narrowedOptions.total).toBe(narrowed.length);
     });
 
-    it('still refuses partners or shared spaces with visibility unset unless the request is for favourites', async () => {
+    it('still refuses partners or shared spaces with an explicit archive, even for favourites', async () => {
       const { sut, ctx, timeline } = setup();
       const { me } = await seedFavoritesScreen(ctx);
 
       const refused: SearchOptionsRequestDto[] = [
-        { withSharedSpaces: true },
-        // A partner browse with visibility unset is no longer refused, alone or with shared spaces: like the timeline
-        // (immich-32565) it defaults to timeline visibility.
+        // Visibility unset is no longer refused: a partner browse defaults to timeline visibility like the timeline
+        // (immich-32565), and a shared-spaces browse keeps the caller's own archive only (#1530, the RBAC oracle).
         { withSharedSpaces: true, isFavorite: true, visibility: AssetVisibility.Archive },
         { withPartners: true, isFavorite: true, visibility: AssetVisibility.Archive },
       ];

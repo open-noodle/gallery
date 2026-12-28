@@ -167,7 +167,13 @@ class PersonPhotos(
   val error: AppError? = null,
 )
 
-/** People, as a part of [CollectionsPort]. Changing one is [CollectionChange.EditPerson]. */
+/** One face of somebody, on one photo. [isPicture]: it is their picture now. */
+data class PersonFace(val id: RemoteId, val takenOn: LocalDate? = null, val isPicture: Boolean = false)
+
+/** A page of them, or why it could not be read. */
+class PersonFaces(val faces: List<PersonFace> = emptyList(), val hasMore: Boolean = false, val error: AppError? = null)
+
+/** People, as a part of [CollectionsPort]. Changing one is [CollectionChange.EditPerson] or [CollectionChange.SetPersonPicture]. */
 interface PeopleCollection {
   /** Everybody the viewer sees, or with a [space] its people. Hidden ones are in no list. */
   fun list(query: PeopleQuery, space: RemoteId? = null): Flow<PeopleList>
@@ -179,6 +185,9 @@ interface PeopleCollection {
 
   /** Who is on a photo: from what was synced for the viewer's own, from the server for others, and nobody where it cannot be asked. */
   suspend fun on(asset: RemoteId, owner: RemoteId?): List<Person>
+
+  /** The faces found of them, a page at a time from 1, for choosing their picture: the web's list. Only the server knows them. */
+  suspend fun faces(ref: PersonRef, page: Int): PersonFaces = PersonFaces(error = AppError.Unsupported)
 
   /** The user came back to where they are listed: they are read again when somebody looks. */
   fun again()

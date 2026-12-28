@@ -13,7 +13,7 @@ The instructions on this page show you how to prepare your Gallery instance to b
 
 ## Database
 
-Gallery stores [file paths](https://github.com/immich-app/immich/discussions/3299) and user metadata in the database. It does not scan the library folder, so database backups are essential.
+Gallery stores file paths and user metadata in the database. It does not scan the library folder, so database backups are essential.
 
 ### Automatic database backups
 
@@ -232,8 +232,7 @@ Some storage locations are impacted by the Storage Template. See below for more 
   <TabItem value="Storage Template Off (Default)." label="Storage Template Off (Default)." default>
 
 :::note
-The `UPLOAD_LOCATION/library` folder is not used by default on new machines running version 1.92.0. It is used only if the system administrator activated the storage template engine,
-for more info read the [release notes](https://github.com/immich-app/immich/releases/tag/v1.92.0#:~:text=the%20partner%E2%80%99s%20assets.-,Hardening%20storage%20template).
+The `UPLOAD_LOCATION/library` folder is used only if the administrator turned on the storage template engine.
 :::
 
 **1. User-specific folders:**
@@ -259,8 +258,7 @@ for more info read the [release notes](https://github.com/immich-app/immich/rele
   - Automatic database backups created by Gallery for disaster recovery.
   - Stored in `UPLOAD_LOCATION/backups/`.
 - **Postgres**
-  - The Gallery database containing all the information to allow the system to function properly.  
-    **Note:** This folder will only appear to users who have made the changes mentioned in [v1.102.0](https://github.com/immich-app/immich/discussions/8930) (an optional, non-mandatory change) or who started with this version.
+  - The Gallery database containing all the information to allow the system to function properly.
   - Stored in `DB_DATA_LOCATION`.
 
 </TabItem>
@@ -302,8 +300,7 @@ When you turn off the storage template engine, it will leave the assets in `UPLO
   - Automatic database backups created by Gallery for disaster recovery.
   - Stored in `UPLOAD_LOCATION/backups/`.
 - **Postgres**
-  - The Gallery database containing all the information to allow the system to function properly.  
-    **Note:** This folder will only appear to users who have made the changes mentioned in [v1.102.0](https://github.com/immich-app/immich/discussions/8930) (an optional, non-mandatory change) or who started with this version.
+  - The Gallery database containing all the information to allow the system to function properly.
   - Stored in `DB_DATA_LOCATION`.
 
 </TabItem>
