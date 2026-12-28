@@ -790,6 +790,9 @@ export class FilterSuggestionRepository {
     options: FilterSuggestionsOptions,
   ): Promise<Array<{ id: string; value: string }>> {
     const filteredIds = this.buildFilteredAssetIds(userIds, options);
+    // Postgres 19 expects a space's ids and an album filter to leave one photo. As a plain subquery it then went through
+    // all of the space's ids again for every tagged photo on the server.
+    const collected = !!(options.isInAlbum || options.isNotInAlbum) && readsWholeScope(options);
     // Every level above a tag on a listed photo, so a parent can be picked (#891): the levels of a tag always belong
     // to its owner, and each one's name is already in the tag's value. The levels are looked up for the distinct tags,
     // not once per tagged photo, which halves the added cost when a whole library is in scope.
@@ -799,7 +802,14 @@ export class FilterSuggestionRepository {
       .distinct()
       .innerJoin('tag_closure', 'tag_closure.id_ancestor', 'tag.id')
       .where('tag_closure.id_descendant', 'in', (eb) =>
-        eb.selectFrom('tag_asset').select('tag_asset.tagId').where('tag_asset.assetId', 'in', filteredIds),
+        eb
+          .selectFrom('tag_asset')
+          .select('tag_asset.tagId')
+          .where((eb) =>
+            collected
+              ? sql<SqlBool>`tag_asset."assetId" in (select unnest(array(${filteredIds})))`
+              : eb('tag_asset.assetId', 'in', filteredIds),
+          ),
       )
       .orderBy('tag.value')
       .orderBy('tag.id')

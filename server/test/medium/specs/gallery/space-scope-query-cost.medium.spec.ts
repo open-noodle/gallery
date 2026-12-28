@@ -303,6 +303,21 @@ describe('space scope query cost (#1466)', () => {
     expect(statement).toMatch(/"asset"\."id" in \(select unnest\(array\([^]+"album_user"[^]+\)\)\)\) is true/);
   });
 
+  // Postgres 19 expects the space's ids and the album filter to leave one photo. With both inside the lookup of each
+  // tagged photo it read all of a 190k-asset space again per photo. This server is on 14 and too small to show it.
+  it.each([
+    ['in an album', { isInAlbum: true }, ['In the space']],
+    ['in no album', { isNotInAlbum: true }, []],
+  ])('collects the photos %s once for the tag list', async (_, filter, tags) => {
+    const { result, statements } = await measure(({ search }) =>
+      search.getFilterSuggestions(auth, { spaceId, ...filter }),
+    );
+
+    expect(result.tags.map(({ value }) => value)).toEqual(tags);
+    const statement = statements.find((statement) => statement.includes('from "tag_asset"'));
+    expect(statement).toMatch(/tag_asset\."assetId" in \(select unnest\(array\(\(?select "asset"\."id" from "asset"/);
+  });
+
   // A person's faces or the viewer's favorites leave a few assets to test. Collecting a 60k-asset space first made these
   // reads 10 to 80 times slower.
   it.each([

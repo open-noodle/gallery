@@ -1,6 +1,7 @@
-# Times every Space read on servers of 127k and 400k assets, nightly: too slow for every pull request, and too dependent
-# on the runner to compare its timings. It fails when a read throws or takes longer than the sweep's limit (#1466); the
-# summary lists the slowest reads. See server/test/medium/specs/gallery/space-read-sweep.medium.spec.ts.
+# Times every Space read on servers of 127k and 400k assets, on Postgres 14 and 19, nightly: too slow for every pull
+# request, and too dependent on the runner to compare its timings. It fails when a read throws or takes longer than the
+# sweep's limit (#1466); the summary lists the slowest reads. See
+# server/test/medium/specs/gallery/space-read-sweep.medium.spec.ts.
 name: Gallery Space Sweep
 on:
   workflow_dispatch:
@@ -25,7 +26,7 @@ permissions: {}
 
 jobs:
   sweep:
-    name: Space read sweep (${{ matrix.assets }} assets)
+    name: Space read sweep (${{ matrix.assets }} assets, Postgres ${{ matrix.postgres }})
     if: github.repository == 'open-noodle/gallery'
     runs-on: ubuntu-latest
     container:
@@ -35,6 +36,11 @@ jobs:
       fail-fast: false
       matrix:
         assets: [127000, 400000]
+        # 14 is what the medium tests start, 19 what docker-compose.yml installs. They plan the same read differently.
+        postgres: [14, 19]
+        include:
+          - postgres: 19
+            image: ghcr.io/immich-app/postgres:19-vectorchord1.5.0@sha256:863f1c5e9c787db7f8f3e3317eec2207d64d56e4798ef66b5cc7462f11e5cef4
     permissions:
       contents: read
     defaults:
@@ -62,6 +68,7 @@ jobs:
           SPACE_SWEEP: space-sweep.tsv
           SPACE_SWEEP_ASSETS: ${{ matrix.assets }}
           SPACE_SWEEP_ONLY: ${{ inputs.only }}
+          MEDIUM_POSTGRES_IMAGE: ${{ matrix.image }}
         run: mise run :test-medium --run test/medium/specs/gallery/space-read-sweep.medium.spec.ts
 
       - name: Summary
@@ -72,6 +79,6 @@ jobs:
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: space-sweep-${{ matrix.assets }}
+          name: space-sweep-${{ matrix.assets }}-pg${{ matrix.postgres }}
           path: server/space-sweep.tsv
           if-no-files-found: ignore
