@@ -3,6 +3,7 @@ import { reactivePageMock as mockPage } from '#lib/gallery/__mocks__/reactive-pa
 import { addAssetsToAlbumWithOutcome } from '#lib/gallery/album/album-add.ts';
 import { authManager } from '#lib/managers/auth-manager.svelte.ts';
 import { getAlbumAssetsActions } from '#lib/services/album.service.ts';
+import { getTimelineManagerTimeBuckets } from '#lib/utils/timeline-zoom-navigation.ts';
 import { factory } from '#test/unit/factories.ts';
 import {
   AlbumUserRole,
@@ -15,14 +16,19 @@ import {
   type SharedSpaceMemberResponseDto,
   type SharedSpaceResponseDto,
 } from '@immich/sdk';
-import type { Component } from 'svelte';
+import { flushSync, type Component } from 'svelte';
 import { init, register, waitLocale } from 'svelte-i18n';
 import { expect } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import { page, userEvent } from 'vitest/browser';
 import { goto } from '$app/navigation';
 import SpaceAlbumDetailPage from './+page.svelte';
-import { mockTimelineState, resetMockTimelineState, setMockTimelineEmpty } from './mock-timeline-state';
+import {
+  mockTimelineState,
+  mountedTimelines,
+  resetMockTimelineState,
+  setMockTimelineEmpty,
+} from './mock-timeline-state';
 
 vi.mock('#lib/components/layouts/UserPageLayout.svelte', async () => {
   const { default: MockComponent } = await import('#lib/components/spaces/mock-user-page-layout.test-wrapper.svelte');
@@ -583,6 +589,25 @@ describe('Space album detail page', () => {
   // not pull in another member's photo even though the space timeline's "+" can push
   // the very same photo into the very same album (#764 contribution). The Space tab
   // closes that asymmetry by sourcing the picker from the space pool.
+  it('keeps the picker’s temporal buckets while its timeline reloads', async () => {
+    const june = { timeBucket: '2024-06-01', count: 3 };
+    vi.mocked(getTimelineManagerTimeBuckets).mockImplementation(
+      (source) => (source as { timelineBuckets?: (typeof june)[] } | undefined)?.timelineBuckets ?? [],
+    );
+    mockTimelineState.timelineBuckets = [june];
+    await renderPage();
+    await userEvent.click(page.getByTestId('add-photos-button'));
+    const panel = page.getByTestId('filter-panel');
+    await expect.element(panel).toHaveAttribute('data-time-buckets', june.timeBucket);
+
+    const manager = mountedTimelines.at(-1)!;
+    manager.isInitialized = false;
+    manager.timelineBuckets = [];
+    flushSync();
+
+    await expect.element(panel).toHaveAttribute('data-time-buckets', june.timeBucket);
+  });
+
   describe('picker source toggle', () => {
     const openPicker = async () => {
       await userEvent.click(page.getByTestId('add-photos-button'));

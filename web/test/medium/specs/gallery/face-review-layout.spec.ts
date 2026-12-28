@@ -28,36 +28,45 @@ for (const [width, height] of [
   [1440, 900],
   [1280, 680],
   [1024, 768],
+  [1023, 768],
+  [900, 700],
   [850, 700],
   [768, 1024],
   [640, 800],
   [390, 800],
   [375, 600],
 ]) {
-  test(`the People title is not cut off at ${width} px`, async ({ english: { page, mock } }) => {
-    addPeople(mock);
-    await page.setViewportSize({ width, height });
-    await page.goto('/people');
+  // the German title and button are wider than the English ones
+  for (const [lang, titleText] of [
+    ['en', 'People'],
+    ['de', 'Personen'],
+  ]) {
+    test(`the People title is not cut off at ${width} px (${lang})`, async ({ english: { page, mock } }) => {
+      addPeople(mock);
+      await page.addInitScript((lang) => {
+        // the blank page at the end of a test has no storage
+        if (location.origin !== 'null') {
+          localStorage.setItem('lang', lang);
+        }
+      }, lang);
+      await page.setViewportSize({ width, height });
+      await page.goto('/people');
 
-    const title = page.getByTestId('page-header');
-    await expect(title).toHaveText('People');
-    const menu = page.getByRole('button', { name: 'Menu', exact: true });
-    await expect(menu).toBeInViewport({ ratio: 1 });
-    expect(
-      await title.evaluate((element) => {
-        const text = document.createRange();
-        text.selectNodeContents(element);
-        const row = element.parentElement!.getBoundingClientRect();
-        return row.right - text.getBoundingClientRect().right;
-      }),
-    ).toBeGreaterThanOrEqual(0);
+      const title = page.getByTestId('page-header');
+      await expect(title).toHaveText(titleText);
+      const menu = page.getByRole('button', { name: /^Men[uü]$/ });
+      await expect(menu).toBeInViewport({ ratio: 1 });
+      // more than the box can hold is shortened to an ellipsis
+      expect(await title.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0);
 
-    // Review faces stays a button where there is room, and is in the menu where there is not.
-    await expect(page.getByTestId('face-review-link')).toHaveCount(width < 850 ? 0 : 1);
-    await menu.click();
-    await expect(page.getByRole('menuitem', { name: 'Review faces' })).toHaveCount(width < 850 ? 1 : 0);
-    await expect(page.getByRole('menuitem', { name: 'Show & hide people' })).toBeInViewport({ ratio: 1 });
-  });
+      // Review faces stays a button where there is room, and is in the menu where there is not.
+      await expect(page.getByTestId('face-review-link')).toHaveCount(width < 1024 ? 0 : 1);
+      await menu.click();
+      const entry = (href: string) => page.locator(`[role=menuitem][href="${href}"]`);
+      await expect(entry('/people/review')).toHaveCount(width < 1024 ? 1 : 0);
+      await expect(entry('/people/manage')).toBeInViewport({ ratio: 1 });
+    });
+  }
 }
 
 test('the People menu works with the keyboard', async ({ english: { page, mock } }) => {

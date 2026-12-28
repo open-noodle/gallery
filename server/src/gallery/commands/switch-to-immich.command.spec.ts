@@ -1,0 +1,111 @@
+import { InquirerService } from 'nest-commander';
+import { Mock } from 'vitest';
+import { PromptKeepSpacesQuestion, SwitchToImmichCommand } from 'src/gallery/commands/switch-to-immich.command.js';
+import { SwitchRefusedError, SwitchToImmichService } from 'src/gallery/services/switch-to-immich.service.js';
+
+const counts = {
+  assets: 20,
+  spaces: 2,
+  userGroups: 0,
+  pets: 1,
+  videoTrims: 0,
+  imageAdjustments: 0,
+};
+
+describe(SwitchToImmichCommand.name, () => {
+  const calls: string[] = [];
+  const service = {
+    immichVersion: '4.0.1',
+    check: vitest.fn(),
+    backup: vitest.fn(),
+    removeGalleryData: vitest.fn(),
+    clearJobs: vitest.fn(),
+  };
+  let ask: Mock;
+
+  // Resolves like the real call, and records that it ran.
+  const record = (call: string, result?: string) => () => {
+    calls.push(call);
+    return Promise.resolve(result);
+  };
+  let run: (options?: object) => Promise<void>;
+
+  const answer = (answers: { keepSpaces?: boolean; confirmation?: string }) =>
+    ask.mockImplementation(() => Promise.resolve(answers));
+
+  beforeEach(() => {
+    calls.length = 0;
+    ask = vitest.fn();
+    service.check.mockReset().mockResolvedValue(counts);
+    service.backup.mockReset().mockImplementation(record('backup', '/data/backups/x'));
+    service.removeGalleryData.mockReset().mockImplementation(record('remove'));
+    service.clearJobs.mockReset().mockImplementation(record('jobs'));
+    vitest.spyOn(console, 'log').mockReturnValue();
+    vitest.spyOn(console, 'error').mockReturnValue();
+    const command = new SwitchToImmichCommand(
+      service as unknown as SwitchToImmichService,
+      { ask } as unknown as InquirerService,
+    );
+    run = (options = {}) => command.run([], options);
+  });
+
+  afterEach(() => {
+    process.exitCode = undefined;
+    vitest.restoreAllMocks();
+  });
+
+  it('changes nothing on a dry run', async () => {
+    await run({ dryRun: true });
+    expect(calls).toEqual([]);
+    expect(ask).not.toHaveBeenCalled();
+  });
+
+  it('changes nothing without the typed confirmation', async () => {
+    answer({ keepSpaces: true, confirmation: 'yes' });
+    await run();
+    expect(calls).toEqual([]);
+  });
+
+  it('backs up before it removes anything', async () => {
+    answer({ keepSpaces: true, confirmation: 'Leave Gallery ' });
+    await run();
+    expect(calls).toEqual(['backup', 'remove', 'jobs']);
+    expect(service.removeGalleryData).toHaveBeenCalledWith({ keepSpaces: true, keepFavorites: false });
+  });
+
+  it('removes nothing when the backup fails', async () => {
+    service.backup.mockRejectedValue(new Error('disk full'));
+    await run({ yes: true });
+    expect(calls).toEqual([]);
+    expect(process.exitCode).toBe(1);
+  });
+
+  it('explains a refusal without a stack trace', async () => {
+    service.check.mockRejectedValue(new SwitchRefusedError('stop Gallery first'));
+    await run({ yes: true });
+    expect(calls).toEqual([]);
+    expect(process.exitCode).toBe(1);
+    expect(console.error).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('stop Gallery first'));
+  });
+
+  it.each([
+    [{ yes: true }, 2, { keepSpaces: true, keepFavorites: false }],
+    [{ yes: true, discardSpaces: true }, 2, { keepSpaces: false, keepFavorites: false }],
+    [{ yes: true, keepFavorites: true }, 2, { keepSpaces: true, keepFavorites: true }],
+    [{ yes: true }, 0, { keepSpaces: false, keepFavorites: false }],
+  ])('passes %o with %i spaces on', async (options, spaces, expected) => {
+    service.check.mockResolvedValue({ ...counts, spaces });
+    await run(options);
+    expect(service.removeGalleryData).toHaveBeenCalledWith(expected);
+  });
+
+  it('keeps spaces when Enter is pressed', () => {
+    const question = new PromptKeepSpacesQuestion();
+    expect([question.parse(''), question.parse(), question.parse('Y'), question.parse('n')]).toEqual([
+      true,
+      true,
+      true,
+      false,
+    ]);
+  });
+});

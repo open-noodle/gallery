@@ -90,7 +90,7 @@ extension Features {
     }
   }
 
-  /// Search from elsewhere: a photo's Similar photos, a tag chip, a person's menu search the Library with it. Read-only
+  /// Search from elsewhere: a photo's Similar photos and a tag chip search the Library with it. Read-only
   /// mode has no search, and the shell says so.
   func connectSearchEntries() {
     let nav = main.nav
@@ -104,7 +104,6 @@ extension Features {
       self?.closeViewer()
       nav.searchLibrary(.tag(tag))
     }
-    people.hooks.search = { person in nav.searchLibrary(.person(person)) }
     map.hooks.searchEverywhere = { typed in nav.searchLibrary(.words(typed)) }
   }
 

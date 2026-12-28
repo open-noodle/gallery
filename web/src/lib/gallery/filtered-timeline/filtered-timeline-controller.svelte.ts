@@ -45,11 +45,7 @@ import {
   mapSmartSearchFacetsToFilterSuggestions,
 } from '#lib/utils/space-search.ts';
 import { clearTimelineTemporalFilter } from '#lib/utils/timeline-temporal-filters.ts';
-import {
-  getTimelineBucketZoomTarget,
-  getTimelineManagerTimeBuckets,
-  type ActivatableTimelineBucket,
-} from '#lib/utils/timeline-zoom-navigation.ts';
+import { getTimelineBucketZoomTarget, type ActivatableTimelineBucket } from '#lib/utils/timeline-zoom-navigation.ts';
 import { consumeTypedSearchNamesInto } from '#lib/utils/typed-search/typed-search-name-cache.ts';
 import {
   searchSmartFacets,
@@ -64,6 +60,7 @@ import { SvelteMap } from 'svelte/reactivity';
 import { get } from 'svelte/store';
 import { goto } from '$app/navigation';
 import { page } from '$app/state';
+import { HeldTimeBuckets } from './held-time-buckets';
 
 // SvelteKit 3's page.url is read-only; the URL helpers take a URL. This is a throwaway copy, not reactive state.
 const currentPageUrl = () => new URL(page.url.href);
@@ -142,6 +139,7 @@ const emptyFilterSuggestions = (): FilterSuggestionsResponse => ({
   hasAssetsInAlbum: false,
   hasAssetsNotInAlbum: false,
   aspectClasses: [],
+  hasUnidentifiedPeople: false,
 });
 
 const replaceUrl = (url: string) => void goto(url, { replace: true, reset: false });
@@ -158,6 +156,8 @@ export class FilteredTimelineController {
 
   filters = $state<FilterState>(createFilterState());
   query = $state('');
+  readonly #heldTimeBuckets = new HeldTimeBuckets();
+  #heldAssetCount?: number;
   isLoading = $state(false);
   /** Loaded smart-search results; the multi-select toolbar acts on these in query mode (#908). */
   searchResults = $state<AssetResponseDto[]>([]);
@@ -192,7 +192,18 @@ export class FilteredTimelineController {
   readonly options = $derived(this.isBrowse ? { ...this.timelineQuery, grouping: this.grouping } : this.timelineQuery);
   readonly smartFacetTotal = $derived(this.showSearchResults ? this.smartFacets?.total : undefined);
   readonly totalAssetCount = $derived(this.#timeline()?.assetCount ?? 0);
-  readonly resultCount = $derived(this.showSearchResults ? this.smartFacetTotal : this.totalAssetCount);
+  readonly resultCount = $derived(this.showSearchResults ? this.smartFacetTotal : this.#settledAssetCount());
+  /** The browse timeline is rebuilding: its month list, or the photos of the months in view. */
+  readonly isTimelineLoading = $derived.by(() => {
+    const timeline = this.showSearchResults ? undefined : this.#timeline();
+    if (!timeline) {
+      return false;
+    }
+    return (
+      timeline.isInitialized === false ||
+      (timeline.months?.some((month) => month.isInOrNearViewport && !month.isLoaded) ?? false)
+    );
+  });
   readonly panelTimeBuckets = $derived(
     this.showSearchResults ? (this.smartFacets?.timeBuckets ?? []) : this.#browseTimeBuckets(),
   );
@@ -329,6 +340,8 @@ export class FilteredTimelineController {
   /** Re-seeds everything from the URL, for a route whose component persists across entities. */
   reset() {
     this.#abortFacets();
+    this.#heldTimeBuckets.clear();
+    this.#heldAssetCount = undefined;
     // Person/tag names are kept: they are keyed by id, and the typed-search names for the new URL
     // may already have been consumed (destructively) by the URL effect.
     this.albumNames.clear();
@@ -455,7 +468,22 @@ export class FilteredTimelineController {
   }
 
   #browseTimeBuckets() {
-    return this.config.browseTimeBuckets?.() ?? getTimelineManagerTimeBuckets(this.#timeline());
+    return this.config.browseTimeBuckets?.() ?? this.loadedTimeBuckets();
+  }
+
+  /** The browse or picker timeline's buckets, held over a reload. */
+  loadedTimeBuckets(): TimeBucket[] {
+    return this.#heldTimeBuckets.read(this.#timeline(), this.config.entityKey?.() ?? '');
+  }
+
+  /** A reload empties the timeline first; its last count stands in, so the bar never reads "0 results" meanwhile. */
+  #settledAssetCount() {
+    if (this.#timeline()?.isInitialized === false && this.#heldAssetCount !== undefined) {
+      return this.#heldAssetCount;
+    }
+    const count = this.totalAssetCount;
+    this.#heldAssetCount = count;
+    return count;
   }
 
   #urlToken(url = currentPageUrl()) {

@@ -356,6 +356,7 @@ describe(SearchRepository.name, () => {
         hasAssetsInAlbum: false,
         hasAssetsNotInAlbum: false,
         aspectClasses: [],
+        hasUnidentifiedPeople: false,
       });
     });
 
@@ -915,6 +916,7 @@ describe(SearchRepository.name, () => {
         hasAssetsInAlbum: false,
         hasAssetsNotInAlbum: false,
         aspectClasses: [],
+        hasUnidentifiedPeople: false,
       });
     });
 

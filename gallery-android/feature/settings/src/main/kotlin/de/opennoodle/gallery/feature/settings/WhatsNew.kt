@@ -56,14 +56,17 @@ import java.io.IOException
 /** Something to announce. [image] is one of the Flutter app's (`mobile/assets/feature_message`). */
 enum class Highlight(val title: StringKey, val body: StringKey, val image: String?, val needs: Capability?) {
   SpacesInNav(S.spaces_in_nav_title, S.spaces_in_nav_body, "spaces_in_nav.webp", Capability.SharedSpaces),
+  PersonPicture(S.person_picture_title, S.person_picture_body, "person_picture.webp", Capability.SharedSpaces),
+  PersonSearch(S.person_search_title, S.person_search_body, "person_search.webp", null),
+  PlaceSearch(S.place_search_title, S.place_search_body, "place_search.webp", null),
 }
 
 /** The Gallery release this batch was written for, and the batch: as in `feature_message_gallery.model.dart`, which a test compares. */
 object WhatsNew {
-  const val RELEASE = "5.6.0"
-  val highlights = listOf(Highlight.SpacesInNav)
+  const val RELEASE = "6.1.0"
+  val highlights = listOf(Highlight.PersonPicture, Highlight.PersonSearch, Highlight.PlaceSearch)
 
-  fun of(server: Capabilities): List<Highlight> = highlights.filter { it.needs == null || it.needs in server }
+  fun of(server: Capabilities, batch: List<Highlight> = highlights): List<Highlight> = batch.filter { it.needs == null || it.needs in server }
 
   /** Once, and of a later release than was [seen]. Not before it is known what the server can do. */
   fun isDue(seen: String, server: Capabilities): Boolean = server.loaded && isNewer(RELEASE, seen) && of(server).isNotEmpty()

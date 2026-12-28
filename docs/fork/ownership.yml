@@ -533,6 +533,7 @@ features:
       - web/src/lib/components/user-settings-page/group-settings.svelte
       - web/src/lib/modals/UserGroupModal.svelte
       - .github/workflows/gallery-*.yml
+      - .github/scripts/openvino-builder-tag*.mjs
       - .github/workflows/storage-migration*.yml
       - .github/workflows/docs-build.yml
       - .github/workflows/docs-deploy.yml
@@ -557,6 +558,8 @@ features:
       - server/src/gallery/services/gallery-base.service.ts
       - server/test/gallery/**
     upstream_extension_paths:
+      - server/src/main.ts
+      - server/src/commands/index.ts
       - .github/workflows/**
       - packages/sdk/src/fetch-client.ts
       - server/Dockerfile
@@ -715,6 +718,13 @@ features:
         - server/src/schema/migrations-gallery/1799900000000-AddAssetDataSaverVideoTable.ts
         - server/src/schema/migrations-gallery/1800000000000-AddAssetFaceVideoFrameTable.ts
         - server/src/schema/migrations-gallery/1800100000000-AddVideoPetsSampledAt.ts
+    expected_symbols:
+      server/src/main.ts:
+        - blockIncompatibleDatabase
+      server/src/commands/index.ts:
+        - switchToImmichProviders
+      server/Dockerfile:
+        - revert-to-immich.sql
     required_checks: [ci-invariants-check, fork-patches-check]
 
 checks:

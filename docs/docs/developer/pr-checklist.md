@@ -48,18 +48,12 @@ Use `mise //server:lint-fix` and `mise //server:format-fix` to automatically cor
 
 ## Mobile checklist
 
-- [ ] `mise //mobile:codegen` (auto-generate files using `build_runner`)
-- [ ] `mise //mobile:lint` (static analysis via Dart Analyzer and DCM)
-- [ ] `mise //mobile:format` (formatting via Dart Formatter)
-- [ ] `mise //mobile:test` (unit tests)
+A change made in one native app is made in the other too. The Flutter app in `mobile/` is **deprecated**: mobile work goes into the native apps.
 
-:::tip
-Run all these commands at once with `mise //mobile:checklist`
-:::
-
-:::tip Auto Fix
-You can use `mise //mobile:lint-fix` to potentially correct some issues automatically for `mise //mobile:lint`.
-:::
+- [ ] iOS, from `gallery-ios/`: `swift test --manifest-cache none --no-parallel` and `tools/build.sh`
+- [ ] Android, from `gallery-android/`: `./gradlew check assembleDebug assembleRelease compileDebugAndroidTestKotlin`
+- [ ] Parity ledger: `node gallery-ios/parity/ledger.mjs check` and `node gallery-android/parity/ledger.mjs check`
+- [ ] Screenshots of before and after for a visual change
 
 ## Machine learning checklist
 

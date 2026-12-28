@@ -11,6 +11,8 @@ public struct PeopleCalls: PeopleServer {
   static let pageSize = 1000
   static let mostPages = 100
   static let spacePage = 100
+  /// The web's picker reads as many.
+  static let facePage = 50
   private let caller: ApiCaller
 
   public init(_ caller: ApiCaller) { self.caller = caller }
@@ -86,7 +88,37 @@ public struct PeopleCalls: PeopleServer {
     try await update(ref, ["birthDate": .string(day.wire)])
   }
 
-  /// The one place a change of a person is sent: where `ref.write` says, and nowhere else.
+  public func faces(of ref: PersonRef, page: Int) async throws -> PersonFaces {
+    let answer: WireFaces = try await caller.fetch(
+      ApiRequest(method: "GET", path: ref.path + ["faces"], query: [("page", [String(page)]), ("size", [String(Self.facePage)])]))
+    let faces = (answer.faces ?? []).compactMap(\.value).compactMap { f in
+      RemoteId(f.id).map { PersonFace($0, takenAt: f.fileCreatedAt, isPicture: f.isRepresentative ?? false) }
+    }
+    return PersonFaces(faces, hasMore: answer.hasNextPage == true)
+  }
+
+  /// A space's faces name its own people, the others the viewer's own.
+  public func face(of ref: PersonRef, on asset: RemoteId) async throws -> RemoteId? {
+    let request =
+      ref.space.map { ApiRequest(method: "GET", path: ["shared-spaces", $0.description, "assets", asset.description, "faces"]) }
+      ?? ApiRequest(method: "GET", path: ["faces"], query: [("id", [asset.description])])
+    let faces: [Tolerant<WireAssetFace>] = try await caller.fetch(request)
+    let found = faces.compactMap(\.value).first { ((ref.space == nil ? $0.person?.id : $0.spacePersonId).flatMap(RemoteId.init)) == ref.id }
+    return found.flatMap { RemoteId($0.id) }
+  }
+
+  public func setPicture(_ ref: PersonRef, to face: RemoteId) async throws -> Person? {
+    let body = try caller.encode(JSONValue.object(["assetFaceId": .string(face.description)]))
+    let request = ApiRequest(method: "PUT", path: ref.path + ["representative-face"], body: body)
+    if let space = ref.space {
+      let p: WireSpacePerson = try await caller.fetch(request)
+      return p.person(in: space)
+    }
+    let p: WirePerson = try await caller.fetch(request)
+    return p.person(as: ref)
+  }
+
+  /// The one place a change of a person's name or birthday is sent: where `ref.write` says, and nowhere else.
   private func update(_ ref: PersonRef, _ fields: [String: JSONValue]) async throws -> Person? {
     let body = try caller.encode(JSONValue.object(fields))
     switch ref.write {
@@ -119,6 +151,19 @@ public struct ServerFacePictures: FacePictures {
     else { return nil }
     return answer.body
   }
+
+  public func picture(ofFace face: RemoteId, of ref: PersonRef) async -> Data? {
+    let path = ref.path + ["faces", face.description, "thumbnail"]
+    guard let answer = try? await connection.media(session, path, query: [], headers: [("Accept", "image/*")]), answer.code == 200 else { return nil }
+    return answer.body
+  }
+}
+
+extension PersonRef {
+  /// Where the server has them: a space's person at the space.
+  fileprivate var path: [String] {
+    space.map { ["shared-spaces", $0.description, "people", id.description] } ?? ["people", id.description]
+  }
 }
 
 // MARK: what the server says, as far as it is needed
@@ -133,6 +178,23 @@ struct WirePeople: Decodable {
     people = (try c.decodeIfPresent([Tolerant<WirePerson>].self, forKey: .people))?.compactMap(\.value) ?? []
     hasNextPage = try? c.decodeIfPresent(Bool.self, forKey: .hasNextPage)
   }
+}
+
+struct WireFaces: Decodable {
+  struct Face: Decodable {
+    var id: String
+    var fileCreatedAt: String?
+    var isRepresentative: Bool?
+  }
+  var faces: [Tolerant<Face>]?
+  var hasNextPage: Bool?
+}
+
+struct WireAssetFace: Decodable {
+  struct Named: Decodable { var id: String }
+  var id: String
+  var person: Named?
+  var spacePersonId: String?
 }
 
 struct WireProfile: Decodable {
