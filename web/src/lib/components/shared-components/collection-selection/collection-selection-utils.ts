@@ -85,6 +85,8 @@ export enum CollectionModalRowType {
   COLLECTION_ITEM = 'collectionItem',
   /** "Add to space" — the space's own pool, offered as a child of an expanded space row (#965). */
   SPACE_POOL_CHILD = 'spacePoolChild',
+  /** "New album in this space" — offered next to the pool when the caller asks for it (#939). */
+  NEW_SPACE_ALBUM = 'newSpaceAlbum',
 }
 
 export type CollectionModalRow = {
@@ -107,6 +109,7 @@ export const isSelectableRowType = (type: CollectionModalRowType): boolean =>
     CollectionModalRowType.NEW_SPACE,
     CollectionModalRowType.COLLECTION_ITEM,
     CollectionModalRowType.SPACE_POOL_CHILD,
+    CollectionModalRowType.NEW_SPACE_ALBUM,
   ].includes(type);
 
 /**
@@ -138,6 +141,8 @@ export class CollectionModalRowConverter {
       distinct from `[]`, which means the space genuinely has none.
       */
       expandedSpaceAlbums?: PickerCollection[];
+      /** Offer "New album in this space" under the expanded space, which makes every space expandable (#939). */
+      newAlbumInSpace?: boolean;
     },
   ): CollectionModalRow[] {
     const $t = get(t);
@@ -178,7 +183,7 @@ export class CollectionModalRowConverter {
         type: CollectionModalRowType.COLLECTION_ITEM,
         multiSelected: multiSelectedKeys.includes(collectionKey(c)),
         collection: c,
-        expandable: isExpandableSpace(c),
+        expandable: isExpandableSpace(c) || (!!options.newAlbumInSpace && c.kind === 'space'),
         expanded: c.kind === 'space' && c.id === options.expandedSpaceId,
       });
       if (c.kind !== 'space' || c.id !== options.expandedSpaceId) {
@@ -192,6 +197,9 @@ export class CollectionModalRowConverter {
         collection: c,
         indented: true,
       });
+      if (options.newAlbumInSpace) {
+        pushSelectable({ type: CollectionModalRowType.NEW_SPACE_ALBUM, collection: c, indented: true });
+      }
       const linked = options.expandedSpaceAlbums;
       if (linked === undefined) {
         return; // still loading — anything else here would be a claim we cannot back yet

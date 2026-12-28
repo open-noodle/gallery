@@ -215,3 +215,100 @@ where
   )
 order by
   regexp_replace("asset"."originalPath", $16, $17) asc
+
+-- ViewRepository.getAssetIdsUnderPath
+select
+  "asset"."id",
+  "asset"."ownerId"
+from
+  "asset"
+where
+  (
+    "asset"."ownerId" = $1::uuid
+    or (
+      "asset"."visibility" in ($2, $3)
+      and "asset"."deletedAt" is null
+      and (
+        exists (
+          select
+            1 as "exists"
+          from
+            "shared_space_asset"
+            inner join "shared_space_member" on "shared_space_member"."spaceId" = "shared_space_asset"."spaceId"
+          where
+            "shared_space_member"."userId" = $4::uuid
+            and "shared_space_asset"."assetId" = "asset"."id"
+        )
+        or exists (
+          select
+            1 as "exists"
+          from
+            "shared_space_library"
+            inner join "shared_space_member" on "shared_space_member"."spaceId" = "shared_space_library"."spaceId"
+          where
+            "shared_space_member"."userId" = $5::uuid
+            and "shared_space_library"."libraryId" = "asset"."libraryId"
+        )
+        or (
+          exists (
+            select
+              1 as "exists"
+            from
+              "shared_space_album"
+              inner join "album_asset" on "album_asset"."albumId" = "shared_space_album"."albumId"
+              inner join "album" as "linked_album" on "linked_album"."id" = "shared_space_album"."albumId"
+              and "linked_album"."deletedAt" is null
+              inner join "shared_space_member" on "shared_space_member"."spaceId" = "shared_space_album"."spaceId"
+            where
+              "shared_space_member"."userId" = $6::uuid
+              and "album_asset"."assetId" = "asset"."id"
+              and not exists (
+                select
+                  1 as "exists"
+                from
+                  "shared_space_album_hidden"
+                where
+                  "shared_space_album_hidden"."spaceId" = "shared_space_album"."spaceId"
+                  and "shared_space_album_hidden"."albumId" = "shared_space_album"."albumId"
+                  and "shared_space_album_hidden"."userId" = $7::uuid
+              )
+          )
+          or exists (
+            select
+              1 as "exists"
+            from
+              "shared_space_album"
+              inner join "album_space_asset" on "album_space_asset"."albumId" = "shared_space_album"."albumId"
+              and "album_space_asset"."spaceId" = "shared_space_album"."spaceId"
+              inner join "album" as "linked_album" on "linked_album"."id" = "shared_space_album"."albumId"
+              and "linked_album"."deletedAt" is null
+              inner join "shared_space_member" on "shared_space_member"."spaceId" = "shared_space_album"."spaceId"
+            where
+              "shared_space_member"."userId" = $8::uuid
+              and "album_space_asset"."assetId" = "asset"."id"
+              and not exists (
+                select
+                  1 as "exists"
+                from
+                  "shared_space_album_hidden"
+                where
+                  "shared_space_album_hidden"."spaceId" = "shared_space_album"."spaceId"
+                  and "shared_space_album_hidden"."albumId" = "shared_space_album"."albumId"
+                  and "shared_space_album_hidden"."userId" = $9::uuid
+              )
+          )
+        )
+      )
+    )
+  )
+  and "visibility" = $10
+  and "deletedAt" is null
+  and "fileCreatedAt" is not null
+  and "fileModifiedAt" is not null
+  and "localDateTime" is not null
+  and (
+    "asset"."originalPath" like $11
+    or "asset"."originalPath" like $12
+  )
+order by
+  "asset"."originalPath" asc

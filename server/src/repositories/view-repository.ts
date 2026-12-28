@@ -2,7 +2,7 @@ import type { Expression, ExpressionBuilder, Kysely, SqlBool } from 'kysely';
 import { InjectKysely } from 'nestjs-kysely';
 import { DummyValue, GenerateSql } from 'src/decorators.js';
 import { AssetVisibility } from 'src/enum.js';
-import { folderPathMatch } from 'src/gallery/utils/folder-path.js';
+import { folderPathMatch, folderTreeMatch } from 'src/gallery/utils/folder-path.js';
 import { projectedDuration } from 'src/gallery/utils/projected-duration.js';
 import { DB } from 'src/schema/index.js';
 import { asUuid, withExif } from 'src/utils/database.js';
@@ -75,6 +75,28 @@ export class ViewRepository {
         )
         .execute()
     );
+  }
+
+  /** Gallery (#939): every asset `getAssetsByOriginalPath` returns for the folder and the folders below it. */
+  @GenerateSql({ params: [DummyValue.UUID, DummyValue.STRING] })
+  async getAssetIdsUnderPath(
+    userId: string,
+    partialPath: string,
+    hiddenScope?: TimelineHiddenScope,
+    visibleSpaceIds?: string[],
+  ) {
+    return this.db
+      .selectFrom('asset')
+      .select(['asset.id', 'asset.ownerId'])
+      .where((eb) => this.ownedOrSpaceAccessible(eb, userId, hiddenScope, visibleSpaceIds))
+      .where('visibility', '=', AssetVisibility.Timeline)
+      .where('deletedAt', 'is', null)
+      .where('fileCreatedAt', 'is not', null)
+      .where('fileModifiedAt', 'is not', null)
+      .where('localDateTime', 'is not', null)
+      .where((eb) => folderTreeMatch(eb, partialPath))
+      .orderBy('asset.originalPath', 'asc')
+      .execute();
   }
 
   // The folder explorer shows folders for assets a user can actually see: their own,

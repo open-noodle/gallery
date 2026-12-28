@@ -1606,4 +1606,12 @@ export class MockData {
       .filter(({ originalPath }) => originalPath.slice(0, originalPath.lastIndexOf('/')) === folder)
       .sort((a, b) => a.originalFileName.localeCompare(b.originalFileName));
   }
+
+  /** Gallery (#939) */
+  folderAssetIds(path: string) {
+    const folder = `/${path.replaceAll(/^\/+|\/+$/g, '')}/`;
+    return this.timelineAssets({ visibility: AssetVisibility.Timeline })
+      .filter(({ originalPath }) => originalPath.startsWith(folder))
+      .map(({ id, ownerId }) => ({ id, ownerId }));
+  }
 }

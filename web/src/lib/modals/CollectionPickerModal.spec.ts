@@ -1,6 +1,7 @@
 // CollectionPickerModal.spec.ts — follows the house pattern (sdk.mock)
 import { sdkMock } from '#lib/gallery/__mocks__/sdk.mock.ts';
 import { SharedSpaceRole, type AlbumResponseDto, type SharedSpaceResponseDto } from '@immich/sdk';
+import { addMessages } from 'svelte-i18n';
 import { expect } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import { page, userEvent } from 'vitest/browser';
@@ -634,5 +635,123 @@ describe('CollectionPickerModal — valid targets for a known selection', () => 
 
     await expect.element(page.getByTestId('row-album-a1').first()).toBeInTheDocument();
     expect(page.getByTestId('non-owned-space-albums-only-notice').query()).toBeNull();
+  });
+});
+
+// #939: a folder is offered everywhere, and each row says how much of it is accepted.
+describe('CollectionPickerModal — every destination', () => {
+  // Three assets: one the caller's own, two another member's that space s1 shows.
+  const renderFolder = async () => {
+    const onClose = vi.fn();
+    await render(CollectionPickerModal, {
+      assetCount: 3,
+      assetIds: ['mine', 'theirs-1', 'theirs-2'],
+      everyDestination: { newAlbumName: '2024' },
+      onClose,
+    });
+    return onClose;
+  };
+
+  beforeEach(() => {
+    sdkMock.getAllAlbums.mockResolvedValue([album('personal', 'Personal'), albumSharedWithMe('a2', 'Viewer only')]);
+    sdkMock.getAllSpaces.mockResolvedValue([
+      spaceWhereIAm('s1', 'Family', SharedSpaceRole.Editor),
+      spaceWhereIAm('s2', 'Read only', SharedSpaceRole.Viewer),
+    ]);
+    sdkMock.getSharedSpaceAlbums.mockResolvedValue([]);
+    sdkMock.getAlbumAddTargets.mockResolvedValue({
+      albums: [{ albumId: 'personal', acceptedAssetCount: 1 }],
+      shareableAssetCount: 1,
+    });
+  });
+
+  it('keeps destinations that refuse some or all assets, with the reason', async () => {
+    await renderFolder();
+
+    await expect.element(page.getByTestId('other-owners-notice')).toBeInTheDocument();
+    await expect.element(page.getByTestId('row-album-personal').first()).toBeInTheDocument();
+    await expect.element(page.getByTestId('row-album-a2').first()).toBeInTheDocument();
+    await expect.element(page.getByTestId('row-space-s1').first()).toBeInTheDocument();
+    await expect.element(page.getByTestId('new-album-row')).toBeInTheDocument();
+    await expect.element(page.getByTestId('new-space-row')).toBeInTheDocument();
+    expect(page.getByTestId('row-space-s2').query()).toBeNull();
+    expect(sdkMock.getAlbumAddTargets).toHaveBeenCalledWith({
+      albumAddTargetsDto: {
+        albumIds: ['personal', 'a2'],
+        assetIds: ['mine', 'theirs-1', 'theirs-2'],
+      },
+    });
+  });
+
+  it('says once, at the top, how many photos belong to others', async () => {
+    addMessages('dev', { folder_add_other_owners_hint: '<b>{count} of {total} photos</b> belong to others' });
+    await renderFolder();
+
+    await expect.element(page.getByTestId('other-owners-notice')).toHaveTextContent('2 of 3 photos belong to others');
+    await expect.element(page.getByTestId('row-album-personal').first()).toBeInTheDocument();
+    expect(page.getByText(/of 3/).elements()).toHaveLength(1);
+  });
+
+  it('shows no notice when every photo can be shared', async () => {
+    sdkMock.getAlbumAddTargets.mockResolvedValue({ albums: [], shareableAssetCount: 1 });
+    await render(CollectionPickerModal, {
+      assetCount: 1,
+      assetIds: ['mine'],
+      everyDestination: { newAlbumName: '2024' },
+      onClose: vi.fn(),
+    });
+
+    await expect.element(page.getByTestId('row-album-personal').first()).toBeInTheDocument();
+    expect(page.getByTestId('other-owners-notice').query()).toBeNull();
+  });
+
+  it.each([
+    ['', ''],
+    ['Typed', 'Typed'],
+  ])('creates the top "New Album" right away, like everywhere else (search: "%s")', async (typed, albumName) => {
+    sdkMock.createAlbum.mockResolvedValue(album('new', albumName));
+    const onClose = await renderFolder();
+    await userEvent.fill(page.getByPlaceholder('search'), typed);
+    await userEvent.click(page.getByTestId('new-album-row'));
+
+    await vi.waitFor(() => expect(onClose).toHaveBeenCalledWith([expect.objectContaining({ id: 'new' })]));
+    expect(sdkMock.createAlbum).toHaveBeenCalledWith({ createAlbumDto: { albumName } });
+  });
+
+  it('creates an album in a space that has none, links it, and returns it', async () => {
+    sdkMock.createAlbum.mockResolvedValue(album('new', '2024'));
+    sdkMock.linkAlbum.mockResolvedValue(undefined as never);
+    const onClose = await renderFolder();
+    await userEvent.click(page.getByTestId('row-space-s1').first().getByRole('button').first());
+    await userEvent.click(page.getByTestId('new-space-album-s1').first());
+
+    await vi.waitFor(() =>
+      expect(onClose).toHaveBeenCalledWith([expect.objectContaining({ kind: 'album', id: 'new' })]),
+    );
+    expect(sdkMock.createAlbum).toHaveBeenCalledWith({ createAlbumDto: { albumName: '2024', assetIds: undefined } });
+    expect(sdkMock.linkAlbum).toHaveBeenCalledWith({ id: 's1', albumId: 'new' });
+  });
+
+  it('removes the new album again when it cannot be linked, and stays open', async () => {
+    sdkMock.createAlbum.mockResolvedValue(album('new', '2024'));
+    sdkMock.linkAlbum.mockRejectedValue(new Error('no longer an editor'));
+    const onClose = await renderFolder();
+    await userEvent.click(page.getByTestId('row-space-s1').first().getByRole('button').first());
+    await userEvent.click(page.getByTestId('new-space-album-s1').first());
+
+    await vi.waitFor(() => expect(sdkMock.deleteAlbum).toHaveBeenCalledWith({ id: 'new' }));
+    expect(mockHandleError).toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('offers spaces above the size of one request', async () => {
+    await render(CollectionPickerModal, {
+      assetCount: 50_001,
+      everyDestination: { newAlbumName: '2024' },
+      onClose: vi.fn(),
+    });
+
+    await expect.element(page.getByTestId('row-space-s1').first()).toBeInTheDocument();
+    expect(page.getByTestId('spaces-hidden-notice').query()).toBeNull();
   });
 });
