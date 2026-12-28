@@ -6,6 +6,7 @@
   import NextAssetAction from '#lib/components/asset-viewer/actions/NextAssetAction.svelte';
   import PreviousAssetAction from '#lib/components/asset-viewer/actions/PreviousAssetAction.svelte';
   import { ProjectionType } from '#lib/constants.ts';
+  import { withStoredAiStar } from '#lib/gallery/ai-star/stored-ai-star.ts';
   import { useViewerZoom } from '#lib/gallery/motion/viewer-zoom.ts';
   import SpatialSceneViewer from '#lib/gallery/spatial/SpatialSceneViewer.svelte';
   import { spatialSceneState } from '#lib/gallery/spatial/spatial-scene.svelte.ts';
@@ -171,9 +172,10 @@
       return;
     }
 
-    cursor = { ...cursor, current: updatedAsset };
+    const current = withStoredAiStar(updatedAsset, asset);
+    cursor = { ...cursor, current };
     if (assetViewerManager.asset?.id === updatedAsset.id) {
-      assetViewerManager.setAsset(updatedAsset);
+      assetViewerManager.setAsset(current);
     }
   };
 

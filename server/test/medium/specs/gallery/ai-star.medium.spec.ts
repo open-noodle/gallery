@@ -6,7 +6,14 @@ the design's table, and the rows are read back after every request.
 import { Kysely } from 'kysely';
 import { randomBytes } from 'node:crypto';
 import type { AuthDto } from 'src/dtos/auth.dto.js';
-import { AlbumUserRole, AssetVisibility, Permission, SharedLinkType, TimeBucketSize } from 'src/enum.js';
+import {
+  AlbumUserRole,
+  AssetVisibility,
+  Permission,
+  SharedLinkType,
+  SharedSpaceActivityType,
+  TimeBucketSize,
+} from 'src/enum.js';
 import { SharedSpaceRole } from 'src/gallery/enum.js';
 import { AiStarRepository } from 'src/gallery/repositories/ai-star.repository.js';
 import { FilterSuggestionRepository } from 'src/gallery/repositories/filter-suggestion.repository.js';
@@ -173,6 +180,17 @@ describe('AI stars', () => {
 
     await expect(attempt(true)).resolves.toBe(allowed);
     await expect(stars([own, id])).resolves.toEqual(allowed ? [own, id] : []);
+    // the space is told of a change to a member's photo, never of one's own or of a refused one
+    const activity = await database
+      .selectFrom('shared_space_activity')
+      .select(['type', 'data'])
+      .where('userId', '=', userId)
+      .execute();
+    expect(activity).toEqual(
+      allowed && actor !== 'owner'
+        ? [{ type: SharedSpaceActivityType.AssetEdit, data: { count: 1, assetIds: [id] } }]
+        : [],
+    );
     await ctx.get(AiStarRepository).addAll([own, id]);
     await expect(attempt(false)).resolves.toBe(allowed);
     await expect(stars([own, id])).resolves.toEqual(allowed ? [] : [own, id]);

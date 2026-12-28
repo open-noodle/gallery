@@ -157,7 +157,8 @@ export const toTimelineAsset = (unknownAsset: AssetResponseDto | TimelineAsset):
     createdAt,
     fileCreatedAt,
     isFavorite: assetResponse.isFavorite,
-    isAiStarred: assetResponse.isAiStarred,
+    // Left out when the response does not mention it, as in a live event: an update then keeps the stored star.
+    ...(assetResponse.isAiStarred !== undefined && { isAiStarred: assetResponse.isAiStarred }),
     visibility: assetResponse.visibility,
     isTrashed: assetResponse.isTrashed,
     isVideo: assetResponse.type === AssetTypeEnum.Video,

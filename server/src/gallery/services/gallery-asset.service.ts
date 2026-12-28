@@ -97,6 +97,7 @@ export class GalleryAssetService extends BaseService {
     await requireAssetEditAccess(this.accessRepository, { auth, ids });
     await (isAiStarred ? this.aiStarRepository.addAll(ids) : this.aiStarRepository.removeAll(ids));
     this.resourceRepository.send({ userIds: [auth.user.id], changed: [Resource.assets(), Resource.mapMarkers()] });
+    await logCrossOwnerEdit(this.accessRepository, this.sharedSpaceRepository, this.logger, auth, ids);
   }
 
   async getTrim(auth: AuthDto, id: string): Promise<AssetVideoTrimResponseDto> {

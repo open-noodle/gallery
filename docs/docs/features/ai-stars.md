@@ -27,4 +27,4 @@ Send `false` to clear them. You can set stars on your own photos, and on photos 
 
 Stars are kept in Gallery's database only. They are never written to your files or sidecars.
 
-The apps get new stars with their next sync. After the update that brings AI stars, each app syncs its list of photos once more in full.
+The apps get new stars with their next sync. A script should send only the photos whose star changed, not clear and set the whole library each time, because each star that is set or cleared syncs its photo again to every device that has it. After the update that brings AI stars, each app syncs its list of photos once more in full.
