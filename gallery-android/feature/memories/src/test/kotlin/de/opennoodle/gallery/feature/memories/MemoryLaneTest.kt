@@ -3,6 +3,7 @@ package de.opennoodle.gallery.feature.memories
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
@@ -43,13 +44,13 @@ class MemoryLaneTest {
   private lateinit var world: World
   private lateinit var scope: CoroutineScope
 
-  private fun show(size: DpSize = Phone, language: String = "en", lane: List<Memory>? = null) {
+  private fun show(size: DpSize = Phone, language: String = "en", lane: List<Memory>? = null, extras: MemoryExtras? = null) {
     compose.setContent {
       Window(size, language = language) {
         scope = rememberCoroutineScope()
         world = remember { World(scope).also { it.memories.lane.value = lane } }
         Column(Modifier.fillMaxSize()) {
-          MemoryLane(world.memories, world.stage)
+          CompositionLocalProvider(LocalMemoryExtras provides extras) { MemoryLane(world.memories, world.stage) }
           Box(Modifier.fillMaxSize().testTag("below"))
         }
       }
@@ -139,5 +140,24 @@ class MemoryLaneTest {
   fun `larger on a tablet`() {
     show(Tablet, lane = many)
     card("m1").assertHeightIsAtLeast(290.dp)
+  }
+
+  @Test
+  fun `suggestions come after the memories, and alone where there are none`() {
+    val extras = SomeExtras(extra("Collage"))
+    show(lane = many.take(1), extras = extras)
+    val suggested = compose.onNodeWithTag("memory-extra:${id("Collage")}")
+    suggested.assertContentDescriptionEquals("Collage, A trip that just ended")
+    assertTrue(suggested.getUnclippedBoundsInRoot().left > card("m1").getUnclippedBoundsInRoot().right)
+    suggested.performClick()
+    compose.waitForIdle()
+    assertEquals(listOf(id("Collage")), extras.opened)
+    assertNull("it is no memory", world.stage.play)
+    world.memories.lane.value = emptyList()
+    compose.waitForIdle()
+    suggested.assertHeightIsAtLeast(224.dp)
+    extras.all = emptyList()
+    compose.waitForIdle()
+    compose.onNodeWithTag("below").assertTopPositionInRootIsEqualTo(0.dp)
   }
 }

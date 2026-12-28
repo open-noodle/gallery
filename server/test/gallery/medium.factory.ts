@@ -1,5 +1,6 @@
 import { Kysely } from 'kysely';
 import { CleanupRepository } from 'src/gallery/repositories/cleanup.repository.js';
+import { CreationRepository } from 'src/gallery/repositories/creation.repository.js';
 import { DataSaverVideoRepository } from 'src/gallery/repositories/data-saver-video.repository.js';
 import { FaceSearchRepository } from 'src/gallery/repositories/face-search.repository.js';
 import { FilterSuggestionRepository } from 'src/gallery/repositories/filter-suggestion.repository.js';
@@ -50,6 +51,7 @@ export const withGalleryRepositories = (deps: Dep[], instances: unknown[]) => {
 
 export const newGalleryRealRepository = <T extends ClassConstructor<any>>(key: T, db: Kysely<DB>): InstanceType<T> => {
   switch (key) {
+    case CreationRepository:
     case AssetFavoriteRepository:
     case FaceIdentityRepository:
     case FaceRepairDeclineRepository:

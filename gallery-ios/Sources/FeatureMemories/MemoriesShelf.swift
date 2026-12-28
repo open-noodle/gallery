@@ -16,7 +16,7 @@ public struct MemoriesShelf: View {
   }
 
   public var body: some View {
-    if !model.lane.isEmpty {
+    if !model.isEmpty {
       VStack(alignment: .leading, spacing: 0) {
         ShelfTitle(tr(S.memories), more: all)
         Lane(model: model).frame(height: MemoryLaneView.height).accessibilityIdentifier("memories-shelf")

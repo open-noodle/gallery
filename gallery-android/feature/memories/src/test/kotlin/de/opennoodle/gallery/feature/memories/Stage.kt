@@ -13,6 +13,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
@@ -38,6 +41,7 @@ import de.opennoodle.gallery.core.api.MemoryPhoto
 import de.opennoodle.gallery.core.api.ServerMemoryPhoto
 import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.core.model.RemoteId
+import de.opennoodle.gallery.ui.design.components.Icons
 import de.opennoodle.gallery.ui.design.strings.ProvideStrings
 import de.opennoodle.gallery.ui.design.strings.rememberStringsLoader
 import de.opennoodle.gallery.ui.design.theme.GalleryTheme
@@ -218,3 +222,27 @@ class OneCard(private val rect: RectF? = RectF(40f, 200f, 220f, 430f)) : MemoryC
     revealed += memory
   }
 }
+
+/** Suggestions after the memories, as the app has them. */
+class SomeExtras(vararg cards: MemoryExtra) : MemoryExtras {
+  var all by mutableStateOf(cards.toList())
+  val opened = ArrayList<RemoteId>()
+
+  @Composable
+  override fun cards() = all
+
+  override fun open(id: RemoteId) {
+    opened += id
+  }
+}
+
+/** A picture of two colors. */
+fun extra(name: String, width: Int = 300, height: Int = 300) = MemoryExtra(
+  id(name), name, "$name, A trip that just ended",
+  Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also { bitmap ->
+    val canvas = android.graphics.Canvas(bitmap)
+    canvas.drawColor(0xFFD98E73.toInt())
+    canvas.drawRect(0f, height / 2f, width.toFloat(), height.toFloat(), android.graphics.Paint().apply { color = 0xFF4F6D7A.toInt() })
+  },
+  Icons.Tune,
+)

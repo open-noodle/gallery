@@ -1,7 +1,7 @@
 # Shared fixtures
 
 Language-neutral JSON that Dart **exports**, Dart **checks**, and both native apps **replay**. Every `expected` value is what the Dart code returned when its
-exporter ran, except in the search files, which were written from the iOS app's tests (below).
+exporter ran, except in the search files, which were written from the iOS app's tests, and the collage and the creations, which the web exports (all below).
 
 ```
 gallery-android/fixtures/
@@ -17,6 +17,8 @@ gallery-android/fixtures/
   search_fuzzy/search_fuzzy.json         fuzzy matching and list search, from the iOS build's tests (below)
   search_typing/search_typing.json       the typing panel's list, Return and the widgets' suggestions, from the iOS build's tests
   search_scope/search_scope.json         the people translation and the scope stack (move, back, Library), from the iOS build's tests
+  collage/collage.json                 the geometry of a collage, exported by the web (below)
+  creations/creations.json             the looks and layouts of the creations, exported by the web (below)
 mobile/test/gallery/native_fixtures/     the Dart exporters (they are tests)
 ```
 
@@ -135,6 +137,29 @@ combination whose mixed-radix digits over `inputs` (first input most significant
 - **collection_sort**: a fixture-only case runs every sort mode in both directions on one dataset whose fields rank differently, and the
   exporter checks that no two orders are equal, so a comparator reading the wrong field is caught.
 - **Actions**: see above. Fixture-only cases have ids starting `[fixture-only]`; they have no Dart test behind them.
+
+## Collage (`collage`, exported by the web)
+
+What `web/src/lib/gallery/create/collage.ts` computes, so that a collage looks the same wherever it is made. The web replays the file
+too (`collage-fixture.spec.ts`); after a change there, write it again and review the diff:
+
+```bash
+cd web && node src/lib/gallery/create/export-collage-fixture.ts
+```
+
+Lengths in `expected` are in thousandths of a page unit (a page is 1000 units wide) and views in millionths, rounded to whole numbers with
+halves up. `false`, no turn and no paper are left out of a frame. An unknown layout is drawn as `grid-1`.
+
+## Creations (`creations`, exported by the web)
+
+What `web/src/lib/gallery/creations/looks.ts` and `creation-design.ts` compute, so that a suggestion looks the same on every client and
+is saved as it was seen. After a change there, write it again and review the diff:
+
+```bash
+cd web && node src/lib/gallery/creations/export-creations-fixture.ts
+```
+
+Pixels are red, green, blue and alpha; a half is rounded to the even number, as a browser does. A `ratio` is in thousandths.
 
 ## Search layout (`search_layout`, shared with iOS)
 

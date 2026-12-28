@@ -49,6 +49,8 @@ public enum Route: Hashable, Codable, Sendable {
   case backup
   /// Its pages have a stack of their own.
   case cleanup
+  /// Making a collage; a stack of its own too.
+  case create
   /// It always opens closed, with the question for the PIN.
   case lockedFolder
   /// A folder of the server's files by its path, "/" being the top.

@@ -200,6 +200,7 @@ internal fun PhotoPage(
       }
     }
   }
+  val moving = rememberMovingPicture(stage.pictures, photo, stage.screenSide, isCurrent && isSettled && m.landed && !m.isClosing, online)
   // What a page decoded is its own, and goes with it; the picture a finger prepared is the stage's. That of the open photo goes to the
   // next window when this one is made again; not a member of its stack, as the next one opens on the cover.
   DisposableEffect(picture) {
@@ -411,6 +412,8 @@ internal fun PhotoPage(
           // Read here, so that each frame draws again and composes nothing.
           spatial.frame.longValue
           spatial.painter?.draw(native, scene.image, scene.depth, scene.focus, dst, spatial.x.position, spatial.y.position, alpha)
+        } else if (moving.draw(native, dst, alpha)) {
+          // The still picture would show through where it is see-through.
         } else if (b == null) {
           paint.color = if (color != 0) color else GREY
           paint.alpha = (255 * alpha).roundToInt()

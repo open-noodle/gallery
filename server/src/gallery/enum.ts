@@ -70,3 +70,43 @@ export const AssetAspectClassSchema = z
   .meta({ id: 'AssetAspectClass' });
 
 export type AssetAspectClass = z.infer<typeof AssetAspectClassSchema>;
+
+// Creations (specs/2026-12-24-creations-design.md). The values are stored.
+export enum CreationWhen {
+  Trip = 'trip',
+  Person = 'person',
+  Pet = 'pet',
+  Favorite = 'favorite',
+  Words = 'words',
+  Burst = 'burst',
+  Place = 'place',
+}
+
+export enum CreationMake {
+  Collage = 'collage',
+  Strip = 'strip',
+  Styled = 'styled',
+  ThenAndNow = 'then_and_now',
+  Flipbook = 'flipbook',
+}
+
+export enum CreationLook {
+  None = 'none',
+  Golden = 'golden',
+  Film = 'film',
+  Noir = 'noir',
+  Lively = 'lively',
+  Candy = 'candy',
+}
+
+export enum CreationOften {
+  Day = 'day',
+  Week = 'week',
+  Month = 'month',
+}
+
+export enum CreationStatus {
+  Open = 'open',
+  Saved = 'saved',
+  Dismissed = 'dismissed',
+}

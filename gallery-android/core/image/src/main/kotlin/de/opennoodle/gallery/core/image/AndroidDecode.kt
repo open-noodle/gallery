@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.ImageDecoder
 import android.graphics.Matrix
 import android.graphics.Rect
+import android.graphics.drawable.AnimatedImageDrawable
 import androidx.exifinterface.media.ExifInterface
 import java.io.ByteArrayInputStream
 import java.io.IOException
@@ -32,6 +33,18 @@ internal object AndroidDecode : ImageDecode<Bitmap> {
     throw ImageError.Undecodable(formatOf(bytes), e)
   } catch (e: IOException) {
     throw ImageError.Undecodable(formatOf(bytes), e)
+  }
+
+  /** One that moves by itself, a GIF or a WebP. Null for any other, of which there is nothing more to see. */
+  fun animation(source: ImageDecoder.Source, side: Int): AnimatedImageDrawable? = try {
+    ImageDecoder.decodeDrawable(source) { decoder, info, _ ->
+      val (width, height) = info.size.width to info.size.height
+      if (width.toLong() * height > MOST_PIXELS) throw ImageError.Undecodable(info.mimeType)
+      val scale = min(side / min(width, height).toDouble(), LONGEST / max(width, height).toDouble())
+      if (scale < 1) decoder.setTargetSize(max(1, ceil(width * scale).toInt()), max(1, ceil(height * scale).toInt()))
+    } as? AnimatedImageDrawable
+  } catch (e: IOException) {
+    throw ImageError.Undecodable(null, e)
   }
 
   /** Software, so that it can be drawn into a page. At least [side] pixels on the shorter side, if it has them. */

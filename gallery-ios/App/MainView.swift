@@ -218,6 +218,7 @@ struct MainView: View {
       .overlay { FlightOverlay(main.features.flights).ignoresSafeArea().allowsHitTesting(false) }
       .overlay { MemoryOverlay(main.features.memories) }
       .task { await main.features.memories.run() }
+      .task { await main.features.runCreations() }
       .environment(main.shell)
       .environment(main.stage)
       .task { await main.run() }
@@ -242,7 +243,7 @@ struct MainView: View {
       .onChange(of: mark(main.features.backup.said)?.shown, initial: true) { _, now in main.shell.backup = now ?? .unknown }
       .onChange(of: phase) {
         if phase != .active { keep(main.saved(session)) }
-        if phase == .active { main.features.memories.refresh() }
+        if phase == .active { main.features.refreshMemories() }
       }
   }
 }

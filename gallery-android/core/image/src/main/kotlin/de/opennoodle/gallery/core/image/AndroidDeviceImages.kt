@@ -46,9 +46,7 @@ internal class AndroidDeviceImages(private val context: Context, private val dis
 
   private fun blocking(location: ImageLocation.Device, side: Int, isSquare: Boolean, signal: CancellationSignal): Bitmap = try {
     signal.throwIfCanceled()
-    val key = location.key
-    if (version(key.volume) != key.storeVersion) throw ImageError.Missing()
-    val uri = ContentUris.withAppendedId(collection(location), key.id)
+    val uri = uriOf(location)
     val wide = side * 4 / 3
     val bitmap = if (location.isVideo || wide <= THUMBNAILS_REACH) {
       // The size is that of the longer side: most photos are four by three.
@@ -72,6 +70,15 @@ internal class AndroidDeviceImages(private val context: Context, private val dis
   } catch (e: IOException) {
     throw if (isThere(location)) ImageError.Undecodable(null, e) else ImageError.Missing(e)
   }
+
+  private fun uriOf(location: ImageLocation.Device): Uri {
+    val key = location.key
+    if (version(key.volume) != key.storeVersion) throw ImageError.Missing()
+    return ContentUris.withAppendedId(collection(location), key.id)
+  }
+
+  /** The file, for what a picture of it is not enough. Blocking; fails also when it is read. */
+  fun source(location: ImageLocation.Device): ImageDecoder.Source = ImageDecoder.createSource(resolver, uriOf(location))
 
   private fun isThere(location: ImageLocation.Device) = try {
     resolver.openFileDescriptor(ContentUris.withAppendedId(collection(location), location.key.id), "r")?.use { true } ?: false

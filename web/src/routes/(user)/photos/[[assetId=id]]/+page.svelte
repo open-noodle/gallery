@@ -13,6 +13,8 @@
   import SetVisibilityAction from '#lib/components/timeline/actions/SetVisibilityAction.svelte';
   import ArchiveAction from '#lib/gallery/actions/ArchiveAction.svelte';
   import FavoriteAction from '#lib/gallery/actions/FavoriteAction.svelte';
+  import CreateCollageAction from '#lib/gallery/create/CreateCollageAction.svelte';
+  import MemoryRow from '#lib/gallery/creations/MemoryRow.svelte';
   import FilteredTimelinePage from '#lib/gallery/filtered-timeline/FilteredTimelinePage.svelte';
   import { createPhotosTimeline } from '#lib/gallery/filtered-timeline/photos-timeline.ts';
   import RemoveFromSpaceButton from '#lib/gallery/space-remove/RemoveFromSpaceButton.svelte';
@@ -30,7 +32,7 @@
   import { openFileUploadDialog } from '#lib/utils/file-uploader.ts';
   import { getAltText } from '#lib/utils/thumbnail-util.ts';
   import { toTimelineAsset } from '#lib/utils/timeline-util.ts';
-  import { ActionButton, CommandPaletteDefaultProvider, ImageCarousel } from '@immich/ui';
+  import { ActionButton, CommandPaletteDefaultProvider } from '@immich/ui';
   import { mdiDotsVertical } from '@mdi/js';
   import { DateTime } from 'luxon';
   import { t } from 'svelte-i18n';
@@ -100,11 +102,11 @@
       <!-- Month/year cards need room below the strip; the grouping bar above already supplies the
            strip's top margin, so mt-0 drops ImageCarousel's own (merged through twMerge). -->
       <div class={{ 'pb-8': filtered.grouping !== 'day' }}>
-        <ImageCarousel {items} class="mt-0">
+        <MemoryRow {items} class="mt-0">
           {#snippet child(item)}
             <MemoryCard {item} />
           {/snippet}
-        </ImageCarousel>
+        </MemoryRow>
       </div>
     {/if}
     {#snippet empty()}
@@ -135,6 +137,7 @@
     {#if assetMultiSelectManager.isAllUserOwned}
       <ButtonContextMenu icon={mdiDotsVertical} title={$t('menu')}>
         <DownloadAction menuItem />
+        <CreateCollageAction />
         <ActionMenuItem action={StackActions.Stack} />
         <ActionMenuItem action={StackActions.Unstack} />
         {#if !filtered.showSearchResults && isLinkActionAvailable}

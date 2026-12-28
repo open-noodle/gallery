@@ -3,6 +3,8 @@ package de.opennoodle.gallery.core.image
 import android.content.ComponentCallbacks2
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.ImageDecoder
+import android.graphics.drawable.AnimatedImageDrawable
 import android.os.Process
 import android.os.SystemClock
 import de.opennoodle.gallery.core.api.AccountData
@@ -14,10 +16,13 @@ import de.opennoodle.gallery.core.api.SessionEnd
 import de.opennoodle.gallery.core.api.SessionEndHook
 import de.opennoodle.gallery.core.api.clears
 import de.opennoodle.gallery.core.model.RowKey
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -25,6 +30,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.nio.ByteBuffer
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -38,7 +44,7 @@ class Images(
   context: Context,
   private val scope: CoroutineScope,
   private val settings: ImageSettings,
-  server: ServerImages,
+  private val server: ServerImages,
   link: Flow<ServerLink?>,
 ) {
   val budgets = ImageBudgets.of(context)
@@ -59,8 +65,9 @@ class Images(
   private val disk = Dispatchers.IO.limitedParallelism(1)
   private val store = SquareStore(File(folder, "squares"), Squares.BYTES, SQUARES)
   val squares = Squares(BitmapGraphics, budgets.squares, store) { work -> scope.launch(disk) { work() } }
+  private val device = AndroidDeviceImages(context, threads, decodes)
   val loader = ImageLoader(
-    scope, server, AndroidDeviceImages(context, threads, decodes), AndroidDecode, thumbnails, previews, { settings.preferRemote.value },
+    scope, server, device, AndroidDecode, thumbnails, previews, { settings.preferRemote.value },
     io = Dispatchers.IO.limitedParallelism(4), cpu = threads, decodes = decodes,
   )
 
@@ -88,6 +95,27 @@ class Images(
         if (available) synchronized(open) { open.toList() }.forEach { it.recovered() }
       }
     }
+  }
+
+  /**
+   * The file of a photo that moves by itself, from wherever it can be had. Null when that does not move, as an edited one may not.
+   * Kept nowhere, like every original. Fails with an [ImageError].
+   */
+  suspend fun animation(photo: ImageSubject.Photo, side: Int): AnimatedImageDrawable? {
+    var error: ImageError? = null
+    for (location in locations(ImageRequest(photo, ImagePurpose.Original, side), settings.preferRemote.value)) {
+      try {
+        val bytes = (location as? ImageLocation.Server)?.let { server.fetch(it) }
+        return withContext(threads) {
+          val source = if (location is ImageLocation.Device) device.source(location) else ImageDecoder.createSource(ByteBuffer.wrap(bytes!!))
+          AndroidDecode.animation(source, side)
+        }
+      } catch (e: Exception) {
+        if (e is CancellationException) currentCoroutineContext().ensureActive()
+        error = ImageError.of(e)
+      }
+    }
+    throw error ?: ImageError.Missing()
   }
 
   /** Main thread. [onReady] may come on any. */

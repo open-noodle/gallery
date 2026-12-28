@@ -1,0 +1,90 @@
+import CoreModel
+import Testing
+
+private extension RemoteId {
+  static func number(_ n: UInt64) -> RemoteId { RemoteId(high: 0, low: n) }
+}
+
+/// `web/src/lib/gallery/create/collage-editor.spec.ts`.
+struct CollageMakerTests {
+  private func make(_ available: Int, _ count: Int) throws -> CollageMaker {
+    try #require(CollageMaker((0..<available).map { CreatePhoto(id: .number(UInt64($0 + 1)), width: 3000, height: 4000) }, count: count))
+  }
+
+  @Test func startsWithTheFirstPhotosAndLeavesTheOthersToChooseFrom() throws {
+    let maker = try make(10, 4)
+    #expect(Set(maker.chosen) == [.number(1), .number(2), .number(3), .number(4)])
+    #expect(maker.frames.count == 4 && maker.photos.count == 10)
+  }
+
+  @Test func addsAndRemovesPhotosWithinTheLimits() throws {
+    var maker = try make(8, 5)
+    maker.choose(.number(7))
+    #expect(maker.chosen.contains(.number(7)) && maker.chosen.count == Collage.maxPhotos)
+    maker.choose(.number(8))
+    #expect(!maker.chosen.contains(.number(8)))
+    for id in maker.chosen { maker.choose(id) }
+    #expect(maker.chosen.count == Collage.minPhotos && maker.frames.count == Collage.minPhotos)
+  }
+
+  @Test func putsANewPhotoInTheSelectedFrameAndLeavesTheOthers() throws {
+    var maker = try make(6, 3)
+    let before = maker.chosen
+    maker.select(1)
+    maker.choose(.number(6))
+    #expect(maker.chosen == [before[0], .number(6), before[2]] && maker.selected == nil)
+  }
+
+  @Test func swapsTwoPhotosThatAreBothOnThePage() throws {
+    var maker = try make(3, 3)
+    let before = maker.chosen
+    maker.select(0)
+    maker.choose(before[2])
+    #expect(maker.chosen == [before[2], before[1], before[0]])
+  }
+
+  @Test func keepsTheZoomWithThePhotoNotTheFrame() throws {
+    var maker = try make(3, 3)
+    let before = maker.chosen
+    maker.zoom(at: 0, to: 99)
+    maker.select(0)
+    maker.choose(before[2])
+    #expect(maker.view(of: before[0]).zoom == Collage.maxZoom && maker.view(of: before[2]) == .start)
+  }
+
+  @Test func aSecondTapOnAFrameLetsGoOfItAndAPhotoCanBeDragged() throws {
+    var maker = try make(3, 3)
+    maker.select(1)
+    maker.select(1)
+    #expect(maker.selected == nil)
+    maker.zoom(at: 0, to: 2)
+    maker.drag(at: 0, by: 40, 0)
+    #expect(maker.view(of: maker.chosen[0]).x < Collage.View.start.x)
+  }
+
+  @Test func worksWithPhotosWhoseSizeIsNotKnown() throws {
+    let maker = try #require(CollageMaker([CreatePhoto(id: .number(1)), CreatePhoto(id: .number(2))]))
+    #expect(maker.chosen == [.number(1), .number(2)])
+  }
+
+  @Test(arguments: [(24, 4, 4), (24, 99, Collage.maxPhotos), (24, 1, Collage.minPhotos), (3, 6, 3)])
+  func startsWithAsManyAsAskedWithinTheLimits(available: Int, wanted: Int, count: Int) throws {
+    #expect(try make(available, wanted).chosen.count == count)
+  }
+
+  @Test func isNoneOfOnePhotoOrOfTheSameOneTwice() {
+    let one = CreatePhoto(id: .number(1))
+    #expect(CollageMaker([one]) == nil && CollageMaker([one, one]) == nil)
+  }
+
+  @Test func whatIsNotThereChangesNothing() throws {
+    var maker = try make(4, 3)
+    let before = maker
+    maker.choose(.number(99))
+    maker.select(7)
+    maker.remove(at: 7)
+    maker.zoom(at: 7, to: 2)
+    maker.drag(at: 7, by: 1, 1)
+    #expect(maker == before)
+  }
+}
