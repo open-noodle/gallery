@@ -11,6 +11,11 @@ import { page, userEvent } from 'vitest/browser';
 import { goto } from '$app/navigation';
 import RecentlyAddedPage from './+page.svelte';
 
+// These pages expect the filter panel beside the photos, as on a computer: the test browser is phone-wide (414 px).
+beforeEach(async () => {
+  await page.viewport(1280, 900);
+});
+
 const { mockPage, mockAssetMultiSelectManager, mockAuthManager, mockRegisterSearchablePageFilters } = vi.hoisted(
   () => ({
     mockPage: {

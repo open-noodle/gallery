@@ -11,10 +11,13 @@ export type ScopedSuggestion = {
 export const SCOPED_SUGGESTION_KINDS = ['person', 'place', 'tag'] as const;
 const LIMIT_PER_KIND = 4;
 
-/** What the typed text matches, a few per kind, in the kinds' fixed order. */
-export function matchScopedSuggestions(all: ScopedSuggestion[], text: string): ScopedSuggestion[] {
+/**
+What the typed text matches, a few per kind, in the kinds' fixed order. Nothing typed matches nothing, or with
+`whenEmpty` everything: the first few of each kind.
+*/
+export function matchScopedSuggestions(all: ScopedSuggestion[], text: string, whenEmpty = false): ScopedSuggestion[] {
   const needle = normalizeSearchString(text.trim());
-  if (!needle) {
+  if (!needle && !whenEmpty) {
     return [];
   }
   return SCOPED_SUGGESTION_KINDS.flatMap((kind) =>

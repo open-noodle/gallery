@@ -1926,6 +1926,7 @@
   "search_here": "Hier zoeken",
   "search_hide_keyboard": "Toetsenbord verbergen",
   "search_in_it": "Hierin zoeken",
+  "search_in_photos": "Zoeken in je foto's",
   "search_in_scope": "Zoeken in “{name}”",
   "search_keeping_filters": "Zoeken in, met je filters",
   "search_kind_album": "Album · {count, plural, one {# foto} other {# foto's}}",

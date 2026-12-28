@@ -1,10 +1,10 @@
 <script lang="ts">
   import OnEvents from '#lib/components/OnEvents.svelte';
+  import FilterDrawer from '#lib/components/filter-panel/filter-drawer.svelte';
   import FilterPanel from '#lib/components/filter-panel/filter-panel.svelte';
   import { getActiveFilterCount } from '#lib/components/filter-panel/filter-panel.ts';
   import FilterToggleButton from '#lib/components/filter-panel/filter-toggle-button.svelte';
   import UserPageLayout from '#lib/components/layouts/UserPageLayout.svelte';
-  import Portal from '#lib/elements/Portal.svelte';
   import { IconButton } from '@immich/ui';
   import { mdiArrowLeft } from '@mdi/js';
   import { onMount, type Snippet } from 'svelte';
@@ -91,38 +91,17 @@
   {/snippet}
   <OnEvents onAssetsDelete={map.refresh} />
   {#if isMobile && showMobileFilters}
-    <!-- Portalled to the body, not nested in the map layout: the page header row is a later
-         sibling of the content pane inside <main>, so it paints over everything the pane holds,
-         and the `isolate` below traps any z-index that tries to out-rank it. That is what put
-         "Map" on top of the panel's "Timeline" heading (#964).
-
-         Offsetting the top by the navbar height rather than using `inset-0` keeps the panel's own
-         header - close button and section menu - out of the navbar band, where iOS Safari paints
-         the navbar over it, and leaves the main menu reachable while the drawer is open. -->
-    <Portal target="body">
-      <div
-        class="fixed inset-x-0 top-(--navbar-height) bottom-0 z-30 max-md:top-(--navbar-height-md)"
-        data-testid="map-mobile-filter-overlay"
-      >
-        <button
-          type="button"
-          class="absolute inset-0 bg-black/50"
-          aria-label="Close filters"
-          onclick={() => (showMobileFilters = false)}
-        ></button>
-        <div class="absolute inset-y-0 left-0 w-72 bg-light shadow-xl dark:bg-immich-dark-bg">
-          <FilterPanel
-            bind:filters={map.filters}
-            bind:collapsed={() => false, onMobileFilterCollapse}
-            config={map.filterConfig}
-            timeBuckets={map.timeBuckets}
-            storageKey="gallery-filter-visible-sections-map"
-            persistCollapsed={false}
-            onFiltersChange={map.syncUrl}
-          />
-        </div>
-      </div>
-    </Portal>
+    <FilterDrawer onClose={() => (showMobileFilters = false)} testId="map-mobile-filter-overlay">
+      <FilterPanel
+        bind:filters={map.filters}
+        bind:collapsed={() => false, onMobileFilterCollapse}
+        config={map.filterConfig}
+        timeBuckets={map.timeBuckets}
+        storageKey="gallery-filter-visible-sections-map"
+        persistCollapsed={false}
+        onFiltersChange={map.syncUrl}
+      />
+    </FilterDrawer>
   {/if}
   <div class="isolate flex size-full">
     {#if !isMobile}

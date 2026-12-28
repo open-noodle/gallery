@@ -11,6 +11,11 @@ import { page } from 'vitest/browser';
 import Page from './+page.svelte';
 import { load } from './+page.ts';
 
+// These pages expect the filter panel beside the photos, as on a computer: the test browser is phone-wide (414 px).
+beforeEach(async () => {
+  await page.viewport(1280, 900);
+});
+
 const queryAssetId = '11111111-1111-4111-8111-111111111111';
 const ada = 'person:22222222-2222-4222-8222-222222222222';
 const options: SearchOptionsResponseDto = {

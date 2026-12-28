@@ -15,6 +15,11 @@ import { render } from 'vitest-browser-svelte';
 import { page, userEvent } from 'vitest/browser';
 import AlbumPage from './+page.svelte';
 
+// These pages expect the filter panel beside the photos, as on a computer: the test browser is phone-wide (414 px).
+beforeEach(async () => {
+  await page.viewport(1280, 900);
+});
+
 const {
   registerAlbumContextMock,
   registerSelectionContextMock,

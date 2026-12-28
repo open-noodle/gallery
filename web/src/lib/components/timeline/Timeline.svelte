@@ -1,17 +1,16 @@
 <script lang="ts">
   import AssetViewerEvents from '#lib/components/AssetViewerEvents.svelte';
   import Thumbnail from '#lib/components/assets/thumbnail/Thumbnail.svelte';
+  import PhoneFloatingBar from '#lib/components/filter-panel/phone-floating-bar.svelte';
   import Month from '#lib/components/timeline/Month.svelte';
   import Scrubber from '#lib/components/timeline/Scrubber.svelte';
   import TimelineAssetViewer from '#lib/components/timeline/TimelineAssetViewer.svelte';
-  import TimelineGroupingControl from '#lib/components/timeline/TimelineGroupingControl.svelte';
   import TimelineKeyboardActions from '#lib/components/timeline/actions/TimelineKeyboardActions.svelte';
   import { focusAsset } from '#lib/components/timeline/actions/focus-actions.ts';
   import HotModuleReload from '#lib/elements/HotModuleReload.svelte';
   import Portal from '#lib/elements/Portal.svelte';
   import Skeleton from '#lib/elements/Skeleton.svelte';
   import OverviewRail from '#lib/gallery/timeline/overview/OverviewRail.svelte';
-  import OverviewSizeControl from '#lib/gallery/timeline/overview/OverviewSizeControl.svelte';
   import TimelineOverview from '#lib/gallery/timeline/overview/TimelineOverview.svelte';
   import TimelineZoom from '#lib/gallery/timeline/overview/TimelineZoom.svelte';
   import { photoSize, sizePhotos } from '#lib/gallery/timeline/photo-size.svelte.ts';
@@ -900,18 +899,11 @@
 </section>
 
 {#if showMobileGroupingControl}
-  <div
-    class="pointer-events-none fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+1rem)] z-20 flex justify-center gap-2 px-4 md:hidden"
-    data-testid="timeline-mobile-grouping-control-shell"
-  >
-    <TimelineGroupingControl
-      class="pointer-events-auto"
-      variant="floating"
-      grouping={activeGrouping}
-      onGroupingChange={(nextGrouping) => onGroupingChange?.(nextGrouping)}
-    />
-    <div class="pointer-events-auto"><OverviewSizeControl variant="floating" grouping={activeGrouping} /></div>
-  </div>
+  <PhoneFloatingBar
+    grouping={activeGrouping}
+    onGroupingChange={(nextGrouping) => onGroupingChange?.(nextGrouping)}
+    sizeControl
+  />
 {/if}
 
 <Portal target="body">

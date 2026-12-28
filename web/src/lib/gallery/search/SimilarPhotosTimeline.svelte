@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { PinnedFilterChip } from '#lib/components/filter-panel/filter-panel.ts';
+  import PhoneFloatingBar from '#lib/components/filter-panel/phone-floating-bar.svelte';
   import GalleryViewer from '#lib/components/shared-components/gallery-viewer/GalleryViewer.svelte';
-  import TimelineGroupingControl from '#lib/components/timeline/TimelineGroupingControl.svelte';
   import FilteredEmptyState from '#lib/gallery/filtered-timeline/FilteredEmptyState.svelte';
   import FilteredTimeline from '#lib/gallery/filtered-timeline/FilteredTimeline.svelte';
   import { createSimilarPhotosTimeline } from '#lib/gallery/search/similar-photos.ts';
@@ -117,19 +117,8 @@
       </div>
     {/if}
   </section>
+  <!-- Same bar as on the timeline pages; the toolbar's control is for `md` and up. -->
+  {#if assets.length > 0 && !assetMultiSelectManager.selectionActive && !assetViewerManager.isViewing}
+    <PhoneFloatingBar grouping={similar.grouping} onGroupingChange={similar.onGroupingChange} />
+  {/if}
 </FilteredTimeline>
-
-<!-- Same place as on the timeline pages; the toolbar's control is for `md` and up. -->
-{#if assets.length > 0 && !assetMultiSelectManager.selectionActive && !assetViewerManager.isViewing}
-  <div
-    class="pointer-events-none fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+1rem)] z-20 flex justify-center px-4 md:hidden"
-    data-testid="timeline-mobile-grouping-control-shell"
-  >
-    <TimelineGroupingControl
-      class="pointer-events-auto"
-      variant="floating"
-      grouping={similar.grouping}
-      onGroupingChange={similar.onGroupingChange}
-    />
-  </div>
-{/if}

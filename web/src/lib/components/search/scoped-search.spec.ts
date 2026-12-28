@@ -199,3 +199,105 @@ describe('ScopedSearch', () => {
     await expect.element(page.getByRole('status')).toHaveTextContent('Suggestions: 4');
   });
 });
+
+describe('ScopedSearch, phone full page form', () => {
+  const renderPage = async () => {
+    const { onSubmit, onPick, loadSuggestions } = setup();
+    const screen = await render(ScopedSearch, {
+      placeholder: 'Search in “Summer trip”',
+      query: 'old',
+      variant: 'page',
+      loadSuggestions,
+      onSubmit,
+      onPick,
+    });
+    return { screen, onSubmit, onPick };
+  };
+
+  it('has no magnifier of its own and keeps its field in the page, hidden', async () => {
+    await renderPage();
+    expect(page.getByTestId('scoped-search-button').query()).toBeNull();
+    await expect.element(input()).toBeInTheDocument();
+    expect(page.getByTestId('scoped-search').element().getAttribute('aria-hidden')).toBe('true');
+  });
+
+  it('show() focuses the field in the same call, with the current query, at 16 px or more', async () => {
+    const { screen } = await renderPage();
+    void (screen.component as unknown as { show: () => Promise<void> }).show();
+    // Synchronously after the call: the field already has the focus.
+    expect(document.activeElement).toBe(input().element());
+    await expect.element(input()).toHaveValue('old');
+    // 16 px (`text-base`): below that iOS Safari zooms the page on focus. (The unit run has no stylesheet.)
+    expect(input().element().classList).toContain('text-base');
+  });
+
+  it('takes the whole page: field first, suggestions under it, and a cross that closes it', async () => {
+    const { screen } = await renderPage();
+    void (screen.component as unknown as { show: () => Promise<void> }).show();
+    await userEvent.fill(input(), 'Alic');
+    const list = page.getByTestId('scoped-search-suggestions').element();
+    await expect.element(page.getByTestId('scoped-search-option').first()).toBeVisible();
+    expect(input().element().compareDocumentPosition(list)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    // Opaque and edge to edge (the unit run has no stylesheet to measure).
+    expect([...page.getByTestId('scoped-search').element().classList]).toEqual(
+      expect.arrayContaining(['fixed', 'inset-0', 'bg-light']),
+    );
+    await userEvent.click(page.getByRole('button', { name: 'Close' }));
+    expect(page.getByTestId('scoped-search').element().getAttribute('aria-hidden')).toBe('true');
+  });
+
+  it('Enter searches and lowers the keyboard', async () => {
+    const { screen, onSubmit } = await renderPage();
+    void (screen.component as unknown as { show: () => Promise<void> }).show();
+    await userEvent.fill(input(), 'beach');
+    await userEvent.keyboard('{Enter}');
+    expect(onSubmit).toHaveBeenCalledWith('beach');
+    await vi.waitFor(() => expect(document.activeElement).not.toBe(input().element()));
+  });
+
+  const isHidden = () => page.getByTestId('scoped-search').element().getAttribute('aria-hidden');
+
+  it('closes with the keyboard, however the keyboard goes', async () => {
+    const { screen } = await renderPage();
+    const show = () => (screen.component as unknown as { show: () => Promise<void> }).show();
+    await show();
+    expect(isHidden()).toBe('false');
+    (input().element() as HTMLInputElement).blur();
+    await vi.waitFor(() => expect(isHidden()).toBe('true'));
+    await show();
+    expect(isHidden()).toBe('false');
+  });
+
+  it('searches new text when the iPhone check lowers the keyboard, and not when the cross is tapped', async () => {
+    const { screen, onSubmit } = await renderPage();
+    const show = () => (screen.component as unknown as { show: () => Promise<void> }).show();
+    await show();
+    await userEvent.fill(input(), 'beach');
+    (page.getByTestId('scoped-search-close').element() as HTMLButtonElement).click();
+    await vi.waitFor(() => expect(isHidden()).toBe('true'));
+    expect(onSubmit).not.toHaveBeenCalled();
+
+    await show();
+    await userEvent.fill(input(), 'beach');
+    (input().element() as HTMLInputElement).blur();
+    await vi.waitFor(() => expect(isHidden()).toBe('true'));
+    expect(onSubmit).toHaveBeenCalledExactlyOnceWith('beach');
+  });
+
+  it('offers the page’s own choices before anything is typed; a press beside them keeps the keyboard up', async () => {
+    const { onSubmit, onPick, loadSuggestions } = setup();
+    const screen = await render(ScopedSearch, {
+      placeholder: 'Search in “Summer trip”',
+      variant: 'page',
+      loadSuggestions,
+      onSubmit,
+      onPick,
+    });
+    await (screen.component as unknown as { show: () => Promise<void> }).show();
+    await expect.element(page.getByTestId('scoped-search-option').first()).toBeVisible();
+    const press = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
+    page.getByTestId('scoped-search').element().dispatchEvent(press);
+    expect(press.defaultPrevented).toBe(true);
+    expect(isHidden()).toBe('false');
+  });
+});

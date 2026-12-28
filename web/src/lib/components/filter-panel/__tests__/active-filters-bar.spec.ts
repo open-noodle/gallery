@@ -1066,3 +1066,21 @@ describe('ActiveFiltersBar', () => {
     expect(row.scrollLeft).toBe(10);
   });
 });
+
+describe('ActiveFiltersBar on a phone', () => {
+  it('keeps the count, the chips and Clear all in one scrolling row', async () => {
+    const filters = createFilterState();
+    filters.country = 'France';
+    filters.make = 'Canon';
+    const screen = await render(ActiveFiltersBar, {
+      props: { filters, resultCount: 12, onRemoveFilter: () => {}, onClearAll: () => {} },
+    });
+    const bar = screen.getByTestId('active-filters-bar').element();
+    // One nowrap row that scrolls sideways as a whole below `sm`.
+    expect(bar.classList).toContain('max-sm:overflow-x-auto');
+    expect(bar.classList).not.toContain('flex-col');
+    // The actions are in that same row, not under it.
+    expect(bar.contains(screen.getByTestId('clear-all-btn').element())).toBe(true);
+    expect(bar.contains(screen.getByTestId('result-count').element())).toBe(true);
+  });
+});

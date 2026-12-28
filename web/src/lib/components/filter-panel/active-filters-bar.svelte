@@ -309,22 +309,21 @@
 {/snippet}
 
 <div
-  class="@container/filters flex flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-2 {embedded
-    ? ''
-    : 'border-b border-gray-200/60 px-4 py-2.5 dark:border-white/10'}"
+  class="@container/filters flex scrollbar-hidden items-center gap-2 max-sm:overflow-x-auto {embedded
+    ? 'max-sm:ps-2'
+    : 'border-b border-gray-200/60 px-4 py-2.5 max-sm:ps-2 max-sm:pe-0 dark:border-white/10'} max-sm:after:w-2 max-sm:after:shrink-0 max-sm:after:content-['']"
   data-testid="active-filters-bar"
 >
   <!--
-    Below `sm` the chips are one horizontally-scrollable row with the actions underneath, so the bar
-    is a fixed two rows however many filters are on. It used to wrap to roughly a row per chip, and
-    on a phone that ate the screen the search results were supposed to be using (#1028): four rows
-    for a single search chip, six once a few filters were added.
+    One row at every width. Below `sm` it scrolls sideways as a whole: the count, the chips, then the actions
+    (`contents` dissolves the chip wrapper). It used to be a scrolling row of chips with the actions under it,
+    and before that one row per chip (#1028).
 
-    From `sm` up the actions stand at the end of that same row, which never wraps: a second row was
-    out of line with the Years / Months / All pill and moved the photos down.
+    From `sm` up only the chips scroll and the actions stand at the end: a second row was out of line with the
+    Years / Months / All pill and moved the photos down.
   -->
   <div
-    class="flex min-w-0 scrollbar-hidden items-center gap-2 overflow-x-auto pe-1 sm:-my-1 sm:flex-1 sm:py-1"
+    class="min-w-0 scrollbar-hidden items-center gap-2 overflow-x-auto pe-1 max-sm:contents sm:-my-1 sm:flex sm:flex-1 sm:py-1"
     data-testid="active-filters-chips"
     onwheel={scrollSideways}
   >
@@ -391,8 +390,8 @@
   </div>
 
   {#if showAddAll || hasActiveFilters}
-    <!-- Always in view: the chips scroll beside them. -->
-    <div class="flex items-center gap-2 sm:shrink-0">
+    <!-- From `sm` up always in view: the chips scroll beside them. -->
+    <div class="flex shrink-0 items-center gap-2">
       {#if showAddAll}
         <button
           type="button"

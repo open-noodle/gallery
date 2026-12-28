@@ -1924,6 +1924,7 @@
   "search_here": "Cerca qui",
   "search_hide_keyboard": "Nascondi tastiera",
   "search_in_it": "Cerca qui dentro",
+  "search_in_photos": "Cerca nelle tue foto",
   "search_in_scope": "Cerca in «{name}»",
   "search_keeping_filters": "Cerca in, mantenendo i filtri",
   "search_kind_album": "Album · {count, plural, one {# foto} other {# foto}}",

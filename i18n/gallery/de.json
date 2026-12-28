@@ -1927,6 +1927,7 @@
   "search_here": "Hier suchen",
   "search_hide_keyboard": "Tastatur ausblenden",
   "search_in_it": "Darin suchen",
+  "search_in_photos": "In deinen Fotos suchen",
   "search_in_scope": "In „{name}“ suchen",
   "search_keeping_filters": "Suchen in, mit deinen Filtern",
   "search_kind_album": "Album · {count, plural, one {# Foto} other {# Fotos}}",
