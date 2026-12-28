@@ -1841,6 +1841,8 @@
   "pin_code_digits_entered": "Введено цифр: {count} из {total}",
   "pin_code_setup_successfully_ios": "PIN-код задан",
   "pin_codes_do_not_match": "PIN-коды не совпадают",
+  "place_search_body": "Откройте место и нажмите «Поиск» внизу, чтобы искать только среди его фотографий. На iPhone первый ряд фотографий места больше не скрыт за заголовком.",
+  "place_search_title": "Поиск по фотографиям места",
   "places_empty_description": "Здесь появляются фото, о которых известно, где они сделаны.",
   "preparing_assets": "Подготовка объектов...",
   "primary_color_cyan": "Циан",

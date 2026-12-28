@@ -1842,6 +1842,8 @@
   "pin_code_digits_entered": "{count} von {total} Ziffern eingegeben",
   "pin_code_setup_successfully_ios": "PIN-Code festgelegt",
   "pin_codes_do_not_match": "Die PIN-Codes stimmen nicht überein",
+  "place_search_body": "Öffne einen Ort und tippe unten auf Suche, um nur seine Fotos zu durchsuchen. Auf dem iPhone ist die erste Fotoreihe eines Ortes nicht mehr hinter dem Titel verborgen.",
+  "place_search_title": "Fotos eines Ortes durchsuchen",
   "places_empty_description": "Fotos, die wissen, wo sie aufgenommen wurden, erscheinen hier.",
   "preparing_assets": "Objekte werden vorbereitet...",
   "primary_color_cyan": "Cyan",

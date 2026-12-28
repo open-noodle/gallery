@@ -16,6 +16,7 @@ enum FeatureHighlight {
   spacesInNav(image: 'assets/feature_message/spaces_in_nav.webp'),
   personPicture(image: 'assets/feature_message/person_picture.webp'),
   personSearch(image: 'assets/feature_message/person_search.webp'),
+  placeSearch(image: 'assets/feature_message/place_search.webp'),
   aiStars(image: 'assets/feature_message/ai_stars.webp');
 
   /// Asset path of the feature screenshot, or null to show a placeholder.
@@ -36,6 +37,7 @@ enum FeatureHighlight {
     FeatureHighlight.spacesInNav => t.spaces_in_nav_title,
     FeatureHighlight.personPicture => t.person_picture_title,
     FeatureHighlight.personSearch => t.person_search_title,
+    FeatureHighlight.placeSearch => t.place_search_title,
     FeatureHighlight.aiStars => t.ai_stars_title,
   };
 
@@ -49,6 +51,7 @@ enum FeatureHighlight {
     FeatureHighlight.spacesInNav => t.spaces_in_nav_body,
     FeatureHighlight.personPicture => t.person_picture_body,
     FeatureHighlight.personSearch => t.person_search_body,
+    FeatureHighlight.placeSearch => t.place_search_body,
     FeatureHighlight.aiStars => t.ai_stars_body,
   };
 }

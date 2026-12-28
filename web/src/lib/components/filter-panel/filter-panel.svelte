@@ -99,9 +99,12 @@
   // dimensions added for #858 stay out of it — see the #858 design doc §3.3. `state` / `lensModel` /
   // `ownerId` join them for the same reason: they only ever arrive from a contextual filter, typed
   // search or a link, and turning the disable behaviour on for those arrivals is a separate UX call.
-  let filterContext = $derived(
-    buildFilterContext(filters, ['country', 'state', 'city', 'make', 'model', 'lensModel', 'ownerId', 'mediaType']),
-  );
+  const narrowingContext = (state: FilterState) =>
+    buildFilterContext(state, ['country', 'state', 'city', 'make', 'model', 'lensModel', 'ownerId', 'mediaType']);
+  let filterContext = $derived(narrowingContext(filters));
+  // The same question for the filters the lists on screen were fetched with, which lag `filters` during a refetch:
+  // without it, removing a filter opens an emptied section on "nothing found" before the new list arrives.
+  let suggestionsNarrowed = $state(false);
   // country / state / city are ONE filter — `handleLocationChange` replaces all three on any click —
   // so the whole group is self-excluded here and the drill-down parent is passed explicitly instead.
   // A city list narrowed by a state that the very next click clears would be a lie.
@@ -189,6 +192,7 @@
           // `currentSuggestions` below, never the controls. See spec §2.4.
           hasUnnamedPeople = result.hasUnnamedPeople;
           currentSuggestions = result;
+          suggestionsNarrowed = narrowingContext(currentFilters) !== undefined;
           if (getActiveFilterCount(currentFilters) === 0) {
             // Mounted clean, so this response is already the no-filters baseline — no second request.
             baseline = result;
@@ -828,7 +832,8 @@
                 expanded={expandedSections.has(section)}
                 onToggleExpanded={() => toggleSectionExpanded(section)}
                 count={config.suggestionsProvider
-                  ? (section === 'timeline' || filterContext) && availability.get(section) === 'empty'
+                  ? (section === 'timeline' || filterContext || suggestionsNarrowed) &&
+                    availability.get(section) === 'empty'
                     ? 0
                     : undefined
                   : filterContext
