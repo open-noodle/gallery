@@ -295,7 +295,7 @@ The **Settings** tab, after **Activity**, holds what can be changed in a space. 
 | **Details**          | Owners and Editors | Name, description and color. See [below](#renaming-and-editing-space-details).  |
 | **People**           | Owner              | **Show pets**, when face recognition is on and the space has pets.              |
 | **Permissions**      | Owner              | What Editors can do. See [Editors Managing Members](#editors-managing-members). |
-| **Your preferences** | Every member       | Three switches that change nothing for anyone else.                             |
+| **Your preferences** | Every member       | Three switches that every member sets for themselves.                           |
 
 The three switches under **Your preferences**:
 
@@ -303,7 +303,7 @@ The three switches under **Your preferences**:
 - **Share person names.** Names and birthdays you gave to people in your library can name the same people in this space. See [Linking your people to space people](#linking-your-people-to-space-people).
 - **Share my favorites.** Off by default. While it is on, the other members can see which of this space's photos you marked as favorite: on the Photos timeline and in the space, the **Favorites** filter offers **Shared favorites**, which shows your favorites and those of the members who share theirs. Your favorites stay yours: nobody else can add or remove them, and turning the switch off hides them again.
 
-In the mobile app, the same three switches are in the space's **⋮** menu, under **Settings**. In search, the **Filters** sheet then offers **All**, **Favorites** and **Shared favorites** on Photos and in a space, once a member shares their favorites with you.
+In the mobile app, the same three switches are in the space's **⋮** menu, under **Your preferences**. In search, the **Favorites** filter then offers **Mine** and **Shared** on Photos and in a space, once a member shares their favorites with you.
 
 ## Renaming and Editing Space Details
 
