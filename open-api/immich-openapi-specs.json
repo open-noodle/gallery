@@ -28421,6 +28421,15 @@
             }
           },
           {
+            "description": "Name the most common places, the default. False makes the read faster and leaves them empty",
+            "in": "query",
+            "name": "withPlaces",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
             "description": "Include assets from shared spaces where the user has timeline enabled",
             "in": "query",
             "name": "withSharedSpaces",
@@ -54774,7 +54783,7 @@
             "type": "array"
           },
           "places": {
-            "description": "The most common cities, at most two. Empty when metadata is hidden",
+            "description": "The most common cities, at most two. For thousands of photos taken from a sample. Empty when metadata is hidden",
             "items": {
               "type": "string"
             },

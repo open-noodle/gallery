@@ -109,6 +109,9 @@ export const TimeBucketHighlightsQueryExtension = {
     .max(100)
     .default(12)
     .describe('How many photos each bucket needs. A bucket may return up to about twice as many'),
+  withPlaces: stringToBool
+    .optional()
+    .describe('Name the most common places, the default. False makes the read faster and leaves them empty'),
 };
 
 const TimeBucketHighlightAssetSchema = z
@@ -124,7 +127,11 @@ const TimeBucketHighlightAssetSchema = z
 const TimeBucketHighlightsResponseSchema = z
   .object({
     timeBucket: z.string().meta({ example: '2024-01-01' }),
-    places: z.array(z.string()).describe('The most common cities, at most two. Empty when metadata is hidden'),
+    places: z
+      .array(z.string())
+      .describe(
+        'The most common cities, at most two. For thousands of photos taken from a sample. Empty when metadata is hidden',
+      ),
     assets: z.array(TimeBucketHighlightAssetSchema).describe('Photos spread evenly over the days, oldest first'),
   })
   .meta({ id: 'TimeBucketHighlightsResponseDto' });

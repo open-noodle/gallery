@@ -5113,7 +5113,7 @@ export type TimeBucketHighlightAssetDto = {
 export type TimeBucketHighlightsResponseDto = {
     /** Photos spread evenly over the days, oldest first */
     assets: TimeBucketHighlightAssetDto[];
-    /** The most common cities, at most two. Empty when metadata is hidden */
+    /** The most common cities, at most two. For thousands of photos taken from a sample. Empty when metadata is hidden */
     places: string[];
     timeBucket: string;
 };
@@ -12430,7 +12430,7 @@ export function getTimeBucketCovers({ albumId, aspectClasses, bbox, bucketSize, 
 /**
  * Get time bucket highlights
  */
-export function getTimeBucketHighlights({ albumId, aspectClasses, bbox, bucketSize, city, country, description, hasCoordinates, hasUnidentifiedPeople, isFavorite, isInAlbum, isNotInAlbum, isPersonPage, isTrashed, key, lensModel, libraryView, limit, make, model, ocr, order, orderBy, originalFileName, ownerId, personId, personIds, rating, slug, spaceId, spacePersonId, spacePersonIds, stackCountInAlbum, state, tagId, tagIds, takenAfter, takenBefore, timeBuckets, $type, userId, visibility, withCoordinates, withPartners, withSharedSpaces, withStacked }: {
+export function getTimeBucketHighlights({ albumId, aspectClasses, bbox, bucketSize, city, country, description, hasCoordinates, hasUnidentifiedPeople, isFavorite, isInAlbum, isNotInAlbum, isPersonPage, isTrashed, key, lensModel, libraryView, limit, make, model, ocr, order, orderBy, originalFileName, ownerId, personId, personIds, rating, slug, spaceId, spacePersonId, spacePersonIds, stackCountInAlbum, state, tagId, tagIds, takenAfter, takenBefore, timeBuckets, $type, userId, visibility, withCoordinates, withPartners, withPlaces, withSharedSpaces, withStacked }: {
     albumId?: string;
     aspectClasses?: AssetAspectClass[];
     bbox?: string;
@@ -12475,6 +12475,7 @@ export function getTimeBucketHighlights({ albumId, aspectClasses, bbox, bucketSi
     visibility?: AssetVisibility;
     withCoordinates?: boolean;
     withPartners?: boolean;
+    withPlaces?: boolean;
     withSharedSpaces?: boolean;
     withStacked?: boolean;
 }, opts?: Oazapfts.RequestOpts) {
@@ -12526,6 +12527,7 @@ export function getTimeBucketHighlights({ albumId, aspectClasses, bbox, bucketSi
         visibility,
         withCoordinates,
         withPartners,
+        withPlaces,
         withSharedSpaces,
         withStacked
     }))}`, {

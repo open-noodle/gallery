@@ -34,13 +34,13 @@ export class TimelineService extends BaseService {
 
   async getTimeBucketHighlights(
     auth: AuthDto,
-    { limit, ...dto }: TimeBucketHighlightsDto,
+    { limit, withPlaces, ...dto }: TimeBucketHighlightsDto,
   ): Promise<TimeBucketHighlightsResponseDto[]> {
     await this.timeBucketChecks(auth, dto);
     const options = { ...(await this.buildTimeBucketOptions(auth, dto)), timeBuckets: dto.timeBuckets };
     return this.galleryAssetRepository.getTimeBucketHighlights(options, {
       limit,
-      withPlaces: !isMetadataHidden(auth),
+      withPlaces: withPlaces !== false && !isMetadataHidden(auth),
       viewerId: auth.user.id,
     });
   }

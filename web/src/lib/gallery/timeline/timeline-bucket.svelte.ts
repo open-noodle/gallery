@@ -345,6 +345,8 @@ export class TimelineBucketLayout {
   }
 
   async #fetch(bucketSize: TimeBucketSize, timeBuckets: string[], limit: number) {
+    // A bar shows no place, and finding the places is much of the work.
+    const places = limit === BAR_PHOTOS ? { withPlaces: false } : {};
     const albumOptions = getTimelineAlbumQueryOptions(this.#options, bucketSize);
     const [main, album] = await Promise.all([
       getTimeBucketHighlights({
@@ -352,9 +354,10 @@ export class TimelineBucketLayout {
         ...toTimeBucketsRequest(this.#options, bucketSize),
         timeBuckets,
         limit,
+        ...places,
       }),
       albumOptions
-        ? getTimeBucketHighlights({ ...authManager.params, ...albumOptions, timeBuckets, limit })
+        ? getTimeBucketHighlights({ ...authManager.params, ...albumOptions, timeBuckets, limit, ...places })
         : Promise.resolve([]),
     ]);
     // eslint-disable-next-line svelte/prefer-svelte-reactivity

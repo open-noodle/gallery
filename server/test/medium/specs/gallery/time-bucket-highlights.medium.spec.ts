@@ -1,4 +1,4 @@
-import { Kysely } from 'kysely';
+import { Kysely, sql } from 'kysely';
 import { AssetOrderBy, AssetType, SharedLinkType, TimeBucketSize } from 'src/enum.js';
 import { GalleryAssetRepository } from 'src/gallery/repositories/gallery-asset.repository.js';
 import { AccessRepository } from 'src/repositories/access.repository.js';
@@ -107,6 +107,46 @@ describe('getTimeBucketHighlights', () => {
     const [august] = await read(['2024-08-01'], 1);
 
     expect(august.places).toEqual(['Tokyo', 'Berlin']);
+  });
+
+  it('leaves the places out when they are not wanted', async () => {
+    const { sut, auth, add } = await setup();
+    const id = await add('2024-08-08', { city: 'Berlin' });
+
+    const [august] = await sut.getTimeBucketHighlights(auth, {
+      timeBuckets: ['2024-08-01'],
+      bucketSize: Month,
+      limit: 3,
+      withPlaces: false,
+    });
+
+    expect(august).toMatchObject({ places: [], assets: [{ id }] });
+  });
+
+  it('names the same cities in a bucket so large that it looks at only some of the photos', async () => {
+    const { user, add, read } = await setup();
+    // A small month beside it is still read in full.
+    await add('2023-02-03', { city: 'Oslo' });
+    await sql`
+      with added as (
+        insert into asset ("ownerId", type, "originalPath", "fileCreatedAt", "fileModifiedAt", checksum,
+          "originalFileName", "localDateTime", "checksumAlgorithm")
+        select ${user.id}::uuid, 'IMAGE', '/' || i, at, at, decode(md5(${user.id} || i), 'hex'), i || '.jpg', at, 'sha1'
+        from generate_series(1, 9000) i, lateral (select timestamptz '2024-01-01' + i * interval '58 minutes' as at) t
+        returning id, "originalPath"
+      )
+      insert into asset_exif ("assetId", city)
+      select id, case when substr("originalPath", 2)::int % 10 < 6 then 'Tokyo'
+        when substr("originalPath", 2)::int % 10 < 9 then 'Berlin' else 'Amalfi' end
+      from added
+    `.execute(database);
+
+    const years = await read(['2023-01-01', '2024-01-01'], 12, Year);
+    const [small, large] = years.toSorted((a, b) => a.timeBucket.localeCompare(b.timeBucket));
+
+    expect(small.places).toEqual(['Oslo']);
+    expect(large.places).toEqual(['Tokyo', 'Berlin']);
+    expect(large.assets).toHaveLength(12);
   });
 
   it('groups by the date added when the timeline does', async () => {

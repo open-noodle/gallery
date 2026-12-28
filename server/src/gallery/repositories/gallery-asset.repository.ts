@@ -19,6 +19,9 @@ export interface TimeBucketCoverItem {
 }
 
 // Asset queries only Gallery features use, moved out of AssetRepository unchanged.
+/** The most common places of a bucket are taken from about this many of its photos, or from all when it has fewer. */
+const PLACE_SAMPLE = 3000;
+
 @Injectable()
 export class GalleryAssetRepository {
   constructor(@InjectKysely() private db: Kysely<DB>) {}
@@ -165,31 +168,42 @@ export class GalleryAssetRepository {
         ),
       )
       .with('wanted', (qb) => qb.selectFrom('matching').selectAll().where('timeBucket', 'in', bucketStarts))
-      .with('ranked', (qb) =>
+      // One row for each day, so that only the photos of the chosen days have to be put in order.
+      .with('days', (qb) =>
         qb
           .selectFrom('wanted')
+          .groupBy(['timeBucket', 'date'])
           .select([
             'timeBucket',
             'date',
-            'id',
-            sql<number>`row_number() over (partition by "timeBucket", "date" order by "fileCreatedAt", "id") - 1`.as(
-              'at',
-            ),
-            sql<number>`count(*) over (partition by "timeBucket", "date")`.as('total'),
-            sql<number>`dense_rank() over (partition by "timeBucket" order by "date") - 1`.as('day'),
+            sql<number>`count(*)`.as('total'),
+            sql<number>`row_number() over (partition by "timeBucket" order by "date") - 1`.as('day'),
+            sql<number>`count(*) over (partition by "timeBucket")`.as('dayTotal'),
+            sql<number>`(sum(count(*)) over (partition by "timeBucket"))::bigint`.as('bucketTotal'),
           ]),
       )
-      .with('counted', (qb) =>
+      .with('ranked', (qb) =>
         qb
-          .selectFrom('ranked')
-          .selectAll()
-          .select(sql<number>`max("day") over (partition by "timeBucket") + 1`.as('dayTotal')),
+          .selectFrom('wanted')
+          .innerJoin('days', (join) =>
+            join.onRef('days.timeBucket', '=', 'wanted.timeBucket').onRef('days.date', '=', 'wanted.date'),
+          )
+          .where(isEvenPick('day', 'dayTotal', days))
+          .select([
+            'wanted.timeBucket',
+            'wanted.date',
+            'wanted.id',
+            'days.total',
+            'days.dayTotal',
+            sql<number>`row_number() over (partition by wanted."timeBucket", wanted."date" order by "fileCreatedAt", "id") - 1`.as(
+              'at',
+            ),
+          ]),
       )
       .with('photos', (qb) =>
         qb
-          .selectFrom('counted')
-          .innerJoin('asset', 'asset.id', 'counted.id')
-          .where(isEvenPick('day', 'dayTotal', days))
+          .selectFrom('ranked')
+          .innerJoin('asset', 'asset.id', 'ranked.id')
           .where(isEvenPick('at', 'total', perDay))
           .groupBy('timeBucket')
           .select([
@@ -204,13 +218,23 @@ export class GalleryAssetRepository {
             ) order by "date", "at")`.as('assets'),
           ]),
       )
-      .with('cities', (qb) =>
+      // Looking up the place of every photo is most of the work for a large year, and a few thousand of them name the
+      // same two places. The hash of the id picks them without sorting, and the same ones every time.
+      .with('sizes', (qb) => qb.selectFrom('days').select(['timeBucket', 'bucketTotal']).distinct())
+      .with('placed', (qb) =>
         qb
           .selectFrom('wanted')
-          .innerJoin('asset_exif', 'asset_exif.assetId', 'wanted.id')
+          .innerJoin('sizes', 'sizes.timeBucket', 'wanted.timeBucket')
+          .where(sql.lit(withPlaces))
+          .where(sql<SqlBool>`uuid_hash(wanted."id") % (("bucketTotal" - 1) / ${PLACE_SAMPLE}::bigint + 1) = 0`)
+          .select(['wanted.timeBucket', 'wanted.id']),
+      )
+      .with('cities', (qb) =>
+        qb
+          .selectFrom('placed')
+          .innerJoin('asset_exif', 'asset_exif.assetId', 'placed.id')
           .where('asset_exif.city', 'is not', null)
           .where('asset_exif.city', '<>', '')
-          .where(sql.lit(withPlaces))
           .groupBy(['timeBucket', 'city'])
           .select([
             'timeBucket',
@@ -218,16 +242,20 @@ export class GalleryAssetRepository {
             sql<number>`row_number() over (partition by "timeBucket" order by count(*) desc, "city")`.as('rank'),
           ]),
       )
+      // Joined, not looked up for each bucket: that would read all of `wanted` again for every one of them.
+      .with('named', (qb) =>
+        qb
+          .selectFrom('cities')
+          .where('rank', '<=', 2)
+          .groupBy('timeBucket')
+          .select(['timeBucket', sql<string[]>`array_agg("city" order by "rank")`.as('places')]),
+      )
       .selectFrom('photos')
-      .select((eb) => [
+      .leftJoin('named', 'named.timeBucket', 'photos.timeBucket')
+      .select([
         sql<string>`(photos."timeBucket" AT TIME ZONE 'UTC')::date::text`.as('timeBucket'),
         'photos.assets',
-        eb
-          .selectFrom('cities')
-          .whereRef('cities.timeBucket', '=', 'photos.timeBucket')
-          .where('rank', '<=', 2)
-          .select(sql<string[]>`coalesce(array_agg("city" order by "rank"), '{}')`.as('places'))
-          .as('places'),
+        'named.places',
       ])
       .execute();
 

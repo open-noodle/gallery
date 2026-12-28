@@ -804,6 +804,11 @@ describe('TimelineBucketLayout.loadHighlights', () => {
       TimeBucketSize.Year,
       TimeBucketSize.Month,
     ]);
+    // Finding the places is much of the work for the server, and a bar shows none.
+    expect(sdkMock.getTimeBucketHighlights.mock.calls.map(([{ withPlaces }]) => withPlaces)).toEqual([
+      undefined,
+      false,
+    ]);
     expect(timelineManager.timelineBuckets[0].months).toEqual([{ month: 1, count: 3, photos: [photo('a')] }]);
 
     sdkMock.getTimeBucketHighlights.mockClear();
