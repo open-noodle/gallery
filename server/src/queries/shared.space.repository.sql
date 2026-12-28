@@ -2667,7 +2667,7 @@ where
     from
       "asset_face"
     where
-      "asset_face"."assetId" = any ($1::uuid[])
+      "asset_face"."assetId" in ($1)
   )
   and "personId" in (
     select
@@ -2685,7 +2685,7 @@ where
     from
       "asset_face"
     where
-      "asset_face"."assetId" = any ($1::uuid[])
+      "asset_face"."assetId" in ($1)
   )
   and "personId" in (
     select

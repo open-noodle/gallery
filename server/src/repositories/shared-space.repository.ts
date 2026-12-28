@@ -11,7 +11,14 @@ import {
   type Updateable,
 } from 'kysely';
 import { InjectKysely } from 'nestjs-kysely';
-import { ChunkedArray, ChunkedSet, DATABASE_PARAMETER_CHUNK_SIZE, DummyValue, GenerateSql } from 'src/decorators.js';
+import {
+  Chunked,
+  ChunkedArray,
+  ChunkedSet,
+  DATABASE_PARAMETER_CHUNK_SIZE,
+  DummyValue,
+  GenerateSql,
+} from 'src/decorators.js';
 import {
   AlbumUserRole,
   AssetType,
@@ -3870,11 +3877,12 @@ export class SharedSpaceRepository {
   }
 
   @GenerateSql({ params: [DummyValue.UUID, [DummyValue.UUID]] })
+  @Chunked({ paramIndex: 1, mergeFn: () => {} })
   async removePersonFacesByAssetIds(spaceId: string, assetIds: string[]) {
     const assetFaceSubquery = this.db
       .selectFrom('asset_face')
       .select('asset_face.id')
-      .where('asset_face.assetId', '=', anyUuid(assetIds));
+      .where('asset_face.assetId', 'in', assetIds);
 
     const spacePersonSubquery = this.db
       .selectFrom('shared_space_person')

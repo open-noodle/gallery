@@ -1,4 +1,5 @@
 import { Kysely, sql } from 'kysely';
+import { randomUUID } from 'node:crypto';
 import { AssetVisibility } from 'src/enum.js';
 import { SpaceAlbumRepository } from 'src/gallery/repositories/space-album.repository.js';
 import { AccessRepository } from 'src/repositories/access.repository.js';
@@ -96,9 +97,11 @@ describe('lists longer than the parameter limit', { timeout: 60_000 }, () => {
     await spaceAsset.checkSpaceAccessForSpace(userId, spaceId, requested);
     await spaceAsset.checkSpaceEditAccess(userId, requested);
     await new SharedSpaceRepository(recorded).getAssetIdsWithoutOtherSpacePath(spaceId, [...requested]);
+    // a Space with no people, so that only the lookup and the delete run
+    await new SharedSpaceRepository(recorded).removePersonFacesByAssetIds(randomUUID(), [...requested]);
     await recorded.destroy();
 
-    expect(parameterCounts).toHaveLength(4);
+    expect(parameterCounts).toHaveLength(6);
     for (const count of parameterCounts) {
       expect(count).toBeGreaterThanOrEqual(requested.size);
     }
