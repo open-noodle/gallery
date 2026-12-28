@@ -9,6 +9,7 @@ That window is the general search: it never said it would search only the album,
 
 ## What it does now
 
+- The results keep the page's own side margins: the title and the photos do not move sideways when a search is run or cleared.
 - An album's title and description stay above the results of a text search. Years / Months / All is hidden until the text is cleared: the results are sorted by relevance, not by date, so there is nothing to group.
 - The magnifier grows in place, beside Years / Months / All, into a search field. Desktop only: below `md` the magnifier stays hidden, as in the official version. The phone gets its own change (filters left, magnifier right, in a bottom bar).
 - The placeholder names the scope: `Search in "Summer trip"` (album or space name); on Photos, `Search in your photos`. The same text is the field's accessible name.
