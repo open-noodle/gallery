@@ -559,6 +559,7 @@ export class FilterSuggestionRepository {
     userIds: string[],
     options?: ExifSuggestionScopeOptions & FilterSuggestionFilterOptions,
     stopsEarly = false,
+    albumFilter?: { viewerId: string; inAlbum: boolean },
   ) {
     // A list that stops at its first match tests few assets.
     const wholeScope = !stopsEarly && readsWholeScope(options ?? {});
@@ -656,11 +657,17 @@ export class FilterSuggestionRepository {
         .$if(!!options?.spaceId && !options?.timelineSpaceIds && !options?.albumId, (qb) =>
           qb.where((eb) =>
             eb.and([
-              spaceAssetReached(
-                eb,
-                { scope: { spaceId: options!.spaceId! }, albumTimelineGate: 'space-tab' },
-                wholeScope,
-              ),
+              albumFilter
+                ? spaceAssetIdIn(eb, {
+                    scope: { spaceId: options!.spaceId! },
+                    albumTimelineGate: 'space-tab',
+                    albumFilter,
+                  })
+                : spaceAssetReached(
+                    eb,
+                    { scope: { spaceId: options!.spaceId! }, albumTimelineGate: 'space-tab' },
+                    wholeScope,
+                  ),
               // M3: the caller's own assets bypass the space-visibility gate (own-M3);
               // every other member's asset must be Archive or Timeline.
               eb.or([eb('asset.ownerId', '=', anyUuid(userIds)), spaceVisibilityGate(eb)]),
@@ -697,6 +704,12 @@ export class FilterSuggestionRepository {
   private buildFilteredAssetIds(userIds: string[], options: FilterSuggestionsOptions, stopsEarly = false) {
     const visibility = options.visibility;
     const wholeScope = !stopsEarly && readsWholeScope(options);
+    const inOneSpace = !!options.spaceId && !options.timelineSpaceIds && !options.albumId;
+    // Both at once match nothing, which the two conditions below give.
+    const albumFilter =
+      wholeScope && inOneSpace && !!options.isInAlbum !== !!options.isNotInAlbum
+        ? { viewerId: userIds[0], inAlbum: !!options.isInAlbum }
+        : undefined;
 
     return (
       this.applySuggestionScope(
@@ -712,13 +725,14 @@ export class FilterSuggestionRepository {
         userIds,
         options,
         stopsEarly,
+        albumFilter,
       )
         .$if(!!options.forceEmptyResult, (qb) => qb.where(sql<SqlBool>`false`))
-        .$if(!!options.isNotInAlbum && !options.albumId, (qb) =>
+        .$if(!!options.isNotInAlbum && !options.albumId && !albumFilter, (qb) =>
           // #1162: albums the caller (userIds[0], see isFavorite below) can see, not any album.
           qb.where((eb) => eb.not(inViewerAlbum(eb, userIds[0], wholeScope))),
         )
-        .$if(!!options.isInAlbum && !options.albumId, (qb) =>
+        .$if(!!options.isInAlbum && !options.albumId && !albumFilter, (qb) =>
           qb.where((eb) => inViewerAlbum(eb, userIds[0], wholeScope)),
         )
         .$call((qb) => withAssetFilter(qb, options))
@@ -790,9 +804,6 @@ export class FilterSuggestionRepository {
     options: FilterSuggestionsOptions,
   ): Promise<Array<{ id: string; value: string }>> {
     const filteredIds = this.buildFilteredAssetIds(userIds, options);
-    // Postgres 19 expects a space's ids and an album filter to leave one photo. As a plain subquery it then went through
-    // all of the space's ids again for every tagged photo on the server.
-    const collected = !!(options.isInAlbum || options.isNotInAlbum) && readsWholeScope(options);
     // Every level above a tag on a listed photo, so a parent can be picked (#891): the levels of a tag always belong
     // to its owner, and each one's name is already in the tag's value. The levels are looked up for the distinct tags,
     // not once per tagged photo, which halves the added cost when a whole library is in scope.
@@ -802,14 +813,7 @@ export class FilterSuggestionRepository {
       .distinct()
       .innerJoin('tag_closure', 'tag_closure.id_ancestor', 'tag.id')
       .where('tag_closure.id_descendant', 'in', (eb) =>
-        eb
-          .selectFrom('tag_asset')
-          .select('tag_asset.tagId')
-          .where((eb) =>
-            collected
-              ? sql<SqlBool>`tag_asset."assetId" in (select unnest(array(${filteredIds})))`
-              : eb('tag_asset.assetId', 'in', filteredIds),
-          ),
+        eb.selectFrom('tag_asset').select('tag_asset.tagId').where('tag_asset.assetId', 'in', filteredIds),
       )
       .orderBy('tag.value')
       .orderBy('tag.id')

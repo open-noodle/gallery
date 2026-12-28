@@ -303,19 +303,20 @@ describe('space scope query cost (#1466)', () => {
     expect(statement).toMatch(/"asset"\."id" in \(select unnest\(array\([^]+"album_user"[^]+\)\)\)\) is true/);
   });
 
-  // Postgres 19 expects the space's ids and the album filter to leave one photo. With both inside the lookup of each
-  // tagged photo it read all of a 190k-asset space again per photo. This server is on 14 and too small to show it.
+  // As two lists, Postgres 19 expected them to leave one photo and walked all of a 190k-asset space again for every row
+  // it joined. This server is too small to show it, so check that they are one.
   it.each([
-    ['in an album', { isInAlbum: true }, ['In the space']],
-    ['in no album', { isNotInAlbum: true }, []],
-  ])('collects the photos %s once for the tag list', async (_, filter, tags) => {
-    const { result, statements } = await measure(({ search }) =>
-      search.getFilterSuggestions(auth, { spaceId, ...filter }),
-    );
+    ['in an album', { isInAlbum: true }, 'intersect'],
+    ['in no album', { isNotInAlbum: true }, 'except'],
+  ])('narrows the space to the photos %s in one list for the suggestions', async (_, filter, operator) => {
+    const { statements } = await measure(({ search }) => search.getFilterSuggestions(auth, { spaceId, ...filter }));
 
-    expect(result.tags.map(({ value }) => value)).toEqual(tags);
-    const statement = statements.find((statement) => statement.includes('from "tag_asset"'));
-    expect(statement).toMatch(/tag_asset\."assetId" in \(select unnest\(array\(\(?select "asset"\."id" from "asset"/);
+    const lists = statements.filter((statement) => /select distinct|^with/i.test(statement));
+    expect(lists.length).toBeGreaterThan(0);
+    for (const statement of lists) {
+      expect(statement).toContain(` ${operator} (select "album_asset"."assetId"`);
+      expect(statement.match(/unnest\(array\(/g)).toHaveLength(1);
+    }
   });
 
   // A person's faces or the viewer's favorites leave a few assets to test. Collecting a 60k-asset space first made these

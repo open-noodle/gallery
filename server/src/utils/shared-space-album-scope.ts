@@ -493,12 +493,21 @@ The ids are collected once, into an array, and read back with unnest, on purpose
 primary key; under an OR with the viewer's own assets it probes a hash of them. The two shorter forms both fail on a
 large space: for `asset.id IN (subquery)` the planner may run the subquery again for every asset on the server, as it
 does with the EXISTS arms once their plan is cached, and `asset.id = ANY(array)` may walk the array for every asset.
+
+`albumFilter` keeps the assets in an album the viewer can see, or in none ({@link viewerAlbumAssetIds}). It belongs in
+the same array: the planner takes any array for ten ids, and with a second condition on top Postgres 19 expects a single
+asset, then walks the space's ids again for every row it joins.
 */
 export function spaceAssetIdIn(
   eb: ExpressionBuilder<DB, keyof DB>,
-  options: Parameters<typeof spaceAssetIdSource>[1],
+  options: Parameters<typeof spaceAssetIdSource>[1] & { albumFilter?: { viewerId: string; inAlbum: boolean } },
 ): Expression<SqlBool> {
-  return sql<SqlBool>`${sql.ref('asset.id')} in (select unnest(array(${spaceAssetIdSource(eb, options)})))`;
+  const { albumFilter } = options;
+  const spaceIds = spaceAssetIdSource(eb, options);
+  const ids = albumFilter
+    ? sql`${spaceIds} ${sql.raw(albumFilter.inAlbum ? 'intersect' : 'except')} ${viewerAlbumAssetIds(eb, albumFilter.viewerId)}`
+    : spaceIds;
+  return sql<SqlBool>`${sql.ref('asset.id')} in (select unnest(array(${ids})))`;
 }
 
 /**

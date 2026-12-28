@@ -9,7 +9,7 @@ import { inViewerAlbum } from 'src/gallery/utils/viewer-albums.js';
 import { LoggingRepository } from 'src/repositories/logging.repository.js';
 import { DB } from 'src/schema/index.js';
 import { BaseService } from 'src/services/base.service.js';
-import { accessibleTimelineAssetPredicate } from 'src/utils/shared-space-album-scope.js';
+import { accessibleTimelineAssetPredicate, spaceAssetIdIn } from 'src/utils/shared-space-album-scope.js';
 import { newMediumService } from 'test/medium.factory.js';
 import { getKyselyDB } from 'test/utils.js';
 
@@ -33,6 +33,7 @@ const matching = async (db: Kysely<DB>, condition: (eb: ExpressionBuilder<DB, 'a
 describe('whole-scope forms of the scope conditions', () => {
   let db: Kysely<DB>;
   let viewerId: string;
+  let spaceId: string;
 
   beforeAll(async () => {
     db = await getKyselyDB();
@@ -56,7 +57,7 @@ describe('whole-scope forms of the scope conditions', () => {
       return album.id;
     };
 
-    const spaceId = await newSpace();
+    spaceId = await newSpace();
     const twice = await add('direct and album');
     for (const assetId of [await add('direct'), twice]) {
       await ctx.newSharedSpaceAsset({ spaceId, assetId });
@@ -113,6 +114,22 @@ describe('whole-scope forms of the scope conditions', () => {
     expect(await matching(db, (eb) => inViewerAlbum(eb, viewerId, true))).toEqual(inAlbum);
     expect(await matching(db, (eb) => eb.not(inViewerAlbum(eb, viewerId, true)))).toEqual(
       await matching(db, (eb) => eb.not(inViewerAlbum(eb, viewerId))),
+    );
+  });
+
+  // In no visible album: the direct and library photos only.
+  it.each([
+    [true, ['contribution', 'direct and album', 'linked album']],
+    [false, ['direct', 'library']],
+  ])('narrows a space to the photos in an album (%s) as the two conditions do', async (inAlbum, expected) => {
+    const space = { scope: { spaceId }, albumTimelineGate: 'space-tab' } as const;
+    const two = await matching(db, (eb) => {
+      const filed = inViewerAlbum(eb, viewerId);
+      return eb.and([spaceAssetIdIn(eb, space), inAlbum ? filed : eb.not(filed)]);
+    });
+    expect(two).toEqual(expected);
+    expect(await matching(db, (eb) => spaceAssetIdIn(eb, { ...space, albumFilter: { viewerId, inAlbum } }))).toEqual(
+      expected,
     );
   });
 });
