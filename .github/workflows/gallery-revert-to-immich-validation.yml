@@ -187,9 +187,9 @@ jobs:
 
           exit "$missing"
 
-      # The seed phase checks the commit's own sync gating, so a PR or a branch must not be tested against :main. The server image
-      # is built whole: the server links a native addon against the base image's libvips, so it can be neither built
-      # on the runner nor overlaid on another image.
+      # The seed phase checks the commit's own sync gating, so a PR or a branch must not be tested against :main. The
+      # server image is built whole: the server links a native addon against the base image's libvips, so it can be
+      # neither built on the runner nor overlaid on another image.
       - name: Build this commit's server
         if: github.event_name != 'schedule' && !inputs.gallery_image
         env:
