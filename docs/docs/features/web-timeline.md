@@ -37,15 +37,19 @@ One card per month, under a heading with the year. The photos on a card are spre
 
 Every photo, day by day.
 
-## Change the size of the cards
+## Change the size
 
-In **Years** and **Months** you can choose how many cards share a row:
+In **Years** and **Months** you choose how many cards share a row, in **All** how large the photos are:
 
-- use **Larger cards** and **Smaller cards**, or the slider between them, at the right end of the toolbar;
-- hold Ctrl and turn the mouse wheel over the cards;
+- use the **Larger** and **Smaller** buttons, or the slider between them, at the right end of the toolbar;
+- hold Ctrl and turn the mouse wheel over the photos;
 - pinch on a touchscreen or a trackpad.
 
-Your browser remembers the size, separately for Years and Months. The buttons are hidden while filters are on, but the other two ways still work.
+Your browser remembers the size, separately for each view. While filters are on, the buttons are hidden in Years and Months, and in All they show only where the toolbar has room. The other two ways always work.
+
+:::note
+The largest photo sizes load a sharper version of each photo, which uses more data.
+:::
 
 ## With filters on
 
