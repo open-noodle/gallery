@@ -104,9 +104,9 @@ class EditSession(
     load()
   }
 
-  /** Again after a failure. */
+  /** Again after a failure, which is shown a moment before the attempt that failed has ended. */
   fun load() {
-    if (loading?.isActive == true || _state.value is EditorState.Ready) return
+    if (_state.value !is EditorState.Failed && loading != null) return
     _state.value = EditorState.Loading
     loading = scope.launch {
       _state.value = try {

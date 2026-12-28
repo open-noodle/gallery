@@ -8,6 +8,8 @@ import de.opennoodle.gallery.core.rest.eventually
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
@@ -345,6 +347,23 @@ class EditSessionTest {
       assertEquals(EditorState.Failed(AppError.Unreachable), failed)
       down.set(false)
       session.load()
+      assertTrue(session.ready().original == EditDraft())
+    }
+  }
+
+  @Test
+  fun `asked again the moment it failed, it opens`() = runBlocking {
+    val down = AtomicBoolean(true)
+    Server(me).answering(answers(down = down)).use { server ->
+      val session = server.session()
+      // Unconfined: runs where the failure is set, before the attempt that failed has ended.
+      withTimeout(60_000) {
+        launch(Dispatchers.Unconfined) {
+          session.state.first { it is EditorState.Failed }
+          down.set(false)
+          session.load()
+        }.join()
+      }
       assertTrue(session.ready().original == EditDraft())
     }
   }
