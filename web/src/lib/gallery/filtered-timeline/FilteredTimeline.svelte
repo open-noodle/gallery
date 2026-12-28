@@ -167,6 +167,7 @@
       <!-- A filter change rebuilds what is below: the old view stays up until the new one has loaded. -->
       <TimelineHold
         changeKey={controller.showSearchResults ? '' : JSON.stringify(controller.timelineQuery)}
+        scope={controller.config.entityKey?.() ?? ''}
         loading={controller.isTimelineLoading}
       >
         {#if controller.showSearchResults && !pickerOpen}

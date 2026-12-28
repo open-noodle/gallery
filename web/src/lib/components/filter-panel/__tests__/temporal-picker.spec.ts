@@ -404,4 +404,12 @@ describe('TemporalPicker year and month transition', () => {
     expect(getComputedStyle(frame()).transitionProperty).toBe('height');
     expect(screen.getByTestId('year-grid').query()).toBeNull();
   });
+
+  it('leaves room around the buttons for their focus outline', async () => {
+    const screen = await render(TemporalPicker, { timeBuckets });
+    const frame = screen.getByTestId('temporal-grid-frame').element();
+    // Tailwind is not loaded here, so the classes are what can be checked.
+    expect(frame.className).toContain('-m-1');
+    expect(frame.firstElementChild!.className).toContain('p-1');
+  });
 });

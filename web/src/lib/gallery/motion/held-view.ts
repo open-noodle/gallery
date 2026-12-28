@@ -1,10 +1,9 @@
 /**
 A still copy of a view, laid over it while the view rebuilds itself, so a reload never shows through as a blank.
-It keeps ids and classes (the styles hang off them) and drops whatever would let code, tests or the keyboard
-take it for the live view.
+It drops whatever would let code, tests or the keyboard take it for the live view, ids included.
 */
 
-const HOOKS = ['data-testid', 'data-asset', 'data-thumbnail-focus-container', 'data-id'];
+const HOOKS = ['id', 'data-testid', 'data-asset', 'data-thumbnail-focus-container', 'data-id'];
 
 export const holdView = (live: HTMLElement): HTMLElement => {
   const copy = live.cloneNode(true) as HTMLElement;
@@ -21,9 +20,14 @@ export const holdView = (live: HTMLElement): HTMLElement => {
   live.after(copy);
 
   // Scroll positions and canvas pixels do not clone, and only take once the copy is in the document.
-  const copies = copy.querySelectorAll('*');
+  const copies = copy.querySelectorAll<HTMLElement>('*');
   for (const [index, original] of live.querySelectorAll('*').entries()) {
     const element = copies[index];
+    if (original.id) {
+      // Styles hung off the id (the timeline's containment) have to travel inline instead.
+      const { contain, scrollbarWidth } = getComputedStyle(original);
+      Object.assign(element.style, { contain, scrollbarWidth });
+    }
     element.scrollTop = original.scrollTop;
     element.scrollLeft = original.scrollLeft;
     if (original instanceof HTMLCanvasElement && original.width > 0 && original.height > 0) {

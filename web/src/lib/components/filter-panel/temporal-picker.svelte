@@ -175,8 +175,9 @@
   </div>
 
   <!-- The frame eases between the two grids' heights; the incoming grid grows or settles into place. -->
-  <div class="temporal-grid-frame overflow-hidden" data-testid="temporal-grid-frame" use:followHeight>
-    <div>
+  <div class="temporal-grid-frame -m-1 overflow-hidden" data-testid="temporal-grid-frame" use:followHeight>
+    <!-- The padding keeps focus outlines inside what the frame clips. -->
+    <div class="p-1">
       {#if selectedYear !== undefined}
         <div in:scale={gridMotion(mediaQueryManager.reducedMotion, 0.92)}>
           <!-- Breadcrumb -->

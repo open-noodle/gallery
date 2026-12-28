@@ -4,11 +4,17 @@ import TimelineHold from './TimelineHold.svelte';
 
 const content = createRawSnippet(() => ({
   render: () =>
-    `<div style="height: 40px; overflow: auto" data-testid="grid"><div style="height: 200px"><a href="/x" data-asset="a1">old photos</a></div></div>`,
+    `<div style="height: 40px; overflow: auto; contain: strict" data-testid="grid" id="asset-grid"><div style="height: 200px"><a href="/x" data-asset="a1">old photos</a></div></div>`,
 }));
 
 const setup = async (props: { loading?: boolean } = {}) => {
-  const screen = await render(TimelineHold, { changeKey: 'all', loading: false, children: content, ...props });
+  const screen = await render(TimelineHold, {
+    changeKey: 'all',
+    scope: 'album-1',
+    loading: false,
+    children: content,
+    ...props,
+  });
   const ghosts = () => screen.container.querySelectorAll<HTMLElement>('.gallery-held-view');
   const grid = () => screen.container.querySelector<HTMLElement>('[data-testid="grid"]')!;
   return { screen, ghosts, grid };
@@ -42,7 +48,8 @@ describe('TimelineHold', () => {
     const ghost = ghosts()[0];
 
     expect(ghost.getAttribute('aria-hidden')).toBe('true');
-    expect(ghost.querySelector('[data-testid], [data-asset]')).toBeNull();
+    expect(ghost.querySelector('[data-testid], [data-asset], [id]')).toBeNull();
+    expect(ghost.querySelector<HTMLElement>('[style*="contain"]')!.style.contain).toBe('strict');
     expect(ghost.querySelector('a')!.getAttribute('tabindex')).toBe('-1');
   });
 
@@ -64,6 +71,33 @@ describe('TimelineHold', () => {
 
     expect(ghosts()).toHaveLength(1);
     expect(ghosts()[0].textContent).toContain('old photos');
+  });
+
+  it('never shows one space or album over another', async () => {
+    const { screen, ghosts } = await setup();
+    await screen.rerender({ changeKey: 'italy' });
+    await screen.rerender({ loading: true });
+    expect(ghosts()).toHaveLength(1);
+
+    await screen.rerender({ changeKey: 'other-album', scope: 'album-2' });
+
+    expect(ghosts()).toHaveLength(0);
+  });
+
+  it('gives up on a reload that never ends', async () => {
+    const { screen, ghosts } = await setup();
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      await screen.rerender({ changeKey: 'italy' });
+      await screen.rerender({ loading: true });
+      expect(ghosts()).toHaveLength(1);
+
+      vi.advanceTimersByTime(4000);
+    } finally {
+      vi.useRealTimers();
+    }
+
+    await vi.waitFor(() => expect(ghosts()).toHaveLength(0));
   });
 
   it('copies nothing while the first load is still running', async () => {

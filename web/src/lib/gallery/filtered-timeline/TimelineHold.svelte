@@ -6,12 +6,14 @@
   interface Props {
     /** What the view shows; a change to it is what starts a reload. */
     changeKey: string;
+    /** Whose photos these are (a space, an album). The view of one is never held over another. */
+    scope: string;
     /** The view is still filling in. */
     loading: boolean;
     children: Snippet;
   }
 
-  let { changeKey, loading, children }: Props = $props();
+  let { changeKey, scope, loading, children }: Props = $props();
 
   /** A reload that never ends must not leave old photos on screen. */
   const MAX_HOLD_MS = 4000;
@@ -21,11 +23,20 @@
   let live: HTMLDivElement | undefined = $state();
   let held = $state.raw<HTMLElement>();
   let lastKey = untrack(() => changeKey);
+  let lastScope = untrack(() => scope);
 
   // Before the DOM updates, so the copy is of what was on screen.
   $effect.pre(() => {
     const key = changeKey;
+    const owner = scope;
     untrack(() => {
+      if (owner !== lastScope) {
+        lastScope = owner;
+        lastKey = key;
+        held?.remove();
+        held = undefined;
+        return;
+      }
       if (key === lastKey) {
         return;
       }
