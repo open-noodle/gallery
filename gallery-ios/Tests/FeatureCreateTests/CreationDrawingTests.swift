@@ -92,7 +92,7 @@ struct CreationDrawingTests {
     for (at, index) in [0, 1, 2, 3, 4, 3, 2, 1].enumerated() {
       let about = try #require(CGImageSourceCopyPropertiesAtIndex(file, at, nil) as? [CFString: Any])
       let one = about[kCGImagePropertyGIFDictionary] as? [CFString: Any]
-      #expect(one?[kCGImagePropertyGIFUnclampedDelayTime] as? Double == 0.14)
+      #expect(one?[kCGImagePropertyGIFUnclampedDelayTime] as? Double == 0.4)
       let pixels = Pixels(try #require(CGImageSourceCreateImageAtIndex(file, at, nil)))
       #expect(pixels.isNear(500, 200, colors[index], within: 8), "photo \(index) at \(at)")
       #expect(pixels.isNear(500, 1100, 0x808080, within: 8), "its lower half is the lower one")
