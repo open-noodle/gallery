@@ -975,7 +975,7 @@ export class FaceIdentityRepository {
           AND asset."isOffline" = false
           AND asset.visibility IN (${sql.join(peopleAssetVisibilities)})
           AND (
-            ${accessibleTimelineAssetPredicate({ userId, hasTimelineSpaces })}
+            ${accessibleTimelineAssetPredicate({ userId, hasTimelineSpaces, wholeScope: true })}
           )
           AND ${notPrivateSql(options.privateViewer)}
       ),
@@ -1084,7 +1084,7 @@ export class FaceIdentityRepository {
           AND asset."isOffline" = false
           AND asset.visibility IN (${sql.join(peopleAssetVisibilities)})
           AND (
-            ${accessibleTimelineAssetPredicate({ userId, hasTimelineSpaces })}
+            ${accessibleTimelineAssetPredicate({ userId, hasTimelineSpaces, wholeScope: true })}
           )
           AND ${notPrivateSql(options.privateViewer)}
       ),
@@ -1978,7 +1978,7 @@ export class FaceIdentityRepository {
           AND asset."isOffline" = false
           AND asset.visibility = ${AssetVisibility.Timeline}
           AND (
-            ${accessibleTimelineAssetPredicate({ userId: input.userId, hasTimelineSpaces })}
+            ${accessibleTimelineAssetPredicate({ userId: input.userId, hasTimelineSpaces, wholeScope: true })}
           )
           AND ${notPrivateSql(input.privateViewer)}
       ),

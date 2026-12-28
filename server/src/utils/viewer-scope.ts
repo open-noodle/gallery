@@ -10,6 +10,7 @@ import { SearchFilter } from 'src/dtos/search.dto.js';
 import { AssetAspectClass, AssetVisibility } from 'src/enum.js';
 import { notPrivateFor, privateViewer, type PrivateViewer } from 'src/gallery/utils/asset-private.js';
 import { checkLibraryView, type LibraryViewOptions } from 'src/gallery/utils/library-view.js';
+import { rejectSharedLinkUnidentifiedPeople } from 'src/gallery/utils/unidentified-people.js';
 import { FaceIdentityRepository } from 'src/repositories/face-identity.repository.js';
 import type { AssetSearchScope } from 'src/repositories/search.repository.js';
 import { SharedSpaceRepository } from 'src/repositories/shared-space.repository.js';
@@ -46,6 +47,7 @@ export type ViewerScopeRequest = LibraryViewOptions & {
   spacePersonIds?: string[];
   visibility?: AssetVisibility;
   isFavorite?: boolean;
+  hasUnidentifiedPeople?: boolean;
   isTrashed?: boolean;
   /**
   Search only (#763): resolve every space the viewer belongs to instead of their timeline spaces. A
@@ -192,6 +194,7 @@ export const resolveViewerScope = async <S extends ViewerSurface>(
   ...[auth, surface, request = {}, db]: ViewerScopeArgs<S>
 ): Promise<ViewerScopeFor<S>> => {
   checkLibraryView(auth, surface, request);
+  rejectSharedLinkUnidentifiedPeople(auth, request);
   const userId = auth.user.id;
   const rule = surfaceRule(surface, request);
   const tokens = request.personIds?.filter(Boolean) ?? [];
@@ -283,6 +286,7 @@ export type StructuredSearchRequest = LibraryViewOptions & {
   ownerId?: string;
   isInAlbum?: boolean;
   aspectClasses?: AssetAspectClass[];
+  hasUnidentifiedPeople?: boolean;
 };
 
 /**
@@ -297,10 +301,11 @@ export const structuredSearchViewerRequest = (dto: StructuredSearchRequest, albu
     dto.ownerId ||
     dto.isInAlbum !== undefined ||
     dto.libraryView ||
-    dto.aspectClasses?.length
+    dto.aspectClasses?.length ||
+    dto.hasUnidentifiedPeople
   ) {
     throw new BadRequestException(
-      'spaceId, spacePersonIds, ownerId, isInAlbum, aspectClasses and libraryView need the flat search fields',
+      'spaceId, spacePersonIds, ownerId, isInAlbum, hasUnidentifiedPeople, aspectClasses and libraryView need the flat search fields',
     );
   }
   const filter = dto.filter ?? {};

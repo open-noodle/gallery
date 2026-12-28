@@ -187,6 +187,14 @@ export const ALLOWED: Record<string, string> = {
   //   too, owner decision 2026-12-27, canary requires it
   'src/gallery/repositories/gallery-asset.repository.ts::GalleryAssetRepository.getOwnedManifestAssets (asset, asset_exif)':
     REASON.likeLocked,
+  //   sidecar check job (metadata.service.ts:504): saves the sidecar path it found
+  'src/gallery/repositories/gallery-asset.repository.ts::GalleryAssetRepository.saveSidecarCheck (asset_file)':
+    REASON.processing,
+  //   the upload's move to S3 (backend-media-server.ts:422, from asset-media.service.ts:195 and asset-
+  //   upload.service.ts:363): saves the keys of the asset the request just created; the boolean decides only what to
+  //   clean up
+  'src/gallery/repositories/gallery-asset.repository.ts::GalleryAssetRepository.saveUploadMove (asset, asset_file)':
+    REASON.processing,
 
   // src/gallery/repositories/gallery-duplicate.repository.ts
   //   TrashService.restoreAssets after requireAccess AssetDelete on the ids (private-narrowed); deletes the caller's
@@ -435,11 +443,6 @@ export const ALLOWED: Record<string, string> = {
   'src/gallery/repositories/private-mode.repository.ts::faces (asset_face)': REASON.privateMode,
 
   // src/gallery/repositories/smart-facet.repository.ts
-  //   reads only ids from the temp table smart_search_facet_candidates, which createSmartFacetCandidates builds from
-  //   buildSmartFacetCandidateQuery with .where(notPrivateWhere(options.privateViewer)) (privateViewer from
-  //   resolveViewerScope)
-  'src/gallery/repositories/smart-facet.repository.ts::SmartFacetRepository.buildSmartFacetFilteredAssetIds (asset, asset_face, face_identity_face, tag_asset)':
-    REASON.checkedIds,
   //   computeSearchOptions passes scoped() = searchOptionsScope (browse: withTimeBucketAssetFilters →
   //   notPrivateWhere(options.privateViewer); query: the checked candidates table); every row joins faces of that set
   'src/gallery/repositories/smart-facet.repository.ts::SmartFacetRepository.getSearchOptionsPeople (asset_face, person, shared_space_person, shared_space_person_face)':
@@ -448,29 +451,6 @@ export const ALLOWED: Record<string, string> = {
   //   something changed somewhere
   'src/gallery/repositories/smart-facet.repository.ts::SmartFacetRepository.getSearchOptionsWatermark (album, album_asset, album_asset_audit, album_space_asset, album_space_asset_audit, asset, asset_audit, asset_exif, asset_face_audit, asset_favorite, asset_favorite_audit, face_identity, face_identity_face, person, shared_space, shared_space_asset, shared_space_asset_audit, shared_space_person)':
     REASON.notAPhotoFact,
-  //   via buildSmartFacetFilteredAssetIds: reads only ids from the temp table smart_search_facet_candidates, which
-  //   createSmartFacetCandidates builds from buildSmartFacetCandidateQuery with
-  //   .where(notPrivateWhere(options.privateViewer)) (privateViewer from resolveViewerScope)
-  'src/gallery/repositories/smart-facet.repository.ts::SmartFacetRepository.getSmartFacetCameraMakes (asset_exif)':
-    REASON.checkedIds,
-  'src/gallery/repositories/smart-facet.repository.ts::SmartFacetRepository.getSmartFacetCameraModels (asset_exif)':
-    REASON.checkedIds,
-  'src/gallery/repositories/smart-facet.repository.ts::SmartFacetRepository.getSmartFacetCities (asset_exif)':
-    REASON.checkedIds,
-  'src/gallery/repositories/smart-facet.repository.ts::SmartFacetRepository.getSmartFacetCountries (asset_exif)':
-    REASON.checkedIds,
-  'src/gallery/repositories/smart-facet.repository.ts::SmartFacetRepository.getSmartFacetHasFavorites (asset)':
-    REASON.checkedIds,
-  'src/gallery/repositories/smart-facet.repository.ts::SmartFacetRepository.getSmartFacetMediaTypes (asset)':
-    REASON.checkedIds,
-  'src/gallery/repositories/smart-facet.repository.ts::SmartFacetRepository.getSmartFacetPeople (asset_face, person, shared_space_person, shared_space_person_face)':
-    REASON.checkedIds,
-  'src/gallery/repositories/smart-facet.repository.ts::SmartFacetRepository.getSmartFacetRatings (asset_exif)':
-    REASON.checkedIds,
-  'src/gallery/repositories/smart-facet.repository.ts::SmartFacetRepository.getSmartFacetTags (tag_asset)':
-    REASON.checkedIds,
-  'src/gallery/repositories/smart-facet.repository.ts::SmartFacetRepository.getSmartFacetTimeBuckets (asset)':
-    REASON.checkedIds,
   //   getSearchOptionsAvailability passes scope() = searchOptionsScope (private-checked in both modes, see
   //   getSearchOptionsPeople)
   'src/gallery/repositories/smart-facet.repository.ts::SmartFacetRepository.searchOptionsPeopleProbe (asset_face, face_identity_face, person, shared_space_person, shared_space_person_face)':
@@ -482,10 +462,6 @@ export const ALLOWED: Record<string, string> = {
   //   wraps an already-scoped asset set (searchOptionsScope: withTimeBucketAssetFilters applies
   //   notPrivateWhere(privateViewer) in browse mode, the checked candidates table in query mode) in a CTE; adds no rows
   'src/gallery/repositories/smart-facet.repository.ts::materialized (asset)': REASON.fragment,
-  //   inner arrow of getSmartFacetAlbumMembership: reads only ids from the temp table smart_search_facet_candidates,
-  //   which createSmartFacetCandidates builds from buildSmartFacetCandidateQuery with
-  //   .where(notPrivateWhere(options.privateViewer)) (privateViewer from resolveViewerScope)
-  'src/gallery/repositories/smart-facet.repository.ts::probe (asset)': REASON.fragment,
 
   // src/gallery/repositories/space-album.repository.ts
   //   LibraryManifestService.getManifest, the admin library manifest (GET /admin/users/{id}/library-manifest), which
@@ -1911,6 +1887,10 @@ export const ALLOWED: Record<string, string> = {
   //   storage-template-s3.service.ts:58: a yes/no over the server
   'src/repositories/storage-migration.repository.ts::StorageMigrationRepository.hasS3Originals (asset)':
     REASON.notAPhotoFact,
+  //   storage migration job (storage-migration.service.ts:318, 327): whether a file is an external library's, to
+  //   choose its target or skip it
+  'src/repositories/storage-migration.repository.ts::StorageMigrationRepository.isExternalAssetFile (asset, asset_file)':
+    REASON.processing,
   //   storage migration job (storage-migration.service.ts): moves files between disk and S3, nothing returned to a
   //   user
   'src/repositories/storage-migration.repository.ts::StorageMigrationRepository.streamAssetFiles (asset, asset_file)':
@@ -2305,11 +2285,6 @@ export const ALLOWED: Record<string, string> = {
   //   AlbumAssetsRemove event handler (shared-space.service.ts:5060): Space face projection cleanup
   'src/services/shared-space.service.ts::SharedSpaceService.onAlbumAssetsRemove (album)': REASON.processing,
 
-  // src/utils/asset-filter.ts
-  //   builds WHERE conditions for an asset query (date/type/etc.); used by withAssetFilter and shared-space.repository
-  //   on queries that apply the private check; adds no rows
-  'src/utils/asset-filter.ts::assetFilterConditions (asset_exif)': REASON.fragment,
-
   // src/utils/database.ts
   //   upstream query helper in database.ts, composed into reads that each apply the check
   'src/utils/database.ts::albumAssets (album_asset)': REASON.fragment,
@@ -2376,7 +2351,8 @@ export const ALLOWED: Record<string, string> = {
   //   own (the Space visibility guard pins spaceVisibilityGate beside them)
   'src/utils/shared-space-album-scope.ts::accessibleSpaceAlbums (album)': REASON.fragment,
   'src/utils/shared-space-album-scope.ts::accessibleSpaces (shared_space)': REASON.fragment,
-  'src/utils/shared-space-album-scope.ts::accessibleTimelineAssetPredicate (shared_space_asset)': REASON.fragment,
+  'src/utils/shared-space-album-scope.ts::accessibleTimelineAssetPredicate (album, album_asset, album_space_asset, asset, shared_space_asset)':
+    REASON.fragment,
   'src/utils/shared-space-album-scope.ts::albumConfinedToViewer (shared_space_asset)': REASON.fragment,
   'src/utils/shared-space-album-scope.ts::albumMembership (album_asset, asset)': REASON.fragment,
   'src/utils/shared-space-album-scope.ts::hiddenFromOwnTimeline (album_asset, album_space_asset, shared_space_asset)':
@@ -2387,6 +2363,7 @@ export const ALLOWED: Record<string, string> = {
   'src/utils/shared-space-album-scope.ts::spaceAssetIdSource (asset, shared_space_asset)': REASON.fragment,
   'src/utils/shared-space-album-scope.ts::spaceDirectAssetExists (shared_space_asset)': REASON.fragment,
   'src/utils/shared-space-album-scope.ts::spaceLinkedAlbumIds (album)': REASON.fragment,
+  'src/utils/shared-space-album-scope.ts::viewerAlbumAssetIds (album, album_asset)': REASON.fragment,
 };
 
 /** Columns that point at a photo or a face: a table with one is about a photo. */

@@ -69,10 +69,6 @@ export const FORK_DELETED_PATHS: { path: string; why: string }[] = [
     why: "upstream's issue templates, replaced by the single Gallery template in 2eac76f65a2 (#161)",
   },
   {
-    path: '.github/pull_request_template.md',
-    why: 'PR template enforcement removed in 497543fc83c (#183); Gallery PRs have no template',
-  },
-  {
     path: 'design/immich-logo-inline-dark.png',
     why: BRANDING_ARTWORK,
   },

@@ -1813,6 +1813,7 @@ export class SharedSpaceService extends BaseService {
       forceEmptyResult: scope.forceEmptyResult,
       tagIds: dto.tagIds,
       aspectClasses: dto.aspectClasses,
+      hasUnidentifiedPeople: dto.hasUnidentifiedPeople,
       make: dto.make,
       model: dto.model,
       rating: dto.rating,

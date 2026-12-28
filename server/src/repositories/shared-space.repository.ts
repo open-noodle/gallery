@@ -28,7 +28,14 @@ import { SharedSpacePersonAliasTable } from 'src/schema/tables/shared-space-pers
 import { SharedSpacePersonFaceTable } from 'src/schema/tables/shared-space-person-face.table.js';
 import { SharedSpacePersonTable } from 'src/schema/tables/shared-space-person.table.js';
 import { SharedSpaceTable } from 'src/schema/tables/shared-space.table.js';
-import { AssetFilter, assetFilterConditions, assetFilterKeys, withAssetFilter } from 'src/utils/asset-filter.js';
+import {
+  AssetFilter,
+  assetFilterConditions,
+  assetFilterKeys,
+  isNarrowed,
+  readsWholeScope,
+  withAssetFilter,
+} from 'src/utils/asset-filter.js';
 import { anyUuid, asUuid, retryOnDeadlock, searchAssetBuilderLegacy } from 'src/utils/database.js';
 import { reviewableAssetVisibility } from 'src/utils/face-review.js';
 import { retargetVerdictSpacePersonId } from 'src/utils/face-verdict-merge.js';
@@ -2361,13 +2368,17 @@ export class SharedSpaceRepository {
     params: [{ userIds: [DummyValue.UUID], visibility: AssetVisibility.Timeline }],
   })
   getFilteredMapMarkers(
-    options: AssetSearchBuilderOptions & Pick<AssetFilter, 'aspectClasses'> & { privateViewer?: PrivateViewer },
+    options: AssetSearchBuilderOptions &
+      Pick<AssetFilter, 'aspectClasses' | 'hasUnidentifiedPeople'> & { privateViewer?: PrivateViewer },
   ) {
     // The map answers the filter panel like the timeline does, so the panel's taken, place, camera
     // and rating filters come from the shared asset filter; scope and the remaining filters (text,
     // type, favourites, tags, people, albums) stay with upstream search. The filter's asset_exif
     // EXISTS and the lat/long join below both probe asset_exif by primary key, which is cheap.
-    return searchAssetBuilderLegacy(this.db, without(options, ...assetFilterKeys))
+    return searchAssetBuilderLegacy(this.db, {
+      ...without(options, ...assetFilterKeys),
+      wholeScope: readsWholeScope(options) && !isNarrowed(options),
+    })
       .$call((qb) => withAssetFilter(qb, options))
       .where(notPrivateWhere(options.privateViewer))
       .innerJoin('asset_exif', 'asset.id', 'asset_exif.assetId')
@@ -2620,7 +2631,11 @@ export class SharedSpaceRepository {
                 ]),
               )
               .$call((qb2) =>
-                withAssetFilter(qb2, { takenAfter: options.takenAfter, takenBefore: options.takenBefore }),
+                withAssetFilter(qb2, {
+                  takenAfter: options.takenAfter,
+                  takenBefore: options.takenBefore,
+                  privateViewer: options.privateViewer,
+                }),
               ),
           ),
         )
@@ -2679,9 +2694,11 @@ export class SharedSpaceRepository {
       spaceId,
     });
     const takenFilter = sql.join(
-      assetFilterConditions({ takenAfter: options.takenAfter, takenBefore: options.takenBefore }).map(
-        (condition) => sql`AND ${condition}`,
-      ),
+      assetFilterConditions({
+        takenAfter: options.takenAfter,
+        takenBefore: options.takenBefore,
+        privateViewer: options.privateViewer,
+      }).map((condition) => sql`AND ${condition}`),
       sql` `,
     );
     const petPersonFilter = options.petsEnabled ? sql`` : sql`AND "shared_space_person"."type" != 'pet'`;
@@ -2878,9 +2895,11 @@ export class SharedSpaceRepository {
       spaceId,
     });
     const takenFilter = sql.join(
-      assetFilterConditions({ takenAfter: options.takenAfter, takenBefore: options.takenBefore }).map(
-        (condition) => sql`AND ${condition}`,
-      ),
+      assetFilterConditions({
+        takenAfter: options.takenAfter,
+        takenBefore: options.takenBefore,
+        privateViewer: options.privateViewer,
+      }).map((condition) => sql`AND ${condition}`),
       sql` `,
     );
     const petPersonFilter = options.petsEnabled ? sql`` : sql`AND "shared_space_person"."type" != 'pet'`;

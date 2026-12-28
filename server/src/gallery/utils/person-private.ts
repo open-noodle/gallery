@@ -51,15 +51,15 @@ export const personNotOnlyPrivate = (
 
 /**
 A space person's faces that count for private mode: visible, not deleted, on a photo that is not trashed. Correlates on
-`shared_space_person`.
+`shared_space_person`, or on `personIdRef` for an aliased one.
 */
-const spacePersonFaces = (eb: ExpressionBuilder<DB, 'shared_space_person'>) =>
+const spacePersonFaces = (eb: ExpressionBuilder<DB, 'shared_space_person'>, personIdRef = 'shared_space_person.id') =>
   eb
     .selectFrom('shared_space_person_face')
     .innerJoin('asset_face', 'asset_face.id', 'shared_space_person_face.assetFaceId')
     .innerJoin('asset', 'asset.id', 'asset_face.assetId')
     .select('asset_face.id')
-    .whereRef('shared_space_person_face.personId', '=', 'shared_space_person.id')
+    .where('shared_space_person_face.personId', '=', sql.ref<string>(personIdRef))
     .where('asset_face.deletedAt', 'is', null)
     .where('asset_face.isVisible', '=', true)
     .where('asset.deletedAt', 'is', null);
@@ -71,11 +71,12 @@ Leaves out a space person every face of whom is on a photo `viewer` may not see 
 export const spacePersonNotOnlyPrivate = (
   eb: ExpressionBuilder<DB, 'shared_space_person'>,
   viewer: PrivateViewer | undefined,
+  personIdRef?: string,
 ): Expression<SqlBool> =>
   eb.or([
-    eb.not(eb.exists(spacePersonFaces(eb))),
+    eb.not(eb.exists(spacePersonFaces(eb, personIdRef))),
     eb.exists(
-      spacePersonFaces(eb).where((face) =>
+      spacePersonFaces(eb, personIdRef).where((face) =>
         notPrivateFor(face as unknown as ExpressionBuilder<DB, keyof DB>, viewer, 'asset_face.assetId'),
       ),
     ),

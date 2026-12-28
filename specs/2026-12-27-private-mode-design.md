@@ -405,6 +405,9 @@ themselves. The PR lists every hook and reports the diff against the upstream ta
     photos, in the person page (`personDisplayName`) as in its person search (`searchOwnerPeople`), as it reads no
     Locked photo. The People page does the same for its reader (`FaceIdentityRepository`: names, name search, sort
     and header figures).
+  - the "unidentified people" filter (`hasUnidentifiedPeople`, `unidentified-people.ts`): a Space profile whose faces
+    are all on photos hidden from the viewer names no face for them (`spacePersonNotOnlyPrivate` in `isNamedInSpace`),
+    so the filter agrees with the names the viewer is shown (`private-mode-unidentified-people.medium.spec.ts`).
   - face suggestions (`face-person-verdict.repository.ts`, the one eligibility predicate every queue uses, personal
     and Space, reads and claims): only the owner's unlocked session sees or confirms a suggestion on a private photo.
 - **Phones get the stand-in.** A synced row naming a photo the phone lacks breaks Immich's app (foreign keys, above), so

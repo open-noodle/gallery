@@ -3,6 +3,7 @@ import type { AssetAspectClass } from 'src/enum.js';
 import { ASPECT_CLASS_QUALIFIED_SQL } from 'src/gallery/utils/aspect-class-sql.js';
 import { withLibraryView } from 'src/gallery/utils/library-view.js';
 import { notPrivateWhere } from 'src/gallery/utils/private-where.js';
+import { hasUnidentifiedPeople, type UnidentifiedPeopleViewer } from 'src/gallery/utils/unidentified-people.js';
 import type { AssetSearchBuilderOptions } from 'src/repositories/search.repository.js';
 import { DB } from 'src/schema/index.js';
 import { searchAssetBuilderLegacy } from 'src/utils/database.js';
@@ -22,6 +23,8 @@ scope (owner / space / visibility) is NOT part of it; each caller keeps its own.
 - place/camera: `null` means "has no value" (IS NULL), `undefined` and `''` mean "no filter".
 - rating: a minimum (`>=`); `null` means unrated.
 - aspectClasses: any of the classes; an empty list means "no filter". An asset without dimensions has no class.
+- hasUnidentifiedPeople: a face the viewer has no name for; only `true` filters. The one filter whose answer depends on
+  who asks, so the caller's `authUserId`, spaces and albums come with it (`UnidentifiedPeopleViewer`).
 
 `searchAssetBuilderLegacy` itself is upstream and untouched (fileCreatedAt, inclusive bound, exact
 rating unless `ratingIsMinimum`); see specs/2026-07-23-search-v3-coexistence-design.md.
@@ -37,6 +40,7 @@ export interface AssetFilter {
   lensModel?: string | null;
   rating?: number | null;
   aspectClasses?: AssetAspectClass[];
+  hasUnidentifiedPeople?: boolean;
 }
 
 export const assetFilterKeys = [
@@ -50,7 +54,27 @@ export const assetFilterKeys = [
   'lensModel',
   'rating',
   'aspectClasses',
+  'hasUnidentifiedPeople',
 ] as const satisfies (keyof AssetFilter)[];
+
+/**
+Whether a query without a date window or an early stop reads most of its scope. Not when the chosen people or the caller's
+favorites leave a few assets: testing those costs milliseconds, collecting a large space's assets over 100 ms.
+*/
+export const readsWholeScope = (options: {
+  personIds?: string[];
+  identityIds?: string[];
+  spacePersonIds?: string[];
+  isFavorite?: boolean | null;
+}) =>
+  !options.personIds?.length &&
+  !options.identityIds?.length &&
+  !options.spacePersonIds?.length &&
+  options.isFavorite !== true;
+
+/** Whether a place, camera, date, rating, shape or tag filter leaves part of a scope, which is quicker to test than to collect. */
+export const isNarrowed = (options: AssetFilter & { tagIds?: string[] | null }) =>
+  options.tagIds !== undefined || assetFilterKeys.some((key) => options[key] !== undefined);
 
 const exifColumns = ['country', 'state', 'city', 'make', 'model', 'lensModel'] as const;
 
@@ -63,7 +87,7 @@ export const aspectClassCondition = (classes: readonly AssetAspectClass[]) =>
 
 /** One condition per active filter, minus the `exclude`d keys (a facet listing its own values). */
 export function assetFilterConditions(
-  filter: AssetFilter,
+  filter: AssetFilter & UnidentifiedPeopleViewer,
   exclude: readonly (keyof AssetFilter)[] = [],
 ): Expression<SqlBool>[] {
   const f = without(filter, ...exclude);
@@ -97,13 +121,17 @@ export function assetFilterConditions(
     conditions.push(aspectClassCondition(f.aspectClasses));
   }
 
+  if (f.hasUnidentifiedPeople) {
+    conditions.push(hasUnidentifiedPeople(filter));
+  }
+
   return conditions;
 }
 
 /** Applies {@link assetFilterConditions} to a query that has `asset` in scope. */
 export function withAssetFilter<T extends SelectQueryBuilder<DB, any, any>>(
   qb: T,
-  filter: AssetFilter,
+  filter: AssetFilter & UnidentifiedPeopleViewer,
   exclude?: readonly (keyof AssetFilter)[],
 ): T {
   let query: SelectQueryBuilder<DB, any, any> = qb;
@@ -125,16 +153,26 @@ export function searchAssetBuilderWithLocalTaken(
   kysely: Kysely<DB>,
   options: AssetSearchBuilderOptions &
     Pick<ViewerScope, 'upstreamTakenRange' | 'privateViewer'> &
-    Pick<AssetFilter, 'aspectClasses'>,
+    Pick<AssetFilter, 'aspectClasses' | 'hasUnidentifiedPeople'>,
 ) {
   const libraryView = { ...options, callerId: options.authUserId };
-  const { aspectClasses } = options;
+  const { aspectClasses, hasUnidentifiedPeople, authUserId, spaceId, timelineSpaceIds, albumIds, privateViewer } =
+    options;
+  const galleryFilter = {
+    aspectClasses,
+    hasUnidentifiedPeople,
+    authUserId,
+    spaceId,
+    timelineSpaceIds,
+    albumIds,
+    privateViewer,
+  };
   const query = options.upstreamTakenRange
-    ? withAssetFilter(searchAssetBuilderLegacy(kysely, options), { aspectClasses })
+    ? withAssetFilter(searchAssetBuilderLegacy(kysely, options), galleryFilter)
     : withAssetFilter(searchAssetBuilderLegacy(kysely, without(options, 'takenAfter', 'takenBefore')), {
         takenAfter: options.takenAfter,
         takenBefore: options.takenBefore,
-        aspectClasses,
+        ...galleryFilter,
       });
   return withLibraryView(query, libraryView).where(notPrivateWhere(options.privateViewer));
 }

@@ -139,6 +139,7 @@ const NO_SUCCESS: Record<string, string> = {
   'GET server/license': 'no license is installed',
   'GET server/ml-health': 'machine learning is mocked',
   'GET server/storage': 'reads disk usage of the media location, which the test has not',
+  'GET storage-migration/status': 'counts the migration jobs, and job queues are mocked (no Redis)',
   'GET users/:id/profile-image': 'the fixture sets no profile image',
   'GET users/me/license': 'no license is installed',
 };

@@ -10900,6 +10900,15 @@
             }
           },
           {
+            "description": "Only assets with at least one visible face the viewer has no name for: a face of an unnamed person or of no person. People the viewer hid and pets do not count. False is the same as leaving it out",
+            "in": "query",
+            "name": "hasUnidentifiedPeople",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
             "description": "Filter by favorite status",
             "in": "query",
             "name": "isFavorite",
@@ -18790,6 +18799,15 @@
             }
           },
           {
+            "description": "Only assets with at least one visible face the viewer has no name for: a face of an unnamed person or of no person. People the viewer hid and pets do not count. False is the same as leaving it out",
+            "in": "query",
+            "name": "hasUnidentifiedPeople",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
             "description": "Include null values in suggestions",
             "in": "query",
             "name": "includeNull",
@@ -19076,6 +19094,15 @@
             "required": false,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "description": "Only assets with at least one visible face the viewer has no name for: a face of an unnamed person or of no person. People the viewer hid and pets do not count. False is the same as leaving it out",
+            "in": "query",
+            "name": "hasUnidentifiedPeople",
+            "required": false,
+            "schema": {
+              "type": "boolean"
             }
           },
           {
@@ -25814,6 +25841,15 @@
             "schema": {
               "$ref": "#/components/schemas/StorageMigrationDirection"
             }
+          },
+          {
+            "description": "Count the originals and sidecars of external libraries for a migration to S3",
+            "in": "query",
+            "name": "includeExternalLibraries",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
           }
         ],
         "responses": {
@@ -27414,6 +27450,15 @@
             }
           },
           {
+            "description": "Only assets with at least one visible face the viewer has no name for: a face of an unnamed person or of no person. People the viewer hid and pets do not count. False is the same as leaving it out",
+            "in": "query",
+            "name": "hasUnidentifiedPeople",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
             "description": "Filter by favorite status (true for favorites only, false for non-favorites only)",
             "in": "query",
             "name": "isFavorite",
@@ -27894,6 +27939,15 @@
             "description": "Filter by GPS coordinates (true for assets with coordinates only, false for assets without)",
             "in": "query",
             "name": "hasCoordinates",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Only assets with at least one visible face the viewer has no name for: a face of an unnamed person or of no person. People the viewer hid and pets do not count. False is the same as leaving it out",
+            "in": "query",
+            "name": "hasUnidentifiedPeople",
             "required": false,
             "schema": {
               "type": "boolean"
@@ -28385,6 +28439,15 @@
             "description": "Filter by GPS coordinates (true for assets with coordinates only, false for assets without)",
             "in": "query",
             "name": "hasCoordinates",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Only assets with at least one visible face the viewer has no name for: a face of an unnamed person or of no person. People the viewer hid and pets do not count. False is the same as leaving it out",
+            "in": "query",
+            "name": "hasUnidentifiedPeople",
             "required": false,
             "schema": {
               "type": "boolean"
@@ -39157,6 +39220,10 @@
             "description": "Whether any favourite exists in the filtered set, ignoring isFavorite",
             "type": "boolean"
           },
+          "hasUnidentifiedPeople": {
+            "description": "Whether any filtered asset has a face the viewer has no name for, ignoring hasUnidentifiedPeople",
+            "type": "boolean"
+          },
           "hasUnnamedPeople": {
             "description": "Whether unnamed people exist in the filtered set",
             "type": "boolean"
@@ -40760,6 +40827,10 @@
                 "version": "v3.2.0"
               }
             ]
+          },
+          "hasUnidentifiedPeople": {
+            "description": "Only assets with at least one visible face the viewer has no name for: a face of an unnamed person or of no person. People the viewer hid and pets do not count. False is the same as leaving it out",
+            "type": "boolean"
           },
           "id": {
             "deprecated": true,
@@ -48698,6 +48769,10 @@
               }
             ]
           },
+          "hasUnidentifiedPeople": {
+            "description": "Only assets with at least one visible face the viewer has no name for: a face of an unnamed person or of no person. People the viewer hid and pets do not count. False is the same as leaving it out",
+            "type": "boolean"
+          },
           "isEncoded": {
             "deprecated": true,
             "description": "Filter by encoded status",
@@ -49385,6 +49460,10 @@
             ],
             "x-immich-state": "Deprecated"
           },
+          "hasUnidentifiedPeople": {
+            "description": "Only assets with at least one visible face the viewer has no name for: a face of an unnamed person or of no person. People the viewer hid and pets do not count. False is the same as leaving it out",
+            "type": "boolean"
+          },
           "isFavorite": {
             "deprecated": true,
             "description": "Filter by favorite status",
@@ -49711,6 +49790,10 @@
           },
           "hasFavorites": {
             "description": "Whether any favourite exists in the filtered set, ignoring isFavorite",
+            "type": "boolean"
+          },
+          "hasUnidentifiedPeople": {
+            "description": "Whether any filtered asset has a face the viewer has no name for, ignoring hasUnidentifiedPeople",
             "type": "boolean"
           },
           "hasUnnamedPeople": {
@@ -50804,6 +50887,11 @@
           "fileTypes": {
             "$ref": "#/components/schemas/StorageMigrationFileTypesDto",
             "description": "File types to migrate"
+          },
+          "includeExternalLibraries": {
+            "default": false,
+            "description": "Also move the originals and sidecars of external libraries to S3",
+            "type": "boolean"
           }
         },
         "required": [

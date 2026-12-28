@@ -139,6 +139,7 @@ const emptyFilterSuggestions = (): FilterSuggestionsResponse => ({
   hasAssetsInAlbum: false,
   hasAssetsNotInAlbum: false,
   aspectClasses: [],
+  hasUnidentifiedPeople: false,
 });
 
 const replaceUrl = (url: string) => void goto(url, { replace: true, reset: false });

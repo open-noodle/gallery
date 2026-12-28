@@ -35,7 +35,8 @@ import { without } from 'src/utils/filter-suggestions.js';
 import { hasSpacePeople } from 'src/utils/people-filter.js';
 
 /** Private mode: `privateViewer` comes from `resolveViewerScope`, spread into the options by resolveSmartSearch. */
-export type SmartSearchFacetsOptions = Omit<SmartSearchOptions, 'orderDirection'> & { privateViewer?: PrivateViewer };
+export type SmartSearchFacetsOptions = Omit<SmartSearchOptions, 'orderDirection'> &
+  Pick<AssetFilter, 'hasUnidentifiedPeople'> & { privateViewer?: PrivateViewer };
 
 type SmartFacetExclude =
   | 'time'
@@ -322,6 +323,7 @@ export interface SmartSearchFacetsResult {
   hasAssetsInAlbum: boolean;
   hasAssetsNotInAlbum: boolean;
   aspectClasses?: AssetAspectClass[];
+  hasUnidentifiedPeople?: boolean;
 }
 
 @Injectable()
@@ -366,6 +368,7 @@ export class SmartFacetRepository {
       const hasFavorites = await this.getSmartFacetHasFavorites(trx, options);
       const albumMembership = await this.getSmartFacetAlbumMembership(trx, options);
       const aspectClasses = await this.getSmartFacetAspectClasses(trx, options);
+      const hasUnidentifiedPeople = await this.getSmartFacetHasUnidentifiedPeople(trx, options);
 
       return {
         total,
@@ -382,6 +385,7 @@ export class SmartFacetRepository {
         hasFavorites,
         ...albumMembership,
         aspectClasses,
+        hasUnidentifiedPeople,
       };
     });
   }
@@ -1004,7 +1008,9 @@ export class SmartFacetRepository {
         'in',
         kysely.selectFrom(sql<{ id: string }>`smart_search_facet_candidates`.as('candidates')).select('candidates.id'),
       )
-      .$call((qb) => withAssetFilter(qb, options, exclude && smartFacetFilterExcludes[exclude]))
+      .$call((qb) =>
+        withAssetFilter(qb, { ...options, authUserId: facetCallerId }, exclude && smartFacetFilterExcludes[exclude]),
+      )
       .$if(exclude !== 'media' && !!options.type, (qb) => qb.where('asset.type', '=', options.type!))
       .$if(exclude !== 'favorites' && options.isFavorite !== undefined, (qb) =>
         qb.where((eb) =>
@@ -1264,6 +1270,15 @@ export class SmartFacetRepository {
       )
       .executeTakeFirst();
     return ASPECT_CLASSES.filter((value) => present?.[value]);
+  }
+
+  private async getSmartFacetHasUnidentifiedPeople(
+    trx: Kysely<DB>,
+    options: SmartSearchFacetsOptions,
+  ): Promise<boolean> {
+    const filteredIds = this.buildSmartFacetFilteredAssetIds(trx, { ...options, hasUnidentifiedPeople: true });
+    const row = await trx.selectNoFrom((eb) => eb.exists(filteredIds).as('hasUnidentifiedPeople')).executeTakeFirst();
+    return !!row?.hasUnidentifiedPeople;
   }
 
   private async getSmartFacetMediaTypes(trx: Kysely<DB>, options: SmartSearchFacetsOptions): Promise<AssetType[]> {

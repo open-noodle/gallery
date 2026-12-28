@@ -1,5 +1,6 @@
 import { applyTextFilters, buildFilterContext, type FilterState } from '#lib/components/filter-panel/filter-panel.ts';
 import { applyAspectClasses } from '#lib/gallery/filter-panel/aspect-class.ts';
+import { applyUnidentifiedPeople } from '#lib/gallery/filter-panel/unidentified-people.ts';
 import { handleRemoveFilter } from '#lib/utils/filter-remove.ts';
 import { AssetOrder, AssetTypeEnum } from '@immich/sdk';
 
@@ -50,6 +51,7 @@ export function buildSpaceTimelineOptions(spaceId: string, filters: FilterState)
     base.isInAlbum = true;
   }
   applyAspectClasses(base, filters.aspectClasses);
+  applyUnidentifiedPeople(base, filters.hasUnidentifiedPeople);
   if (filters.mediaType !== 'all') {
     base.$type = filters.mediaType === 'image' ? AssetTypeEnum.Image : AssetTypeEnum.Video;
   }

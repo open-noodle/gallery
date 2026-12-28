@@ -11,6 +11,7 @@
   import MenuOption from '#lib/components/shared-components/context-menu/MenuOption.svelte';
   import { PEOPLE_PAGE_SIZE, QueryParameter, SessionStorageKey } from '#lib/constants.ts';
   import Dropdown from '#lib/elements/Dropdown.svelte';
+  import { unidentifiedPeoplePhotosHref } from '#lib/gallery/filter-panel/unidentified-people.ts';
   import { isSpaceEditor, updatePersonName } from '#lib/gallery/people/person.service.ts';
   import { searchPeopleWithSharedSpaces } from '#lib/gallery/people/space-person-name-merge.ts';
   import { getAllSpacesQuery } from '#lib/gallery/spaces/space.query.ts';
@@ -44,12 +45,13 @@
     type PeopleStatisticsResponseDto,
     type PersonResponseDto,
   } from '@immich/sdk';
-  import { Button, Icon, modalManager, toastManager } from '@immich/ui';
+  import { Icon, modalManager, toastManager } from '@immich/ui';
   import {
     mdiAccountGroupOutline,
     mdiAccountMultipleCheckOutline,
     mdiAccountMultipleOutline,
     mdiAccountOff,
+    mdiAccountQuestionOutline,
     mdiDotsVertical,
     mdiEyeOutline,
     mdiPaw,
@@ -524,7 +526,7 @@
     {#if hasPeopleControls}
       <div class="flex items-center justify-center gap-2">
         <div class="hidden sm:block">
-          <div class="h-10 w-40 lg:w-80">
+          <div class="h-10 w-40 xl:w-80">
             <SearchPeople
               bind:this={searchPeopleElement}
               type="searchBar"
@@ -551,15 +553,14 @@
           onSelect={(sortBy) => handlePromiseError(handleSortChange(sortBy))}
           render={(sortBy) => ({ title: peopleSortByNames[sortBy], icon: peopleSortIcons[sortBy] })}
         />
-        <Button
-          leadingIcon={mdiEyeOutline}
-          onclick={() => goto('/people/manage')}
-          size="small"
-          variant="ghost"
-          color="secondary"
-        >
-          {$t('show_and_hide_people')}
-        </Button>
+        <ButtonContextMenu icon={mdiDotsVertical} title={$t('menu')} align="top-right" direction="left" size="medium">
+          <MenuOption
+            href={unidentifiedPeoplePhotosHref()}
+            icon={mdiAccountQuestionOutline}
+            text={$t('filter_unidentified_people')}
+          />
+          <MenuOption href="/people/manage" icon={mdiEyeOutline} text={$t('show_and_hide_people')} />
+        </ButtonContextMenu>
       </div>
     {/if}
   {/snippet}

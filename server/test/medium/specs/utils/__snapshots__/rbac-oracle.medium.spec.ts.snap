@@ -13810,6 +13810,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
         "hasAssetsInAlbum": false,
         "hasAssetsNotInAlbum": false,
         "hasFavorites": false,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [],
         "people": [],
@@ -13833,6 +13834,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": false,
         "hasFavorites": false,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [
           "IMAGE",
@@ -13869,6 +13871,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
         "hasAssetsInAlbum": false,
         "hasAssetsNotInAlbum": false,
         "hasFavorites": false,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [],
         "people": [],
@@ -13886,6 +13889,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
         "hasAssetsInAlbum": false,
         "hasAssetsNotInAlbum": false,
         "hasFavorites": false,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [],
         "people": [],
@@ -13945,6 +13949,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": true,
         "hasFavorites": true,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [
           "IMAGE",
@@ -14023,6 +14028,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": false,
         "hasFavorites": true,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [
           "IMAGE",
@@ -14098,6 +14104,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": true,
         "hasFavorites": true,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [
           "IMAGE",
@@ -14183,6 +14190,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": true,
         "hasFavorites": true,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [
           "IMAGE",
@@ -14261,6 +14269,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
         "hasAssetsInAlbum": false,
         "hasAssetsNotInAlbum": false,
         "hasFavorites": false,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [],
         "people": [],
@@ -14284,6 +14293,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": false,
         "hasFavorites": true,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [
           "IMAGE",
@@ -14320,6 +14330,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
         "hasAssetsInAlbum": false,
         "hasAssetsNotInAlbum": false,
         "hasFavorites": false,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [],
         "people": [],
@@ -14337,6 +14348,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
         "hasAssetsInAlbum": false,
         "hasAssetsNotInAlbum": false,
         "hasFavorites": false,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [],
         "people": [],
@@ -14396,6 +14408,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": true,
         "hasFavorites": true,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [
           "IMAGE",
@@ -14512,6 +14525,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": true,
         "hasFavorites": true,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [
           "IMAGE",
@@ -14597,6 +14611,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": true,
         "hasFavorites": true,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [
           "IMAGE",
@@ -14705,6 +14720,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": true,
         "hasFavorites": true,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [
           "IMAGE",
@@ -14783,6 +14799,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": false,
         "hasFavorites": true,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [
           "IMAGE",
@@ -14858,6 +14875,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": true,
         "hasFavorites": true,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [
           "IMAGE",
@@ -14943,6 +14961,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": true,
         "hasFavorites": true,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [
           "IMAGE",
@@ -15022,6 +15041,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": true,
         "hasFavorites": true,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [
           "IMAGE",
@@ -15077,6 +15097,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": false,
         "hasFavorites": true,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [
           "IMAGE",
@@ -15140,6 +15161,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": true,
         "hasFavorites": true,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [
           "IMAGE",
@@ -15220,6 +15242,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": false,
         "hasFavorites": true,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [
           "IMAGE",
@@ -15299,6 +15322,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": true,
         "hasFavorites": true,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [
           "IMAGE",
@@ -15386,6 +15410,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": true,
         "hasFavorites": true,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [
           "IMAGE",
@@ -15467,6 +15492,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": true,
         "hasFavorites": true,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [
           "IMAGE",
@@ -15523,6 +15549,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": false,
         "hasFavorites": true,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [
           "IMAGE",
@@ -15600,6 +15627,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": true,
         "hasFavorites": true,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [
           "IMAGE",
@@ -15697,6 +15725,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": false,
         "hasFavorites": true,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [
           "IMAGE",
@@ -15791,6 +15820,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": true,
         "hasFavorites": true,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [
           "IMAGE",
@@ -15887,6 +15917,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": true,
         "hasFavorites": true,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [
           "IMAGE",
@@ -15969,6 +16000,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": true,
         "hasFavorites": true,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [
           "IMAGE",
@@ -16025,6 +16057,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": false,
         "hasFavorites": true,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [
           "IMAGE",
@@ -16084,6 +16117,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
         "hasAssetsInAlbum": false,
         "hasAssetsNotInAlbum": true,
         "hasFavorites": true,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [
           "IMAGE",
@@ -16195,6 +16229,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
         "hasAssetsInAlbum": false,
         "hasAssetsNotInAlbum": true,
         "hasFavorites": true,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [
           "IMAGE",
@@ -16273,6 +16308,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
         "hasAssetsInAlbum": false,
         "hasAssetsNotInAlbum": true,
         "hasFavorites": true,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [
           "IMAGE",
@@ -16359,6 +16395,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": true,
         "hasFavorites": true,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [
           "IMAGE",
@@ -16475,6 +16512,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": true,
         "hasFavorites": true,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [
           "IMAGE",
@@ -16560,6 +16598,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": true,
         "hasFavorites": true,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [
           "IMAGE",
@@ -16632,6 +16671,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": false,
         "hasFavorites": true,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [
           "IMAGE",
@@ -16667,6 +16707,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": true,
         "hasFavorites": true,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [
           "IMAGE",
@@ -16728,6 +16769,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": true,
         "hasFavorites": true,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [
           "IMAGE",
@@ -16790,6 +16832,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
         "hasAssetsInAlbum": false,
         "hasAssetsNotInAlbum": true,
         "hasFavorites": true,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [
           "IMAGE",
@@ -16858,6 +16901,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": true,
         "hasFavorites": true,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [
           "IMAGE",
@@ -16912,6 +16956,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": false,
         "hasFavorites": false,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [
           "IMAGE",
@@ -16970,6 +17015,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": true,
         "hasFavorites": true,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [
           "IMAGE",
@@ -17086,6 +17132,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": true,
         "hasFavorites": true,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [
           "IMAGE",
@@ -17171,6 +17218,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": true,
         "hasFavorites": true,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [
           "IMAGE",
@@ -17249,6 +17297,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
         "hasAssetsInAlbum": false,
         "hasAssetsNotInAlbum": false,
         "hasFavorites": false,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [],
         "people": [],
@@ -17289,6 +17338,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": true,
         "hasFavorites": true,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [
           "IMAGE",
@@ -17344,6 +17394,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": true,
         "hasFavorites": true,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [
           "IMAGE",
@@ -17400,6 +17451,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": true,
         "hasFavorites": true,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [
           "IMAGE",
@@ -17454,6 +17506,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": false,
         "hasFavorites": true,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [
           "IMAGE",
@@ -17482,6 +17535,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
         "hasAssetsInAlbum": false,
         "hasAssetsNotInAlbum": false,
         "hasFavorites": false,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [],
         "people": [],
@@ -17504,6 +17558,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
         "hasAssetsInAlbum": false,
         "hasAssetsNotInAlbum": false,
         "hasFavorites": true,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [],
         "people": [],
@@ -17521,6 +17576,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
         "hasAssetsInAlbum": false,
         "hasAssetsNotInAlbum": false,
         "hasFavorites": true,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [],
         "people": [],
@@ -17554,6 +17610,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": true,
         "hasFavorites": true,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [
           "IMAGE",
@@ -17608,6 +17665,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": false,
         "hasFavorites": false,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [
           "IMAGE",
@@ -17662,6 +17720,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": true,
         "hasFavorites": true,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [
           "IMAGE",
@@ -17740,6 +17799,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": false,
         "hasFavorites": true,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [
           "IMAGE",
@@ -17815,6 +17875,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": true,
         "hasFavorites": true,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [
           "IMAGE",
@@ -17900,6 +17961,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": true,
         "hasFavorites": true,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [
           "IMAGE",
@@ -17979,6 +18041,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": true,
         "hasFavorites": true,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [
           "IMAGE",
@@ -18034,6 +18097,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": false,
         "hasFavorites": true,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [
           "IMAGE",
@@ -18067,6 +18131,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
         "hasAssetsInAlbum": false,
         "hasAssetsNotInAlbum": true,
         "hasFavorites": true,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [
           "IMAGE",
@@ -18106,6 +18171,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
         "hasAssetsInAlbum": false,
         "hasAssetsNotInAlbum": true,
         "hasFavorites": true,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [
           "IMAGE",
@@ -18140,6 +18206,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
         "hasAssetsInAlbum": false,
         "hasAssetsNotInAlbum": true,
         "hasFavorites": true,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [
           "IMAGE",
@@ -18365,6 +18432,7 @@ exports[`viewer-scope RBAC oracle > smart search and smart facets 1`] = `
         "hasAssetsInAlbum": false,
         "hasAssetsNotInAlbum": false,
         "hasFavorites": false,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [],
         "people": [],
@@ -18419,6 +18487,7 @@ exports[`viewer-scope RBAC oracle > smart search and smart facets 1`] = `
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": false,
         "hasFavorites": false,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [
           "IMAGE",
@@ -18491,6 +18560,7 @@ exports[`viewer-scope RBAC oracle > smart search and smart facets 1`] = `
         "hasAssetsInAlbum": false,
         "hasAssetsNotInAlbum": false,
         "hasFavorites": false,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [],
         "people": [],
@@ -18533,6 +18603,7 @@ exports[`viewer-scope RBAC oracle > smart search and smart facets 1`] = `
         "hasAssetsInAlbum": false,
         "hasAssetsNotInAlbum": false,
         "hasFavorites": false,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [],
         "people": [],
@@ -18648,6 +18719,7 @@ exports[`viewer-scope RBAC oracle > smart search and smart facets 1`] = `
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": true,
         "hasFavorites": true,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [
           "IMAGE",
@@ -18711,6 +18783,7 @@ exports[`viewer-scope RBAC oracle > smart search and smart facets 1`] = `
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": false,
         "hasFavorites": true,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [
           "IMAGE",
@@ -18814,6 +18887,7 @@ exports[`viewer-scope RBAC oracle > smart search and smart facets 1`] = `
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": true,
         "hasFavorites": true,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [
           "IMAGE",
@@ -18895,6 +18969,7 @@ exports[`viewer-scope RBAC oracle > smart search and smart facets 1`] = `
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": true,
         "hasFavorites": true,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [
           "IMAGE",
@@ -18951,6 +19026,7 @@ exports[`viewer-scope RBAC oracle > smart search and smart facets 1`] = `
         "hasAssetsInAlbum": false,
         "hasAssetsNotInAlbum": false,
         "hasFavorites": false,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [],
         "people": [],
@@ -19005,6 +19081,7 @@ exports[`viewer-scope RBAC oracle > smart search and smart facets 1`] = `
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": false,
         "hasFavorites": true,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [
           "IMAGE",
@@ -19077,6 +19154,7 @@ exports[`viewer-scope RBAC oracle > smart search and smart facets 1`] = `
         "hasAssetsInAlbum": false,
         "hasAssetsNotInAlbum": false,
         "hasFavorites": false,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [],
         "people": [],
@@ -19119,6 +19197,7 @@ exports[`viewer-scope RBAC oracle > smart search and smart facets 1`] = `
         "hasAssetsInAlbum": false,
         "hasAssetsNotInAlbum": false,
         "hasFavorites": false,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [],
         "people": [],
@@ -19234,6 +19313,7 @@ exports[`viewer-scope RBAC oracle > smart search and smart facets 1`] = `
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": true,
         "hasFavorites": true,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [
           "IMAGE",
@@ -19358,6 +19438,7 @@ exports[`viewer-scope RBAC oracle > smart search and smart facets 1`] = `
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": true,
         "hasFavorites": true,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [
           "IMAGE",
@@ -19439,6 +19520,7 @@ exports[`viewer-scope RBAC oracle > smart search and smart facets 1`] = `
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": true,
         "hasFavorites": true,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [
           "IMAGE",
@@ -19555,6 +19637,7 @@ exports[`viewer-scope RBAC oracle > smart search and smart facets 1`] = `
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": true,
         "hasFavorites": true,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [
           "IMAGE",
@@ -19707,6 +19790,7 @@ exports[`viewer-scope RBAC oracle > smart search and smart facets 1`] = `
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": false,
         "hasFavorites": true,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [
           "IMAGE",
@@ -19847,6 +19931,7 @@ exports[`viewer-scope RBAC oracle > smart search and smart facets 1`] = `
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": true,
         "hasFavorites": true,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [
           "IMAGE",
@@ -20025,6 +20110,7 @@ exports[`viewer-scope RBAC oracle > smart search and smart facets 1`] = `
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": true,
         "hasFavorites": true,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [
           "IMAGE",
@@ -20162,6 +20248,7 @@ exports[`viewer-scope RBAC oracle > smart search and smart facets 1`] = `
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": true,
         "hasFavorites": true,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [
           "IMAGE",
@@ -20278,6 +20365,7 @@ exports[`viewer-scope RBAC oracle > smart search and smart facets 1`] = `
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": false,
         "hasFavorites": true,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [
           "IMAGE",
@@ -20412,6 +20500,7 @@ exports[`viewer-scope RBAC oracle > smart search and smart facets 1`] = `
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": true,
         "hasFavorites": true,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [
           "IMAGE",
@@ -20574,6 +20663,7 @@ exports[`viewer-scope RBAC oracle > smart search and smart facets 1`] = `
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": false,
         "hasFavorites": true,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [
           "IMAGE",
@@ -20722,6 +20812,7 @@ exports[`viewer-scope RBAC oracle > smart search and smart facets 1`] = `
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": true,
         "hasFavorites": true,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [
           "IMAGE",
@@ -20910,6 +21001,7 @@ exports[`viewer-scope RBAC oracle > smart search and smart facets 1`] = `
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": true,
         "hasFavorites": true,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [
           "IMAGE",
@@ -21051,6 +21143,7 @@ exports[`viewer-scope RBAC oracle > smart search and smart facets 1`] = `
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": true,
         "hasFavorites": true,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [
           "IMAGE",
@@ -21172,6 +21265,7 @@ exports[`viewer-scope RBAC oracle > smart search and smart facets 1`] = `
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": false,
         "hasFavorites": true,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [
           "IMAGE",
@@ -21298,6 +21392,7 @@ exports[`viewer-scope RBAC oracle > smart search and smart facets 1`] = `
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": true,
         "hasFavorites": true,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [
           "IMAGE",
@@ -21465,6 +21560,7 @@ exports[`viewer-scope RBAC oracle > smart search and smart facets 1`] = `
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": false,
         "hasFavorites": true,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [
           "IMAGE",
@@ -21610,6 +21706,7 @@ exports[`viewer-scope RBAC oracle > smart search and smart facets 1`] = `
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": true,
         "hasFavorites": true,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [
           "IMAGE",
@@ -21801,6 +21898,7 @@ exports[`viewer-scope RBAC oracle > smart search and smart facets 1`] = `
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": true,
         "hasFavorites": true,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [
           "IMAGE",
@@ -21971,6 +22069,7 @@ exports[`viewer-scope RBAC oracle > smart search and smart facets 1`] = `
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": true,
         "hasFavorites": true,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [
           "IMAGE",
@@ -22096,6 +22195,7 @@ exports[`viewer-scope RBAC oracle > smart search and smart facets 1`] = `
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": false,
         "hasFavorites": true,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [
           "IMAGE",
@@ -22222,6 +22322,7 @@ exports[`viewer-scope RBAC oracle > smart search and smart facets 1`] = `
         "hasAssetsInAlbum": false,
         "hasAssetsNotInAlbum": true,
         "hasFavorites": true,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [
           "IMAGE",
@@ -22427,6 +22528,7 @@ exports[`viewer-scope RBAC oracle > smart search and smart facets 1`] = `
         "hasAssetsInAlbum": false,
         "hasAssetsNotInAlbum": true,
         "hasFavorites": true,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [
           "IMAGE",
@@ -22579,6 +22681,7 @@ exports[`viewer-scope RBAC oracle > smart search and smart facets 1`] = `
         "hasAssetsInAlbum": false,
         "hasAssetsNotInAlbum": true,
         "hasFavorites": true,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [
           "IMAGE",
@@ -22724,6 +22827,7 @@ exports[`viewer-scope RBAC oracle > smart search and smart facets 1`] = `
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": true,
         "hasFavorites": true,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [
           "IMAGE",
@@ -22848,6 +22952,7 @@ exports[`viewer-scope RBAC oracle > smart search and smart facets 1`] = `
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": true,
         "hasFavorites": true,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [
           "IMAGE",
@@ -22929,6 +23034,7 @@ exports[`viewer-scope RBAC oracle > smart search and smart facets 1`] = `
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": true,
         "hasFavorites": true,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [
           "IMAGE",
@@ -22990,6 +23096,7 @@ exports[`viewer-scope RBAC oracle > smart search and smart facets 1`] = `
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": false,
         "hasFavorites": true,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [
           "IMAGE",
@@ -23035,6 +23142,7 @@ exports[`viewer-scope RBAC oracle > smart search and smart facets 1`] = `
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": true,
         "hasFavorites": true,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [
           "IMAGE",
@@ -23144,6 +23252,7 @@ exports[`viewer-scope RBAC oracle > smart search and smart facets 1`] = `
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": true,
         "hasFavorites": true,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [
           "IMAGE",
@@ -23259,6 +23368,7 @@ exports[`viewer-scope RBAC oracle > smart search and smart facets 1`] = `
         "hasAssetsInAlbum": false,
         "hasAssetsNotInAlbum": true,
         "hasFavorites": true,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [
           "IMAGE",
@@ -23370,6 +23480,7 @@ exports[`viewer-scope RBAC oracle > smart search and smart facets 1`] = `
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": true,
         "hasFavorites": true,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [
           "IMAGE",
@@ -23481,6 +23592,7 @@ exports[`viewer-scope RBAC oracle > smart search and smart facets 1`] = `
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": false,
         "hasFavorites": false,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [
           "IMAGE",
@@ -23607,6 +23719,7 @@ exports[`viewer-scope RBAC oracle > smart search and smart facets 1`] = `
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": true,
         "hasFavorites": true,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [
           "IMAGE",
@@ -23731,6 +23844,7 @@ exports[`viewer-scope RBAC oracle > smart search and smart facets 1`] = `
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": true,
         "hasFavorites": true,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [
           "IMAGE",
@@ -23812,6 +23926,7 @@ exports[`viewer-scope RBAC oracle > smart search and smart facets 1`] = `
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": true,
         "hasFavorites": true,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [
           "IMAGE",
@@ -23868,6 +23983,7 @@ exports[`viewer-scope RBAC oracle > smart search and smart facets 1`] = `
         "hasAssetsInAlbum": false,
         "hasAssetsNotInAlbum": false,
         "hasFavorites": false,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [],
         "people": [],
@@ -23947,6 +24063,7 @@ exports[`viewer-scope RBAC oracle > smart search and smart facets 1`] = `
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": true,
         "hasFavorites": true,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [
           "IMAGE",
@@ -24066,6 +24183,7 @@ exports[`viewer-scope RBAC oracle > smart search and smart facets 1`] = `
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": true,
         "hasFavorites": true,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [
           "IMAGE",
@@ -24181,6 +24299,7 @@ exports[`viewer-scope RBAC oracle > smart search and smart facets 1`] = `
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": true,
         "hasFavorites": true,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [
           "IMAGE",
@@ -24292,6 +24411,7 @@ exports[`viewer-scope RBAC oracle > smart search and smart facets 1`] = `
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": false,
         "hasFavorites": true,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [
           "IMAGE",
@@ -24358,6 +24478,7 @@ exports[`viewer-scope RBAC oracle > smart search and smart facets 1`] = `
         "hasAssetsInAlbum": false,
         "hasAssetsNotInAlbum": false,
         "hasFavorites": false,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [],
         "people": [],
@@ -24405,6 +24526,7 @@ exports[`viewer-scope RBAC oracle > smart search and smart facets 1`] = `
         "hasAssetsInAlbum": false,
         "hasAssetsNotInAlbum": false,
         "hasFavorites": false,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [],
         "people": [],
@@ -24455,6 +24577,7 @@ exports[`viewer-scope RBAC oracle > smart search and smart facets 1`] = `
         "hasAssetsInAlbum": false,
         "hasAssetsNotInAlbum": true,
         "hasFavorites": true,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [
           "IMAGE",
@@ -24555,6 +24678,7 @@ exports[`viewer-scope RBAC oracle > smart search and smart facets 1`] = `
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": true,
         "hasFavorites": true,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [
           "IMAGE",
@@ -24662,6 +24786,7 @@ exports[`viewer-scope RBAC oracle > smart search and smart facets 1`] = `
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": false,
         "hasFavorites": false,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [
           "IMAGE",
@@ -24783,6 +24908,7 @@ exports[`viewer-scope RBAC oracle > smart search and smart facets 1`] = `
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": true,
         "hasFavorites": true,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [
           "IMAGE",
@@ -24935,6 +25061,7 @@ exports[`viewer-scope RBAC oracle > smart search and smart facets 1`] = `
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": false,
         "hasFavorites": true,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [
           "IMAGE",
@@ -25075,6 +25202,7 @@ exports[`viewer-scope RBAC oracle > smart search and smart facets 1`] = `
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": true,
         "hasFavorites": true,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [
           "IMAGE",
@@ -25253,6 +25381,7 @@ exports[`viewer-scope RBAC oracle > smart search and smart facets 1`] = `
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": true,
         "hasFavorites": true,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [
           "IMAGE",
@@ -25390,6 +25519,7 @@ exports[`viewer-scope RBAC oracle > smart search and smart facets 1`] = `
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": true,
         "hasFavorites": true,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [
           "IMAGE",
@@ -25506,6 +25636,7 @@ exports[`viewer-scope RBAC oracle > smart search and smart facets 1`] = `
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": false,
         "hasFavorites": true,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [
           "IMAGE",
@@ -25580,6 +25711,7 @@ exports[`viewer-scope RBAC oracle > smart search and smart facets 1`] = `
         "hasAssetsInAlbum": false,
         "hasAssetsNotInAlbum": true,
         "hasFavorites": true,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [
           "IMAGE",
@@ -25656,6 +25788,7 @@ exports[`viewer-scope RBAC oracle > smart search and smart facets 1`] = `
         "hasAssetsInAlbum": false,
         "hasAssetsNotInAlbum": true,
         "hasFavorites": true,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [
           "IMAGE",
@@ -25727,6 +25860,7 @@ exports[`viewer-scope RBAC oracle > smart search and smart facets 1`] = `
         "hasAssetsInAlbum": false,
         "hasAssetsNotInAlbum": true,
         "hasFavorites": true,
+        "hasUnidentifiedPeople": false,
         "hasUnnamedPeople": false,
         "mediaTypes": [
           "IMAGE",
