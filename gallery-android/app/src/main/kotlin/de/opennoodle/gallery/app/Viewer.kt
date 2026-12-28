@@ -112,8 +112,10 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.withContext
 import okhttp3.Call
 import java.io.File
+import java.time.Instant
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
 import kotlin.math.min
-import java.util.UUID
 import java.io.IOException
 
 /** The viewer of this session, over everything; it comes back after the process was ended. */
@@ -467,7 +469,7 @@ private class AppViewerActions(
       )?.takeUnless { it == "*/*" } ?: if (isVideo) "video/*" else "image/*"
     }
     val fallbackExtension = if (isVideo) "mp4" else "jpg"
-    val name = "${file.nameWithoutExtensionForEdit()}-${UUID.randomUUID()}.${file.extensionForEdit(fallbackExtension)}"
+    val name = editStagingName(file.name, file.extensionForEdit(fallbackExtension), Instant.now())
     val values = ContentValues().apply {
       put(MediaStore.MediaColumns.DISPLAY_NAME, name)
       put(MediaStore.MediaColumns.MIME_TYPE, type)
@@ -490,7 +492,6 @@ private class AppViewerActions(
     Triple(uri, type, isVideo)
   }
 
-  private fun SharedFile.nameWithoutExtensionForEdit(): String = name.substringBeforeLast('.', name)
   private fun SharedFile.extensionForEdit(fallback: String): String = name.substringAfterLast('.', fallback)
 
   private suspend fun download(photo: AssetDetails): ActOutcome {
@@ -564,6 +565,12 @@ private class AppViewerExtras(private val core: AppCore) : ViewerExtras {
     /** Depth maps are smaller than this; the loader never makes a picture larger than it is. */
     const val DEPTH_SIDE = 1024
   }
+}
+
+internal fun editStagingName(originalName: String, extension: String, instant: Instant): String {
+  val stem = originalName.substringBeforeLast('.', originalName)
+  val timestamp = DateTimeFormatter.ofPattern("yyyyMMddHHmmss").withZone(ZoneOffset.UTC).format(instant)
+  return "$stem-$timestamp.$extension"
 }
 
 /** Somebody's videos on their page, each opening in the viewer with their moments; only where a server may list them. */

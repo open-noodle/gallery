@@ -42,6 +42,10 @@ The first FileProvider-based implementation did not work reliably with Google Ph
 6. If the editor saves a copy, Gallery reconciliation recognizes the new staged-folder MediaStore row and retains it.
 7. If no copy or modification is detected, Gallery removes the staged source after the grace period.
 
+Staged files keep the original basename and append a compact UTC timestamp in `yyyyMMddHHmmss`
+format instead of a UUID, for example `holiday-20261228051155.jpg`. MediaStore or the external
+editor may still add its own deconfliction suffix (for example `~2`) when saving a copy.
+
 ## Architecture
 
 ### Viewer action eligibility
