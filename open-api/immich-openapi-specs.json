@@ -25479,6 +25479,15 @@
             "schema": {
               "$ref": "#/components/schemas/StorageMigrationDirection"
             }
+          },
+          {
+            "description": "Count the originals and sidecars of external libraries for a migration to S3",
+            "in": "query",
+            "name": "includeExternalLibraries",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
           }
         ],
         "responses": {
@@ -50318,6 +50327,11 @@
           "fileTypes": {
             "$ref": "#/components/schemas/StorageMigrationFileTypesDto",
             "description": "File types to migrate"
+          },
+          "includeExternalLibraries": {
+            "default": false,
+            "description": "Also move the originals and sidecars of external libraries to S3",
+            "type": "boolean"
           }
         },
         "required": [

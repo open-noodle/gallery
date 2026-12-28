@@ -4955,6 +4955,8 @@ export type StorageMigrationStartDto = {
     direction: StorageMigrationDirection;
     /** File types to migrate */
     fileTypes: StorageMigrationFileTypesDto;
+    /** Also move the originals and sidecars of external libraries to S3 */
+    includeExternalLibraries?: boolean;
 };
 export type SyncAckDeleteDto = {
     /** Sync entity types to delete acks for */
@@ -11860,11 +11862,13 @@ export function removeAssetFromStack({ assetId, id }: {
 /**
  * Get storage migration estimate
  */
-export function getEstimate({ direction }: {
+export function getEstimate({ direction, includeExternalLibraries }: {
     direction: StorageMigrationDirection;
+    includeExternalLibraries?: boolean;
 }, opts?: Oazapfts.RequestOpts) {
     return oazapfts.ok(oazapfts.fetchText(`/storage-migration/estimate${QS.query(QS.explode({
-        direction
+        direction,
+        includeExternalLibraries
     }))}`, {
         ...opts
     }));

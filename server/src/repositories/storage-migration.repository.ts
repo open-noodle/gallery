@@ -25,35 +25,37 @@ export class StorageMigrationRepository {
 
   // --- Streaming queries ---
 
-  streamOriginals(direction: StorageMigrationDirection) {
+  streamOriginals(direction: StorageMigrationDirection, includeExternalLibraries = false) {
     return (
       this.db
         .selectFrom('asset')
         .select(['id', 'originalPath'])
-        // an external library's files stay where the library has them; only a switch back to disk may see rows an
-        // earlier run already moved
-        .$if(direction === 'toS3', (qb) => qb.where('isExternal', '=', false).where('originalPath', 'like', '/%'))
+        // an external library's files stay where the library has them unless the admin asked for them; a migration to
+        // disk always sees the ones on S3, to put them back
+        .$if(direction === 'toS3', (qb) => qb.where('originalPath', 'like', '/%'))
+        .$if(direction === 'toS3' && !includeExternalLibraries, (qb) => qb.where('isExternal', '=', false))
         .$if(direction === 'toDisk', (qb) => qb.where('originalPath', 'not like', '/%'))
         .stream()
     );
   }
 
-  streamAssetFiles(direction: StorageMigrationDirection, fileTypes: AssetFileType[]) {
-    return this.db
-      .selectFrom('asset_file')
-      .innerJoin('asset', 'asset.id', 'asset_file.assetId')
-      .select(['asset_file.id', 'asset_file.assetId', 'asset_file.path', 'asset_file.type'])
-      .where('asset_file.type', 'in', fileTypes)
-      .$if(direction === 'toS3', (qb) =>
-        qb
-          .where('asset_file.path', 'like', '/%')
-          // the sidecar of an external asset sits in the library's folder
-          .where((eb) =>
+  streamAssetFiles(direction: StorageMigrationDirection, fileTypes: AssetFileType[], includeExternalLibraries = false) {
+    return (
+      this.db
+        .selectFrom('asset_file')
+        .innerJoin('asset', 'asset.id', 'asset_file.assetId')
+        .select(['asset_file.id', 'asset_file.assetId', 'asset_file.path', 'asset_file.type'])
+        .where('asset_file.type', 'in', fileTypes)
+        .$if(direction === 'toS3', (qb) => qb.where('asset_file.path', 'like', '/%'))
+        // the sidecar of an external asset sits in the library's folder
+        .$if(direction === 'toS3' && !includeExternalLibraries, (qb) =>
+          qb.where((eb) =>
             eb.not(eb.and([eb('asset_file.type', '=', AssetFileType.Sidecar), eb('asset.isExternal', '=', true)])),
           ),
-      )
-      .$if(direction === 'toDisk', (qb) => qb.where('asset_file.path', 'not like', '/%'))
-      .stream();
+        )
+        .$if(direction === 'toDisk', (qb) => qb.where('asset_file.path', 'not like', '/%'))
+        .stream()
+    );
   }
 
   streamEncodedVideos(direction: StorageMigrationDirection) {
@@ -166,21 +168,26 @@ export class StorageMigrationRepository {
 
   // --- Estimate queries ---
 
-  async getOriginalsSizeEstimate(direction: StorageMigrationDirection): Promise<number> {
+  async getOriginalsSizeEstimate(
+    direction: StorageMigrationDirection,
+    includeExternalLibraries = false,
+  ): Promise<number> {
     const result = await this.db
       .selectFrom('asset')
       .innerJoin('asset_exif', 'asset_exif.assetId', 'asset.id')
       .select((eb) => eb.fn.coalesce(eb.fn.sum<number>('asset_exif.fileSizeInByte'), eb.lit(0)).as('totalSize'))
-      .$if(direction === 'toS3', (qb) =>
-        qb.where('asset.isExternal', '=', false).where('asset.originalPath', 'like', '/%'),
-      )
+      .$if(direction === 'toS3', (qb) => qb.where('asset.originalPath', 'like', '/%'))
+      .$if(direction === 'toS3' && !includeExternalLibraries, (qb) => qb.where('asset.isExternal', '=', false))
       .$if(direction === 'toDisk', (qb) => qb.where('asset.originalPath', 'not like', '/%'))
       .executeTakeFirstOrThrow();
 
     return result.totalSize;
   }
 
-  async getFileCounts(direction: StorageMigrationDirection): Promise<StorageMigrationFileCounts> {
+  async getFileCounts(
+    direction: StorageMigrationDirection,
+    includeExternalLibraries = false,
+  ): Promise<StorageMigrationFileCounts> {
     const pathFilter = direction === 'toS3' ? 'like' : ('not like' as const);
     const pathPattern = '/%';
 
@@ -190,7 +197,7 @@ export class StorageMigrationRepository {
           .selectFrom('asset')
           .select((eb) => eb.fn.countAll<number>().as('count'))
           .where('originalPath', pathFilter, pathPattern)
-          .$if(direction === 'toS3', (qb) => qb.where('isExternal', '=', false))
+          .$if(direction === 'toS3' && !includeExternalLibraries, (qb) => qb.where('isExternal', '=', false))
           .executeTakeFirstOrThrow(),
 
         this.db
@@ -205,8 +212,8 @@ export class StorageMigrationRepository {
               .filterWhere((fb) =>
                 fb.and([
                   fb('asset_file.type', '=', AssetFileType.Sidecar),
-                  // the sidecar of an external asset is not migrated to S3
-                  ...(direction === 'toS3' ? [fb('asset.isExternal', '=', false)] : []),
+                  // the sidecar of an external asset moves to S3 only with its library
+                  ...(direction === 'toS3' && !includeExternalLibraries ? [fb('asset.isExternal', '=', false)] : []),
                 ]),
               )
               .as('sidecars'),

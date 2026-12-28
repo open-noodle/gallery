@@ -488,6 +488,8 @@
     "storage_migration_disk_to_s3": "Dysk → S3",
     "storage_migration_estimate": "Szacowanie",
     "storage_migration_estimated_size": "Szacowany rozmiar",
+    "storage_migration_external_libraries": "Uwzględnij biblioteki zewnętrzne",
+    "storage_migration_external_libraries_help": "Przenosi do S3 także oryginalne zdjęcia i filmy z bibliotek zewnętrznych. Jeśli usuniesz pliki źródłowe, znikną one również z Twoich własnych folderów.",
     "storage_migration_fetch_estimate_failed": "Nie udało się pobrać szacunku",
     "storage_migration_fetch_status_failed": "Nie udało się pobrać stanu",
     "storage_migration_file_type_encoded_videos": "Zakodowane filmy",

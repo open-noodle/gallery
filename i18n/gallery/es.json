@@ -488,6 +488,8 @@
     "storage_migration_disk_to_s3": "Disco → S3",
     "storage_migration_estimate": "Estimación",
     "storage_migration_estimated_size": "Tamaño estimado",
+    "storage_migration_external_libraries": "Incluir las bibliotecas externas",
+    "storage_migration_external_libraries_help": "También mueve a S3 las fotos y los vídeos originales de las bibliotecas externas. Si eliminas los archivos de origen, también se eliminan de tus propias carpetas.",
     "storage_migration_fetch_estimate_failed": "No se pudo obtener la estimación",
     "storage_migration_fetch_status_failed": "No se pudo obtener el estado",
     "storage_migration_file_type_encoded_videos": "Vídeos codificados",

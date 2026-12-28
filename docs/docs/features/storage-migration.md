@@ -37,6 +37,23 @@ Noodle Gallery has a built-in tool for moving files between disk and S3-compatib
 6. Choose whether to delete source files after successful migration.
 7. Click **Start Migration**.
 
+### External Libraries
+
+By default, a migration to S3 leaves [external libraries](/features/libraries) alone: their original files and sidecars stay in your own folders. Thumbnails and other files Gallery makes for them move with the rest.
+
+To move them too, turn on **Include external libraries**. If you also delete source files, the photos are deleted **from your own folders**, and S3 holds the only copy.
+
+Once an external photo is on S3:
+
+- Library scans leave it alone. Changing, moving or deleting the file in your folder no longer changes the photo in Gallery.
+- If the file is still in your folder and you delete the photo in Gallery for good, the next scan imports it again.
+- Deleting the library removes its photos from Gallery but leaves their files in the bucket.
+- A migration back to disk puts the file back at its original path, so Gallery needs write access to that folder. If the folder is mounted read-only, those files fail and stay on S3.
+
+:::warning
+Up to v6.0.1, every migration to S3 included external libraries, and the next library scan moved the migrated photos to the trash. If the files are still in your folders, scan the library again to bring the photos back. If they were deleted, run a migration to disk with **Originals** selected to return them to your folders, then scan the library. Do this before the trash is emptied, which happens after 30 days by default.
+:::
+
 ### Monitoring Progress
 
 The status panel shows:
@@ -66,7 +83,7 @@ The migration tool exposes four API endpoints under `/storage-migration`:
 GET /storage-migration/estimate?direction=toS3
 ```
 
-Returns file counts by type and estimated total size in bytes.
+Returns file counts by type and estimated total size in bytes. Add `&includeExternalLibraries=true` to count external libraries for a migration to S3.
 
 ### Start Migration
 
@@ -78,6 +95,7 @@ Content-Type: application/json
   "direction": "toS3",
   "deleteSource": false,
   "concurrency": 5,
+  "includeExternalLibraries": false,
   "fileTypes": {
     "originals": true,
     "thumbnails": true,
@@ -171,6 +189,7 @@ The migration converts between absolute disk paths and relative S3 keys:
 
 - Disk to S3: strip the media location prefix, so `/usr/src/app/upload/library/...` becomes `library/...`
 - S3 to Disk: prepend the media location prefix
+- External libraries: the key is the whole path without its leading slash, so `/mnt/photos/a.jpg` becomes `mnt/photos/a.jpg`, and a migration to disk restores the same path
 
 The S3 storage backend uses relative paths, the disk backend absolute ones. That convention lets [dual backend routing](/features/s3-storage#dual-backend-routing) work transparently.
 

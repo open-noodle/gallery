@@ -1,5 +1,6 @@
 import { createZodDto } from '@immich/nestjs-standard-schema/zod';
 import z from 'zod';
+import { stringToBool } from 'src/validation.js';
 
 const StorageMigrationDirectionSchema = z.enum(['toS3', 'toDisk']).meta({ id: 'StorageMigrationDirection' });
 
@@ -22,12 +23,19 @@ const StorageMigrationStartSchema = z
     deleteSource: z.boolean().default(false).describe('Delete source files after migration'),
     fileTypes: StorageMigrationFileTypesSchema.describe('File types to migrate'),
     concurrency: z.int().min(1).max(20).default(5).describe('Concurrency level'),
+    includeExternalLibraries: z
+      .boolean()
+      .default(false)
+      .describe('Also move the originals and sidecars of external libraries to S3'),
   })
   .meta({ id: 'StorageMigrationStartDto' });
 
 const StorageMigrationEstimateQuerySchema = z
   .object({
     direction: StorageMigrationDirectionSchema.describe('Migration direction'),
+    includeExternalLibraries: stringToBool
+      .optional()
+      .describe('Count the originals and sidecars of external libraries for a migration to S3'),
   })
   .meta({ id: 'StorageMigrationEstimateQueryDto' });
 

@@ -488,6 +488,8 @@
     "storage_migration_disk_to_s3": "Disk → S3",
     "storage_migration_estimate": "Estimate",
     "storage_migration_estimated_size": "Estimated Size",
+    "storage_migration_external_libraries": "Include external libraries",
+    "storage_migration_external_libraries_help": "Also moves the original photos and videos of external libraries to S3. If you delete source files, they are deleted from your own folders too.",
     "storage_migration_fetch_estimate_failed": "Failed to fetch estimate",
     "storage_migration_fetch_status_failed": "Failed to fetch status",
     "storage_migration_file_type_encoded_videos": "Encoded Videos",

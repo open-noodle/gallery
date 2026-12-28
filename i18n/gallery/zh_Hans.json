@@ -490,6 +490,8 @@
     "storage_migration_disk_to_s3": "磁盘 → S3",
     "storage_migration_estimate": "预估",
     "storage_migration_estimated_size": "预估大小",
+    "storage_migration_external_libraries": "包含外部库",
+    "storage_migration_external_libraries_help": "同时将外部库中的原始照片和视频迁移到 S3。如果删除源文件，它们也会从你自己的文件夹中删除。",
     "storage_migration_fetch_estimate_failed": "获取预估失败",
     "storage_migration_fetch_status_failed": "获取状态失败",
     "storage_migration_file_type_encoded_videos": "转码视频",

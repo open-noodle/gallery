@@ -111,7 +111,7 @@ const seed = async () => {
   return { sut, uploaded, external };
 };
 
-// The fork keeps external libraries on disk, so a migration to S3 must never see them; a migration to disk still sees rows an earlier run moved.
+// A migration to S3 sees external libraries only when asked; a migration to disk always sees the ones on S3.
 describe('StorageMigrationRepository external libraries', () => {
   beforeEach(async () => {
     await defaultDatabase.deleteFrom('asset_file').execute();
@@ -189,5 +189,20 @@ describe('StorageMigrationRepository external libraries', () => {
     expect(counts.originals).toBe(1);
     expect(counts.sidecars).toBe(1);
     await expect(sut.getOriginalsSizeEstimate('toS3')).resolves.toBe(100);
+  });
+
+  it('streams, counts and estimates external libraries for toS3 when asked', async () => {
+    const { sut, uploaded, external } = await seed();
+    const both = [uploaded.id, external.id].toSorted();
+
+    const originals = await Array.fromAsync(sut.streamOriginals('toS3', true));
+    const sidecars = await Array.fromAsync(sut.streamAssetFiles('toS3', [AssetFileType.Sidecar], true));
+    const counts = await sut.getFileCounts('toS3', true);
+
+    expect(originals.map(({ id }) => id).toSorted()).toEqual(both);
+    expect(sidecars.map(({ assetId }) => assetId).toSorted()).toEqual(both);
+    expect(counts.originals).toBe(2);
+    expect(counts.sidecars).toBe(2);
+    await expect(sut.getOriginalsSizeEstimate('toS3', true)).resolves.toBe(1100);
   });
 });
