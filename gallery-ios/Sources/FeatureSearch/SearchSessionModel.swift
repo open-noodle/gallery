@@ -171,6 +171,11 @@ public final class SearchSessionModel {
       return AnyView(SearchCount(model: self, grid: grid, spot: spot))
     }
     grid.onDrag = { [weak self] in self?.scrolled() }
+    grid.onOpening = { [weak self] in
+      guard let self, isTyping else { return false }
+      scrolled()
+      return true
+    }
     // Results are selectable on every page (C4), lists included.
     if wasSelectable == nil {
       wasSelectable = grid.selectable
@@ -245,6 +250,7 @@ public final class SearchSessionModel {
     if let shown {
       shown.grid.searchHeader = nil
       shown.grid.onDrag = {}
+      shown.grid.onOpening = { false }
       // What was selected among the results goes with them; a selection that flowed in and never met
       // results stays.
       if !keepsPage { shown.grid.view?.clearSelection() }
