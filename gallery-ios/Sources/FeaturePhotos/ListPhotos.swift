@@ -73,7 +73,7 @@ import UIMotion
 public struct ListPhotosGrid: View {
   private let source: () -> any TimelineSource
   private let pictures: GridPictures
-  private let place: String
+  private let fixedPlace: String?
   private let made: (ListPhotos) -> Void
   private let open: (RowKey, CGRect, any PhotoPlaces, TimelineModel) -> Void
   private let key: AnyHashable?
@@ -86,11 +86,16 @@ public struct ListPhotosGrid: View {
   @Environment(\.layoutDirection) private var direction
   @Environment(\.strings) private var tr
   @Environment(\.scenePhase) private var phase
+  @Environment(\.shellPlace) private var shellPlace
 
-  /// `place` is the shell's place the page stands in, for the grouping row. `made` is told the list once it is read. Another
+  /// The shell's place the page stands in.
+  private var place: String { fixedPlace ?? shellPlace }
+
+  /// `place` is the shell's place the page stands in, for the grouping row and for search, which find its grid there; nil for a
+  /// page that opens in any of them, which takes the one it is in. `made` is told the list once it is read. Another
   /// `key` reads another list into the same grid (the map's, as it moves), the last photos shown until the new ones are read.
   public init(
-    _ source: @escaping () -> any TimelineSource, _ pictures: GridPictures, place: String, key: AnyHashable? = nil,
+    _ source: @escaping () -> any TimelineSource, _ pictures: GridPictures, place: String?, key: AnyHashable? = nil,
     empty: (symbol: String, title: String, text: String)? = nil, made: @escaping (ListPhotos) -> Void = { _ in },
     open: @escaping (RowKey, CGRect, any PhotoPlaces, TimelineModel) -> Void
   ) {
@@ -98,7 +103,7 @@ public struct ListPhotosGrid: View {
     self.key = key
     self.empty = empty
     self.pictures = pictures
-    self.place = place
+    fixedPlace = place
     self.made = made
     self.open = open
   }

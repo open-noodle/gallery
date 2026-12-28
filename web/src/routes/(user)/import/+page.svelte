@@ -1,6 +1,6 @@
 <script lang="ts">
-  import ImportWizard from '#lib/components/import/import-wizard.svelte';
   import UserPageLayout from '#lib/components/layouts/UserPageLayout.svelte';
+  import TakeoutImport from '#lib/gallery/import/TakeoutImport.svelte';
   import type { PageData } from './$types';
 
   interface Props {
@@ -11,5 +11,5 @@
 </script>
 
 <UserPageLayout title={data.meta.title}>
-  <ImportWizard />
+  <TakeoutImport />
 </UserPageLayout>

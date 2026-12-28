@@ -3999,12 +3999,17 @@ export class SharedSpaceService extends BaseService {
     cursor,
     identityId,
     limit = 1000,
+    restore,
   }: JobOf<JobName.SharedSpacePersonMetadataBackfill>): Promise<JobStatus> {
     const result = await this.backfillSpacePersonMetadata({ cursor, identityId, limit });
     if (result.nextCursor) {
       await this.jobRepository.queue({
         name: JobName.SharedSpacePersonMetadataBackfill,
-        data: { cursor: result.nextCursor, identityId, limit },
+        data: { cursor: result.nextCursor, identityId, limit, restore },
+      });
+    } else if (restore) {
+      await this.systemMetadataRepository.set(SystemMetadataKey.SpacePersonMetadataRestoreState, {
+        finishedAt: new Date().toISOString(),
       });
     }
     return JobStatus.Success;

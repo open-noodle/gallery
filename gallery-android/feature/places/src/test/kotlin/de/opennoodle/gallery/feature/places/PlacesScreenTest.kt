@@ -26,6 +26,9 @@ import de.opennoodle.gallery.ui.design.shell.LocalPageDock
 import de.opennoodle.gallery.ui.design.shell.PageDock
 import de.opennoodle.gallery.ui.map.MapPosition
 import org.junit.Assert.assertEquals
+import androidx.compose.ui.unit.dp
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -162,6 +165,20 @@ class PlacesScreenTest {
     compose.waitForIdle()
     compose.onAllNodesWithTag("photo")[2].performClick()
     assertEquals(RowKey(0, 38) to TimelineScope.Place("Berlin"), photos.single().let { it.first.row to it.second })
+  }
+
+  @Test
+  fun `a place stands over the dock, which has its Years, Months and All while it has photos`() {
+    val dock = PageDock().apply { tabs = 90.dp; row = 60.dp }
+    place = PlaceState("Berlin")
+    compose.setContent { CompositionLocalProvider(LocalPageDock provides dock) { Place() } }
+    compose.waitForIdle()
+    assertTrue(dock.wanted)
+    assertNull(dock.grouping)
+    place = PlaceState("Berlin", shown(40), berlin, server)
+    compose.waitForIdle()
+    assertNotNull(dock.grouping)
+    compose.onAllNodesWithTag("grouping:All").assertCountEquals(0)
   }
 
   @Test

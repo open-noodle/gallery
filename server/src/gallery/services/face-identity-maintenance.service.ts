@@ -43,6 +43,7 @@ export class FaceIdentityMaintenanceService extends BaseService {
   async onBootstrap(): Promise<void> {
     await this.queueInitialFaceSuggestionSweep();
     await this.queueCrossOwnerRepairIfNeeded();
+    await this.queueSpacePersonMetadataRestore();
 
     if (!(await this.faceIdentityRepository.hasBackfillWork())) {
       return;
@@ -97,6 +98,19 @@ export class FaceIdentityMaintenanceService extends BaseService {
 
     this.logger.log('Face suggestions are enabled and have never been swept; queueing face suggestion maintenance');
     await this.jobRepository.queue({ name: JobName.FaceSuggestionMaintenance, data: {} });
+  }
+
+  /**
+  Queues one full metadata backfill per instance (#1472), which brings back the space names and birthdays 5.12 cleared
+  before migration 1801650000000 found their authors. The job writes the marker when its last page is done, so a run
+  that fails is queued again at the next boot.
+  */
+  private async queueSpacePersonMetadataRestore(): Promise<void> {
+    const state = await this.systemMetadataRepository.get(SystemMetadataKey.SpacePersonMetadataRestoreState);
+    if (state?.finishedAt) {
+      return;
+    }
+    await this.jobRepository.queue({ name: JobName.SharedSpacePersonMetadataBackfill, data: { restore: true } });
   }
 
   /**

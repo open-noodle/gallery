@@ -470,10 +470,11 @@ class Pages<B : Any>(
       val left = page.geometry.left(slot)
       val top = page.geometry.top(slot)
       val side = page.geometry.cell
-      if (isNew) page.color(slot).let { if (it != 0) canvas.fill(left, top, side, it) }
+      val tall = page.tall(slot)
+      if (isNew) page.color(slot).let { if (it != 0) canvas.fill(left, top, side, tall, it) }
       val photo = list[slot] ?: continue
       val known = squares.use(photo) {
-        canvas.photo(left, top, side, it)
+        canvas.photo(left, top, side, tall, it)
         graphics.shorterSide(it)
       }
       if (known != null) {
@@ -482,7 +483,7 @@ class Pages<B : Any>(
         continue
       }
       val hash = if (side > HASH_FROM) photo.thumbHash?.let(Base64Text::decode)?.let { decodeThumbHash(it, 16) } else null
-      if (hash != null) canvas.hash(left, top, side, hash)
+      if (hash != null) canvas.hash(left, top, side, tall, hash)
     }
     synchronized(lock) {
       page.drawing--
@@ -537,7 +538,8 @@ class Pages<B : Any>(
     val isMissed = AtomicBoolean()
     val loading = scope.launch(start = CoroutineStart.LAZY) {
       try {
-        val side = ceil(page.geometry.cell).toInt()
+        // Its square is kept for every level, so it never has less than that holds: the nearer ones would show it enlarged.
+        val side = maxOf(Squares.SIDE, ceil(page.geometry.cell).toInt())
         val picture = if (isFar) load(photo, side) { !page.isSeen } else near(photo, side)
         arrived.set(picture)
         isMissed.set(picture == null)
@@ -556,7 +558,7 @@ class Pages<B : Any>(
       loaded = arrived.getAndSet(null)
       if (loaded == null && !isMissed.get()) throw failure.get() ?: CancellationException("cancelled")
       val canvas = synchronized(lock) { page.canvas.takeIf { !page.dead } }
-      if (loaded != null) canvas?.photo(page.geometry.left(slot), page.geometry.top(slot), page.geometry.cell, loaded.picture)
+      if (loaded != null) canvas?.photo(page.geometry.left(slot), page.geometry.top(slot), page.geometry.cell, page.tall(slot), loaded.picture)
       if (loaded == null) Unit
       else if (!loaded.isExact) error = ImageError.Unavailable(null)
       else if (!photo.isLocked && photo.key !in squares) squares.put(photo, graphics.square(loaded.picture, Squares.SIDE))

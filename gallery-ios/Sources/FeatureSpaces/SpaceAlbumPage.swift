@@ -157,7 +157,8 @@ private struct SpaceAlbumContentView: View {
             .accessibilityIdentifier("space-album-add")
         }
       }
-      if model.access(.showInSpace) != .hidden || model.access(.unlink) != .hidden || shareAlbumLink != nil && model.access(.shareLink) != .hidden {
+      if model.access(.showInSpace) != .hidden || model.access(.showInMyTimeline) != .hidden || model.access(.unlink) != .hidden
+        || shareAlbumLink != nil && model.access(.shareLink) != .hidden {
         ToolbarItem(placement: .topBarTrailing) { menu }
       }
     }
@@ -168,6 +169,10 @@ private struct SpaceAlbumContentView: View {
     Menu {
       button(.showInSpace, model.showsInSpace ? S.space_albums_hide_from_space_photos : S.spaces_linked_albums_show_in_timeline,
              model.showsInSpace ? "eye.slash" : "eye") { toggle() }
+      button(
+        .showInMyTimeline, model.isHiddenFromMyTimeline ? S.space_albums_show_in_my_timeline : S.space_albums_hide_from_my_timeline,
+        model.isHiddenFromMyTimeline ? "calendar" : "calendar.badge.minus"
+      ) { toggleMine() }
       if let share = shareAlbumLink {
         button(.shareLink, S.create_shared_link, "link") { share(model.space, model.album, model.spaceValue?.role) }
       }
@@ -220,6 +225,15 @@ private struct SpaceAlbumContentView: View {
     let showing = !model.showsInSpace
     Task {
       let error = await model.toggleShown()
+      if error != nil { Haptics.shared.play(.reject) }
+      if let key = SpaceAlbumWords.key(.toggle, SpaceAlbumResult(error: error), shown: showing) { shell.say(tr(key)) }
+    }
+  }
+
+  private func toggleMine() {
+    let showing = model.isHiddenFromMyTimeline
+    Task {
+      let error = await model.toggleMine()
       if error != nil { Haptics.shared.play(.reject) }
       if let key = SpaceAlbumWords.key(.toggle, SpaceAlbumResult(error: error), shown: showing) { shell.say(tr(key)) }
     }

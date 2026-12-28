@@ -274,6 +274,9 @@ sealed interface CollectionChange {
    */
   data class EditPerson(val person: PersonRef, val name: String? = null, val birthDate: LocalDate? = null) : CollectionChange
 
+  /** One of their faces becomes their picture: [face], or else theirs on the photo [asset]. For whoever may [EditPerson]. */
+  data class SetPersonPicture(val person: PersonRef, val face: RemoteId? = null, val asset: RemoteId? = null) : CollectionChange
+
   /** Null is the space itself. */
   data class MoveSpaceAlbum(val space: RemoteId, val album: RemoteId, val folder: RemoteId?) : CollectionChange
 
@@ -287,11 +290,13 @@ sealed interface CollectionChange {
 
 class CollectionResult(
   val error: AppError? = null,
-  /** The album, space or folder that was made, also when what was to follow failed. */
+  /** The album, space or folder that was made, also when what was to follow failed; the face that became somebody's picture. */
   val created: RemoteId? = null,
   /** Of several users or albums, those it was done for, and why not for the others. */
   val done: List<RemoteId> = emptyList(),
   val failed: Map<RemoteId, AppError> = emptyMap(),
+  /** The person's `updatedAt` with their new picture. */
+  val version: Long? = null,
 ) {
   val isSuccess: Boolean get() = error == null && failed.isEmpty()
 }
@@ -471,6 +476,7 @@ object CollectionTopics {
     is CollectionChange.CreateSpaceAlbum -> setOf(SPACES, space(change.space), activity(change.space))
     is CollectionChange.ShowAlbumInSpace -> setOf(SPACES, space(change.space), albumLinks(change.album))
     is CollectionChange.EditPerson -> setOfNotNull(PEOPLE, change.person.space?.let(::activity))
+    is CollectionChange.SetPersonPicture -> setOf(PEOPLE)
     is CollectionChange.HideAlbumFromMyTimeline, is CollectionChange.CreateFolder, is CollectionChange.RenameFolder, is CollectionChange.MoveFolder,
     is CollectionChange.DeleteFolder, is CollectionChange.MoveSpaceAlbum, is CollectionChange.AddPartner, is CollectionChange.RemovePartner,
     is CollectionChange.ShowPartnerInTimeline,

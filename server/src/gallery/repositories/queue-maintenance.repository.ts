@@ -260,6 +260,13 @@ export class QueueMaintenanceRepository {
     return jobs.some((job) => job?.id?.startsWith(prefix));
   }
 
+  /** Removes every job of every queue, whatever its state. Other data in the same Redis stays. */
+  async removeAllJobs(): Promise<void> {
+    for (const name of Object.values(QueueName)) {
+      await this.getQueue(name).obliterate({ force: true });
+    }
+  }
+
   async getJobTypes(name: QueueName): Promise<JobTypeCounts[]> {
     // bullmq 6 has no 'paused' list: a paused queue reports its jobs as 'waiting' (the API keeps
     // `paused: 0`, as upstream's queue statistics do).
@@ -466,8 +473,10 @@ export class QueueMaintenanceRepository {
         };
       }
       case JobName.SharedSpacePersonMetadataBackfill: {
-        const data = item.data as { identityId?: string; cursor?: string };
-        const scope = data.identityId ? `identity/${data.identityId}` : 'all';
+        const data = item.data as { identityId?: string; cursor?: string; restore?: boolean };
+        // The restore run has its own ids (#1472): under a shared one, BullMQ would drop the full run the cross-owner
+        // repair queues while the restore is still active.
+        const scope = data.identityId ? `identity/${data.identityId}` : data.restore ? 'restore' : 'all';
         if (data.cursor) {
           return { jobId: `shared-space-person-metadata-backfill/${scope}/${data.cursor}`, removeOnFail: true };
         }

@@ -38,6 +38,7 @@ extension Sql {
       album.cover = row.longOrNil(11).map { RowKey(low: $0) }
       album.coverColor = UInt32(truncatingIfNeeded: row.longOrNil(12) ?? 0) & 0xFF_FFFF
       album.role = AlbumRole(wire: row.textOrNil(13))
+      album.isHiddenFromMyTimeline = row.bool(14)
       return album
     }
     let folders = try query(spaceFoldersStatement, space) { SpaceAlbumFolder(id: $0.id(0), name: $0.text(1), parent: $0.idOrNil(2)) }
@@ -50,7 +51,8 @@ private let shown = "r.deleted_at IS NULL AND r.visibility IN ('timeline', 'arch
 
 private let spaceAlbumsStatement = """
   SELECT a.id, a.name, a.description, l.show_in_timeline, l.folder_id, l.created_at, a.created_at, a.updated_at, coalesce(p.n, 0),
-    p.first, p.last, k.row_key, k.color, me.role
+    p.first, p.last, k.row_key, k.color, me.role,
+    EXISTS (SELECT 1 FROM shared_space_album_hidden h WHERE h.space_id = l.space_id AND h.album_id = l.album_id AND h.user_id = ?2)
   FROM shared_space_album_link l CROSS JOIN shared_space_album a ON a.id = l.album_id
   LEFT JOIN (
     SELECT aa.album_id, count(*) AS n, min(r.local_date_time) AS first, max(r.local_date_time) AS last
