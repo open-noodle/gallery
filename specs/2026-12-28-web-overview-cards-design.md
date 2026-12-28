@@ -31,7 +31,20 @@ year. A click on a bar opens Months at that month and rings it for a moment.
 **Size.** How many cards share a row, from one to as many as fit at 172 px. Kept per browser, separately for Years and
 Months. Set by the control in the toolbar, by pinch, or by Ctrl + wheel (Safari on a Mac has its own events for a trackpad pinch). The card at the top keeps its place.
 
-**Moving between views.** The views zoom from the clicked point, as the apps' `Sink`. Off with reduced motion.
+**Moving between views.** One camera zooms between Years, Months and All, after the apps' `Sink`: the card or photo that
+was clicked grows into the next view, and going back the view shrinks into its card
+(`web/src/lib/gallery/timeline/overview/TimelineZoom.svelte`). Reduced motion only fades.
+
+- A still copy of the old view stays up until the new one is laid out. It takes the clicks meanwhile, because what is
+  under it is not what the user sees.
+- The zoom does not wait for photos. Waiting made a click feel slow with photos on S3; they come in over their colours
+  instead. Cards whose photos are slow to be named open without them after 0.6 seconds.
+- Opening All needs the list of days and the photos of the opened month. The view before already knows its months, so
+  both are asked for at once (`early-months.ts`).
+- The scrolling element zooms, not the page inside it: months above that finish loading change how far that page is
+  scrolled.
+- The memories stay still where both views show them.
+- Closing a photo leaves the timeline at the height it was opened at.
 
 ## Approaches
 
