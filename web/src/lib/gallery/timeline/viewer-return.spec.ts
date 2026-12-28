@@ -9,7 +9,6 @@ describe('ViewerReturn', () => {
       isScrollingOnLoad: false,
       scrollTo: vi.fn(),
       getTimelineMonthByAssetId: () => month,
-      findTimelineMonthForAsset: () => Promise.resolve(month),
     };
     return {
       manager: manager as unknown as Parameters<ViewerReturn['restore']>[0],
