@@ -1836,6 +1836,8 @@
   "pin_code_digits_entered": "{count} chiffres saisis sur {total}",
   "pin_code_setup_successfully_ios": "Code PIN défini",
   "pin_codes_do_not_match": "Les codes PIN ne correspondent pas",
+  "place_search_body": "Ouvrez un lieu et touchez Recherche en bas pour ne chercher que parmi ses photos. Sur iPhone, la première rangée de photos d'un lieu n'est plus cachée derrière le titre.",
+  "place_search_title": "Rechercher parmi les photos d'un lieu",
   "places_empty_description": "Les photos dont le lieu de prise de vue est connu apparaissent ici.",
   "preparing_assets": "Préparation des éléments...",
   "primary_color_cyan": "Cyan",

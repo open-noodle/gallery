@@ -54,4 +54,5 @@ const List<FeatureHighlight> galleryFeatureMessageHighlights = [
   // seam this file exists for is unchanged: the BATCH and the VERSION stay fork-owned here.
   FeatureHighlight.personPicture,
   FeatureHighlight.personSearch,
+  FeatureHighlight.placeSearch,
 ];
