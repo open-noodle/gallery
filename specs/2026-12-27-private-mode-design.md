@@ -685,6 +685,11 @@ Folder PIN. A new sync type, asked for only by an app that can lock, carries the
 photos reach that app only while its session is unlocked, and on lock, on expiry and on start it deletes them from its
 database and its thumbnail cache. Both native apps in the same PR, with a What's new entry.
 
+Its own PR, after this one (owner, 2026-12-28). The apps are released on their own schedule, so an app with PR 4 will
+run against servers without private mode, sometimes for weeks: it treats a missing `GET /private-mode`, a missing field
+or a sync type the server does not offer as "private mode not available", shows no control, and never fails or shows an
+error because of it (rule 6). Each app tests that pairing.
+
 ## Versions
 
 | Pairing                                        | What it sees                                                                                                                                                          |
