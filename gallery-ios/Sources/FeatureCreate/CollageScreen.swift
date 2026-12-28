@@ -304,7 +304,7 @@ private struct DesignView: View {
       slider(S.collage_corners, 80, design.corners) { corners in model.change { $0.design.corners = corners } }
       VStack(alignment: .leading, spacing: 8) {
         Text(tr(S.collage_title)).font(.headline).accessibilityHidden(true)
-        TextField(tr(S.collage_title), text: Binding { design.title } set: { title in model.change { $0.design.title = String(title.prefix(80)) } })
+        ShortField(tr(S.collage_title), limit: 80, text: Binding { design.title } set: { title in model.change { $0.design.title = title } })
           .submitLabel(.done)
           .padding(.horizontal, 14).padding(.vertical, 12)
           .background(.fill.tertiary, in: .rect(cornerRadius: 14))

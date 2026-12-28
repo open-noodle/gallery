@@ -360,7 +360,7 @@ private struct FilmDesignView: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 22) {
       section(S.collage_title) {
-        TextField(tr(S.collage_title), text: Binding { model.title } set: { model.setTitle($0) })
+        ShortField(tr(S.collage_title), limit: FilmModel.longestTitle, text: Binding { model.title } set: { model.setTitle($0) })
           .submitLabel(.done)
           .padding(.horizontal, 14).padding(.vertical, 12)
           .background(.fill.tertiary, in: .rect(cornerRadius: 14))

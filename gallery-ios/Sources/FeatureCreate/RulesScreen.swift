@@ -200,10 +200,10 @@ struct RuleScreen: View {
   private var wordsField: some View {
     VStack(alignment: .leading, spacing: 4) {
       Text(tr(S.creation_rule_words)).font(.footnote).foregroundStyle(.secondary).accessibilityHidden(true)
-      TextField(
-        tr(S.creation_rule_words), text: Binding { editor.recipe.words ?? "" } set: { editor.recipe.words = String($0.prefix(CreationRule.longestWords)) },
-        prompt: Text(tr(S.creation_rule_words_example))
-      )
+      TextField(tr(S.creation_rule_words), text: Binding { editor.recipe.words ?? "" } set: { editor.recipe.words = $0 }, prompt: Text(tr(S.creation_rule_words_example)))
+        .onChange(of: editor.recipe.words) {
+          if let words = editor.recipe.words, words.count > CreationRule.longestWords { editor.recipe.words = String(words.prefix(CreationRule.longestWords)) }
+        }
       .accessibilityIdentifier("creation-rule-words")
     }
   }
