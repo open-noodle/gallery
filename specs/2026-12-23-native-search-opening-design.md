@@ -35,7 +35,9 @@ The lists (Albums, Spaces, People, Places) already open the keyboard at once in 
    - Thrown, the photos go on while the keyboard goes, on every page: an album, a space, a person, a place.
    - The iOS lists use `scrollDismissesKeyboard(.interactively)`, where the finger has to reach the keyboard to push it down. The
      photos show only in the upper part of the screen while it is up, so here the start of the scroll is enough.
-   - On iOS the button that hides the keyboard still takes the text with it, as before. Only scrolling keeps it.
+   - On iOS a tap that opens a photo puts it away too, and it stays away once the photo is closed: the reader went on to the photos. A
+     tap that selects or zooms in leaves it. The field and the quick filters go down with it, and the photo opens a moment later (0.12 s).
+   - On iOS the button that hides the keyboard still takes the text with it, as before. Only scrolling and opening a photo keep it.
 5. **The field rises into place.** On Android the field and the quick filters slide up and fade in as search opens, and the lists'
    field does the same. On iOS they fade in at the bottom, and the keyboard lifts them in one piece, the lists' field too:
    they are never above their place. With reduced motion they only fade. A search that moves to another page does not play it again.

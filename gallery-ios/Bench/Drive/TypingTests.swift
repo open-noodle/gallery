@@ -111,6 +111,26 @@ final class TypingTests: XCTestCase {
     XCTAssertTrue(panel.waitToExist(timeout: 5), "and its suggestions come back")
   }
 
+  /// Given the keyboard up and something typed, when a photo is opened and pulled down, then the search is there with what is typed, and
+  /// the keyboard is not; a tap on the field goes on from there.
+  func testAPhotoOpenedLeavesTheKeyboardAway() {
+    launch()
+    openSearch()
+    startTyping()
+    field.typeText("kyo")
+    settleScreen(1)
+    app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: app.frame.width * 0.1, dy: count.frame.maxY + 40)).tap()
+    let middle = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+    XCTAssertTrue(field.waitToGo(timeout: 10), "the photo covers the page")
+    settleScreen(1)
+    middle.press(forDuration: 0.02, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95)))
+    XCTAssertTrue(field.waitToExist(timeout: 10), "back at the search")
+    settleScreen(2)
+    XCTAssertFalse(app.keyboards.firstMatch.exists, "the keyboard stays away")
+    XCTAssertTrue((field.value as? String ?? "").contains("kyo"), "what is typed stays: \(String(describing: field.value))")
+    startTyping()
+  }
+
   /// Given the keyboard up, when a quick filter that opens a picker is tapped, then the keyboard goes and the picker comes; a toggle
   /// flips and the keyboard stays, and the round button then hides it and keeps the search.
   func testQuickFiltersFromAboveTheKeyboard() {

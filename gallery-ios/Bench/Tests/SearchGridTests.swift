@@ -50,8 +50,8 @@ import XCTest
     XCTAssertTrue(grid.isCovered, "results oldest first")
   }
 
-  /// Given the keyboard up with something typed and a filter set, when a finger scrolls the photos, then the keyboard goes and both
-  /// stay; a scroll the app makes, as to the top for a new answer, leaves the keyboard. After the search a drag is nobody's.
+  /// Given the keyboard up with something typed and a filter set, when a finger scrolls the photos or opens one, then the keyboard
+  /// goes and both stay; a scroll the app makes, as to the top for a new answer, leaves the keyboard. After the search a drag is nobody's.
   func testAFingerOnThePhotosPutsTheKeyboardAway() async throws {
     let t = Timeline(Options())
     let server = BenchSearchServer(t.index.snapshot, albums: BenchAlbums(t).library, spaces: BenchSpaces(t).library)
@@ -78,6 +78,25 @@ import XCTest
     XCTAssertFalse(search.isTyping, "a finger puts it away")
     XCTAssertEqual(search.typing.text, "kyo", "what is typed stays")
     XCTAssertEqual(search.session?.state.filters.favoritesOnly, true, "and the filter")
+
+    // So does opening a photo, a moment before it covers the page: a keyboard still up there would be back with the page.
+    search.isTyping = true
+    search.typing.text = "kyo"
+    var opened = 0
+    let opens = expectation(description: "the photo opens")
+    grid.onOpen = { _, _ in
+      opened += 1
+      opens.fulfill()
+    }
+    view.onOpen(view.index.key(0), .zero)
+    XCTAssertFalse(search.isTyping, "a photo opened puts it away")
+    XCTAssertEqual(search.typing.text, "kyo")
+    XCTAssertEqual(opened, 0, "the keyboard goes first")
+    await fulfillment(of: [opens], timeout: 2)
+    // Without the keyboard, at once.
+    grid.onOpen = { _, _ in opened += 1 }
+    view.onOpen(view.index.key(0), .zero)
+    XCTAssertEqual(opened, 2)
 
     // The round button is as before: the text goes with the keyboard.
     search.isTyping = true
