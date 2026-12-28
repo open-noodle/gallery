@@ -1,6 +1,10 @@
 import type { FilterState } from '#lib/components/filter-panel/filter-panel.ts';
 import { decodeAiStarParam, encodeAiStarParam } from '#lib/gallery/filter-panel/ai-star.ts';
 import { decodeAspectParam, encodeAspectParam } from '#lib/gallery/filter-panel/aspect-class.ts';
+import {
+  decodeUnidentifiedPeopleParam,
+  encodeUnidentifiedPeopleParam,
+} from '#lib/gallery/filter-panel/unidentified-people.ts';
 
 /**
 Bounds the URL length when a long free-text value is used as a filter (E13).
@@ -48,6 +52,7 @@ export const FILTER_URL_PARAMS = [
   'owner',
   'aspect',
   'aiStars',
+  'unidentified',
   'rating',
   'from',
   'to',
@@ -77,6 +82,7 @@ export type DecodedFilterState = Partial<
     | 'isInAlbum'
     | 'aspectClasses'
     | 'isAiStarred'
+    | 'hasUnidentifiedPeople'
     | 'rating'
     | 'dateAfter'
     | 'dateBefore'
@@ -137,6 +143,7 @@ export function encodeFilterParams(params: URLSearchParams, filters: FilterState
 
   encodeAspectParam(params, filters.aspectClasses);
   encodeAiStarParam(params, filters.isAiStarred);
+  encodeUnidentifiedPeopleParam(params, filters.hasUnidentifiedPeople);
 
   if (filters.rating !== undefined) {
     params.set('rating', String(filters.rating));
@@ -210,6 +217,7 @@ export function decodeFilterParams(url: URL): DecodedFilterState {
 
   result.aspectClasses = decodeAspectParam(url.searchParams.get('aspect'));
   result.isAiStarred = decodeAiStarParam(url);
+  result.hasUnidentifiedPeople = decodeUnidentifiedPeopleParam(url);
 
   const rating = parseRating(url.searchParams.get('rating'));
   if (rating !== undefined) {

@@ -149,6 +149,7 @@
       filters.mediaType,
       filters.aspectClasses,
       filters.isAiStarred,
+      filters.hasUnidentifiedPeople,
       filters.dateAfter,
       filters.dateBefore,
       filters.selectedYear,

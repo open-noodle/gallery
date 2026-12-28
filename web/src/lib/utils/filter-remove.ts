@@ -71,6 +71,9 @@ export function handleRemoveFilter(filters: FilterState, type: string, id?: stri
     case 'aiStar': {
       return { ...filters, isAiStarred: undefined };
     }
+    case 'unidentifiedPeople': {
+      return { ...filters, hasUnidentifiedPeople: undefined };
+    }
     case 'timeline': {
       return clearTimelineTemporalFilter(filters);
     }

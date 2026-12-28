@@ -1,6 +1,7 @@
 import { applyTextFilters, buildFilterContext, type FilterState } from '#lib/components/filter-panel/filter-panel.ts';
 import { applyAiStar } from '#lib/gallery/filter-panel/ai-star.ts';
 import { applyAspectClasses } from '#lib/gallery/filter-panel/aspect-class.ts';
+import { applyUnidentifiedPeople } from '#lib/gallery/filter-panel/unidentified-people.ts';
 import { AssetTypeEnum, AssetVisibility, MapMediaType } from '@immich/sdk';
 
 function applyCommonMapFilters(base: Record<string, unknown>, filters: FilterState, includePersonIds = true) {
@@ -30,6 +31,7 @@ function applyCommonMapFilters(base: Record<string, unknown>, filters: FilterSta
   }
   applyAspectClasses(base, filters.aspectClasses);
   applyAiStar(base, filters.isAiStarred);
+  applyUnidentifiedPeople(base, filters.hasUnidentifiedPeople);
   if (filters.city) {
     base.city = filters.city;
   }

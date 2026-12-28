@@ -6,6 +6,7 @@ import {
 } from '#lib/components/filter-panel/filter-panel.ts';
 import { aiStarParam } from '#lib/gallery/filter-panel/ai-star.ts';
 import { aspectClassesParam } from '#lib/gallery/filter-panel/aspect-class.ts';
+import { unidentifiedPeopleParam } from '#lib/gallery/filter-panel/unidentified-people.ts';
 import { getPhotosPersonFilterId, getPhotosPersonFilterThumbnailUrl } from '#lib/utils/photos-filter-options.ts';
 import {
   AssetTypeEnum,
@@ -33,6 +34,7 @@ function mapSuggestions(response: Awaited<ReturnType<typeof getFilterSuggestions
     hasAssetsNotInAlbum: response.hasAssetsNotInAlbum,
     aspectClasses: response.aspectClasses,
     hasAiStars: response.hasAiStars,
+    hasUnidentifiedPeople: response.hasUnidentifiedPeople,
   };
 }
 
@@ -61,6 +63,7 @@ export function buildMapFilterConfig(spaceId?: string): FilterPanelConfig {
       isInAlbum: filters.isInAlbum === true || undefined,
       aspectClasses: aspectClassesParam(filters.aspectClasses),
       isAiStarred: aiStarParam(filters.isAiStarred),
+      hasUnidentifiedPeople: unidentifiedPeopleParam(filters.hasUnidentifiedPeople),
       takenAfter: context?.takenAfter,
       takenBefore: context?.takenBefore,
       ...(spaceId ? { spaceId } : { withSharedSpaces: true }),

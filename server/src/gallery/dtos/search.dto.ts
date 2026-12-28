@@ -13,6 +13,7 @@ import {
 import { hasAiStarsResponse, isAiStarredBody, isAiStarredQuery } from 'src/gallery/dtos/ai-star.dto.js';
 import { aspectClassesBody, aspectClassesQuery } from 'src/gallery/dtos/aspect-class.dto.js';
 import { ScopedPrimaryProfileSchema } from 'src/gallery/dtos/person.dto.js';
+import { hasUnidentifiedPeopleBody, hasUnidentifiedPeopleQuery } from 'src/gallery/dtos/unidentified-people.dto.js';
 import { IsNotSiblingOf, boundedTextFilter, isoDatetimeToDate, stringToBool } from 'src/validation.js';
 
 // Fork search request fields, merged into upstream's schemas in src/dtos/search.dto.ts with one `.extend(...)` each
@@ -68,6 +69,7 @@ export const GallerySearchSuggestionExtension = {
   albumId: z.uuidv4().optional().describe('Scope suggestions to a specific album'),
   aspectClasses: aspectClassesQuery,
   isAiStarred: isAiStarredQuery,
+  hasUnidentifiedPeople: hasUnidentifiedPeopleQuery,
   city: z.string().optional().describe('Filter by city'),
   personIds: z
     .preprocess((v) => (v === undefined ? undefined : Array.isArray(v) ? v : [v]), z.array(ScopedPersonTokenSchema))
@@ -105,6 +107,7 @@ const descriptionFilter = boundedTextFilter(z.string().trim())
 export const GalleryMetadataSearchExtension = {
   aspectClasses: aspectClassesBody,
   isAiStarred: isAiStarredBody,
+  hasUnidentifiedPeople: hasUnidentifiedPeopleBody,
   description: descriptionFilter,
   originalFileName: boundedTextFilter(z.string().trim())
     .optional()
@@ -122,6 +125,7 @@ neither field has one (`order` here means relevance-vs-date on smart search).
 export const GallerySmartSearchExtension = {
   aspectClasses: aspectClassesBody,
   isAiStarred: isAiStarredBody,
+  hasUnidentifiedPeople: hasUnidentifiedPeopleBody,
   order: AssetOrderSchema.optional().describe('Sort order (omit for relevance)'),
   // POST body, so a real boolean — stringToBool is for the query-string suggestion DTOs.
   withSharedSpaces: z.boolean().optional().describe('Include shared spaces the user is a member of'),
@@ -201,6 +205,10 @@ const FilterSuggestionsResponseSchema = z
       .optional()
       .describe('Aspect classes present in the filtered set, ignoring aspectClasses'),
     hasAiStars: hasAiStarsResponse,
+    hasUnidentifiedPeople: z
+      .boolean()
+      .optional()
+      .describe('Whether any filtered asset has a face the viewer has no name for, ignoring hasUnidentifiedPeople'),
   })
   .meta({ id: 'FilterSuggestionsResponseDto' });
 
@@ -227,12 +235,17 @@ const SmartSearchFacetsResponseSchema = z
       .optional()
       .describe('Aspect classes present in the filtered set, ignoring aspectClasses'),
     hasAiStars: hasAiStarsResponse,
+    hasUnidentifiedPeople: z
+      .boolean()
+      .optional()
+      .describe('Whether any filtered asset has a face the viewer has no name for, ignoring hasUnidentifiedPeople'),
   })
   .meta({ id: 'SmartSearchFacetsResponseDto' });
 
 const FilterSuggestionsRequestBaseSchema = z.object({
   aspectClasses: aspectClassesQuery,
   isAiStarred: isAiStarredQuery,
+  hasUnidentifiedPeople: hasUnidentifiedPeopleQuery,
   personIds: z
     .preprocess((v) => (v === undefined ? undefined : Array.isArray(v) ? v : [v]), z.array(ScopedPersonTokenSchema))
     .optional()

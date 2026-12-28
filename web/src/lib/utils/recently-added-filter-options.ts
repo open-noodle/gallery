@@ -1,6 +1,7 @@
 import { buildFilterContext, type FilterState } from '#lib/components/filter-panel/filter-panel.ts';
 import { aiStarParam } from '#lib/gallery/filter-panel/ai-star.ts';
 import { aspectClassesParam } from '#lib/gallery/filter-panel/aspect-class.ts';
+import { unidentifiedPeopleParam } from '#lib/gallery/filter-panel/unidentified-people.ts';
 import { buildPhotosTimelineOptions } from '#lib/utils/photos-filter-options.ts';
 import { AssetOrderBy, AssetTypeEnum } from '@immich/sdk';
 
@@ -80,6 +81,7 @@ export function buildRecentlyAddedSuggestionRequest(filters: FilterState) {
     isInAlbum: filters.isInAlbum === true || undefined,
     aspectClasses: aspectClassesParam(filters.aspectClasses),
     isAiStarred: aiStarParam(filters.isAiStarred),
+    hasUnidentifiedPeople: unidentifiedPeopleParam(filters.hasUnidentifiedPeople),
     mediaType:
       filters.mediaType === 'all'
         ? undefined

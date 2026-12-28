@@ -1756,6 +1756,7 @@ export class SharedSpaceService extends BaseService {
       tagIds: dto.tagIds,
       aspectClasses: dto.aspectClasses,
       isAiStarred: dto.isAiStarred,
+      hasUnidentifiedPeople: dto.hasUnidentifiedPeople,
       make: dto.make,
       model: dto.model,
       rating: dto.rating,

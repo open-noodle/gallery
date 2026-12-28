@@ -422,6 +422,7 @@ const SmartSearchFacetsSchema = BaseSearchSchema.pick({
     withSharedSpaces: z.boolean().optional().describe('Include shared spaces the user is a member of'),
     aspectClasses: GallerySmartSearchExtension.aspectClasses,
     isAiStarred: GallerySmartSearchExtension.isAiStarred,
+    hasUnidentifiedPeople: GallerySmartSearchExtension.hasUnidentifiedPeople,
   })
   .meta({ id: 'SmartSearchFacetsDto' });
 

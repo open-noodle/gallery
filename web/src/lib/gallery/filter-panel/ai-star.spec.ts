@@ -1,6 +1,23 @@
 import FilterPanel from '#lib/components/filter-panel/filter-panel.svelte';
-import { createFilterState, type FilterSuggestionsResponse } from '#lib/components/filter-panel/filter-panel.ts';
+import {
+  buildFilterContext,
+  clearFilters,
+  createFilterState,
+  getActiveFilterCount,
+  type FilterState,
+  type FilterSuggestionsResponse,
+} from '#lib/components/filter-panel/filter-panel.ts';
 import AiStarBadge from '#lib/gallery/ai-star/AiStarBadge.svelte';
+import { buildAlbumAssetPickerOptions, buildAlbumTimelineOptions } from '#lib/utils/album-filter-options.ts';
+import { handleRemoveFilter } from '#lib/utils/filter-remove.ts';
+import { filterStateToSearchTerms } from '#lib/utils/filter-search-terms.ts';
+import { decodeFilterParams, encodeFilterParams } from '#lib/utils/filter-url.ts';
+import { buildMapMarkerOptions, buildMapTimelineOptions } from '#lib/utils/map-filter-options.ts';
+import { buildPhotosTimelineOptions } from '#lib/utils/photos-filter-options.ts';
+import { buildRecentlyAddedSuggestionRequest } from '#lib/utils/recently-added-filter-options.ts';
+import { buildSpaceTimelineOptions } from '#lib/utils/space-filter-options.ts';
+import { buildSmartSearchParams } from '#lib/utils/space-search.ts';
+import { AssetOrder } from '@immich/sdk';
 import { describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import AiStarFilter from './ai-star-filter.svelte';
@@ -60,6 +77,41 @@ describe('the AI star filter', () => {
     await expect
       .poll(() => suggestionsProvider.mock.lastCall?.[0])
       .toEqual(expect.objectContaining({ isAiStarred: true }));
+  });
+});
+
+describe('AI stars together with unidentified people', () => {
+  const both: FilterState = { ...createFilterState(), isAiStarred: true, hasUnidentifiedPeople: true };
+
+  it('counts, narrows and keeps both in the address, and removes one at a time', () => {
+    expect(getActiveFilterCount(both)).toBe(2);
+    expect(buildFilterContext(both)).toEqual({ isAiStarred: true, hasUnidentifiedPeople: true });
+    expect(getActiveFilterCount(clearFilters(both))).toBe(0);
+
+    const url = new URL('https://gallery.test/photos');
+    encodeFilterParams(url.searchParams, both);
+    expect(decodeFilterParams(url)).toEqual({ isAiStarred: true, hasUnidentifiedPeople: true });
+
+    const withoutStar = handleRemoveFilter(both, 'aiStar');
+    expect(withoutStar.isAiStarred).toBeUndefined();
+    expect(withoutStar.hasUnidentifiedPeople).toBe(true);
+    const withoutPeople = handleRemoveFilter(both, 'unidentifiedPeople');
+    expect(withoutPeople.isAiStarred).toBe(true);
+    expect(withoutPeople.hasUnidentifiedPeople).toBeUndefined();
+  });
+
+  it.each<[string, (filters: FilterState) => object]>([
+    ['photos', (filters) => buildPhotosTimelineOptions(filters, 'user-1')],
+    ['space', (filters) => buildSpaceTimelineOptions('space-1', filters)],
+    ['map', (filters) => buildMapTimelineOptions(filters, '0,0,1,1', new Set())],
+    ['map markers', (filters) => buildMapMarkerOptions(filters)],
+    ['album', (filters) => buildAlbumTimelineOptions('album-1', AssetOrder.Desc, filters)],
+    ['album asset picker', (filters) => buildAlbumAssetPickerOptions('album-1', filters)],
+    ['recently added', (filters) => buildRecentlyAddedSuggestionRequest(filters)],
+    ['search terms', (filters) => filterStateToSearchTerms(filters)],
+    ['smart search', (filters) => buildSmartSearchParams({ query: 'beach', filters })],
+  ])('sends both: %s', (_name, build) => {
+    expect(build(both)).toMatchObject({ isAiStarred: true, hasUnidentifiedPeople: true });
   });
 });
 

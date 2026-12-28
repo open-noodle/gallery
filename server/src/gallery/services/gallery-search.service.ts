@@ -13,6 +13,7 @@ import { TimeBucketOptions } from 'src/repositories/asset.repository.js';
 import { BaseService } from 'src/services/base.service.js';
 import { requireElevatedPermission } from 'src/utils/access.js';
 import { getAlbumSpaceIds } from 'src/utils/album-space-ids.js';
+import { readsWholeScope } from 'src/utils/asset-filter.js';
 import { getMyPartnerIds } from 'src/utils/asset.util.js';
 import { without } from 'src/utils/filter-suggestions.js';
 import { isSmartSearchEnabled } from 'src/utils/misc.js';
@@ -256,6 +257,8 @@ export class GallerySearchService extends BaseService {
       albumSpaceIds,
       callerId: userId ? auth.user.id : undefined,
       authUserId: auth.user.id,
+      // Not in a space: the lists already start from a materialized space scope (`spaceScope` in the repository).
+      wholeScope: !spaceId && readsWholeScope({ ...request, isFavorite }),
     });
 
     return {

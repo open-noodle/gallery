@@ -1521,6 +1521,8 @@
   "filter_tags_inside": "{count} wewnątrz",
   "filter_text": "Tekst",
   "filter_to": "Do",
+  "filter_unidentified_people": "Niezidentyfikowane osoby",
+  "filter_unidentified_people_hint": "Zdjęcia i filmy z co najmniej jedną nienazwaną twarzą",
   "folder_subfolders_count": "{count, plural, one {# folder} few {# foldery} other {# folderów}}",
   "folders_count": "{count, plural, one {# folder} few {# foldery} many {# folderów} other {# folderu}}",
   "folders_needs_server": "Foldery zna tylko Twój serwer. Pojawią się tutaj, gdy będzie osiągalny.",

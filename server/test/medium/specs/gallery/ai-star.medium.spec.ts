@@ -233,6 +233,51 @@ describe('AI stars', () => {
     await expect(bucket(visitor, { albumId: album.id, isAiStarred: true })).rejects.toThrow('AI star');
   });
 
+  it('narrows together with the unidentified people filter, on Photos, in a space and in the panel', async () => {
+    const { ctx, owner, photo, enter } = await setup();
+    const [both, star, face, plain] = [await photo(), await photo(), await photo(), await photo()];
+    const { space } = await ctx.newSharedSpace({ createdById: owner.id });
+    await ctx.newSharedSpaceMember({ spaceId: space.id, userId: owner.id, role: SharedSpaceRole.Owner });
+    for (const assetId of [both, star, face, plain]) {
+      await ctx.newSharedSpaceAsset({ spaceId: space.id, assetId });
+    }
+    for (const assetId of [both, face]) {
+      await ctx.newAssetFace({ assetId });
+    }
+    await ctx.get(AiStarRepository).addAll([both, star]);
+    const auth = await enter(owner.id, Permission.AssetRead);
+    const timeline = ctx.getService(TimelineService);
+    const search = ctx.getService(SearchService);
+    const starred = { isAiStarred: true };
+    const unidentified = { hasUnidentifiedPeople: true };
+
+    for (const scope of [{ visibility: AssetVisibility.Timeline }, { spaceId: space.id }]) {
+      const ask = async (dto: object) => {
+        const options = { timeBucket: '2024-03-01', bucketSize: TimeBucketSize.Month, ...scope, ...dto };
+        const { id } = JSON.parse((await timeline.getTimeBucket(auth, options)) as unknown as string);
+        return id.toSorted();
+      };
+      await expect(ask({})).resolves.toEqual([both, star, face, plain].toSorted());
+      await expect(ask(starred)).resolves.toEqual([both, star].toSorted());
+      await expect(ask(unidentified)).resolves.toEqual([both, face].toSorted());
+      await expect(ask({ ...starred, ...unidentified })).resolves.toEqual([both]);
+    }
+
+    const found = async (dto: object) => {
+      const { assets } = await search.searchMetadata(auth, { ...dto, size: 10 });
+      return assets.items.map(({ id }) => id).toSorted();
+    };
+    await expect(found({ ...starred, ...unidentified })).resolves.toEqual([both]);
+
+    // each choice is offered for what the other one leaves
+    const offered = (dto: object) => search.getFilterSuggestions(auth, dto);
+    await expect(offered(starred)).resolves.toMatchObject({ hasAiStars: true, hasUnidentifiedPeople: true });
+    await expect(offered(unidentified)).resolves.toMatchObject({ hasAiStars: true, hasUnidentifiedPeople: true });
+    await ctx.get(AiStarRepository).removeAll([both]);
+    await expect(offered(starred)).resolves.toMatchObject({ hasAiStars: true, hasUnidentifiedPeople: false });
+    await expect(offered(unidentified)).resolves.toMatchObject({ hasAiStars: false, hasUnidentifiedPeople: true });
+  });
+
   // A model often picks another photo of a burst than its top one: the filter lists it by itself, as it does a favorite.
   it('finds a star below the top photo of a stack, on Photos and in a space, and tells the stack of it', async () => {
     const { ctx, owner, photo, enter } = await setup();

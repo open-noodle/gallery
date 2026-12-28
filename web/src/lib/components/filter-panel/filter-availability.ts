@@ -29,8 +29,8 @@ function isSectionEmpty(section: FilterSection, facets: FilterSuggestionsRespons
   switch (section) {
     case 'people': {
       // Zero named people is still useful while unnamed faces exist — the empty state is the only
-      // prompt to name one.
-      return facets.people.length === 0 && !facets.hasUnnamedPeople;
+      // prompt to name one — and while there are photos of unidentified people to list.
+      return facets.people.length === 0 && !facets.hasUnnamedPeople && !facets.hasUnidentifiedPeople;
     }
     case 'location': {
       return facets.countries.length === 0;

@@ -275,7 +275,7 @@ describe('Global people page', () => {
 
     expect(nameValues()).toEqual(['Anna', '', 'Zoe', 'Alice', '', '']);
     expect(
-      [...document.querySelectorAll<HTMLAnchorElement>('a[href^="/people/"]')].map((link) => {
+      [...document.querySelectorAll<HTMLAnchorElement>('a[href^="/people/"]:not([role])')].map((link) => {
         const url = new URL(link.href);
         return `${url.pathname}${url.search}`;
       }),

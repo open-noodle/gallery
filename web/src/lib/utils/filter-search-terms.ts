@@ -1,6 +1,7 @@
 import { buildFilterContext, type FilterState } from '#lib/components/filter-panel/filter-panel.ts';
 import { applyAiStar } from '#lib/gallery/filter-panel/ai-star.ts';
 import { applyAspectClasses } from '#lib/gallery/filter-panel/aspect-class.ts';
+import { applyUnidentifiedPeople } from '#lib/gallery/filter-panel/unidentified-people.ts';
 import type { SearchTerms } from '#lib/services/search.service.ts';
 import { AssetTypeEnum } from '@immich/sdk';
 
@@ -70,6 +71,7 @@ export function filterStateToSearchTerms(filters: FilterState): SearchTerms {
   }
   applyAspectClasses(terms, filters.aspectClasses);
   applyAiStar(terms, filters.isAiStarred);
+  applyUnidentifiedPeople(terms, filters.hasUnidentifiedPeople);
   if (filters.mediaType !== 'all') {
     terms.type = filters.mediaType === 'image' ? AssetTypeEnum.Image : AssetTypeEnum.Video;
   }

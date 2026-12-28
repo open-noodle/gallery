@@ -33,7 +33,8 @@ import { favoriteExistsFor } from 'src/utils/favorite.js';
 import { without } from 'src/utils/filter-suggestions.js';
 import { hasSpacePeople } from 'src/utils/people-filter.js';
 
-export type SmartSearchFacetsOptions = Omit<SmartSearchOptions, 'orderDirection'> & Pick<AssetFilter, 'isAiStarred'>;
+export type SmartSearchFacetsOptions = Omit<SmartSearchOptions, 'orderDirection'> &
+  Pick<AssetFilter, 'isAiStarred' | 'hasUnidentifiedPeople'>;
 
 type SmartFacetExclude =
   | 'time'
@@ -331,6 +332,7 @@ export interface SmartSearchFacetsResult {
   hasAssetsNotInAlbum: boolean;
   aspectClasses?: AssetAspectClass[];
   hasAiStars?: boolean;
+  hasUnidentifiedPeople?: boolean;
 }
 
 @Injectable()
@@ -376,6 +378,7 @@ export class SmartFacetRepository {
       const albumMembership = await this.getSmartFacetAlbumMembership(trx, options);
       const aspectClasses = await this.getSmartFacetAspectClasses(trx, options);
       const hasAiStars = await this.getSmartFacetHasAiStars(trx, options);
+      const hasUnidentifiedPeople = await this.getSmartFacetHasUnidentifiedPeople(trx, options);
 
       return {
         total,
@@ -393,6 +396,7 @@ export class SmartFacetRepository {
         ...albumMembership,
         aspectClasses,
         hasAiStars,
+        hasUnidentifiedPeople,
       };
     });
   }
@@ -1017,7 +1021,9 @@ export class SmartFacetRepository {
         'in',
         kysely.selectFrom(sql<{ id: string }>`smart_search_facet_candidates`.as('candidates')).select('candidates.id'),
       )
-      .$call((qb) => withAssetFilter(qb, options, exclude && smartFacetFilterExcludes[exclude]))
+      .$call((qb) =>
+        withAssetFilter(qb, { ...options, authUserId: facetCallerId }, exclude && smartFacetFilterExcludes[exclude]),
+      )
       .$if(exclude !== 'media' && !!options.type, (qb) => qb.where('asset.type', '=', options.type!))
       .$if(exclude !== 'favorites' && options.isFavorite !== undefined, (qb) =>
         qb.where((eb) =>
@@ -1283,6 +1289,15 @@ export class SmartFacetRepository {
     const filteredIds = this.buildSmartFacetFilteredAssetIds(trx, { ...options, isAiStarred: true });
     const row = await trx.selectNoFrom((eb) => eb.exists(filteredIds).as('hasAiStars')).executeTakeFirst();
     return !!row?.hasAiStars;
+  }
+
+  private async getSmartFacetHasUnidentifiedPeople(
+    trx: Kysely<DB>,
+    options: SmartSearchFacetsOptions,
+  ): Promise<boolean> {
+    const filteredIds = this.buildSmartFacetFilteredAssetIds(trx, { ...options, hasUnidentifiedPeople: true });
+    const row = await trx.selectNoFrom((eb) => eb.exists(filteredIds).as('hasUnidentifiedPeople')).executeTakeFirst();
+    return !!row?.hasUnidentifiedPeople;
   }
 
   private async getSmartFacetMediaTypes(trx: Kysely<DB>, options: SmartSearchFacetsOptions): Promise<AssetType[]> {
