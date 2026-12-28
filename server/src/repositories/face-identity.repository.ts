@@ -1396,63 +1396,63 @@ export class FaceIdentityRepository {
   }
 
   private crossOwnerRepairCandidates(db: Kysely<DB> = this.db) {
-    return db
-      .selectFrom('person_identity')
-      .where('person_identity.manualLinkAt', 'is', null)
-      .where((eb) =>
-        eb.or([
-          eb.exists(
-            eb
-              .selectFrom('person_identity as other')
-              .select(sql.lit(1).as('one'))
-              .whereRef('other.identityId', '=', 'person_identity.identityId')
-              .whereRef('other.ownerId', '!=', 'person_identity.ownerId'),
+    /** The owner's own live faces on photos of a space that shows the person's identity. */
+    const sharedFaces = (eb: ExpressionBuilder<DB, 'person_identity'>) =>
+      eb
+        .selectFrom('asset_face')
+        .innerJoin('asset', 'asset.id', 'asset_face.assetId')
+        .innerJoin('shared_space_person', 'shared_space_person.identityId', 'person_identity.identityId')
+        .select(sql.lit(1).as('one'))
+        .whereRef('asset.ownerId', '=', 'person_identity.ownerId')
+        .where('asset_face.deletedAt', 'is', null)
+        .where('asset.deletedAt', 'is', null)
+        .where((eb) => spaceVisibilityGate(eb))
+        .where((eb) =>
+          eb.or(
+            spaceAssetPathBranches(eb, {
+              correlateAssetId: 'asset.id',
+              correlateLibraryId: 'asset.libraryId',
+              scope: { spaceIdRef: 'shared_space_person.spaceId' },
+              albumTimelineGate: 'none',
+            }),
           ),
-          eb.exists(
-            eb
-              .selectFrom('shared_space_person')
-              .select(sql.lit(1).as('one'))
-              .whereRef('shared_space_person.identityId', '=', 'person_identity.identityId'),
+        );
+    return (
+      db
+        .selectFrom('person_identity')
+        .where('person_identity.manualLinkAt', 'is', null)
+        .where((eb) =>
+          eb.or([
+            eb.exists(
+              eb
+                .selectFrom('person_identity as other')
+                .select(sql.lit(1).as('one'))
+                .whereRef('other.identityId', '=', 'person_identity.identityId')
+                .whereRef('other.ownerId', '!=', 'person_identity.ownerId'),
+            ),
+            eb.exists(
+              eb
+                .selectFrom('shared_space_person')
+                .select(sql.lit(1).as('one'))
+                .whereRef('shared_space_person.identityId', '=', 'person_identity.identityId'),
+            ),
+          ]),
+        )
+        // One condition per way a face belongs to the person: as a single OR neither can use its index, and each person
+        // read every face of the library.
+        .where((eb) =>
+          eb.not(eb.exists(sharedFaces(eb).whereRef('asset_face.personGroupId', '=', 'person_identity.personGroupId'))),
+        )
+        .where((eb) =>
+          eb.not(
+            eb.exists(
+              sharedFaces(eb)
+                .innerJoin('face_identity_face', 'face_identity_face.assetFaceId', 'asset_face.id')
+                .whereRef('face_identity_face.identityId', '=', 'person_identity.identityId'),
+            ),
           ),
-        ]),
-      )
-      .where((eb) =>
-        eb.not(
-          eb.exists(
-            eb
-              .selectFrom('asset_face')
-              .innerJoin('asset', 'asset.id', 'asset_face.assetId')
-              .innerJoin('shared_space_person', 'shared_space_person.identityId', 'person_identity.identityId')
-              .select(sql.lit(1).as('one'))
-              .where((eb) =>
-                eb.or([
-                  eb('asset_face.personGroupId', '=', eb.ref('person_identity.personGroupId')),
-                  eb.exists(
-                    eb
-                      .selectFrom('face_identity_face')
-                      .select(sql.lit(1).as('one'))
-                      .whereRef('face_identity_face.assetFaceId', '=', 'asset_face.id')
-                      .whereRef('face_identity_face.identityId', '=', 'person_identity.identityId'),
-                  ),
-                ]),
-              )
-              .whereRef('asset.ownerId', '=', 'person_identity.ownerId')
-              .where('asset_face.deletedAt', 'is', null)
-              .where('asset.deletedAt', 'is', null)
-              .where((eb) => spaceVisibilityGate(eb))
-              .where((eb) =>
-                eb.or(
-                  spaceAssetPathBranches(eb, {
-                    correlateAssetId: 'asset.id',
-                    correlateLibraryId: 'asset.libraryId',
-                    scope: { spaceIdRef: 'shared_space_person.spaceId' },
-                    albumTimelineGate: 'none',
-                  }),
-                ),
-              ),
-          ),
-        ),
-      );
+        )
+    );
   }
 
   async detachScopedProfile(profileRef: ScopedPersonProfileRefDto): Promise<string> {
@@ -2357,7 +2357,8 @@ export class FaceIdentityRepository {
           ${personSpecies()} AS species,
           0 AS "profileRank"
         FROM person
-        INNER JOIN requested_identities ON requested_identities."identityId" = ${personIdentityId()}
+        INNER JOIN person_identity ON person_identity."personGroupId" = person."personGroupId"
+        INNER JOIN requested_identities ON requested_identities."identityId" = person_identity."identityId"
         WHERE person."ownerId" = ${input.userId}
           AND (${input.withHidden}::boolean OR person."isHidden" = false)
         UNION ALL
