@@ -104,6 +104,30 @@ class FilmModelTest {
   }
 
   @Test
+  fun `an unfinished film is kept until it was sent`() = runBlocking {
+    val start = Route.Film(photos(1..4), "Lisbon", id(7))
+    val left = model(start)
+    val shelf = left.shelf
+    fun again(from: Route.Film = start) = FilmModel(ports, shelf, from, ports.music, EmptyCoroutineContext)
+    assertEquals("Lisbon", again().title)
+    left.toggle(id(2))
+    left.titleTo("Porto")
+    left.shapeTo(Film.Shape.Square)
+    left.paceTo(Film.Pace.Slow)
+    val back = again()
+    assertEquals(listOf(1, 3, 4).map(::id), back.chosen)
+    assertEquals(listOf("Porto", Film.Shape.Square, Film.Pace.Slow), listOf(back.title, back.shape, back.pace))
+    assertEquals("other photos are another film", "Lisbon", again(Route.Film(photos(1..3), "Lisbon", id(7))).title)
+    server.refuses = true
+    back.make()!!.join()
+    assertEquals("Porto", again().title)
+    server.refuses = false
+    back.make()!!.join()
+    assertEquals("Lisbon", again().title)
+    assertEquals(4, again().chosen.size)
+  }
+
+  @Test
   fun `a refused film can be sent again, and so can one whose song cannot be read`() = runBlocking {
     val model = model(Route.Film(photos(1..3)))
     server.refuses = true

@@ -2,6 +2,7 @@ package de.opennoodle.gallery.feature.create
 
 import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.core.model.AppException
+import de.opennoodle.gallery.core.model.Route
 import de.opennoodle.gallery.core.model.create.FilmOrder
 import de.opennoodle.gallery.core.model.create.FilmServer
 import de.opennoodle.gallery.core.model.create.MadeFilm
@@ -11,6 +12,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
@@ -21,6 +23,20 @@ import kotlin.time.Duration.Companion.seconds
 class FilmShelf(private val server: FilmServer, val takesVideos: StateFlow<Boolean> = MutableStateFlow(false), private val arrived: () -> Unit = {}) {
   private val made = MutableStateFlow(emptyList<MadeFilm>())
   private val supported = MutableStateFlow(false)
+
+  /** What was left unfinished in the film maker, while the app runs: of the same photos and suggestion. */
+  private val drafts = ConcurrentHashMap<Route.Film, FilmModel.Kept>()
+
+  internal fun draft(start: Route.Film): FilmModel.Kept? = drafts[start]
+
+  internal fun keep(start: Route.Film, draft: FilmModel.Kept) {
+    drafts[start] = draft
+  }
+
+  /** Unless it was changed since. */
+  internal fun drop(start: Route.Film, draft: FilmModel.Kept) {
+    drafts.remove(start, draft)
+  }
 
   /** Films made here so far. An answer from before the last of them does not have it. */
   private var orders = 0

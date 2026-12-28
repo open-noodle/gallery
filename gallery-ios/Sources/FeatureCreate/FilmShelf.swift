@@ -2,6 +2,12 @@ import CoreModel
 import Foundation
 import Observation
 
+/// What was changed in the film maker. The music is not in it: that is remembered for every film.
+struct FilmDraft: Hashable, Sendable {
+  var chosen: [RemoteId], shape: Film.Shape, pace: Film.Pace, title: String
+  var choices: [RemoteId: Film.ClipChoice], isHeard: Bool
+}
+
 /// The films the server was asked for in the last days, and how far they are.
 @MainActor @Observable
 public final class FilmShelf {
@@ -15,6 +21,8 @@ public final class FilmShelf {
   @ObservationIgnored private let arrived: @MainActor () -> Void
   /// Films made here so far. An answer from before the last of them does not have it.
   @ObservationIgnored private var orders = 0
+  /// What was left unfinished in the film maker, while the app runs.
+  @ObservationIgnored private var drafts: [DraftKey: FilmDraft] = [:]
 
   /// `videos`: whether the server takes them as well.
   public init(_ server: any FilmServer, arrived: @escaping @MainActor () -> Void = {}, videos: @escaping @MainActor () -> Bool = { false }) {
@@ -49,6 +57,12 @@ public final class FilmShelf {
       await load()
     }
   }
+
+  /// Of the same photos, or the same suggestion.
+  struct DraftKey: Hashable { let photos: [RemoteId], suggestion: RemoteId? }
+
+  func draft(_ key: DraftKey) -> FilmDraft? { drafts[key] }
+  func keep(_ draft: FilmDraft?, _ key: DraftKey) { drafts[key] = draft }
 
   func make(_ order: FilmOrder) async throws -> MadeFilm {
     let film = try await server.make(order)

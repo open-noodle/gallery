@@ -82,6 +82,12 @@ A collage is a finished picture, so an app without a connection keeps it and upl
 the server has to agree to it: that the photos may be used, and that fewer than three films are waiting. So the app sends it
 at once or says that it could not.
 
+### What was changed is kept until it is sent
+
+Who leaves the film maker finds the title, the photos, the shape, the pace and the parts of the videos as they were, for the
+same photos or the same suggestion. No question in between: there is nothing to decide. The web keeps it in the tab's
+`sessionStorage`, the apps in `FilmShelf` while they run. A film that was sent starts over.
+
 ### Which app meets which server
 
 | App     | Server                 | What one sees                                                              |

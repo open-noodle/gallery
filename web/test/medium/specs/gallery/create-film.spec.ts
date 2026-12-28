@@ -117,6 +117,34 @@ test('sends the film to the server and shows when it is ready', async ({ page, d
   await expect(page.getByRole('button', { name: 'film_make', exact: true })).toBeEnabled();
 });
 
+test('keeps an unfinished film until it is made', async ({ page, data, api }) => {
+  const assets = addPhotos(data, 4);
+  api.on({ createFilm: () => ({ status: 202, json: FILM }), getFilms: () => ({ json: [] }) });
+  const title = page.getByLabel('collage_title');
+  const chosen = page.getByTestId('film-strip').getByRole('button', { pressed: true });
+  await open(page, assets, 'Oslo');
+  await title.fill('Oslo in the snow');
+  await page.getByTestId('film-strip').getByRole('button').nth(1).click();
+  await page.getByRole('button', { name: 'film_shape_square' }).click();
+  await page.goto('/create');
+
+  // Other photos are another film.
+  await open(page, assets.slice(0, 3), 'Bergen');
+  await expect(title).toHaveValue('Bergen');
+
+  await open(page, assets, 'Oslo');
+  await expect(title).toHaveValue('Oslo in the snow');
+  await expect(chosen).toHaveCount(3);
+  await expect(page.getByRole('button', { name: 'film_shape_square' })).toHaveAttribute('aria-pressed', 'true');
+
+  await page.getByRole('button', { name: 'film_make', exact: true }).click();
+  await expect(page.getByTestId('films')).toContainText('film_making');
+  expect(api.createFilm).toHaveBeenCalled();
+  await open(page, assets, 'Oslo');
+  await expect(title).toHaveValue('Oslo');
+  await expect(chosen).toHaveCount(4);
+});
+
 test('sends neither music nor title when there is none', async ({ page, data, api }) => {
   const assets = addPhotos(data, 3);
   api.on({ createFilm: () => ({ status: 202, json: { ...FILM, title: '' } }) });

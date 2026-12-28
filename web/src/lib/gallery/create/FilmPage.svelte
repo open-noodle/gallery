@@ -4,6 +4,7 @@
   import FilmList from '#lib/gallery/create/FilmList.svelte';
   import { CreateRoute } from '#lib/gallery/create/create-route.ts';
   import { FilmClips } from '#lib/gallery/create/film-clips.svelte.ts';
+  import { dropFilmDraft, findFilmDraft, keepFilmDraft, type FilmDraft } from '#lib/gallery/create/film-draft.ts';
   import { drawFilm, drawFrame, drawTitle, titlePicture } from '#lib/gallery/create/film-draw.ts';
   import { makeFilm } from '#lib/gallery/create/film.query.ts';
   import {
@@ -61,13 +62,25 @@
   ];
 
   // The route remounts the page for other photos.
-  let chosen = $state(untrack(() => photos.map(({ id }) => id)));
-  let shape = $state(untrack(() => suggestShape(photos)));
-  let pace = $state<Pace>('easy');
-  let title = $state(untrack(() => firstTitle));
+  const ids = untrack(() => photos.map(({ id }) => id));
+  const suggestion = untrack(() => creationId);
+  const fresh: FilmDraft = untrack(() => ({
+    chosen: ids,
+    shape: suggestShape(photos),
+    pace: 'easy',
+    title: firstTitle,
+    choices: {},
+    isHeard: true,
+  }));
+  // Who left without making the film finds it as it was.
+  const first = findFilmDraft(ids, suggestion) ?? fresh;
+  let chosen = $state(first.chosen);
+  let shape = $state(first.shape);
+  let pace = $state<Pace>(first.pace);
+  let title = $state(first.title);
 
-  let choices = $state<Record<string, ClipChoice>>({});
-  let isHeard = $state(true);
+  let choices = $state<Record<string, ClipChoice>>(first.choices);
+  let isHeard = $state(first.isHeard);
 
   let canvas = $state<HTMLCanvasElement>();
   let status = $state<HTMLElement>();
@@ -180,6 +193,15 @@
   });
 
   $effect(() => {
+    const draft: FilmDraft = { chosen, shape, pace, title, choices, isHeard };
+    if (isMade || JSON.stringify(draft) === JSON.stringify(fresh)) {
+      dropFilmDraft(ids, suggestion);
+    } else {
+      keepFilmDraft(ids, suggestion, draft);
+    }
+  });
+
+  $effect(() => {
     if (!isPlaying) {
       return;
     }
@@ -272,6 +294,8 @@
         ...(track && { loopSamples: track.samples }),
         ...(name && { title: name, titlePicture: await titlePicture(name, shape, fontOf(canvas!)) }),
       });
+      // Also when the page was left meanwhile.
+      dropFilmDraft(ids, suggestion);
       if (creationId && made.length === 0) {
         void answerWithFilm(creationId);
       }

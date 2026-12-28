@@ -54,6 +54,7 @@ public final class FilmModel {
   @ObservationIgnored let ports: CreatePorts
   @ObservationIgnored let shelf: FilmShelf
   @ObservationIgnored private let suggestion: RemoteId?
+  @ObservationIgnored private let draftKey: FilmShelf.DraftKey
   @ObservationIgnored private var last: Date?
 
   /// Nil with fewer photos than a film has, and without a server that makes films.
@@ -69,6 +70,12 @@ public final class FilmModel {
     chosen = start.photos.map(\.id)
     shape = .suggested(for: start.photos.map(\.size))
     title = String(start.title.prefix(Self.longestTitle))
+    draftKey = .init(photos: start.photos.map(\.id), suggestion: start.suggestion)
+    // Who left without making the film finds it as it was.
+    if let draft = shelf.draft(draftKey) {
+      (chosen, shape, pace, title) = (draft.chosen, draft.shape, draft.pace, draft.title)
+      (choices, isHeard) = (draft.choices, draft.isHeard)
+    }
     drawTitle()
     playing.changed = { [weak self] in self?.follow() }
   }
@@ -153,9 +160,12 @@ public final class FilmModel {
 
   private func changed() {
     if sending != .busy { sending = .none }
+    shelf.keep(draft, draftKey)
     glimpse = nil
     follow()
   }
+
+  private var draft: FilmDraft { FilmDraft(chosen: chosen, shape: shape, pace: pace, title: title, choices: choices, isHeard: isHeard) }
 
   private var name: String { title.trimmingCharacters(in: .whitespacesAndNewlines) }
 
@@ -265,6 +275,7 @@ public final class FilmModel {
       if made.count == 1, let suggestion { ports.filmed(suggestion) }
       // What was changed meanwhile is another film.
       sending = design == sent ? .sent : .none
+      if shelf.draft(draftKey) == sent.draft { shelf.keep(nil, draftKey) }
     } catch {
       sending = .failed
     }
@@ -272,10 +283,7 @@ public final class FilmModel {
 
   private struct TooLarge: Error {}
 
-  private struct Design: Equatable {
-    let chosen: [RemoteId], shape: Film.Shape, pace: Film.Pace, title: String, song: RecapSong?
-    let choices: [RemoteId: Film.ClipChoice], isHeard: Bool
-  }
+  private struct Design: Equatable { let draft: FilmDraft, song: RecapSong? }
 
-  private var design: Design { Design(chosen: chosen, shape: shape, pace: pace, title: title, song: music.chosen, choices: choices, isHeard: isHeard) }
+  private var design: Design { Design(draft: draft, song: music.chosen) }
 }

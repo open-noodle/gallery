@@ -122,7 +122,7 @@ fun FilmPage(ports: CreatePorts, start: Route.Film, open: (Route) -> Unit, onBac
     return LargePage(tr(S.create_film), onBack, Modifier.testTag("film")) { EmptyState(CreateIcons.Film, tr(S.film_too_few), null) }
   }
   val music = remember(ports) { ports.music() }
-  val saver = remember(ports, films, music) { FilmModel.saver { FilmModel(ports, films, start, music, kept = it) } }
+  val saver = remember(ports, films, music) { FilmModel.saver { FilmModel(ports, films, start, music, restored = it) } }
   FilmPage(rememberSaveable(ports, films, start, saver = saver) { FilmModel(ports, films, start, music) }, open, onBack)
 }
 

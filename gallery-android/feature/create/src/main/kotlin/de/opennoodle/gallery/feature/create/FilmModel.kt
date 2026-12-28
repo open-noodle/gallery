@@ -32,7 +32,7 @@ import kotlin.coroutines.CoroutineContext
  * Pictures are drawn in [work].
  */
 class FilmModel(
-  val ports: CreatePorts, val shelf: FilmShelf, start: Route.Film, val music: RecapMusic, private val work: CoroutineContext = Dispatchers.Default, kept: Kept? = null,
+  val ports: CreatePorts, val shelf: FilmShelf, private val start: Route.Film, val music: RecapMusic, private val work: CoroutineContext = Dispatchers.Default, restored: Kept? = null,
 ) {
   enum class Sending { None, Busy, Failed, Sent }
 
@@ -43,6 +43,8 @@ class FilmModel(
     val choices: Map<RemoteId, Film.ClipChoice> = emptyMap(), val isHeard: Boolean = true,
   )
 
+  /** Who left without making the film finds it as it was. */
+  private val kept = restored ?: shelf.draft(start)
   val photos = start.photos.take(Film.MAX_PHOTOS)
   private val suggestion = start.suggestion
 
@@ -171,6 +173,7 @@ class FilmModel(
 
   private fun changed() {
     if (sending != Sending.Busy) sending = Sending.None
+    shelf.keep(start, draft())
     glimpse = null
     follow()
   }
@@ -264,6 +267,7 @@ class FilmModel(
     stop()
     sending = Sending.Busy
     val sent = design()
+    val draft = draft()
     val hold = film.hold
     val samples = loop?.samples
     val clips = clips.map { FilmOrder.Clip(it.id, it.part.start, it.part.holds) }
@@ -274,6 +278,7 @@ class FilmModel(
         val film = shelf.make(FilmOrder(sent.chosen, sent.shape, hold, sent.name, picture, song, samples, clips, sent.isHeard))
         if (made.isEmpty() && suggestion != null) ports.filmed(suggestion)
         made = listOf(film.id) + made
+        shelf.drop(start, draft)
         Sending.Sent
       } catch (e: CancellationException) {
         sending = Sending.Failed
@@ -287,6 +292,9 @@ class FilmModel(
       sending = if (ended == Sending.Sent && design() != sent) Sending.None else ended
     }
   }
+
+  /** What is kept for the next time. The films made on this page are not part of it. */
+  private fun draft() = Kept(chosen, shape, pace, title, emptyList(), choices, isHeard)
 
   private data class Design(
     val chosen: List<RemoteId>, val shape: Film.Shape, val pace: Film.Pace, val name: String, val song: RecapSong?, val choices: Map<RemoteId, Film.ClipChoice>,

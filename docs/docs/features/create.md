@@ -61,6 +61,8 @@ A film shows 3 to 30 photos and videos, with music and a title. The photos move 
 - **Pace:** quick, easy or slow.
 - **Shape:** wide for a TV or computer, square, or tall for a phone. A photo that does not fit the shape is shown whole, over a blurred copy of itself.
 
+If you leave the film maker before you choose **Make film**, your changes are still there when you open it again with the same photos. They are kept until you close the browser tab or the app.
+
 **Make film** sends the film to your server, which makes the video. That takes from a few seconds to several minutes, depending on the server. You can leave the page: the film appears among your photos when it is ready, and the **Create** page shows how far it is. You can have three films made at a time.
 
 - A film is a new video of yours with today's date, and counts towards your storage. The photos in it are not changed.

@@ -266,6 +266,27 @@ struct FilmModelTests {
     #expect(server.orders.value.count == 3 && filmed.value.count == 1)
   }
 
+  @Test func anUnfinishedFilmIsKeptUntilItWasSent() async throws {
+    let shelf = FilmShelf(server), start = FilmStart(photos(1...4), title: "Lisbon", suggestion: remote(7))
+    func open(_ start: FilmStart) throws -> FilmModel { try #require(FilmModel(ports(shelf), start, music: try music(nil))) }
+    let left = try open(start)
+    left.toggle(remote(2))
+    left.setTitle("Porto")
+    left.setShape(.square)
+    left.setPace(.slow)
+    // A start of its own each time it is opened.
+    let again = FilmStart(photos(1...4), title: "Lisbon", suggestion: remote(7)), back = try open(again)
+    #expect(back.chosen == [1, 3, 4].map(remote) && back.title == "Porto" && back.shape == .square && back.pace == .slow)
+    #expect(try open(FilmStart(photos(1...3), title: "Lisbon", suggestion: remote(7))).title == "Lisbon", "other photos are another film")
+    server.refuses.change { $0 = true }
+    await back.make()
+    #expect(try open(again).title == "Porto")
+    server.refuses.change { $0 = false }
+    await back.make()
+    let fresh = try open(again)
+    #expect(fresh.title == "Lisbon" && fresh.chosen.count == 4)
+  }
+
   @Test func aRefusedFilmCanBeSentAgain() async throws {
     let model = try model(FilmStart(photos(1...3)))
     server.refuses.change { $0 = true }
