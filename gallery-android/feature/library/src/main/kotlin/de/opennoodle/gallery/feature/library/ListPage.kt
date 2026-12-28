@@ -58,11 +58,14 @@ import androidx.compose.material3.MenuDefaults
 import de.opennoodle.gallery.ui.design.components.EmptyState
 import de.opennoodle.gallery.ui.design.components.LargePage
 import de.opennoodle.gallery.ui.design.components.RoundButton
+import de.opennoodle.gallery.ui.design.components.dockedPhotosRoom
+import de.opennoodle.gallery.ui.design.components.largePageTop
 import de.opennoodle.gallery.ui.design.components.ToastHost
 import de.opennoodle.gallery.ui.design.components.Confirm
 import de.opennoodle.gallery.ui.design.components.Icons
 import de.opennoodle.gallery.ui.design.shell.BackLayer
 import de.opennoodle.gallery.ui.design.shell.GroupingRow
+import de.opennoodle.gallery.ui.design.shell.LocalTitleSlot
 import de.opennoodle.gallery.ui.design.shell.OnBack
 import de.opennoodle.gallery.ui.design.strings.LocalStrings
 import de.opennoodle.gallery.ui.design.strings.S
@@ -130,6 +133,8 @@ fun ListPage(
   onBack: () -> Unit,
   modifier: Modifier = Modifier,
   empty: String = tr(S.nothing_here_yet),
+  /** Over the dock, whose Search searches the list. */
+  docked: Boolean = false,
 ) {
   val state by model.state.collectAsStateWithLifecycle()
   val content = ListPageModel.content(state)
@@ -146,7 +151,6 @@ fun ListPage(
   val density = LocalDensity.current
   val top = WindowInsets.safeDrawing.asPaddingValues().calculateTopPadding()
   val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-  val room = GridRoom(top, bottom, HEADER, GROUPING)
   val currentSnapshot by rememberUpdatedState(snapshot)
   val currentOpen by rememberUpdatedState(context.open)
   val listener = remember {
@@ -162,6 +166,10 @@ fun ListPage(
   val selected by remember(chosen) { chosen?.state ?: nothingSelected }.collectAsStateWithLifecycle()
   val selecting = selected.size > 0
   OnBack(BackLayer.Selection, selecting) { chosen?.clear() }
+  val dock = dockedPhotosRoom(overview.takeIf { snapshot != null }, docked, selecting)
+  val head = largePageTop() - top
+  val foot = if (dock == null) GROUPING else (dock - bottom).coerceAtLeast(0.dp)
+  val room = GridRoom(top, bottom, head, foot)
   val pageTitle = if (selecting) tr(S.selected_count, "count" to selected.size) else title
   LargePage(
     pageTitle, if (selecting) null else onBack, modifier.testTag("list-page"),
@@ -169,7 +177,8 @@ fun ListPage(
       if (selecting) {
         RoundButton(Icons.Close, tr(S.close), "stop-selecting") { chosen?.clear() }
       } else {
-        if (snapshot != null) {
+        // The title has the count while the list is searched.
+        if (snapshot != null && LocalTitleSlot.current == null) {
           Text(tr(S.items_count, "count" to snapshot.size), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
         }
         if (isTrash && context.trash != null) TrashMenu(context.trash, context.isOnline, snapshot != null, messages)
@@ -177,7 +186,7 @@ fun ListPage(
     },
   ) {
     TimelineLayers(
-      overview, index, made.years, made.months, model.scope, Modifier.fillMaxSize(), OverviewRoom(top, bottom, HEADER, GROUPING), allPhotos = timeline,
+      overview, index, made.years, made.months, model.scope, Modifier.fillMaxSize(), OverviewRoom(top, bottom, head, foot), allPhotos = timeline,
     ) { isCovered ->
       Timeline(
         timeline, list, made.grid, list = model.scope, modifier = Modifier.fillMaxSize().testTag("grid"), room = room,
@@ -191,19 +200,17 @@ fun ListPage(
       ListContent.Failed -> Note(Icons.Warning, tr(S.failed_to_load_assets), "failed", tr(S.retry), model::retry)
       else -> Unit
     }
-    if (snapshot != null && !selecting) {
+    if (snapshot != null && !selecting && dock == null) {
       Surface(
         Modifier.align(Alignment.BottomCenter).padding(bottom = bottom + 16.dp).width(264.dp).height(44.dp).testTag("grouping"),
         CircleShape, MaterialTheme.colorScheme.surfaceContainerHigh, shadowElevation = 3.dp,
       ) { GroupingRow(overview, Modifier.fillMaxSize()) }
     }
     if (chosen != null) context.actions?.invoke(this, chosen)
-    ToastHost(messages, Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)).padding(bottom = GROUPING))
+    ToastHost(messages, Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)).padding(bottom = foot))
   }
 }
 
-/** Room for the large title, as [largePageTop] leaves it. */
-private val HEADER = 84.dp
 private val nothingSelected = kotlinx.coroutines.flow.MutableStateFlow(SelectionState.Empty)
 private val GROUPING = 76.dp
 
@@ -291,4 +298,8 @@ fun ListPage(
   context: ListPageContext,
   onBack: () -> Unit,
   modifier: Modifier = Modifier,
-) = ListPage(tr(list.title), model, pictures, context, onBack, modifier, tr(list.empty))
+) = ListPage(
+  tr(list.title), model, pictures, context, onBack, modifier, tr(list.empty),
+  // The server's search has no scope for the trash.
+  docked = list != PhotoList.Trash,
+)

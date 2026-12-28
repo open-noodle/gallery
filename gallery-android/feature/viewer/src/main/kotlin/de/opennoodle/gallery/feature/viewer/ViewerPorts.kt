@@ -6,6 +6,7 @@ import de.opennoodle.gallery.core.api.AssetDetails
 import de.opennoodle.gallery.core.api.PhotoText
 import de.opennoodle.gallery.core.api.TimelineScope
 import de.opennoodle.gallery.core.api.ViewedAlbum
+import de.opennoodle.gallery.core.api.ViewedPerson
 import de.opennoodle.gallery.core.api.ViewedSpace
 import de.opennoodle.gallery.core.api.ViewerAction
 import de.opennoodle.gallery.core.api.ViewerButton
@@ -43,7 +44,7 @@ fun interface PhotoTexts {
 }
 
 /** The album or the space the photos are seen in, as far as the viewer's menu needs to know. */
-class ViewerPlace(val album: ViewedAlbum? = null, val space: ViewedSpace? = null)
+class ViewerPlace(val album: ViewedAlbum? = null, val space: ViewedSpace? = null, val person: ViewedPerson? = null)
 
 /** What the user asked of the open photo. */
 sealed interface ViewerAct {
@@ -69,14 +70,14 @@ sealed interface ActOutcome {
 interface ViewerActions {
   fun context(photo: AssetDetails, origin: ViewerOrigin): ViewerContext
 
-  /** What the album or space whose photos are shown lets the viewer do, as it changes. Null where it is neither, or not known. */
+  /** What the album, space or person whose photos are shown lets the viewer do, as it changes. Null where it is neither, or not known. */
   fun placeOf(scope: TimelineScope): Flow<ViewerPlace?> = flowOf(null)
 
   /** [context] where the photo is seen in [place]. */
   fun context(photo: AssetDetails, origin: ViewerOrigin, place: ViewerPlace?): ViewerContext = context(photo, origin).let {
     if (place == null) it else ViewerContext(
       it.asset, it.viewer, it.origin, place.album, place.space, it.isCasting, it.troubleshooting, it.isOnline, it.readOnly, it.deviceDeletion,
-      it.isOfSelection, it.isInLockedFolder, it.isArchived, it.isStacked, it.isOwner,
+      it.isOfSelection, it.isInLockedFolder, it.isArchived, it.isStacked, it.isOwner, place.person,
     )
   }
 

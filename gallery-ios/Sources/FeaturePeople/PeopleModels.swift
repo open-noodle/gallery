@@ -3,6 +3,7 @@ import CoreModel
 import Foundation
 import GalleryStrings
 import Observation
+import UITimeline
 
 /// A page of people: everybody, or with `space` that space's.
 @MainActor @Observable public final class PeopleModel {
@@ -136,13 +137,32 @@ import Observation
 
   public var person: Person? { book.best(ref) }
 
-  public func appear() {
-    if let space = ref.space, roles[space] == nil {
-      Task { [weak self] in
-        guard let self, let role = await book.services.role(space) else { return }
-        roles[space] = role
+  /// The viewer's role in the person's space, for what `access` says.
+  public func readRole() {
+    guard let space = ref.space, roles[space] == nil else { return }
+    Task { [weak self] in
+      guard let self, let role = await book.services.role(space) else { return }
+      roles[space] = role
+    }
+  }
+
+  /// "Set as featured photo" in the viewer opened from a person's page, for whoever may name them, as on the web. `person` is
+  /// whose page it is, nil elsewhere; `say` tells how it went.
+  public static func pictureItem(_ person: @escaping @MainActor () -> PersonModel?, say: @escaping @MainActor (String) -> Void) -> ViewerItem {
+    ViewerItem(
+      .personPicture, S.set_as_featured_photo, symbol: "person.crop.circle.badge.checkmark",
+      shows: { s in s.shown?.ref.remote != nil && person()?.access(.personPicture).isOffered == true }
+    ) { s, _ in
+      guard let model = person(), let who = model.person, let asset = s.shown?.ref.remote else { return }
+      Task {
+        let error = await model.book.setPicture(who, from: asset)
+        say(model.book.strings(error == nil ? S.feature_photo_updated : S.errors_unable_to_set_feature_photo))
       }
     }
+  }
+
+  public func appear() {
+    readRole()
     guard !isLoading else { return }
     if book.services.isOffline() {
       if person == nil { error = .offline }

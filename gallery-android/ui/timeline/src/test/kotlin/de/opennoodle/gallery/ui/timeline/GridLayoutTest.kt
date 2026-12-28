@@ -154,6 +154,11 @@ class GridLayoutTest {
 
   @Test fun `tiles per row means a density`() = assertEquals(listOf(0, 1, 2, 2, 3), (2..6).map(Levels::of))
 
+  @Test
+  fun `photos touch past seven a row`() {
+    assertEquals(listOf(5f, 5f, 5f, 5f, 0f, 0f, 0f), (0..Levels.last).map { Levels.gap(it, 2f) })
+  }
+
   @Test fun `a phone has an odd number of columns at every level, so the middle one stays in the middle`() {
     // 1080 px at 2.625 is a 411 dp phone; 720 px at 2 a 360 dp one.
     assertEquals(listOf(1, 3, 5, 7, 11, 15, 37), (0..Levels.last).map { Levels.columns(it, 1080, 2.625f) })

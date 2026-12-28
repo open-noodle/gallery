@@ -38,3 +38,7 @@
 /docs/* /:splat 307
 /features/automatic-backup /features/mobile-backup 307
 /privacy-policy https://immich.app/privacy-policy 307
+/install/truenas /install/docker-compose 307
+/install/one-click /install/docker-compose 307
+/install/all-in-one /install/docker-compose 307
+/overview/comparison /overview/quick-start 307

@@ -123,16 +123,13 @@ crowd.
 
 ### In the mobile app
 
-Open a video and swipe up to its details. Under **People**, each person who appears in the video has a small film
-badge on the top-left of their picture. Tapping the picture still opens the person, as before. Tap the badge to open
-a row of their moments under the pictures, then tap a moment: the video above pauses there with the same white box
-around their face. Tap the badge again, or the close button, to close the row.
+- **iPhone and iPad:** open a video and swipe up to its details. Under the people, each person who appears in the video
+  has a button with their picture and a film icon.
+- **Android:** open a video and tap the film button. A panel titled **People in this video** appears above the video
+  controls.
 
-<img src={require('./img/video-faces-mobile-badge.webp').default} width="45%" alt='The People row in a video’s details, with a small film badge on the top-left of each person’s picture' title='The film badge on each person who appears in the video' />
-<img src={require('./img/video-faces-mobile-moments.webp').default} width="45%" alt='Alex’s badge is on and his 48 moments are listed under People; the 0:29 moment is selected, and the video above is paused there with a white box around his face' title='A person’s moments, with the video paused on one of them' />
-
-The app shows moments but doesn't change them: to correct a moment, use the web. People shown through a shared space
-don't get the badge in the app yet.
+Choose a person to see their moments, then tap a moment: the video pauses there with a box around their face. The apps show
+moments but don't change them: to correct a moment, use the web.
 
 ## Correcting a face
 
