@@ -39,6 +39,8 @@ public struct MemoryListScreen: View {
       .task { await list.load() }
       // As after a return in the Flutter app.
       .onChange(of: phase) { if phase == .active { Task { await list.load() } } }
+      // It may have been saved, or be a memory like the others now.
+      .onChange(of: model.recap == nil) { _, isClosed in if isClosed { Task { await list.load() } } }
   }
 
   @ViewBuilder private var content: some View {

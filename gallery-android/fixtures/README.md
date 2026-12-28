@@ -17,6 +17,7 @@ gallery-android/fixtures/
   search_fuzzy/search_fuzzy.json         fuzzy matching and list search, from the iOS build's tests (below)
   search_typing/search_typing.json       the typing panel's list, Return and the widgets' suggestions, from the iOS build's tests
   search_scope/search_scope.json         the people translation and the scope stack (move, back, Library), from the iOS build's tests
+  memory_collage/memory_collage.json     which photos of a memory share a slide, and where, for the web too (below)
 mobile/test/gallery/native_fixtures/     the Dart exporters (they are tests)
 ```
 
@@ -247,6 +248,17 @@ way back. `set` edits the filters (`addPerson`, `minRating`, `date`) and answers
 `stop` answers the last stop of the way back (`place`, `depth`, `scope`, `anchor`, `dropped`). `roundTrip` saves the session and reads
 it back: `{same, trail}`.
 
+## Memories (`memory_collage`, shared with iOS and the web)
+
+Written by hand, with no exporter: the Flutter app shows one photo after another. The web runs it in `collage.spec.ts`, iOS in
+`MemoryCollageTests.swift`. A photo is `{width, height, isVideo, at}`, `at` being its wall clock in milliseconds as if it were UTC.
+`shape` is the screen's, width by height; 0 means that every photo has a slide of its own.
+
+| `fn` | input | expected |
+| --- | --- | --- |
+| `pages` | `photos`, `shape` | `[{start, count}]`, the slides |
+| `places` | `photos` of one slide, `shape` | `[{x, y, width, height}]`, shares of the slide, to 0.001 |
+
 ## Kotlin runner
 
 `gallery-android/testing/fixtures` (`:testing:fixtures`, test support, plain JVM, seen by other modules only through `testImplementation`):
@@ -269,6 +281,8 @@ it back: `{same, trail}`.
 - `search_layout`, `search_fuzzy`, `search_typing` and `search_scope` run in `core:rest` (`SearchLayoutFixtureTest`,
   `SearchFuzzyFixtureTest`, `SearchTypingFixtureTest`, `SearchScopeFixtureTest`, one JUnit test per case), beside the search code they
   exercise.
+
+- `memory_collage` runs in `feature:memories` (`MemoryCollageFixtureTest`, one JUnit test per case).
 
 - `album_sort` runs in `core:api` (`AlbumSortFixtureTest`, one JUnit test per case), beside `sortAlbums`.
 

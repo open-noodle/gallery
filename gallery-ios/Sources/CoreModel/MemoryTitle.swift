@@ -28,6 +28,8 @@ public enum MemoryTitle: Hashable, Sendable {
   case happyBirthday(name: String)
   case together(String, String)
   case person(String)
+  /// A year in review, which has pages of its own.
+  case yearRecap(Int)
   /// A birthday, with the age on the photo that shows if it is at least one.
   case birthday(name: String, age: Int?)
   case birthdayOfUnknown
@@ -48,6 +50,7 @@ public enum MemoryTitle: Hashable, Sendable {
     case .happyBirthday: "memory_birthday_title"
     case .together: "memory_people_together_title"
     case .person: "memory_person_throwback_title"
+    case .yearRecap: "recap_cover_year"
     case let .birthday(_, age): age == nil ? "birthday_memory_title" : "birthday_memory_title_with_age"
     case .birthdayOfUnknown: "unknown"
     }
@@ -97,6 +100,11 @@ public struct MemoryFacts: @unchecked Sendable {
 
   public var year: Int? { Self.number(json["year"]) }
 
+  /// The year a rule's memory is the recap of. Nil for every other memory.
+  public var recapYear: Int? {
+    json["ruleId"] as? String == "year_recap" ? (json["context"] as? [String: Any]).flatMap { Self.number($0["year"]) } : nil
+  }
+
   /// `photoYear` is the year the photo on screen was taken, where one is.
   public func title(_ kind: MemoryKind, thisYear: Int, photoYear: Int? = nil, prefersDate: Bool = false) -> MemoryTitle {
     switch kind {
@@ -138,6 +146,7 @@ public struct MemoryFacts: @unchecked Sendable {
     case "on_this_day_place": text("city").map { .onThisDay(place: $0) }
     case "people_together": text("personAName").flatMap { a in text("personBName").map { .together(a, $0) } }
     case "person_throwback": text("personName").map { .person($0) }
+    case "year_recap": recapYear.map { .yearRecap($0) }
     // A rule of a newer server, or one whose facts are not all there.
     default: nil
     }

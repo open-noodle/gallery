@@ -22,6 +22,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -43,10 +45,12 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -87,6 +91,8 @@ import kotlin.math.hypot
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -112,9 +118,25 @@ internal class PlayerState(val play: MemoryPlay, val stage: MemoryStage, val sco
   /** 1: held, nothing but the photo. */
   val quiet = Animatable(0f)
 
-  /** The new photo over the old one. */
+  /** 0: the marks and the buttons above are gone, for nothing was touched for a while. */
+  val top = Animatable(1f)
+  var isTopShown by mutableStateOf(true)
+    private set
+
+  /** How far down they reach. */
+  var topEnd = 0f
+  private var touches by mutableIntStateOf(0)
+
+  /** The new slide over the old one. */
   val fade = Animatable(1f)
-  var out by mutableStateOf<Shot?>(null)
+  var out by mutableStateOf<Slide?>(null)
+
+  /** Asks which photo of a collage a button is about. */
+  var picking by mutableStateOf<MemoryAction?>(null)
+
+  /** The one that flies to its tile. */
+  var flying by mutableStateOf<Shot?>(null)
+    private set
 
   /** Which way the last change went. */
   var way = 1
@@ -137,6 +159,10 @@ internal class PlayerState(val play: MemoryPlay, val stage: MemoryStage, val sco
   var covered by mutableStateOf(false)
   var clipBusy by mutableStateOf(false)
   var size by mutableStateOf(Size(1f, 1f))
+
+  /** Below the photos of a collage, for the buttons and the writing: those lie on none of them. */
+  var foot by mutableFloatStateOf(0f)
+    private set
   var origin = Offset.Zero
   var direction = 1
 
@@ -149,7 +175,7 @@ internal class PlayerState(val play: MemoryPlay, val stage: MemoryStage, val sco
   val now: Reel? get() = play.now
   val landed get() = open > .995f && !closing
   val isStill get() = slide.value == Offset.Zero && drag.value == Offset.Zero && back.value == 0f
-  val running get() = landed && !touching && !paused && inFront && !covered && quiet.value == 0f && isStill && now != null
+  val running get() = landed && !touching && !paused && inFront && !covered && picking == null && quiet.value == 0f && isStill && now != null
   val isSolid get() = open > .999f && isStill && appear.value == 1f && !closing
 
   fun isFavorite(photo: AssetDetails) = photo.ref.remote?.let { favorites[it] } ?: photo.isFavorite
@@ -171,7 +197,7 @@ internal class PlayerState(val play: MemoryPlay, val stage: MemoryStage, val sco
   }
 
   suspend fun enter() {
-    now?.shot?.take()
+    now?.slide?.shots?.forEach { it.take() }
     play.cards?.hidden = play.card.id
     scope.launch { policy.fading { appear.animateTo(1f, policy.fade()) } }
     flight.animateTo(UNIT, policy.movement(Spring.Flight))
@@ -186,14 +212,25 @@ internal class PlayerState(val play: MemoryPlay, val stage: MemoryStage, val sco
     cards.reveal(play.card.id)
   }
 
+  /** The window has another shape, and other photos may share a slide. */
+  fun fit(to: Size, foot: Float) {
+    size = to
+    this.foot = foot
+    if (to.height > foot && play.fit(to.width.toDouble() / (to.height - foot))) {
+      out = null
+      picking = null
+    }
+  }
+
   fun show(k: Int, auto: Boolean) {
     val reel = now ?: return
-    val from = reel.shot
+    val from = reel.slide
+    picking = null
     if (out == null || fade.value > .5f) out = from
     way = if (k >= reel.at) 1 else -1
     reel.at = k
     reel.shot.t = 0f
-    reel.shot.take()
+    reel.slide.shots.forEach { it.take() }
     scope.launch {
       fade.snapTo(0f)
       policy.fading { fade.animateTo(1f, policy.fade(if (auto) Duration.Slow else Duration.Base)) }
@@ -203,7 +240,8 @@ internal class PlayerState(val play: MemoryPlay, val stage: MemoryStage, val sco
 
   /** The page changes at once, and the rest of the way is a spring without overshoot (it would show the next page), so it can be caught anywhere. */
   fun go(to: Int, by: Offset, speed: Offset = Offset.Zero) {
-    val from = now?.shot
+    val from = now?.slide
+    picking = null
     play.at = to
     out = if (policy.reduced) from else null
     scope.launch {
@@ -242,6 +280,26 @@ internal class PlayerState(val play: MemoryPlay, val stage: MemoryStage, val sco
     go(0, Offset(-size.width * direction, 0f))
   }
 
+  /** Somebody is there. */
+  fun wake() {
+    touches++
+  }
+
+  /** The marks and the buttons above go once it has played for [stay] without a touch, and are back as soon as anything is touched or stands still. */
+  suspend fun tidy(stay: Long) = coroutineScope {
+    launch {
+      snapshotFlow { running to touches }.collectLatest { (isRunning, _) ->
+        isTopShown = true
+        if (!isRunning) return@collectLatest
+        delay(stay)
+        isTopShown = false
+      }
+    }
+    snapshotFlow { isTopShown }.collectLatest { shown ->
+      policy.fading { top.animateTo(if (shown) 1f else 0f, policy.fade(if (shown) Duration.Quick else Duration.Slow)) }
+    }
+  }
+
   /** One photo after another, and it stands still whenever anything else is going on. */
   suspend fun clock() {
     while (true) {
@@ -252,12 +310,12 @@ internal class PlayerState(val play: MemoryPlay, val stage: MemoryStage, val sco
         val passed = if (last == 0L) 0f else ((t - last) / 1e6f).coerceAtMost(64f) / MEMORY_STAY_MILLIS
         last = t
         val shot = now?.shot ?: break
-        out?.let { it.t += passed }
+        out?.let { it.shot.t += passed }
         if (!shot.isFilm || shot.noClip) shot.t += passed
         if (shot.t >= 1f && !clipBusy) {
           // Never on to a photo that is not there yet, and not waiting for one that will not come.
-          val next = play.ahead(1).firstOrNull()
-          if (next != null && next.sharp == null) withTimeoutOrNull(WAIT_MS) { snapshotFlow { next.sharp != null || next.failed }.first { it } }
+          val next = play.following()
+          if (next != null && !next.isSettled) withTimeoutOrNull(WAIT_MS) { snapshotFlow { next.isSettled }.first { it } }
           if (running) step(1, auto = true)
         }
       }
@@ -267,6 +325,7 @@ internal class PlayerState(val play: MemoryPlay, val stage: MemoryStage, val sco
   fun close(speed: Offset = Offset.Zero, density: Float = 1f) {
     if (closing) return
     closing = true
+    picking = null
     val cards = play.cards
     val id = play.card.id
     closeJob = scope.launch {
@@ -292,8 +351,7 @@ internal class PlayerState(val play: MemoryPlay, val stage: MemoryStage, val sco
   }
 
   /** The photo flies to its own place, or, where that cannot be seen, the player goes away over it. */
-  fun toTimeline(refused: () -> Unit) {
-    val shot = now?.shot ?: return
+  fun toTimeline(shot: Shot, refused: () -> Unit) {
     if (closing) return
     closing = true
     closeJob = scope.launch {
@@ -304,6 +362,7 @@ internal class PlayerState(val play: MemoryPlay, val stage: MemoryStage, val sco
       }
       play.cards?.hidden = null
       cell = inside(visit.tile())
+      flying = shot
       tile = visit.takeIf { cell != null }
       tile?.hide(true)
       try {
@@ -347,12 +406,13 @@ internal class PlayerState(val play: MemoryPlay, val stage: MemoryStage, val sco
 }
 
 /**
- * Over everything while a memory is open. [onCovers]: what is beneath is not seen. [covered]: something of the app's lies over it, so it
+ * Over everything while a memory or a recap is open. [onCovers]: what is beneath is not seen. [covered]: something of the app's lies over it, so it
  * stands still.
  */
 @Composable
 fun MemoryPlayer(stage: MemoryStage, modifier: Modifier = Modifier, covered: Boolean = false, onCovers: (Boolean) -> Unit = {}) {
   Missing(stage)
+  stage.recap?.let { open -> key(open) { RecapPlayer(stage, open, covered, modifier, onCovers) } }
   val play = stage.play ?: return
   key(play) { Player(stage, play, covered, modifier, onCovers) }
 }
@@ -380,6 +440,8 @@ private fun Player(stage: MemoryStage, play: MemoryPlay, covered: Boolean, modif
   val view = LocalView.current
   val density = LocalDensity.current.density
   val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+  // The buttons are 48 high, 14 above the bar, and the title is higher.
+  val foot = WindowInsets.safeDrawing.getBottom(LocalDensity.current) + FOOT * density
   val words = rememberWords()
   val online by stage.online.collectAsStateWithLifecycle()
   val state = remember(policy) { PlayerState(play, stage, scope, policy) }
@@ -406,10 +468,22 @@ private fun Player(stage: MemoryStage, play: MemoryPlay, covered: Boolean, modif
   Immersed(state)
   Loading(state, online)
   LaunchedEffect(state) { state.clock() }
+  val access = LocalAccessibilityManager.current
+  val context = LocalContext.current
+  LaunchedEffect(state) {
+    // Whoever finds the buttons by ear, or needs longer to reach them, keeps them.
+    val isHeard = context.getSystemService(AccessibilityManager::class.java)?.isTouchExplorationEnabled == true
+    state.tidy(if (isHeard) Long.MAX_VALUE else access?.calculateRecommendedTimeoutMillis(TOP_STAYS_MS, containsControls = true) ?: TOP_STAYS_MS)
+  }
 
   OnBackGesture(BackLayer.Viewer) { events ->
     // A second back while it is on its way home must not leave the app.
     if (state.closing) return@OnBackGesture events.collect { }
+    if (state.picking != null) {
+      events.collect { }
+      state.picking = null
+      return@OnBackGesture
+    }
     try {
       events.collect { state.pull(it.progress) }
     } catch (e: CancellationException) {
@@ -429,14 +503,16 @@ private fun Player(stage: MemoryStage, play: MemoryPlay, covered: Boolean, modif
   val playing = tr(if (state.paused) S.play_memories else S.pause_memories)
   val close = tr(S.close)
   val label = if (reel == null) tr(S.memories_all_caught_up) else {
-    val place = tr(S.memories_photo_of, "index" to reel.at + 1, "count" to reel.shots.size)
-    listOfNotNull(words.title(reel.memory, reel.shot.details), place, words.date(reel.shot.details), reel.shot.photo.city).joinToString(", ")
+    val place = tr(S.memories_photo_of, "index" to reel.at + 1, "count" to reel.slides.size)
+    (listOf(words.title(reel.memory, reel.shot.details), place) + words.line(reel.slide)).joinToString(", ")
   }
   val pane = tr(S.memories)
+  // The bars may tell their size after the first frame.
+  LaunchedEffect(state, foot) { if (placed) state.fit(state.size, foot) }
   Box(
     modifier.fillMaxSize().graphicsLayer { alpha = state.appear.value }
       .onGloballyPositioned {
-        state.size = Size(it.size.width.toFloat(), it.size.height.toFloat())
+        state.fit(Size(it.size.width.toFloat(), it.size.height.toFloat()), foot)
         state.origin = it.positionInWindow()
         placed = true
       }
@@ -456,13 +532,14 @@ private fun Player(stage: MemoryStage, play: MemoryPlay, covered: Boolean, modif
       }
       .onPreviewKeyEvent { event ->
         if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+        state.wake()
         when (event.key) {
           Key.DirectionRight -> state.step(state.direction)
           Key.DirectionLeft -> state.step(-state.direction)
           Key.PageDown -> state.memory(1)
           Key.PageUp -> state.memory(-1)
           Key.MediaPlayPause, Key.K -> state.paused = !state.paused
-          Key.Escape -> state.close()
+          Key.Escape -> if (state.picking != null) state.picking = null else state.close()
           else -> return@onPreviewKeyEvent false
         }
         true
@@ -473,7 +550,7 @@ private fun Player(stage: MemoryStage, play: MemoryPlay, covered: Boolean, modif
     Stage(state, rtl)
     if (reel != null) key(play.at, reel.shot) {
       val shot = reel.shot
-      if (shot.isFilm || shot.details.isMotion) ClipView(state, shot, muted) { state.step(1, auto = true) }
+      if (!reel.slide.isShared && (shot.isFilm || shot.details.isMotion)) ClipView(state, shot, muted) { state.step(1, auto = true) }
     }
     val beside = rememberBeside(state)
     for (k in play.at - 1..play.at + 1) if (k in 0..play.memories.size && (k == play.at || k in beside)) key(k) {
@@ -557,7 +634,7 @@ private fun Immersed(state: PlayerState) {
 private fun Loading(state: PlayerState, online: Boolean) {
   val play = state.play
   val side = remember(state.size) { minOf(state.size.width, state.size.height).toInt().coerceIn(1, 1440) }
-  LaunchedEffect(state, play.at, state.now?.at, online, side) {
+  LaunchedEffect(state, play.at, state.now?.slide, online, side) {
     val reel = state.now ?: return@LaunchedEffect
     if (side <= 1) return@LaunchedEffect
     snapshotFlow { state.open > .99f && state.slide.value == Offset.Zero }.first { it }
@@ -565,17 +642,23 @@ private fun Loading(state: PlayerState, online: Boolean) {
     // However fast the taps come, there is at least a small picture.
     launch {
       // A swipe can bring either neighbour at any time.
-      for (shot in listOfNotNull(play.reel(play.at + 1)?.shot, play.reel(play.at - 1)?.shot) + reel.shots.drop(reel.at).take(SMALL) + reel.shots.take(reel.at).takeLast(SMALL / 2)) shot.loadSmall()
+      for (shot in listOfNotNull(play.reel(play.at + 1)?.shot, play.reel(play.at - 1)?.shot) + reel.shots.drop(play.photo).take(SMALL) + reel.shots.take(play.photo).takeLast(SMALL / 2)) shot.loadSmall()
     }
-    launch { reel.shot.sharpen(side, state.policy) }
+    for (shot in reel.slide.shots) launch { shot.sharpen(side, state.policy) }
     val ahead = play.ahead(AHEAD)
     for (shot in ahead) shot.load(side)
-    val before = play.before()
-    if (before?.sharp == null) before?.load(side)
-    val keep = (ahead + reel.shot + listOfNotNull(before, state.out)).toSet()
+    val before = play.before()?.shots.orEmpty()
+    for (shot in before) if (shot.sharp == null) shot.load(side)
+    val keep = (ahead + reel.slide.shots + before + state.out?.shots.orEmpty()).toSet()
     play.loaded().forEach { if (it !in keep) it.drop() }
   }
 }
+
+/** What the photos of a collage leave free above the bar, in dp. */
+private const val FOOT = 92f
+
+/** The marks and the buttons above stay this long after the last touch: as in Google Photos, and on iOS. */
+private const val TOP_STAYS_MS = 2_000L
 
 private const val AHEAD = 2
 private const val SMALL = 4
@@ -585,7 +668,21 @@ private fun Modifier.playerGestures(m: PlayerState, rtl: Boolean, haptic: (Hapti
   val scope = m.scope
   val play = m.play
   awaitEachGesture {
-    val first = awaitFirstDown()
+    // Before the buttons see it: any touch keeps those above, and one where they were, when they are gone, is not theirs.
+    val early = awaitFirstDown(requireUnconsumed = false, PointerEventPass.Initial)
+    val hasWoken = !m.isTopShown && early.position.y < m.topEnd
+    m.wake()
+    if (hasWoken) early.consume()
+    val first = if (hasWoken) early else awaitPointerEvent().changes.firstOrNull { it.id == early.id && !it.isConsumed } ?: return@awaitEachGesture
+    // Beside the choices: only they go.
+    if (m.picking != null) {
+      m.picking = null
+      do {
+        val event = awaitPointerEvent()
+        event.changes.forEach { it.consume() }
+      } while (event.changes.any { it.pressed })
+      return@awaitEachGesture
+    }
     val caught = m.closing
     if (caught && !m.caught()) return@awaitEachGesture
     m.touching = true
@@ -649,6 +746,8 @@ private fun Modifier.playerGestures(m: PlayerState, rtl: Boolean, haptic: (Hapti
     val v = speed.calculateVelocity().let { if (it.x.isFinite() && it.y.isFinite()) Offset(it.x, it.y) else Offset.Zero }
     when (mode) {
       Mode.Unknown -> if (!held && !atEnd) {
+        // Where the buttons were, somebody looks for them: a tap there only brings them back.
+        if (hasWoken) return@awaitEachGesture
         haptic(Haptic.Tick)
         val isBack = if (rtl) first.position.x > w * 2 / 3 else first.position.x < w / 3
         m.step(if (isBack) -1 else 1)

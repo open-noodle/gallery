@@ -42,6 +42,12 @@ internal fun restWidth(ratio: Float, w: Float, h: Float, isFilm: Boolean): Float
 }
 
 
+/** How much a blurred copy of a photo covers the color beneath it, around the photo. As on iOS. */
+private const val BLUR = .75f
+
+/** Between the photos of a collage, in dp. */
+private const val SEAM = 2f
+
 /** Everything that is drawn each frame and is no text. No object is made for it. */
 private class StagePainter(private val m: PlayerState, private val density: Float, private val rtl: Boolean) {
   private val paint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
@@ -50,6 +56,7 @@ private class StagePainter(private val m: PlayerState, private val density: Floa
   private val full = RectF()
   private val box = RectF()
   private val dst = RectF()
+  private val part = RectF()
   private val page = RectF()
   private val src = Rect()
 
@@ -89,7 +96,34 @@ private class StagePainter(private val m: PlayerState, private val density: Floa
     flat.color = night(s)
     flat.alpha = (255 * a).toInt()
     c.drawRect(on, flat)
-    s.hash?.let { put(c, it, on, a * .62f) }
+    s.hash?.let { put(c, it, on, a * BLUR) }
+  }
+
+  /** So much of [on] the photos of a collage share: all but its foot. A card has no foot. */
+  private fun shared(on: RectF) = on.height() * (1 - m.foot / m.size.height * m.open.coerceIn(0f, 1f))
+
+  /** Where the [k]th photo of a slide that several share goes in [on]: above its foot, half a seam from each neighbour. */
+  private fun cell(s: Slide, k: Int, on: RectF, out: RectF) {
+    val p = s.places[k]
+    val x = if (rtl) 1 - p.x - p.width else p.x
+    val half = SEAM * density / 2
+    val height = shared(on)
+    out.set(
+      on.left + (x * on.width()).toFloat() + if (x > .001) half else 0f, on.top + (p.y * height).toFloat() + if (p.y > .001) half else 0f,
+      on.left + ((x + p.width) * on.width()).toFloat() - if (x + p.width < .999) half else 0f, on.top + ((p.y + p.height) * height).toFloat() - if (p.y + p.height < .999) half else 0f,
+    )
+  }
+
+  /** The photos that share a slide, at rest. Below them is a blurred copy of the first. */
+  private fun shared(c: NativeCanvas, s: Slide, on: RectF, a: Float) {
+    tint(c, s.shot, on, a)
+    flat.color = Night.toArgb()
+    flat.alpha = (255 * a).toInt()
+    c.drawRect(on.left, on.top, on.right, on.top + shared(on), flat)
+    for (k in s.shots.indices) {
+      cell(s, k, on, part)
+      photo(c, s.shots[k], part, a)
+    }
   }
 
   private fun photo(c: NativeCanvas, s: Shot, to: RectF, a: Float) {
@@ -114,18 +148,22 @@ private class StagePainter(private val m: PlayerState, private val density: Floa
       c.drawRect(on, flat)
       return
     }
-    val s = r.shot
     val o = if (current) m.out else null
     val f = if (o != null) m.fade.value else 1f
-    if (o != null && f < 1f) {
-      tint(c, o, on, 1f)
-      rest(o, on, dst)
-      dst.offset(shiftX, shiftY)
-      photo(c, o, dst, 1f)
+    if (o != null && f < 1f) slide(c, o, on, shiftX, shiftY, 1f, 0f)
+    slide(c, r.slide, on, shiftX, shiftY, f, if (o != null && !m.policy.reduced) (1 - f) * m.way * 14 * density * (if (rtl) -1 else 1) else 0f)
+  }
+
+  private fun slide(c: NativeCanvas, slide: Slide, on: RectF, shiftX: Float, shiftY: Float, f: Float, lean: Float) {
+    val s = slide.shot
+    if (slide.isShared) {
+      if (shiftX != 0f || shiftY != 0f || lean != 0f) tint(c, s, on, f)
+      dst.set(on)
+      dst.offset(shiftX + lean, shiftY)
+      return shared(c, slide, dst, f)
     }
     rest(s, on, dst)
     if (!(dst.contains(on) && s.sharp != null) || f < 1f) tint(c, s, on, f)
-    val lean = if (o != null && !m.policy.reduced) (1 - f) * m.way * 14 * density * (if (rtl) -1 else 1) else 0f
     dst.offset(shiftX + lean, shiftY)
     photo(c, s, dst, f)
   }
@@ -140,7 +178,7 @@ private class StagePainter(private val m: PlayerState, private val density: Floa
     full.set(w / 2 - w * z / 2 + d.x, h / 2 - h * z / 2 + d.y, w / 2 + w * z / 2 + d.x, h / 2 + h * z / 2 + d.y)
     val reel = m.now
     val cell = m.cell
-    if (m.tile != null && cell != null && reel != null) return toTile(c, reel.shot, cell, w, h, p, q)
+    if (m.tile != null && cell != null && reel != null) return toTile(c, reel.slide, m.flying ?: reel.shot, cell, w, h, p, q)
 
     // The page in its window: from the card to the whole screen.
     var alpha = 1f
@@ -171,19 +209,23 @@ private class StagePainter(private val m: PlayerState, private val density: Floa
       m.slide.value != Offset.Zero && q > .99f -> pages(c, reel, w, h)
       reel == null -> page(c, null, box, 0f, 0f, true)
       q > .9995f && p <= 1f -> page(c, reel, full, 0f, 0f, true)
-      else -> flying(c, reel.shot, cell, p)
+      else -> flying(c, reel.slide, cell, p)
     }
     if (cell != null && q < .6f) card(c, reel, cell, q)
     c.restoreToCount(save)
   }
 
   /** To its tile: the page goes, the photo itself flies. */
-  private fun toTile(c: NativeCanvas, s: Shot, cell: RectF, w: Float, h: Float, p: Float, q: Float) {
+  private fun toTile(c: NativeCanvas, slide: Slide, s: Shot, cell: RectF, w: Float, h: Float, p: Float, q: Float) {
     c.withSave {
       flat.color = night(s)
       flat.alpha = (255 * q * q).toInt()
       c.drawRect(0f, 0f, w, h, flat)
-      rest(s, full, dst)
+      if (slide.isShared) {
+        // The others go with the page.
+        shared(c, slide, full, q * q)
+        cell(slide, slide.shots.indexOf(s), full, dst)
+      } else rest(s, full, dst)
       val rad = m.tile?.corner ?: 0f
       if (p >= 0f) dst.set(mix(cell.left, dst.left, p), mix(cell.top, dst.top, p), mix(cell.right, dst.right, p), mix(cell.bottom, dst.bottom, p)) else {
         val k = (1f + p * 2.4f).coerceIn(.72f, 1f) / 2
@@ -227,8 +269,10 @@ private class StagePainter(private val m: PlayerState, private val density: Floa
   }
 
   /** In flight the photo opens from the card's crop to its own shape. */
-  private fun flying(c: NativeCanvas, s: Shot, cell: RectF?, p: Float) {
-    val o = m.out
+  private fun flying(c: NativeCanvas, slide: Slide, cell: RectF?, p: Float) {
+    if (slide.isShared) return shared(c, slide, box, 1f)
+    val s = slide.shot
+    val o = m.out?.takeUnless { it.isShared }?.shot
     tint(c, s, box, 1f)
     rest(s, full, dst)
     if (cell != null) {

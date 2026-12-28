@@ -241,6 +241,8 @@ class MemoriesOnDeviceTest {
     list()
     tap("memory:${id(OWN)}")
     eventually("open") { if ("Photo 1 of 2" in label()) true else null }
+    // Playing, it would take its buttons away meanwhile.
+    tap("memory-pause")
     Thread.sleep(2_000)
     tap("memory-close")
     gone("memory-player")
@@ -250,6 +252,7 @@ class MemoriesOnDeviceTest {
     tap("memory:${id(OWN)}")
     eventually("open") { if ("Photo 1 of 2" in label()) true else null }
     tag("memory-offline")
+    tap("memory-pause")
     Thread.sleep(1_200)
     seen("offline")
     tap("memory-close")

@@ -89,6 +89,22 @@ class MemoriesTest {
     assertFalse(memory().isSame(memory(photo = photo(11).copy(thumbHash = "AAAA"))))
   }
 
+  /** The same cases as the web's, the iOS app's and the server's. */
+  @Test
+  fun `a new year recap is first for a week, or until it is opened`() {
+    val facts = facts("rule", """{"ruleId":"year_recap","context":{"year":2025,"count":1302}}""")
+    val photos = listOf(MemoryPhoto(photo(11).details()))
+    fun recap(seen: Boolean = false, of: MemoryFacts = facts) = Memory(id(1), of, false, 0, photos, midnight(LocalDate.of(2026, 1, 1)), seen)
+    fun order(recap: Memory, day: LocalDate) = listOf(Memory(id(5), some, false, 0, photos), recap, Memory(id(6), some, false, 0, photos)).newRecapFirst(day).map { it.id }
+    val first = listOf(id(1), id(5), id(6))
+    val among = listOf(id(5), id(1), id(6))
+    for (n in listOf(1, 7)) assertEquals(first, order(recap(), LocalDate.of(2026, 1, n)))
+    for (at in listOf(LocalDate.of(2026, 1, 8), LocalDate.of(2025, 12, 31))) assertEquals(among, order(recap(), at))
+    assertEquals(among, order(recap(seen = true), LocalDate.of(2026, 1, 1)))
+    assertEquals(among, order(recap(of = some), LocalDate.of(2026, 1, 1)))
+    assertFalse("the lane is drawn again", recap().isSame(recap(seen = true)))
+  }
+
   @Test
   fun `what is kept comes back, and what an older version kept is no reason to fail`() {
     val before = lane(today, said(1, 2, 3))

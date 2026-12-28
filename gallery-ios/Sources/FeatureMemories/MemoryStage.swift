@@ -60,7 +60,10 @@ struct MemoryStage {
     }
   }
 
-  /// Of a photo of the open memory, in widths.
+  /// From one slide to the next, in points.
+  static func step(_ width: Double) -> Double { width + MemoryShape.slideGap }
+
+  /// Of a slide of the open memory, in steps.
   func offset(photo: Int) -> Double { Double(photo) - shot.value + pullX.value }
 
   /// What is shifted while a pull closes, in points.
@@ -81,16 +84,34 @@ struct MemoryStage {
     return grow.isResting && q == 1 ? 0 : MemoryShape.cardCorner + (MemoryShape.screenCorner - MemoryShape.cardCorner) * q
   }
 
+  /// The part of a screen the photos of a collage share: all of it but the foot.
+  static func collage(_ screen: CGSize) -> CGSize { CGSize(width: screen.width, height: max(1, screen.height - MemoryShape.collageFoot)) }
+
+  /// The same part of a frame on its way there. A card has no foot.
+  static func collage(in frame: CGSize, screen: CGSize) -> CGSize {
+    CGSize(width: frame.width, height: max(1, frame.height - (screen.height - collage(screen).height) * grown(frame, screen: screen)))
+  }
+
+  /// 0 as high as a card, 1 as high as the screen.
+  private static func grown(_ frame: CGSize, screen: CGSize) -> Double {
+    min(max((frame.height - MemoryShape.cardHeight) / max(1, screen.height - MemoryShape.cardHeight), 0), 1)
+  }
+
   /// A photo of `ratio` in a frame: fills a card, shows whole on the whole screen, and anything between on the way. One that is
   /// nearly the screen's shape fills that too.
   static func picture(_ ratio: Double, in frame: CGSize, screen: CGSize) -> CGSize {
-    let shape = frame.width / max(1, frame.height)
-    let cover = ratio > shape ? CGSize(width: frame.height * ratio, height: frame.height) : CGSize(width: frame.width, height: frame.width / ratio)
+    let shape = frame.width / max(1, frame.height), cover = cover(ratio, in: frame)
     let full = screen.width / max(1, screen.height)
     if full * (1 - MemoryShape.fills) < ratio, full * (1 + MemoryShape.fills) > ratio { return cover }
     let fit = ratio > shape ? CGSize(width: frame.width, height: frame.width / ratio) : CGSize(width: frame.height * ratio, height: frame.height)
-    let t = min(max((frame.height - MemoryShape.cardHeight) / max(1, screen.height - MemoryShape.cardHeight), 0), 1)
+    let t = grown(frame, screen: screen)
     return CGSize(width: max(1, cover.width + (fit.width - cover.width) * t), height: max(1, cover.height + (fit.height - cover.height) * t))
+  }
+
+  /// A photo of `ratio` that fills a frame.
+  static func cover(_ ratio: Double, in frame: CGSize) -> CGSize {
+    ratio > frame.width / max(1, frame.height)
+      ? CGSize(width: frame.height * ratio, height: frame.height) : CGSize(width: frame.width, height: frame.width / ratio)
   }
 
   // MARK: Time
@@ -112,7 +133,10 @@ struct MemoryStage {
 
   mutating func open() { grow.target = 1 }
 
-  mutating func show(photo: Int) { shot.target = Double(photo) }
+  /// A slide follows the finger that asked for it. One that comes by itself is there at once, and whoever draws it fades it in.
+  mutating func show(photo: Int, byItself: Bool = false) {
+    if byItself { shot.snap(to: Double(photo)) } else { shot.target = Double(photo) }
+  }
 
   /// To another memory, from where the finger left it.
   mutating func turn(from memory: Int, to next: Int) {
@@ -155,7 +179,7 @@ struct MemoryStage {
     case .photos:
       let x = forwards(translation.width)
       let isPast = open.hasEnded || open.photo == 0 && x > 0
-      pullX.hold(at: base + x / size.width * (isPast ? MemoryShape.end : 1))
+      pullX.hold(at: base + x / Self.step(size.width) * (isPast ? MemoryShape.end : 1))
     case .memories:
       pullY.hold(at: base + translation.height / size.height)
       sideways.hold(at: closing(open) > 0 ? translation.width / size.width * MemoryShape.closeSideways : 0)

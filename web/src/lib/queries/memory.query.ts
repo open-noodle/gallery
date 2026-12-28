@@ -1,8 +1,8 @@
 import { updateCachedMemoryPages } from '#lib/gallery/queries/memory-pages.query.ts';
+import { laneOrder } from '#lib/gallery/recap/year-recap.ts';
 import { asMutation, queryClient } from '#lib/queries/client.ts';
 import { QueryKeys } from '#lib/queries/query-keys.ts';
 import {
-  MemoryType,
   deleteMemory,
   memoriesStatistics,
   removeMemoryAssets,
@@ -14,14 +14,11 @@ import { queryOptions, type MutationMeta } from '@tanstack/svelte-query';
 
 export type MemoryFilters = Parameters<typeof searchMemories>[0];
 
-const birthdaysFirst = (memories: MemoryResponseDto[]) =>
-  [...memories].sort((a, b) => Number(b.type === MemoryType.Birthday) - Number(a.type === MemoryType.Birthday));
-
 export const searchMemoriesQuery = (filters: MemoryFilters) =>
   queryOptions({
     queryKey: QueryKeys.memories(filters),
     queryFn: ({ signal }) => searchMemories(filters, { signal }),
-    select: filters.$for ? birthdaysFirst : undefined,
+    select: filters.$for ? laneOrder : undefined,
   });
 
 export const memoriesStatisticsQuery = (filters: MemoryFilters) =>

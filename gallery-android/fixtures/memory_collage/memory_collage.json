@@ -1,0 +1,2030 @@
+{
+  "cases": [
+    {
+      "id": "pages > none",
+      "steps": [
+        {
+          "expected": [],
+          "fn": "pages",
+          "input": {
+            "photos": [],
+            "shape": 0.46
+          }
+        }
+      ],
+      "tags": []
+    },
+    {
+      "id": "pages > one photo",
+      "steps": [
+        {
+          "expected": [
+            {
+              "count": 1,
+              "start": 0
+            }
+          ],
+          "fn": "pages",
+          "input": {
+            "photos": [
+              {
+                "at": 1699920000000,
+                "height": 3000,
+                "isVideo": false,
+                "width": 4000
+              }
+            ],
+            "shape": 0.46
+          }
+        }
+      ],
+      "tags": []
+    },
+    {
+      "id": "pages > three alone, then a collage",
+      "steps": [
+        {
+          "expected": [
+            {
+              "count": 1,
+              "start": 0
+            },
+            {
+              "count": 1,
+              "start": 1
+            },
+            {
+              "count": 1,
+              "start": 2
+            },
+            {
+              "count": 3,
+              "start": 3
+            }
+          ],
+          "fn": "pages",
+          "input": {
+            "photos": [
+              {
+                "at": 1699920000000,
+                "height": 3000,
+                "isVideo": false,
+                "width": 4000
+              },
+              {
+                "at": 1699923600000,
+                "height": 3000,
+                "isVideo": false,
+                "width": 4000
+              },
+              {
+                "at": 1699927200000,
+                "height": 3000,
+                "isVideo": false,
+                "width": 4000
+              },
+              {
+                "at": 1699930800000,
+                "height": 3000,
+                "isVideo": false,
+                "width": 4000
+              },
+              {
+                "at": 1699934400000,
+                "height": 3000,
+                "isVideo": false,
+                "width": 4000
+              },
+              {
+                "at": 1699938000000,
+                "height": 3000,
+                "isVideo": false,
+                "width": 4000
+              }
+            ],
+            "shape": 0.46
+          }
+        }
+      ],
+      "tags": []
+    },
+    {
+      "id": "pages > again after three more alone",
+      "steps": [
+        {
+          "expected": [
+            {
+              "count": 1,
+              "start": 0
+            },
+            {
+              "count": 1,
+              "start": 1
+            },
+            {
+              "count": 1,
+              "start": 2
+            },
+            {
+              "count": 3,
+              "start": 3
+            },
+            {
+              "count": 1,
+              "start": 6
+            },
+            {
+              "count": 1,
+              "start": 7
+            },
+            {
+              "count": 1,
+              "start": 8
+            },
+            {
+              "count": 3,
+              "start": 9
+            },
+            {
+              "count": 1,
+              "start": 12
+            }
+          ],
+          "fn": "pages",
+          "input": {
+            "photos": [
+              {
+                "at": 1699920000000,
+                "height": 3000,
+                "isVideo": false,
+                "width": 4000
+              },
+              {
+                "at": 1699923600000,
+                "height": 3000,
+                "isVideo": false,
+                "width": 4000
+              },
+              {
+                "at": 1699927200000,
+                "height": 3000,
+                "isVideo": false,
+                "width": 4000
+              },
+              {
+                "at": 1699930800000,
+                "height": 3000,
+                "isVideo": false,
+                "width": 4000
+              },
+              {
+                "at": 1699934400000,
+                "height": 3000,
+                "isVideo": false,
+                "width": 4000
+              },
+              {
+                "at": 1699938000000,
+                "height": 3000,
+                "isVideo": false,
+                "width": 4000
+              },
+              {
+                "at": 1699941600000,
+                "height": 3000,
+                "isVideo": false,
+                "width": 4000
+              },
+              {
+                "at": 1699945200000,
+                "height": 3000,
+                "isVideo": false,
+                "width": 4000
+              },
+              {
+                "at": 1699948800000,
+                "height": 3000,
+                "isVideo": false,
+                "width": 4000
+              },
+              {
+                "at": 1699952400000,
+                "height": 3000,
+                "isVideo": false,
+                "width": 4000
+              },
+              {
+                "at": 1699956000000,
+                "height": 3000,
+                "isVideo": false,
+                "width": 4000
+              },
+              {
+                "at": 1699959600000,
+                "height": 3000,
+                "isVideo": false,
+                "width": 4000
+              },
+              {
+                "at": 1699963200000,
+                "height": 3000,
+                "isVideo": false,
+                "width": 4000
+              }
+            ],
+            "shape": 0.46
+          }
+        }
+      ],
+      "tags": []
+    },
+    {
+      "id": "pages > two at the end",
+      "steps": [
+        {
+          "expected": [
+            {
+              "count": 1,
+              "start": 0
+            },
+            {
+              "count": 1,
+              "start": 1
+            },
+            {
+              "count": 1,
+              "start": 2
+            },
+            {
+              "count": 2,
+              "start": 3
+            }
+          ],
+          "fn": "pages",
+          "input": {
+            "photos": [
+              {
+                "at": 1699920000000,
+                "height": 3000,
+                "isVideo": false,
+                "width": 4000
+              },
+              {
+                "at": 1699923600000,
+                "height": 3000,
+                "isVideo": false,
+                "width": 4000
+              },
+              {
+                "at": 1699927200000,
+                "height": 3000,
+                "isVideo": false,
+                "width": 4000
+              },
+              {
+                "at": 1699930800000,
+                "height": 3000,
+                "isVideo": false,
+                "width": 4000
+              },
+              {
+                "at": 1699934400000,
+                "height": 4000,
+                "isVideo": false,
+                "width": 3000
+              }
+            ],
+            "shape": 0.46
+          }
+        }
+      ],
+      "tags": []
+    },
+    {
+      "id": "pages > two landscape photos are strips on a phone, so they stay alone",
+      "steps": [
+        {
+          "expected": [
+            {
+              "count": 1,
+              "start": 0
+            },
+            {
+              "count": 1,
+              "start": 1
+            },
+            {
+              "count": 1,
+              "start": 2
+            },
+            {
+              "count": 1,
+              "start": 3
+            },
+            {
+              "count": 1,
+              "start": 4
+            }
+          ],
+          "fn": "pages",
+          "input": {
+            "photos": [
+              {
+                "at": 1699920000000,
+                "height": 3000,
+                "isVideo": false,
+                "width": 4000
+              },
+              {
+                "at": 1699923600000,
+                "height": 3000,
+                "isVideo": false,
+                "width": 4000
+              },
+              {
+                "at": 1699927200000,
+                "height": 3000,
+                "isVideo": false,
+                "width": 4000
+              },
+              {
+                "at": 1699930800000,
+                "height": 3000,
+                "isVideo": false,
+                "width": 4000
+              },
+              {
+                "at": 1699934400000,
+                "height": 3000,
+                "isVideo": false,
+                "width": 4000
+              }
+            ],
+            "shape": 0.46
+          }
+        }
+      ],
+      "tags": []
+    },
+    {
+      "id": "pages > three portrait photos on a phone",
+      "steps": [
+        {
+          "expected": [
+            {
+              "count": 1,
+              "start": 0
+            },
+            {
+              "count": 1,
+              "start": 1
+            },
+            {
+              "count": 1,
+              "start": 2
+            },
+            {
+              "count": 3,
+              "start": 3
+            }
+          ],
+          "fn": "pages",
+          "input": {
+            "photos": [
+              {
+                "at": 1699920000000,
+                "height": 3000,
+                "isVideo": false,
+                "width": 4000
+              },
+              {
+                "at": 1699923600000,
+                "height": 3000,
+                "isVideo": false,
+                "width": 4000
+              },
+              {
+                "at": 1699927200000,
+                "height": 3000,
+                "isVideo": false,
+                "width": 4000
+              },
+              {
+                "at": 1699930800000,
+                "height": 4000,
+                "isVideo": false,
+                "width": 3000
+              },
+              {
+                "at": 1699934400000,
+                "height": 4000,
+                "isVideo": false,
+                "width": 3000
+              },
+              {
+                "at": 1699938000000,
+                "height": 4000,
+                "isVideo": false,
+                "width": 3000
+              }
+            ],
+            "shape": 0.46
+          }
+        }
+      ],
+      "tags": []
+    },
+    {
+      "id": "pages > landscape photos stay alone in a wide player",
+      "steps": [
+        {
+          "expected": [
+            {
+              "count": 1,
+              "start": 0
+            },
+            {
+              "count": 1,
+              "start": 1
+            },
+            {
+              "count": 1,
+              "start": 2
+            },
+            {
+              "count": 1,
+              "start": 3
+            },
+            {
+              "count": 1,
+              "start": 4
+            },
+            {
+              "count": 1,
+              "start": 5
+            },
+            {
+              "count": 1,
+              "start": 6
+            },
+            {
+              "count": 1,
+              "start": 7
+            }
+          ],
+          "fn": "pages",
+          "input": {
+            "photos": [
+              {
+                "at": 1699920000000,
+                "height": 3000,
+                "isVideo": false,
+                "width": 4000
+              },
+              {
+                "at": 1699923600000,
+                "height": 3000,
+                "isVideo": false,
+                "width": 4000
+              },
+              {
+                "at": 1699927200000,
+                "height": 3000,
+                "isVideo": false,
+                "width": 4000
+              },
+              {
+                "at": 1699930800000,
+                "height": 3000,
+                "isVideo": false,
+                "width": 4000
+              },
+              {
+                "at": 1699934400000,
+                "height": 3000,
+                "isVideo": false,
+                "width": 4000
+              },
+              {
+                "at": 1699938000000,
+                "height": 3000,
+                "isVideo": false,
+                "width": 4000
+              },
+              {
+                "at": 1699941600000,
+                "height": 3000,
+                "isVideo": false,
+                "width": 4000
+              },
+              {
+                "at": 1699945200000,
+                "height": 3000,
+                "isVideo": false,
+                "width": 4000
+              }
+            ],
+            "shape": 1.5
+          }
+        }
+      ],
+      "tags": []
+    },
+    {
+      "id": "pages > two portrait photos in a wide player",
+      "steps": [
+        {
+          "expected": [
+            {
+              "count": 1,
+              "start": 0
+            },
+            {
+              "count": 1,
+              "start": 1
+            },
+            {
+              "count": 1,
+              "start": 2
+            },
+            {
+              "count": 2,
+              "start": 3
+            }
+          ],
+          "fn": "pages",
+          "input": {
+            "photos": [
+              {
+                "at": 1699920000000,
+                "height": 3000,
+                "isVideo": false,
+                "width": 4000
+              },
+              {
+                "at": 1699923600000,
+                "height": 3000,
+                "isVideo": false,
+                "width": 4000
+              },
+              {
+                "at": 1699927200000,
+                "height": 3000,
+                "isVideo": false,
+                "width": 4000
+              },
+              {
+                "at": 1699930800000,
+                "height": 4000,
+                "isVideo": false,
+                "width": 3000
+              },
+              {
+                "at": 1699934400000,
+                "height": 4000,
+                "isVideo": false,
+                "width": 3000
+              }
+            ],
+            "shape": 1.5
+          }
+        }
+      ],
+      "tags": []
+    },
+    {
+      "id": "pages > a portrait photo beside two landscape ones in a wide player",
+      "steps": [
+        {
+          "expected": [
+            {
+              "count": 1,
+              "start": 0
+            },
+            {
+              "count": 1,
+              "start": 1
+            },
+            {
+              "count": 1,
+              "start": 2
+            },
+            {
+              "count": 3,
+              "start": 3
+            }
+          ],
+          "fn": "pages",
+          "input": {
+            "photos": [
+              {
+                "at": 1699920000000,
+                "height": 3000,
+                "isVideo": false,
+                "width": 4000
+              },
+              {
+                "at": 1699923600000,
+                "height": 3000,
+                "isVideo": false,
+                "width": 4000
+              },
+              {
+                "at": 1699927200000,
+                "height": 3000,
+                "isVideo": false,
+                "width": 4000
+              },
+              {
+                "at": 1699930800000,
+                "height": 4000,
+                "isVideo": false,
+                "width": 3000
+              },
+              {
+                "at": 1699934400000,
+                "height": 3000,
+                "isVideo": false,
+                "width": 4000
+              },
+              {
+                "at": 1699938000000,
+                "height": 3000,
+                "isVideo": false,
+                "width": 4000
+              }
+            ],
+            "shape": 1.5
+          }
+        }
+      ],
+      "tags": []
+    },
+    {
+      "id": "pages > where one does not fit, the next is tried",
+      "steps": [
+        {
+          "expected": [
+            {
+              "count": 1,
+              "start": 0
+            },
+            {
+              "count": 1,
+              "start": 1
+            },
+            {
+              "count": 1,
+              "start": 2
+            },
+            {
+              "count": 1,
+              "start": 3
+            },
+            {
+              "count": 1,
+              "start": 4
+            },
+            {
+              "count": 3,
+              "start": 5
+            }
+          ],
+          "fn": "pages",
+          "input": {
+            "photos": [
+              {
+                "at": 1699920000000,
+                "height": 3000,
+                "isVideo": false,
+                "width": 4000
+              },
+              {
+                "at": 1699923600000,
+                "height": 3000,
+                "isVideo": false,
+                "width": 4000
+              },
+              {
+                "at": 1699927200000,
+                "height": 3000,
+                "isVideo": false,
+                "width": 4000
+              },
+              {
+                "at": 1699930800000,
+                "height": 3000,
+                "isVideo": false,
+                "width": 4000
+              },
+              {
+                "at": 1699934400000,
+                "height": 3000,
+                "isVideo": false,
+                "width": 4000
+              },
+              {
+                "at": 1699938000000,
+                "height": 3000,
+                "isVideo": false,
+                "width": 4000
+              },
+              {
+                "at": 1699941600000,
+                "height": 3000,
+                "isVideo": false,
+                "width": 4000
+              },
+              {
+                "at": 1699945200000,
+                "height": 4000,
+                "isVideo": false,
+                "width": 3000
+              }
+            ],
+            "shape": 1.5
+          }
+        }
+      ],
+      "tags": []
+    },
+    {
+      "id": "pages > the player's shape is not known yet",
+      "steps": [
+        {
+          "expected": [
+            {
+              "count": 1,
+              "start": 0
+            },
+            {
+              "count": 1,
+              "start": 1
+            },
+            {
+              "count": 1,
+              "start": 2
+            },
+            {
+              "count": 1,
+              "start": 3
+            },
+            {
+              "count": 1,
+              "start": 4
+            },
+            {
+              "count": 1,
+              "start": 5
+            }
+          ],
+          "fn": "pages",
+          "input": {
+            "photos": [
+              {
+                "at": 1699920000000,
+                "height": 3000,
+                "isVideo": false,
+                "width": 4000
+              },
+              {
+                "at": 1699923600000,
+                "height": 3000,
+                "isVideo": false,
+                "width": 4000
+              },
+              {
+                "at": 1699927200000,
+                "height": 3000,
+                "isVideo": false,
+                "width": 4000
+              },
+              {
+                "at": 1699930800000,
+                "height": 3000,
+                "isVideo": false,
+                "width": 4000
+              },
+              {
+                "at": 1699934400000,
+                "height": 3000,
+                "isVideo": false,
+                "width": 4000
+              },
+              {
+                "at": 1699938000000,
+                "height": 3000,
+                "isVideo": false,
+                "width": 4000
+              }
+            ],
+            "shape": 0
+          }
+        }
+      ],
+      "tags": []
+    },
+    {
+      "id": "pages > a video is alone",
+      "steps": [
+        {
+          "expected": [
+            {
+              "count": 1,
+              "start": 0
+            },
+            {
+              "count": 1,
+              "start": 1
+            },
+            {
+              "count": 1,
+              "start": 2
+            },
+            {
+              "count": 1,
+              "start": 3
+            },
+            {
+              "count": 1,
+              "start": 4
+            },
+            {
+              "count": 3,
+              "start": 5
+            }
+          ],
+          "fn": "pages",
+          "input": {
+            "photos": [
+              {
+                "at": 1699920000000,
+                "height": 3000,
+                "isVideo": false,
+                "width": 4000
+              },
+              {
+                "at": 1699923600000,
+                "height": 3000,
+                "isVideo": false,
+                "width": 4000
+              },
+              {
+                "at": 1699927200000,
+                "height": 3000,
+                "isVideo": false,
+                "width": 4000
+              },
+              {
+                "at": 1699930800000,
+                "height": 3000,
+                "isVideo": false,
+                "width": 4000
+              },
+              {
+                "at": 1699934400000,
+                "height": 3000,
+                "isVideo": true,
+                "width": 4000
+              },
+              {
+                "at": 1699938000000,
+                "height": 3000,
+                "isVideo": false,
+                "width": 4000
+              },
+              {
+                "at": 1699941600000,
+                "height": 3000,
+                "isVideo": false,
+                "width": 4000
+              },
+              {
+                "at": 1699945200000,
+                "height": 3000,
+                "isVideo": false,
+                "width": 4000
+              }
+            ],
+            "shape": 0.46
+          }
+        }
+      ],
+      "tags": []
+    },
+    {
+      "id": "pages > a panorama is alone",
+      "steps": [
+        {
+          "expected": [
+            {
+              "count": 1,
+              "start": 0
+            },
+            {
+              "count": 1,
+              "start": 1
+            },
+            {
+              "count": 1,
+              "start": 2
+            },
+            {
+              "count": 1,
+              "start": 3
+            },
+            {
+              "count": 1,
+              "start": 4
+            },
+            {
+              "count": 3,
+              "start": 5
+            }
+          ],
+          "fn": "pages",
+          "input": {
+            "photos": [
+              {
+                "at": 1699920000000,
+                "height": 3000,
+                "isVideo": false,
+                "width": 4000
+              },
+              {
+                "at": 1699923600000,
+                "height": 3000,
+                "isVideo": false,
+                "width": 4000
+              },
+              {
+                "at": 1699927200000,
+                "height": 3000,
+                "isVideo": false,
+                "width": 4000
+              },
+              {
+                "at": 1699930800000,
+                "height": 3000,
+                "isVideo": false,
+                "width": 4000
+              },
+              {
+                "at": 1699934400000,
+                "height": 3000,
+                "isVideo": false,
+                "width": 9000
+              },
+              {
+                "at": 1699938000000,
+                "height": 3000,
+                "isVideo": false,
+                "width": 4000
+              },
+              {
+                "at": 1699941600000,
+                "height": 3000,
+                "isVideo": false,
+                "width": 4000
+              },
+              {
+                "at": 1699945200000,
+                "height": 3000,
+                "isVideo": false,
+                "width": 4000
+              }
+            ],
+            "shape": 0.46
+          }
+        }
+      ],
+      "tags": []
+    },
+    {
+      "id": "pages > a photo of unknown size is alone",
+      "steps": [
+        {
+          "expected": [
+            {
+              "count": 1,
+              "start": 0
+            },
+            {
+              "count": 1,
+              "start": 1
+            },
+            {
+              "count": 1,
+              "start": 2
+            },
+            {
+              "count": 1,
+              "start": 3
+            },
+            {
+              "count": 1,
+              "start": 4
+            },
+            {
+              "count": 3,
+              "start": 5
+            }
+          ],
+          "fn": "pages",
+          "input": {
+            "photos": [
+              {
+                "at": 1699920000000,
+                "height": 3000,
+                "isVideo": false,
+                "width": 4000
+              },
+              {
+                "at": 1699923600000,
+                "height": 3000,
+                "isVideo": false,
+                "width": 4000
+              },
+              {
+                "at": 1699927200000,
+                "height": 3000,
+                "isVideo": false,
+                "width": 4000
+              },
+              {
+                "at": 1699930800000,
+                "height": 3000,
+                "isVideo": false,
+                "width": 4000
+              },
+              {
+                "at": 1699934400000,
+                "height": null,
+                "isVideo": false,
+                "width": null
+              },
+              {
+                "at": 1699938000000,
+                "height": 3000,
+                "isVideo": false,
+                "width": 4000
+              },
+              {
+                "at": 1699941600000,
+                "height": 3000,
+                "isVideo": false,
+                "width": 4000
+              },
+              {
+                "at": 1699945200000,
+                "height": 3000,
+                "isVideo": false,
+                "width": 4000
+              }
+            ],
+            "shape": 0.46
+          }
+        }
+      ],
+      "tags": []
+    },
+    {
+      "id": "pages > photos of one moment are not put together",
+      "steps": [
+        {
+          "expected": [
+            {
+              "count": 1,
+              "start": 0
+            },
+            {
+              "count": 1,
+              "start": 1
+            },
+            {
+              "count": 1,
+              "start": 2
+            },
+            {
+              "count": 1,
+              "start": 3
+            },
+            {
+              "count": 1,
+              "start": 4
+            },
+            {
+              "count": 1,
+              "start": 5
+            }
+          ],
+          "fn": "pages",
+          "input": {
+            "photos": [
+              {
+                "at": 1699920000000,
+                "height": 3000,
+                "isVideo": false,
+                "width": 4000
+              },
+              {
+                "at": 1699923600000,
+                "height": 3000,
+                "isVideo": false,
+                "width": 4000
+              },
+              {
+                "at": 1699927200000,
+                "height": 3000,
+                "isVideo": false,
+                "width": 4000
+              },
+              {
+                "at": 1699930800000,
+                "height": 3000,
+                "isVideo": false,
+                "width": 4000
+              },
+              {
+                "at": 1699930820000,
+                "height": 3000,
+                "isVideo": false,
+                "width": 4000
+              },
+              {
+                "at": 1699930840000,
+                "height": 3000,
+                "isVideo": false,
+                "width": 4000
+              }
+            ],
+            "shape": 0.46
+          }
+        }
+      ],
+      "tags": []
+    },
+    {
+      "id": "pages > just over the moment they are",
+      "steps": [
+        {
+          "expected": [
+            {
+              "count": 1,
+              "start": 0
+            },
+            {
+              "count": 1,
+              "start": 1
+            },
+            {
+              "count": 1,
+              "start": 2
+            },
+            {
+              "count": 3,
+              "start": 3
+            }
+          ],
+          "fn": "pages",
+          "input": {
+            "photos": [
+              {
+                "at": 1699920000000,
+                "height": 3000,
+                "isVideo": false,
+                "width": 4000
+              },
+              {
+                "at": 1699923600000,
+                "height": 3000,
+                "isVideo": false,
+                "width": 4000
+              },
+              {
+                "at": 1699927200000,
+                "height": 3000,
+                "isVideo": false,
+                "width": 4000
+              },
+              {
+                "at": 1699930800000,
+                "height": 3000,
+                "isVideo": false,
+                "width": 4000
+              },
+              {
+                "at": 1699930820001,
+                "height": 3000,
+                "isVideo": false,
+                "width": 4000
+              },
+              {
+                "at": 1699930840002,
+                "height": 3000,
+                "isVideo": false,
+                "width": 4000
+              }
+            ],
+            "shape": 0.46
+          }
+        }
+      ],
+      "tags": []
+    },
+    {
+      "id": "pages > a clock that goes back",
+      "steps": [
+        {
+          "expected": [
+            {
+              "count": 1,
+              "start": 0
+            },
+            {
+              "count": 1,
+              "start": 1
+            },
+            {
+              "count": 1,
+              "start": 2
+            },
+            {
+              "count": 1,
+              "start": 3
+            },
+            {
+              "count": 1,
+              "start": 4
+            },
+            {
+              "count": 1,
+              "start": 5
+            }
+          ],
+          "fn": "pages",
+          "input": {
+            "photos": [
+              {
+                "at": 1699920000000,
+                "height": 3000,
+                "isVideo": false,
+                "width": 4000
+              },
+              {
+                "at": 1699923600000,
+                "height": 3000,
+                "isVideo": false,
+                "width": 4000
+              },
+              {
+                "at": 1699927200000,
+                "height": 3000,
+                "isVideo": false,
+                "width": 4000
+              },
+              {
+                "at": 1699930800000,
+                "height": 3000,
+                "isVideo": false,
+                "width": 4000
+              },
+              {
+                "at": 1699930780000,
+                "height": 3000,
+                "isVideo": false,
+                "width": 4000
+              },
+              {
+                "at": 1699927180000,
+                "height": 3000,
+                "isVideo": false,
+                "width": 4000
+              }
+            ],
+            "shape": 0.46
+          }
+        }
+      ],
+      "tags": []
+    },
+    {
+      "id": "places > three landscape photos on a phone",
+      "steps": [
+        {
+          "expected": [
+            {
+              "height": 0.333333,
+              "width": 1,
+              "x": 0,
+              "y": 0
+            },
+            {
+              "height": 0.333333,
+              "width": 1,
+              "x": 0,
+              "y": 0.333333
+            },
+            {
+              "height": 0.333333,
+              "width": 1,
+              "x": 0,
+              "y": 0.666667
+            }
+          ],
+          "fn": "places",
+          "input": {
+            "photos": [
+              {
+                "at": 1699920000000,
+                "height": 3000,
+                "isVideo": false,
+                "width": 4000
+              },
+              {
+                "at": 1699923600000,
+                "height": 3000,
+                "isVideo": false,
+                "width": 4000
+              },
+              {
+                "at": 1699927200000,
+                "height": 3000,
+                "isVideo": false,
+                "width": 4000
+              }
+            ],
+            "shape": 0.46
+          }
+        }
+      ],
+      "tags": []
+    },
+    {
+      "id": "places > a landscape photo over a portrait one, each in its share",
+      "steps": [
+        {
+          "expected": [
+            {
+              "height": 0.36,
+              "width": 1,
+              "x": 0,
+              "y": 0
+            },
+            {
+              "height": 0.64,
+              "width": 1,
+              "x": 0,
+              "y": 0.36
+            }
+          ],
+          "fn": "places",
+          "input": {
+            "photos": [
+              {
+                "at": 1699920000000,
+                "height": 3000,
+                "isVideo": false,
+                "width": 4000
+              },
+              {
+                "at": 1699923600000,
+                "height": 4000,
+                "isVideo": false,
+                "width": 3000
+              }
+            ],
+            "shape": 0.46
+          }
+        }
+      ],
+      "tags": []
+    },
+    {
+      "id": "places > a portrait photo over two",
+      "steps": [
+        {
+          "expected": [
+            {
+              "height": 0.666667,
+              "width": 1,
+              "x": 0,
+              "y": 0
+            },
+            {
+              "height": 0.333333,
+              "width": 0.5,
+              "x": 0,
+              "y": 0.666667
+            },
+            {
+              "height": 0.333333,
+              "width": 0.5,
+              "x": 0.5,
+              "y": 0.666667
+            }
+          ],
+          "fn": "places",
+          "input": {
+            "photos": [
+              {
+                "at": 1699920000000,
+                "height": 4000,
+                "isVideo": false,
+                "width": 3000
+              },
+              {
+                "at": 1699923600000,
+                "height": 4000,
+                "isVideo": false,
+                "width": 3000
+              },
+              {
+                "at": 1699927200000,
+                "height": 4000,
+                "isVideo": false,
+                "width": 3000
+              }
+            ],
+            "shape": 0.46
+          }
+        }
+      ],
+      "tags": []
+    },
+    {
+      "id": "places > two portrait photos side by side",
+      "steps": [
+        {
+          "expected": [
+            {
+              "height": 1,
+              "width": 0.5,
+              "x": 0,
+              "y": 0
+            },
+            {
+              "height": 1,
+              "width": 0.5,
+              "x": 0.5,
+              "y": 0
+            }
+          ],
+          "fn": "places",
+          "input": {
+            "photos": [
+              {
+                "at": 1699920000000,
+                "height": 4000,
+                "isVideo": false,
+                "width": 3000
+              },
+              {
+                "at": 1699923600000,
+                "height": 4000,
+                "isVideo": false,
+                "width": 3000
+              }
+            ],
+            "shape": 1.5
+          }
+        }
+      ],
+      "tags": []
+    },
+    {
+      "id": "places > a portrait photo beside two landscape ones",
+      "steps": [
+        {
+          "expected": [
+            {
+              "height": 1,
+              "width": 0.529412,
+              "x": 0,
+              "y": 0
+            },
+            {
+              "height": 0.5,
+              "width": 0.470588,
+              "x": 0.529412,
+              "y": 0
+            },
+            {
+              "height": 0.5,
+              "width": 0.470588,
+              "x": 0.529412,
+              "y": 0.5
+            }
+          ],
+          "fn": "places",
+          "input": {
+            "photos": [
+              {
+                "at": 1699920000000,
+                "height": 4000,
+                "isVideo": false,
+                "width": 3000
+              },
+              {
+                "at": 1699923600000,
+                "height": 3000,
+                "isVideo": false,
+                "width": 4000
+              },
+              {
+                "at": 1699927200000,
+                "height": 3000,
+                "isVideo": false,
+                "width": 4000
+              }
+            ],
+            "shape": 1.5
+          }
+        }
+      ],
+      "tags": []
+    },
+    {
+      "id": "places > two landscape photos beside a portrait one",
+      "steps": [
+        {
+          "expected": [
+            {
+              "height": 0.5,
+              "width": 0.470588,
+              "x": 0,
+              "y": 0
+            },
+            {
+              "height": 0.5,
+              "width": 0.470588,
+              "x": 0,
+              "y": 0.5
+            },
+            {
+              "height": 1,
+              "width": 0.529412,
+              "x": 0.470588,
+              "y": 0
+            }
+          ],
+          "fn": "places",
+          "input": {
+            "photos": [
+              {
+                "at": 1699920000000,
+                "height": 3000,
+                "isVideo": false,
+                "width": 4000
+              },
+              {
+                "at": 1699923600000,
+                "height": 3000,
+                "isVideo": false,
+                "width": 4000
+              },
+              {
+                "at": 1699927200000,
+                "height": 4000,
+                "isVideo": false,
+                "width": 3000
+              }
+            ],
+            "shape": 1.5
+          }
+        }
+      ],
+      "tags": []
+    },
+    {
+      "id": "places > three portrait photos in a very wide player",
+      "steps": [
+        {
+          "expected": [
+            {
+              "height": 1,
+              "width": 0.333333,
+              "x": 0,
+              "y": 0
+            },
+            {
+              "height": 1,
+              "width": 0.333333,
+              "x": 0.333333,
+              "y": 0
+            },
+            {
+              "height": 1,
+              "width": 0.333333,
+              "x": 0.666667,
+              "y": 0
+            }
+          ],
+          "fn": "places",
+          "input": {
+            "photos": [
+              {
+                "at": 1699920000000,
+                "height": 4000,
+                "isVideo": false,
+                "width": 3000
+              },
+              {
+                "at": 1699923600000,
+                "height": 4000,
+                "isVideo": false,
+                "width": 3000
+              },
+              {
+                "at": 1699927200000,
+                "height": 4000,
+                "isVideo": false,
+                "width": 3000
+              }
+            ],
+            "shape": 2.2
+          }
+        }
+      ],
+      "tags": []
+    },
+    {
+      "id": "pages > 81 % of every photo is enough",
+      "steps": [
+        {
+          "expected": [
+            {
+              "count": 1,
+              "start": 0
+            },
+            {
+              "count": 1,
+              "start": 1
+            },
+            {
+              "count": 1,
+              "start": 2
+            },
+            {
+              "count": 2,
+              "start": 3
+            }
+          ],
+          "fn": "pages",
+          "input": {
+            "photos": [
+              {
+                "at": 1699920000000,
+                "height": 3000,
+                "isVideo": false,
+                "width": 3000
+              },
+              {
+                "at": 1700006400000,
+                "height": 3000,
+                "isVideo": false,
+                "width": 3000
+              },
+              {
+                "at": 1700092800000,
+                "height": 3000,
+                "isVideo": false,
+                "width": 3000
+              },
+              {
+                "at": 1700179200000,
+                "height": 3000,
+                "isVideo": false,
+                "width": 3000
+              },
+              {
+                "at": 1700265600000,
+                "height": 3000,
+                "isVideo": false,
+                "width": 3000
+              }
+            ],
+            "shape": 0.617284
+          }
+        }
+      ],
+      "tags": []
+    },
+    {
+      "id": "pages > 79 % of every photo is not",
+      "steps": [
+        {
+          "expected": [
+            {
+              "count": 1,
+              "start": 0
+            },
+            {
+              "count": 1,
+              "start": 1
+            },
+            {
+              "count": 1,
+              "start": 2
+            },
+            {
+              "count": 1,
+              "start": 3
+            },
+            {
+              "count": 1,
+              "start": 4
+            }
+          ],
+          "fn": "pages",
+          "input": {
+            "photos": [
+              {
+                "at": 1699920000000,
+                "height": 3000,
+                "isVideo": false,
+                "width": 3000
+              },
+              {
+                "at": 1700006400000,
+                "height": 3000,
+                "isVideo": false,
+                "width": 3000
+              },
+              {
+                "at": 1700092800000,
+                "height": 3000,
+                "isVideo": false,
+                "width": 3000
+              },
+              {
+                "at": 1700179200000,
+                "height": 3000,
+                "isVideo": false,
+                "width": 3000
+              },
+              {
+                "at": 1700265600000,
+                "height": 3000,
+                "isVideo": false,
+                "width": 3000
+              }
+            ],
+            "shape": 0.632911
+          }
+        }
+      ],
+      "tags": []
+    },
+    {
+      "id": "pages > 2.4 to 1 may share a slide",
+      "steps": [
+        {
+          "expected": [
+            {
+              "count": 1,
+              "start": 0
+            },
+            {
+              "count": 1,
+              "start": 1
+            },
+            {
+              "count": 1,
+              "start": 2
+            },
+            {
+              "count": 2,
+              "start": 3
+            }
+          ],
+          "fn": "pages",
+          "input": {
+            "photos": [
+              {
+                "at": 1699920000000,
+                "height": 3000,
+                "isVideo": false,
+                "width": 4000
+              },
+              {
+                "at": 1700006400000,
+                "height": 3000,
+                "isVideo": false,
+                "width": 4000
+              },
+              {
+                "at": 1700092800000,
+                "height": 3000,
+                "isVideo": false,
+                "width": 4000
+              },
+              {
+                "at": 1700179200000,
+                "height": 1000,
+                "isVideo": false,
+                "width": 2400
+              },
+              {
+                "at": 1700265600000,
+                "height": 1000,
+                "isVideo": false,
+                "width": 2400
+              }
+            ],
+            "shape": 1.2
+          }
+        }
+      ],
+      "tags": []
+    },
+    {
+      "id": "pages > a little wider than 2.4 to 1 may not",
+      "steps": [
+        {
+          "expected": [
+            {
+              "count": 1,
+              "start": 0
+            },
+            {
+              "count": 1,
+              "start": 1
+            },
+            {
+              "count": 1,
+              "start": 2
+            },
+            {
+              "count": 1,
+              "start": 3
+            },
+            {
+              "count": 1,
+              "start": 4
+            }
+          ],
+          "fn": "pages",
+          "input": {
+            "photos": [
+              {
+                "at": 1699920000000,
+                "height": 3000,
+                "isVideo": false,
+                "width": 4000
+              },
+              {
+                "at": 1700006400000,
+                "height": 3000,
+                "isVideo": false,
+                "width": 4000
+              },
+              {
+                "at": 1700092800000,
+                "height": 3000,
+                "isVideo": false,
+                "width": 4000
+              },
+              {
+                "at": 1700179200000,
+                "height": 1000,
+                "isVideo": false,
+                "width": 2450
+              },
+              {
+                "at": 1700265600000,
+                "height": 1000,
+                "isVideo": false,
+                "width": 2450
+              }
+            ],
+            "shape": 1.225
+          }
+        }
+      ],
+      "tags": []
+    },
+    {
+      "id": "pages > a little taller than 1 to 2.4 may not",
+      "steps": [
+        {
+          "expected": [
+            {
+              "count": 1,
+              "start": 0
+            },
+            {
+              "count": 1,
+              "start": 1
+            },
+            {
+              "count": 1,
+              "start": 2
+            },
+            {
+              "count": 1,
+              "start": 3
+            },
+            {
+              "count": 1,
+              "start": 4
+            }
+          ],
+          "fn": "pages",
+          "input": {
+            "photos": [
+              {
+                "at": 1699920000000,
+                "height": 3000,
+                "isVideo": false,
+                "width": 4000
+              },
+              {
+                "at": 1700006400000,
+                "height": 3000,
+                "isVideo": false,
+                "width": 4000
+              },
+              {
+                "at": 1700092800000,
+                "height": 3000,
+                "isVideo": false,
+                "width": 4000
+              },
+              {
+                "at": 1700179200000,
+                "height": 2450,
+                "isVideo": false,
+                "width": 1000
+              },
+              {
+                "at": 1700265600000,
+                "height": 2450,
+                "isVideo": false,
+                "width": 1000
+              }
+            ],
+            "shape": 0.816327
+          }
+        }
+      ],
+      "tags": []
+    },
+    {
+      "id": "places > a layout that is better by less than a thousandth does not win",
+      "steps": [
+        {
+          "expected": [
+            {
+              "height": 0.666778,
+              "width": 1,
+              "x": 0,
+              "y": 0
+            },
+            {
+              "height": 0.333222,
+              "width": 0.49975,
+              "x": 0,
+              "y": 0.666778
+            },
+            {
+              "height": 0.333222,
+              "width": 0.50025,
+              "x": 0.49975,
+              "y": 0.666778
+            }
+          ],
+          "fn": "places",
+          "input": {
+            "photos": [
+              {
+                "at": 1699920000000,
+                "height": 3000,
+                "isVideo": false,
+                "width": 3000
+              },
+              {
+                "at": 1700006400000,
+                "height": 3000,
+                "isVideo": false,
+                "width": 3000
+              },
+              {
+                "at": 1700092800000,
+                "height": 3000,
+                "isVideo": false,
+                "width": 3003
+              }
+            ],
+            "shape": 0.667111
+          }
+        }
+      ],
+      "tags": []
+    }
+  ],
+  "format": 1,
+  "notes": "Which photos of a memory share a slide and where they go. pages: photos and the shape of the player (width by height) -> slides. places: the photos of one slide and the shape -> x, y, width, height as shares of the slide, compared to 0.001. at is a wall clock written as if it were UTC, in milliseconds.",
+  "source": "web/src/lib/gallery/memory-collage",
+  "suite": "memory_collage"
+}

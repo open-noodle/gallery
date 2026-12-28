@@ -10,11 +10,11 @@ struct MemoryRowsTests {
 
   private func memory(
     _ world: World, _ name: String, _ photos: String..., type: String = "onThisDay", data: String = #"{"year":2020}"#, at: String = "2020-05-10",
-    show: String? = nil, hide: String? = nil, saved: Bool = false, owner: String = "viewer", deleted: Bool = false
+    show: String? = nil, hide: String? = nil, seen: String? = nil, saved: Bool = false, owner: String = "viewer", deleted: Bool = false
   ) async throws {
     func date(_ text: String) -> Int64 { millis(text + "T00:00:00Z") }
     try await world.upsert(
-      .memory, world.id(name), 0, deleted ? 1 : nil, world.id(owner), type, data, saved, date(at), nil, show.map(date), hide.map(date)
+      .memory, world.id(name), 0, deleted ? 1 : nil, world.id(owner), type, data, saved, date(at), seen.map(date), show.map(date), hide.map(date)
     )
     for photo in photos { try await world.upsert(.memoryAsset, world.id(name), world.id(photo)) }
   }
@@ -87,6 +87,19 @@ struct MemoryRowsTests {
       let photo = rule.cover
       #expect(photo.isHere && photo.facts.kind == .video && photo.facts.milliseconds == 4_200 && photo.facts.owner == world.id("viewer"))
       #expect(photo.day(in: world.zone) == CalendarDay(year: 2020, month: 5, day: 10))
+    }
+  }
+
+  @Test func aYearRecapSaysWhetherItWasOpenedAndSinceWhenItIsThere() async throws {
+    try await world { world in
+      try await world.asset("a")
+      let data = #"{"ruleId":"year_recap","context":{"year":2025}}"#
+      try await memory(world, "new", "a", type: "rule", data: data, show: "2026-05-04")
+      try await memory(world, "opened", "a", type: "rule", data: data, show: "2026-05-04", seen: "2026-05-05")
+      let found = try await DatabaseMemories(world.db).lane(of: world.session.account, on: today)
+      #expect(found.count == 2 && found.allSatisfy { $0.recapYear == 2025 })
+      #expect(found.filter { $0.isNewRecap(on: today) }.map { world.name($0.id) } == ["new"])
+      #expect(found.allSatisfy { !$0.isNewRecap(on: today.adding(1)) })
     }
   }
 

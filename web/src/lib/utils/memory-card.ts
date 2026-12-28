@@ -105,6 +105,11 @@ const TITLE_BUILDERS: Record<string, Builder> = {
         });
   },
 
+  year_recap: (context, translate) => {
+    const year = asNumber(context, 'year');
+    return year === undefined ? undefined : translate('recap_cover_year', { values: { year: String(year) } });
+  },
+
   themed: (context, translate) => {
     const themeKey = THEME_KEYS[asString(context, 'theme') ?? ''];
     const year = asNumber(context, 'year');
@@ -167,6 +172,7 @@ const SUBTITLE_BUILDERS: Record<string, Builder> = {
 
   month_recap: assetCountSubtitle,
   season_recap: assetCountSubtitle,
+  year_recap: assetCountSubtitle,
   themed: assetCountSubtitle,
 
   favorites_throwback: (context, translate) => {

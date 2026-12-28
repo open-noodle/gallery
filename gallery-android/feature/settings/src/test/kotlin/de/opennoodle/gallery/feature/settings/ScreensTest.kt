@@ -57,6 +57,7 @@ import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.core.model.Route
 import de.opennoodle.gallery.ui.design.strings.ProvideStrings
 import de.opennoodle.gallery.ui.design.strings.rememberStringsLoader
+import de.opennoodle.gallery.ui.design.strings.tr
 import de.opennoodle.gallery.ui.design.theme.ColorPreset
 import de.opennoodle.gallery.ui.design.theme.GalleryTheme
 import de.opennoodle.gallery.ui.design.theme.ThemeMode
@@ -560,21 +561,27 @@ class ScreensTest {
   @Test
   fun `what is new is shown and dismissed`() {
     var shown by mutableStateOf(true)
-    compose.setContent { Host { if (shown) WhatsNewDialog(WhatsNew.highlights) { shown = false } } }
+    var titles = emptyList<String>()
+    compose.setContent {
+      Host {
+        titles = WhatsNew.highlights.map { tr(it.title) }
+        if (shown) WhatsNewDialog(WhatsNew.highlights) { shown = false }
+      }
+    }
     compose.onNodeWithText("Version ${WhatsNew.RELEASE}").assertIsDisplayed()
-    compose.onNodeWithText("Choose a person's picture").assertIsDisplayed()
-    compose.onNodeWithTag("next").performClick()
-    compose.waitForIdle()
-    compose.onNodeWithText("Search a person's photos").assertIsDisplayed()
-    assertGone("skip")
-    compose.onNodeWithTag("next").performClick()
+    for (title in titles) {
+      compose.waitForIdle()
+      compose.onNodeWithText(title).assertIsDisplayed()
+      if (title == titles.last()) assertGone("skip")
+      compose.onNodeWithTag("next").performClick()
+    }
     assertGone("whats-new")
   }
 
   @Test
   fun `several are gone through, or skipped`() {
     var shown by mutableStateOf(true)
-    compose.setContent { Host { if (shown) WhatsNewDialog(List(3) { Highlight.SpacesInNav }) { shown = false } } }
+    compose.setContent { Host { if (shown) WhatsNewDialog(List(3) { WhatsNew.highlights.first() }) { shown = false } } }
     repeat(2) {
       compose.onNodeWithTag("skip").assertIsDisplayed()
       compose.onNodeWithTag("next").assert(hasText("Next")).performClick()
@@ -654,6 +661,13 @@ class ScreensTest {
     val grid = settings.photoGrid
     assertEquals(listOf(false, false, true, true), listOf(grid.storageIndicator, grid.spaceBadges, grid.smoothScrubbing, grid.dayHeadings))
     assertEquals(4, grid.tilesPerRow)
+  }
+
+  @Test
+  fun `photos of a memory share slides until that is switched off`() {
+    compose.setContent { Host { ViewerSettingsScreen(settings.viewer, true, true, { edit -> settings = settings.copy(viewer = edit(settings.viewer)) }, {}) } }
+    node("memory-collages").assertIsOn().performClick().assertIsOff()
+    assertEquals(false, settings.viewer.memoryCollages)
   }
 
   @Test

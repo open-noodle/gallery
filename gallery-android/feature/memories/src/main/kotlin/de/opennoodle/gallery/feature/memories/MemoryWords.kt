@@ -1,5 +1,10 @@
 package de.opennoodle.gallery.feature.memories
 
+import android.icu.text.DateFormat
+import android.icu.text.DateIntervalFormat
+import android.icu.util.DateInterval
+import android.icu.util.TimeZone
+import android.icu.util.ULocale
 import de.opennoodle.gallery.core.api.AssetDetails
 import de.opennoodle.gallery.core.api.Memory
 import de.opennoodle.gallery.core.api.MemoryFacts
@@ -42,6 +47,18 @@ class MemoryWords(private val strings: Strings, private val today: () -> LocalDa
 
   fun date(photo: AssetDetails): String = long(dateOf(photo))
 
+  /** When and where the photos of a slide were taken: the day, or from which to which, and the city of one alone. */
+  internal fun line(slide: Slide): List<String> {
+    val days = slide.shots.map { dateOf(it.details) }
+    val first = days.min()
+    val last = days.max()
+    if (first == last) return listOfNotNull(long(first), slide.shot.photo.city.takeUnless { slide.isShared })
+    // In UTC at noon, so that it is the same day whatever the device's zone.
+    fun millis(day: LocalDate) = day.atTime(12, 0).toInstant(ZoneOffset.UTC).toEpochMilli()
+    val format = DateIntervalFormat.getInstance(DateFormat.YEAR_MONTH_DAY, ULocale.forLocale(locale)).apply { timeZone = TimeZone.GMT_ZONE }
+    return listOf(format.format(DateInterval(millis(first), millis(last))))
+  }
+
   private fun long(day: LocalDate) = DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG).withLocale(locale).format(day)
 
   private fun birthday(facts: MemoryFacts, photo: AssetDetails?): String {
@@ -70,6 +87,8 @@ class MemoryWords(private val strings: Strings, private val today: () -> LocalDa
       "on_this_day_place" -> said(S.memory_on_this_day_place_title, "city", text("city"))
       "people_together" -> text("personAName")?.let { a -> text("personBName")?.let { b -> strings.get(S.memory_people_together_title, "nameA" to a, "nameB" to b) } }
       "person_throwback" -> said(S.memory_person_throwback_title, "name", text("personName"))
+      // As text, like a season's.
+      "year_recap" -> facts.recapYear?.let { strings.get(S.recap_cover_year, "year" to "$it") }
       else -> null
     }
   }

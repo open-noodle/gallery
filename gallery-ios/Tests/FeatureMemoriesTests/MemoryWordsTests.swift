@@ -5,21 +5,30 @@ import GalleryStrings
 import Testing
 @testable import FeatureMemories
 
-func photo(_ n: Int64, _ day: CalendarDay = CalendarDay(year: 2020, month: 5, day: 10), video: Int64? = nil, owner: UInt64 = 1) -> MemoryPhoto {
+func photo(
+  _ n: Int64, _ day: CalendarDay = CalendarDay(year: 2020, month: 5, day: 10), video: Int64? = nil, owner: UInt64 = 1, width: Int? = nil, height: Int? = nil,
+  at: Int64? = nil
+) -> MemoryPhoto {
   let ref = AssetRef(row: RowKey(low: n), remote: RemoteId(high: 7, low: UInt64(n)))!
-  let at = Int64(day.number) * 86_400_000 + 43_200_000
+  let at = at ?? Int64(day.number) * 86_400_000 + 43_200_000
   return MemoryPhoto(
-    PhotoFacts(ref: ref, owner: RemoteId(high: 0, low: owner), kind: video == nil ? .image : .video, createdAt: at, milliseconds: video),
+    PhotoFacts(ref: ref, owner: RemoteId(high: 0, low: owner), kind: video == nil ? .image : .video, createdAt: at, width: width, height: height, milliseconds: video),
     localDateTime: at)
 }
 
 func memory(
-  _ n: UInt64, _ data: String = #"{"year":2020}"#, _ kind: MemoryKind = .onThisDay, photos: [MemoryPhoto]? = nil, saved: Bool = false
+  _ n: UInt64, _ data: String = #"{"year":2020}"#, _ kind: MemoryKind = .onThisDay, photos: [MemoryPhoto]? = nil, saved: Bool = false,
+  show: Int64? = nil, seen: Bool = false
 ) -> Memory {
   let day = Int64(CalendarDay(year: 2020, month: 5, day: 10).number) * 86_400_000
   return Memory(
-    id: RemoteId(high: 9, low: n), kind: kind, data: Data(data.utf8), isSaved: saved, memoryAt: day,
+    id: RemoteId(high: 9, low: n), kind: kind, data: Data(data.utf8), isSaved: saved, memoryAt: day, showAt: show, isSeen: seen,
     photos: photos ?? [photo(Int64(n) * 10), photo(Int64(n) * 10 + 1), photo(Int64(n) * 10 + 2)])!
+}
+
+func yearRecap(_ n: UInt64, seen: Bool = false, saved: Bool = false, show: CalendarDay = CalendarDay(year: 2026, month: 1, day: 1)) -> Memory {
+  memory(
+    n, #"{"ruleId":"year_recap","context":{"year":2025,"count":1302}}"#, .rule, saved: saved, show: Int64(show.number) * 86_400_000, seen: seen)
 }
 
 /// `memory_card_text_test.dart`, `memory_title_test.dart`, `memory_list_page_test.dart`, `memory_bottom_info_test.dart`: the words, from
@@ -55,6 +64,8 @@ struct MemoryWordsTests {
     ("themed", #"{"year":2023,"theme":"snow"}"#, "Snow days from 2023"),
     ("themed", #"{"year":2023,"theme":"city_night"}"#, "City lights from 2023"),
     ("person_throwback", #"{"personName":"Anna","count":23,"month":8,"year":2023}"#, "Times with Anna"),
+    ("year_recap", #"{"year":2025,"count":1302}"#, "Your 2025"),
+    ("year_recap", #"{"count":1302}"#, "Memory"),
     ("some_future_rule", "{}", "Memory"),
     ("season_recap", #"{"count":20}"#, "Memory"),
   ])

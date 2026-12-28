@@ -56,9 +56,48 @@ class MemoryPlayTest {
     assertEquals(listOf("c.jpg"), names(play.ahead(2)))
     play.at = 1
     assertEquals(0, play.ahead(2).size)
-    assertEquals("b.jpg", play.before()!!.details.name)
+    assertEquals("b.jpg", play.before()!!.shot.details.name)
     play.at = 2
     assertEquals(0, play.ahead(2).size)
+  }
+
+  @Test
+  fun `a collage is one step either way, and what comes is all of it`() {
+    val play = MemoryPlay(listOf(collage(), two), 0, 0, null, pictures, isCollage = true)
+    assertTrue(play.fit(.46))
+    val reel = play.now!!
+    assertEquals(listOf(1, 1, 1, 3, 1), reel.slides.map { it.shots.size })
+    reel.at = 2
+    assertEquals(listOf("collage 4.jpg", "collage 5.jpg", "collage 6.jpg"), names(play.ahead(2)))
+    assertEquals(3, play.following()!!.shots.size)
+    reel.at = 3
+    assertEquals(3, play.photo)
+    assertEquals(listOf("collage 7.jpg", "c.jpg"), names(play.ahead(2)))
+    reel.at = 4
+    assertEquals(6, play.photo)
+    assertEquals(3, play.before()!!.shots.size)
+    assertEquals(Step.Memory(1, false), play.step(1))
+  }
+
+  @Test
+  fun `what was seen stays when the screen turns, with the time that has passed`() {
+    val play = MemoryPlay(listOf(collage()), 0, 5, null, pictures, isCollage = true)
+    play.now!!.shot.t = .4f
+    play.fit(.46)
+    assertEquals("its slide, from its first photo", 3, play.photo)
+    assertEquals(3, play.now!!.slide.shots.size)
+    assertEquals(.4f, play.now!!.shot.t, 0f)
+    assertFalse("the same shape again", play.fit(.46))
+    play.fit(1.4)
+    assertEquals(3, play.photo)
+    assertEquals(1, play.now!!.slide.shots.size)
+  }
+
+  @Test
+  fun `turned off, they come one at a time`() {
+    val play = MemoryPlay(listOf(collage()), 0, 0, null, pictures)
+    assertFalse(play.fit(.46))
+    assertEquals(7, play.now!!.slides.size)
   }
 
   @Test

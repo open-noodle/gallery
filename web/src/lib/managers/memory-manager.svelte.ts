@@ -1,5 +1,6 @@
 import { QueryParameter } from '#lib/constants.ts';
 import { loadMemoryPages, placeLoadedMemory } from '#lib/gallery/queries/memory-pages.query.ts';
+import { playable } from '#lib/gallery/recap/year-recap.ts';
 import type { TimelineAsset } from '#lib/managers/timeline-manager/types.ts';
 import { userPreferencesManager } from '#lib/managers/user-preferences-manager.svelte.ts';
 import { executeMutation, queryClient } from '#lib/queries/client.ts';
@@ -95,7 +96,8 @@ class MemoryManager {
     return placeLoadedMemory(this.#filters, loaded);
   }
 
-  getCurrent(memories: MemoryResponseDto[]): MemoryState | undefined {
+  getCurrent(loaded: MemoryResponseDto[]): MemoryState | undefined {
+    const memories = playable(loaded);
     const { memoryId, assetId } = this.#url;
     if (memoryId === undefined || assetId === undefined) {
       return;
@@ -154,7 +156,8 @@ class MemoryManager {
   }
 
   // the memory holding an asset, checking the given memory first, then the ones next to it
-  getMemoryWithAsset(memories: MemoryResponseDto[], assetId: string, memoryId: string) {
+  getMemoryWithAsset(loaded: MemoryResponseDto[], assetId: string, memoryId: string) {
+    const memories = playable(loaded);
     const memoryIndex = memories.findIndex(({ id }) => id === memoryId);
     if (memoryIndex === -1) {
       return;

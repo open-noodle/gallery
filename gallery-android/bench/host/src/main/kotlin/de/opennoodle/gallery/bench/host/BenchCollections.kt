@@ -196,6 +196,8 @@ class BenchCollections(private val core: FakeCore) : CollectionsPort {
     override suspend fun one(id: RemoteId): Memory? = today.firstOrNull { it.id == id }
     override suspend fun those(ids: List<RemoteId>): List<Memory> = ids.mapNotNull { id -> today.firstOrNull { it.id == id } }
     override fun again() = Unit
+    override suspend fun markSeen(id: RemoteId) = Unit
+    override suspend fun setSaved(id: RemoteId, on: Boolean): AppError? = null
   }
 
   companion object {

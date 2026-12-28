@@ -108,6 +108,8 @@ describe(RuleMemoryService.name, () => {
     // dead (see F3). Stubbing to a no-op here keeps that path live everywhere.
     mocks.memoryRuleAsset.getForOverlapReconcile.mockResolvedValue([]);
     mocks.memoryRuleAsset.getOldestMemoryDate.mockResolvedValue(null);
+    // no photos last year, so no year recap; its own tests are in year-recap.medium.spec.ts
+    mocks.recap.getDays.mockResolvedValue([]);
   });
 
   describe('onRuleMemoriesCreate', () => {

@@ -1,8 +1,10 @@
+import { isNewYearRecap, laneOrder } from '#lib/gallery/recap/year-recap.ts';
 import { createInfiniteQuery, queryClient } from '#lib/queries/client.ts';
 import { QueryKeys } from '#lib/queries/query-keys.ts';
-import { MemoryType, memoriesStatistics, searchMemories, type MemoryResponseDto } from '@immich/sdk';
+import { memoriesStatistics, searchMemories, type MemoryResponseDto } from '@immich/sdk';
 import { InfiniteQueryObserver, infiniteQueryOptions, type InfiniteData } from '@tanstack/svelte-query';
 import { omit } from 'lodash-es';
+import { DateTime } from 'luxon';
 
 // Gallery: the Memories page and the memory viewer read memories a page at a time. Upstream reads
 // the whole list in one request, which on a real library is over a thousand memories with every
@@ -23,9 +25,6 @@ export const EXPLORE_MEMORY_COUNT = 12;
 
 const listFilters = (filters: MemoryFilters): MemoryFilters => omit(filters, ['size', 'page']);
 
-const birthdaysFirst = (memories: MemoryResponseDto[]) =>
-  [...memories].sort((a, b) => Number(b.type === MemoryType.Birthday) - Number(a.type === MemoryType.Birthday));
-
 /**
 The loaded pages as one list, each memory once. A memory opened by link is placed among the loaded
 pages before its own page arrives (`insertLoadedMemory`); once that page loads, it moves to its place there.
@@ -39,7 +38,7 @@ export const flattenMemoryPages = (data: MemoryPages | undefined, filters: Memor
     }
   }
   const memories = [...byId.values()];
-  return filters.$for ? birthdaysFirst(memories) : memories;
+  return filters.$for ? laneOrder(memories) : memories;
 };
 
 export const memoryPagesQuery = (filters: MemoryFilters) => {
@@ -71,8 +70,18 @@ export const createMemoryPagesQuery = (filters: () => MemoryFilters) =>
     return { ...options, initialData: queryClient.getQueryData<MemoryPages>(options.queryKey) };
   });
 
-// The server's order (`MemoryRepository.searchAccessible`): `showAt` (nulls last), then `memoryAt`, then `id`.
+// The server's order (`MemoryRepository.searchAccessible`): newest first a new year recap after what is still to come,
+// then `showAt` (nulls last), then `memoryAt`, then `id`.
 const compareMemories = (a: MemoryResponseDto, b: MemoryResponseDto, order: MemoryFilters['order']) => {
+  if (order !== 'asc') {
+    // `showAt` holds a calendar date as UTC midnight, so "now" is the wall clock read as UTC
+    const now = DateTime.now().setZone('utc', { keepLocalTime: true }).toMillis();
+    const rank = (memory: MemoryResponseDto) =>
+      memory.showAt && new Date(memory.showAt).getTime() > now ? 2 : Number(isNewYearRecap(memory));
+    if (rank(a) !== rank(b)) {
+      return rank(b) - rank(a);
+    }
+  }
   if ((a.showAt ?? null) !== (b.showAt ?? null)) {
     if (!a.showAt) {
       return 1;

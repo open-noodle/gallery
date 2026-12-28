@@ -9,6 +9,8 @@ public enum MemoryTimes {
   public static let tap = 0.28
   public static let chromeAfter = 0.06
   public static let chromeOut = 0.09
+  /// The marks and the close button stay this long after the last touch: as in Google Photos.
+  public static let topStays = 2.0
   /// How long the clock waits for a picture or a video that does not come: as long as a photo is up.
   public static let patience = Approved.Memory.photo
 }
@@ -26,6 +28,8 @@ public enum MemoryShape {
   public static let press = 0.96
 
   // The viewer.
+  /// How much a blurred copy of a photo covers the color beneath it, around the photo. More, and a title on a white photo is hard to read.
+  public static let blur = 0.75
   public static let screenCorner = 50.0
   /// A photo drifts until it is this much larger.
   public static let drift = 1.09
@@ -49,6 +53,14 @@ public enum MemoryShape {
   public static let fills = 0.25
   /// As high as this a photo fills its frame, and the whole of it shows when the frame is the screen.
   public static let cardHeight = 230.0
+  /// Between two slides, while a finger moves them: iOS 27's Photos.
+  public static let slideGap = 20.0
+  /// Between the photos of a collage.
+  public static let seam = 2.0
+  /// Below them, for the buttons and the writing: those lie on no photo of a collage.
+  public static let collageFoot = 80.0
+  /// The choices grow out of their button from this size.
+  public static let chooserFrom = 0.3
   public static let overshoot = -0.15
 }
 
@@ -77,9 +89,9 @@ extension LayerMotion {
   }
 
   /// A short fade, reduced or not.
-  @MainActor public static func fade(_ change: @escaping () -> Void, then done: @escaping () -> Void = {}) {
+  @MainActor public static func fade(over seconds: Double = Motion.quick, _ change: @escaping () -> Void, then done: @escaping () -> Void = {}) {
     UIView.animate(
-      withDuration: Motion.quick, delay: 0, options: [.curveEaseInOut, .beginFromCurrentState, .allowUserInteraction],
+      withDuration: seconds, delay: 0, options: [.curveEaseInOut, .beginFromCurrentState, .allowUserInteraction],
       animations: change, completion: { _ in done() }
     )
   }

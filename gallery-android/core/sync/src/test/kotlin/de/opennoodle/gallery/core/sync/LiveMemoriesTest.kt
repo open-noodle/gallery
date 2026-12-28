@@ -13,6 +13,7 @@ import de.opennoodle.gallery.core.api.ServerMemoryPhoto
 import de.opennoodle.gallery.core.api.ServerLists
 import de.opennoodle.gallery.core.api.SyncStatus
 import de.opennoodle.gallery.core.api.UserPreferences
+import de.opennoodle.gallery.core.api.midnight
 import de.opennoodle.gallery.core.db.DatabaseCollections
 import de.opennoodle.gallery.core.db.RemoteAssetRow
 import de.opennoodle.gallery.core.db.RemoteTable
@@ -58,6 +59,12 @@ class LiveMemoriesTest {
     override val lane = SaidLists.Said<ServerLane>()
     val of = mapOf(true to SaidLists.Said<ServerMemories>(), false to SaidLists.Said<ServerMemories>())
     override fun all(saved: Boolean) = of.getValue(saved)
+    val changed = CopyOnWriteArrayList<String>()
+    @Volatile var refusal: AppError? = null
+    override suspend fun change(id: RemoteId, isSaved: Boolean?, seenAt: Instant?): AppError? {
+      changed += "$isSaved $seenAt"
+      return refusal
+    }
   }
 
   private inner class World(val rig: Rig) {
@@ -116,6 +123,24 @@ class LiveMemoriesTest {
   fun `it is the server's, with those of somebody else's photos`() = world {
     says("shared", "another")
     laneIs("shared", "another")
+  }
+
+  @Test
+  fun `a new year recap is first until it is opened, by the viewer's day`() = world {
+    val facts = MemoryFacts(MemoryKind.Rule, rule = "year_recap", numbers = mapOf("year" to 2025))
+    fun says(seen: Long?) {
+      val recap = said("recap").copy(facts = facts, showAt = midnight(today), seenAt = seen)
+      lists.lane.current.value = ServerListState(ServerLane(today.toEpochDay(), listOf(said("shared"), recap)), 1)
+    }
+    says(null)
+    laneIs("recap", "shared")
+    says(1)
+    laneIs("shared", "recap")
+    memories.markSeen(id("recap"))
+    assertNull(memories.setSaved(id("recap"), true))
+    lists.refusal = AppError.Unreachable
+    assertEquals(AppError.Unreachable, memories.setSaved(id("recap"), false))
+    assertEquals(listOf("null 2026-06-01T21:30:00Z", "true null", "false null"), lists.changed.toList())
   }
 
   @Test

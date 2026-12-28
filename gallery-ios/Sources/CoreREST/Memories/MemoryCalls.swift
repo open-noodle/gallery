@@ -44,12 +44,14 @@ struct ServerMemory: Hashable, Codable, Sendable {
   var memoryAt: Int64 = 0
   var showAt: Int64?
   var hideAt: Int64?
+  var seenAt: Int64?
   var photos: [ServerMemoryPhoto]
 
   /// Photos as they are known here, without those that are no longer to be shown. Nil when none is left.
   func memory(_ known: KnownPhotos) -> Memory? {
     Memory(
-      id: id, kind: MemoryKind(named: type), data: Data(data.utf8), isSaved: isSaved, memoryAt: memoryAt,
+      id: id, kind: MemoryKind(named: type), data: Data(data.utf8), isSaved: isSaved, memoryAt: memoryAt, showAt: showAt,
+      isSeen: seenAt != nil,
       photos: photos.compactMap { known.gone.contains($0.id) ? nil : known.shown[$0.id] ?? $0.photo }
     )
   }
@@ -96,6 +98,11 @@ struct MemoryCalls: Sendable {
     }
   }
 
+  /// Only the owner may, whose memories alone are opened so.
+  func update(_ id: RemoteId, _ change: DTO.MemoryUpdateDto) async throws {
+    _ = try await transport.execute(ApiRequest(method: "PATCH", path: Self.path + ["\(id)"], body: try JSONEncoder().encode(change)))
+  }
+
   /// Nil where it cannot be had: that only says less about where the end is.
   private func total(_ saved: Bool) async throws -> Int? {
     do {
@@ -133,7 +140,7 @@ struct MemoryCalls: Sendable {
     return ServerMemory(
       id: id, type: json["type"] as? String ?? "", data: data.map { String(decoding: $0, as: UTF8.self) } ?? "{}",
       isSaved: json["isSaved"] as? Bool ?? false, memoryAt: time(json["memoryAt"]) ?? 0, showAt: time(json["showAt"]),
-      hideAt: time(json["hideAt"]), photos: Array(photos)
+      hideAt: time(json["hideAt"]), seenAt: time(json["seenAt"]), photos: Array(photos)
     )
   }
 

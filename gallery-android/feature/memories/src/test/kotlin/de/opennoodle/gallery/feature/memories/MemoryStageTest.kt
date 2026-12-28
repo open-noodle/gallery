@@ -70,6 +70,23 @@ class MemoryStageTest {
   }
 
   @Test
+  fun `the switch for collages counts from the next memory that is opened`() {
+    var isOn = false
+    val scope = CoroutineScope(kotlinx.coroutines.Dispatchers.Unconfined)
+    val stage = World(scope).run { MemoryStage(scope, memories, pictures, clips, actions, online, isCollage = { isOn }) }
+    fun largest(): Int {
+      stage.open(listOf(collage()), 0, null)
+      val play = stage.play!!
+      play.fit(.46)
+      stage.closed(play)
+      return play.now!!.slides.maxOf { it.shots.size }
+    }
+    assertEquals(1, largest())
+    isOn = true
+    assertEquals(3, largest())
+  }
+
+  @Test
   fun `nothing of one session is in another`() {
     var session by mutableIntStateOf(1)
     lateinit var stage: MemoryStage
@@ -91,6 +108,19 @@ class MemoryStageTest {
     again.restore(saved)
     kotlinx.coroutines.runBlocking { again.reopen() }
     assertEquals(id("m500"), again.play!!.card.id)
+  }
+
+  @Test
+  fun `today's memories pass over the recap, a link to it opens it, and without its pages it plays its photos`() = stage { world ->
+    world.memories.lane.value = listOf(yearRecap()) + all
+    world.stage.follow(null)
+    assertEquals(id("m0"), world.stage.play!!.card.id)
+    world.stage.follow(yearRecap().id)
+    assertNull(world.stage.play)
+    assertEquals(2025, world.stage.recap!!.year)
+    val without = MemoryStage(this, world.memories, world.pictures, world.clips, world.actions, world.online)
+    assertTrue(without.open(listOf(yearRecap()), 0, null))
+    assertEquals(1, without.play!!.memories.size)
   }
 
   private fun stage(block: suspend TestScope.(World) -> Unit) = runTest(StandardTestDispatcher()) { block(World(this)) }

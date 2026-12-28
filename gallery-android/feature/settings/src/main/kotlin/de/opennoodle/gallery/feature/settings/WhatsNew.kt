@@ -56,6 +56,7 @@ import java.io.IOException
 /** Something to announce. [image] is one of the Flutter app's (`mobile/assets/feature_message`). */
 enum class Highlight(val title: StringKey, val body: StringKey, val image: String?, val needs: Capability?) {
   SpacesInNav(S.spaces_in_nav_title, S.spaces_in_nav_body, "spaces_in_nav.webp", Capability.SharedSpaces),
+  YearRecaps(S.year_recaps_title, S.year_recaps_body, "year_recaps.webp", Capability.SharedSpaces),
   PersonPicture(S.person_picture_title, S.person_picture_body, "person_picture.webp", Capability.SharedSpaces),
   PersonSearch(S.person_search_title, S.person_search_body, "person_search.webp", null),
 }
@@ -63,7 +64,7 @@ enum class Highlight(val title: StringKey, val body: StringKey, val image: Strin
 /** The Gallery release this batch was written for, and the batch: as in `feature_message_gallery.model.dart`, which a test compares. */
 object WhatsNew {
   const val RELEASE = "6.1.0"
-  val highlights = listOf(Highlight.PersonPicture, Highlight.PersonSearch)
+  val highlights = listOf(Highlight.YearRecaps, Highlight.PersonPicture, Highlight.PersonSearch)
 
   fun of(server: Capabilities, batch: List<Highlight> = highlights): List<Highlight> = batch.filter { it.needs == null || it.needs in server }
 

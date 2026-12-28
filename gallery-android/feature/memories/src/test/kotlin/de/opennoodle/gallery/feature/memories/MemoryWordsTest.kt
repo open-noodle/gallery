@@ -60,6 +60,7 @@ class MemoryWordsTest {
   @Test
   fun `every rule has its title`() {
     assertEquals("September 2025", rule("month_recap", numbers = mapOf("year" to 2025, "month" to 9, "count" to 12)))
+    assertEquals("Your 2025", rule("year_recap", numbers = mapOf("year" to 2025, "count" to 1302)))
     assertEquals("Autumn 2025", rule("season_recap", mapOf("season" to "autumn"), mapOf("seasonYear" to 2025)))
     assertEquals("Your trip to Paris, France", rule("trip_anniversary", mapOf("placeLabel" to "Paris, France")))
     assertEquals("Recent trip to Paris, France", rule("recent_trip", mapOf("placeLabel" to "Paris, France")))
@@ -85,6 +86,7 @@ class MemoryWordsTest {
     for (name in listOf("season_recap", "month_recap", "themed", "people_together", "recent_trip")) assertEquals(name, "Memory", rule(name, numbers = mapOf("count" to 20)))
     assertEquals("Memory", rule("season_recap", mapOf("season" to "monsoon"), mapOf("seasonYear" to 2025)))
     assertEquals("Memory", rule("month_recap", numbers = mapOf("year" to 2025, "month" to 13)))
+    assertEquals("Memory", rule("year_recap", numbers = mapOf("count" to 13)))
     assertEquals("Memory", words().title(memory("m", facts = MemoryFacts(MemoryKind.Other))))
   }
 

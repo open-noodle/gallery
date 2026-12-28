@@ -4,6 +4,7 @@
   import MemoryCard from '#lib/components/memories/MemoryCard.svelte';
   import InfiniteScrollSentinel from '#lib/components/shared-components/infinite-scroll-sentinel.svelte';
   import { createMemoryPagesQuery } from '#lib/gallery/queries/memory-pages.query.ts';
+  import { memoryHref } from '#lib/gallery/recap/year-recap.ts';
   import { memoryManager } from '#lib/managers/memory-manager.svelte.ts';
   import { userPreferencesManager } from '#lib/managers/user-preferences-manager.svelte.ts';
   import MemoriesSettingsModal from '#lib/modals/MemoriesSettingsModal.svelte';
@@ -82,11 +83,7 @@
             id: memory.id,
             title: $memoryLaneTitle(memory),
             subtitle: getMemorySubtitle(memory, $t),
-            href: Route.viewMemory({
-              id: memory.id,
-              assetId: memory.assets[0].id,
-              isSaved: userPreferencesManager.memories.onlyFavorites || undefined,
-            }),
+            href: memoryHref(memory, { isSaved: userPreferencesManager.memories.onlyFavorites || undefined }),
             src: getAssetMediaUrl({ id: memory.assets[0].id, cacheKey: memory.assets[0].thumbhash }),
             alt: $getAltText(toTimelineAsset(memory.assets[0])),
             isSaved: memory.isSaved,

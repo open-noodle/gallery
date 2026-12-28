@@ -63,7 +63,7 @@ struct MemoryStageTests {
     #expect(touch(&s, CGSize(width: 100, height: 0), open()) == .next && touch(&s, CGSize(width: -100, height: 0), open()) == .previous)
     s.down()
     s.drag(CGSize(width: 100, height: 0), open())
-    #expect(s.pullX.value == -0.25)
+    #expect(abs(s.pullX.value + 100 / 420) < 1e-9)
   }
 
   // MARK: Across photos
@@ -87,22 +87,39 @@ struct MemoryStageTests {
     var s = stage()
     s.down()
     s.drag(CGSize(width: 200, height: 0), open(photo: 0))
-    #expect(abs(s.pullX.value - 0.15) < 1e-9)
+    #expect(abs(s.pullX.value - 200 / 420 * 0.3) < 1e-9)
     s.drag(CGSize(width: -200, height: 0), open(photo: 0))
-    #expect(s.pullX.value == -0.5)
+    #expect(abs(s.pullX.value + 200 / 420) < 1e-9)
     s.drag(CGSize(width: -200, height: 0), open(3))
-    #expect(abs(s.pullX.value + 0.15) < 1e-9)
+    #expect(abs(s.pullX.value + 200 / 420 * 0.3) < 1e-9)
   }
 
   @Test func aPhotoSlidesOnFromWhereTheFingerLeftIt() {
     var s = stage()
     s.shot.snap(to: 1)
-    #expect(touch(&s, CGSize(width: -200, height: 0), open()) == .next)
+    #expect(touch(&s, CGSize(width: -210, height: 0), open()) == .next)
     #expect(s.offset(photo: 1) == -0.5 && s.offset(photo: 2) == 0.5)
     s.show(photo: 2)
     #expect(s.offset(photo: 2) == 0.5, "nothing jumps")
     _ = settle(&s)
     #expect(s.offset(photo: 2) == 0 && s.axis == .none)
+  }
+
+  @Test func aSlideStaysUnderTheFingerAndTheNextComesAfterAGap() {
+    var s = stage()
+    s.down()
+    s.drag(CGSize(width: -100, height: 0), open(photo: 0))
+    let step = MemoryStage.step(phone.width)
+    #expect(abs(s.offset(photo: 0) * step + 100) < 1e-9)
+    #expect(abs(s.offset(photo: 1) * step - (400 + MemoryShape.slideGap - 100)) < 1e-9)
+  }
+
+  @Test func byItselfTheNextIsThereAtOnceAndNothingSlides() {
+    var s = stage()
+    s.show(photo: 1, byItself: true)
+    #expect(s.offset(photo: 1) == 0 && s.shot.isResting)
+    s.show(photo: 2)
+    #expect(s.offset(photo: 2) == 1, "for a finger it slides")
   }
 
   @Test func tapsMayComeFasterThanPhotosSlide() {
@@ -272,6 +289,20 @@ struct MemoryStageTests {
 
   // MARK: Reduced motion
 
+  @Test func noPhotoOfACollageReachesTheButtons() {
+    let screen = CGSize(width: 402, height: 874), whole = MemoryStage.collage(screen)
+    // The buttons are 48 high, 20 above the edge.
+    #expect(whole.height <= screen.height - 48 - 20 && MemoryStage.collage(in: screen, screen: screen) == whole)
+    let photos = [(3000, 4000), (4000, 3000), (3000, 4000)].enumerated().map { CollagePhoto(width: $1.0, height: $1.1, isVideo: false, at: Int64($0) * 60_000) }
+    let places = CollagePlace.places(photos, shape: whole.shape).map { $0.frame(in: whole, isRightToLeft: false) }
+    #expect(places.count == 3 && places.allSatisfy { $0.maxY <= whole.height } && places.contains { $0.maxY == whole.height })
+    // In its card it has no foot, and on the way less of one.
+    let card = CGSize(width: 154, height: 206), half = CGSize(width: 300, height: 552)
+    #expect(MemoryStage.collage(in: card, screen: screen) == card)
+    let foot = half.height - MemoryStage.collage(in: half, screen: screen).height
+    #expect(foot > 0 && foot < screen.height - whole.height)
+  }
+
   @Test func reducedNothingTravelsButTheFinger() {
     var s = stage()
     s.grow.snap(to: 0)
@@ -280,7 +311,7 @@ struct MemoryStageTests {
     s.down()
     s.drag(CGSize(width: -200, height: 0), open())
     _ = s.step(1 / 120, reduced: true)
-    #expect(s.pullX.value == -0.5, "a finger is followed")
+    #expect(abs(s.pullX.value + 200 / 420) < 1e-9, "a finger is followed")
     #expect(s.up(CGSize(width: -200, height: 0), speed: .zero, at: 0, isTap: false, open()) == .next)
     s.show(photo: 2)
     _ = s.step(1 / 120, reduced: true)

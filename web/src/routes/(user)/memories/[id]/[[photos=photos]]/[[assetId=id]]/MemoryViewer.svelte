@@ -9,6 +9,8 @@
   import AssetSelectControlBar from '#lib/components/timeline/AssetSelectControlBar.svelte';
   import DeleteAssetsAction from '#lib/components/timeline/actions/DeleteAssetsAction.svelte';
   import DownloadAction from '#lib/components/timeline/actions/DownloadAction.svelte';
+  import MemoryCollage from '#lib/gallery/memory-collage/MemoryCollage.svelte';
+  import { MemoryPages } from '#lib/gallery/memory-collage/memory-pages.svelte.ts';
   import { createViewerMemoryPages } from '#lib/gallery/queries/memory-pages.svelte.ts';
   import { assetMultiSelectManager } from '#lib/managers/asset-multi-select-manager.svelte.ts';
   import { assetViewerManager } from '#lib/managers/asset-viewer-manager.svelte.ts';
@@ -22,7 +24,7 @@
   import { getAssetBulkActions } from '#lib/services/asset.service.ts';
   import { locale } from '#lib/stores/preferences.store.ts';
   import { getAssetMediaUrl, handlePromiseError, memoryLaneTitle } from '#lib/utils.ts';
-  import { fromISODateTimeUTC, toTimelineAsset } from '#lib/utils/timeline-util.ts';
+  import { toTimelineAsset } from '#lib/utils/timeline-util.ts';
   import { AssetMediaSize, AssetTypeEnum, MemoryType, type AssetResponseDto } from '@immich/sdk';
   import { ActionButton, CommandPaletteDefaultProvider, Icon, IconButton, Text, shortcuts } from '@immich/ui';
   import {
@@ -44,7 +46,6 @@
     mdiVolumeHigh,
     mdiVolumeOff,
   } from '@mdi/js';
-  import { DateTime } from 'luxon';
   import 'media-chrome/media-mute-button';
   import { untrack } from 'svelte';
   import { t } from 'svelte-i18n';
@@ -71,8 +72,7 @@
     () => void goto(memoryManager.memoriesHref, { replace: true, reset: false }),
   );
   const currentAssetId = $derived(current?.asset.id);
-  // where the asset sits in its memory, for the progress bar and counter
-  const assetIndex = $derived(current ? current.memory.assets.findIndex(({ id }) => id === currentAssetId) : -1);
+  const slides = new MemoryPages(() => current);
   const queries = {
     asset: createQuery(() => ({
       ...getAssetInfoQuery({ ...authManager.params, id: currentAssetId ?? '' }),
@@ -172,8 +172,8 @@
     }
 
     if (progress === 1 && !paused) {
-      if (current?.nextHref) {
-        await handleNavigate(current.nextHref, { replaceState: true });
+      if (slides.nextHref) {
+        await handleNavigate(slides.nextHref, { replaceState: true });
       } else {
         await handleAction('handleProgressLast', 'pause');
       }
@@ -181,13 +181,13 @@
   };
 
   const toProgressPercentage = (index: number) => {
-    if (!progressBarController || assetIndex === -1) {
+    if (!progressBarController || slides.index === -1) {
       return 0;
     }
-    if (index < assetIndex) {
+    if (index < slides.index) {
       return 100;
     }
-    if (index > assetIndex) {
+    if (index > slides.index) {
       return 0;
     }
     return progressBarController.current * 100;
@@ -288,10 +288,10 @@
     assetViewerManager.isViewing
       ? []
       : [
-          { shortcut: { key: 'ArrowRight' }, onShortcut: () => handleNavigate(current?.nextHref) },
-          { shortcut: { key: 'd' }, onShortcut: () => handleNavigate(current?.nextHref) },
-          { shortcut: { key: 'ArrowLeft' }, onShortcut: () => handleNavigate(current?.previousHref) },
-          { shortcut: { key: 'a' }, onShortcut: () => handleNavigate(current?.previousHref) },
+          { shortcut: { key: 'ArrowRight' }, onShortcut: () => handleNavigate(slides.nextHref) },
+          { shortcut: { key: 'd' }, onShortcut: () => handleNavigate(slides.nextHref) },
+          { shortcut: { key: 'ArrowLeft' }, onShortcut: () => handleNavigate(slides.previousHref) },
+          { shortcut: { key: 'a' }, onShortcut: () => handleNavigate(slides.previousHref) },
           { shortcut: { key: 'Escape' }, onShortcut: () => handleEscape() },
         ],
   )}
@@ -388,8 +388,8 @@
           onclick={() => handlePromiseError(handleAction('PlayPauseButtonClick', paused ? 'play' : 'pause'))}
         />
 
-        {#each current.memory.assets as asset, index (asset.id)}
-          <a class="relative grow py-2" href={current.getAssetHref(asset.id)} aria-label={$t('view')}>
+        {#each slides.hrefs as href, index (href)}
+          <a class="relative grow py-2" {href} aria-label={$t('view')}>
             <span class="absolute inset-s-0 h-0.5 w-full bg-gray-500"></span>
             <span class="absolute inset-s-0 h-0.5 bg-white" style:width={`${toProgressPercentage(index)}%`}></span>
           </a>
@@ -398,8 +398,8 @@
         <Text size="small">
           {$t('x_of_total', {
             values: {
-              x: (assetIndex + 1).toLocaleString($locale),
-              total: current.memory.assets.length.toLocaleString($locale),
+              x: (slides.index + 1).toLocaleString($locale),
+              total: slides.count.toLocaleString($locale),
             },
           })}
         </Text>
@@ -487,17 +487,31 @@
         <div
           class="main-view relative flex h-full w-[70vw] place-content-center place-items-center rounded-2xl bg-black"
         >
-          <div class="relative size-full rounded-2xl bg-black">
-            {#key current.asset.id}
+          <div
+            class="relative size-full rounded-2xl bg-black"
+            bind:clientWidth={slides.width}
+            bind:clientHeight={slides.height}
+          >
+            {#key slides.key}
               {#if current.asset.isVideo}
                 <MemoryVideoViewer asset={current.asset} bind:videoPlayer />
+              {:else if slides.isShared}
+                <MemoryCollage
+                  pages={slides}
+                  timelineHref={viewInTimelineHref}
+                  onLoad={resetAndPlay}
+                  onMenu={() => handlePromiseError(handleAction('ContextMenuClick', 'pause'))}
+                  onRemove={(id) => handlePromiseError(slides.remove(id))}
+                />
               {:else}
                 <MemoryPhotoViewer asset={current.asset} onImageLoad={resetAndPlay} />
               {/if}
             {/key}
 
+            <!-- On a collage every photo has its own. What is about the memory is on the single photos around it. -->
             <div
               class="dark absolute inset-e-0 bottom-0 flex h-full flex-col items-end justify-between gap-2 p-2 transition-all"
+              class:hidden={slides.isShared}
               class:opacity-0={galleryInView}
               class:opacity-100={!galleryInView}
             >
@@ -555,7 +569,7 @@
               </div>
             </div>
             <!-- CONTROL BUTTONS -->
-            {#if current.previousHref}
+            {#if slides.previousHref}
               <div class="dark absolute inset-s-0 top-1/2 ms-4">
                 <IconButton
                   shape="round"
@@ -564,12 +578,12 @@
                   variant="ghost"
                   color="secondary"
                   size="giant"
-                  href={current.previousHref}
+                  href={slides.previousHref}
                 />
               </div>
             {/if}
 
-            {#if current.nextHref}
+            {#if slides.nextHref}
               <div class="dark absolute inset-e-0 top-1/2 me-4">
                 <IconButton
                   shape="round"
@@ -578,27 +592,24 @@
                   variant="ghost"
                   color="secondary"
                   size="giant"
-                  href={current.nextHref}
+                  href={slides.nextHref}
                 />
               </div>
             {/if}
 
             <div class="absolute inset-s-8 top-4 text-sm font-medium text-white">
               <p>
-                <!-- The asset being shown, not the memory's first: a memory can span years (an
+                <!-- What is shown, not the memory's first: a memory can span years (an
                      `on_this_day_place` card covers every year the place recurs), and the city and
                      country below already track the current asset. -->
-                {fromISODateTimeUTC(current.memory.assets[assetIndex].localDateTime).toLocaleString(
-                  DateTime.DATE_FULL,
-                  {
-                    locale: $locale,
-                  },
-                )}
+                {slides.dates($locale)}
               </p>
-              <p>
-                {queries.asset.data?.exifInfo?.city || ''}
-                {queries.asset.data?.exifInfo?.country || ''}
-              </p>
+              {#if !slides.isShared}
+                <p>
+                  {queries.asset.data?.exifInfo?.city || ''}
+                  {queries.asset.data?.exifInfo?.country || ''}
+                </p>
+              {/if}
               {#if birthdayAge !== undefined}
                 <p class="mt-1 flex items-center gap-2">
                   <span class="rounded-sm bg-logo-yellow px-1.5 py-0.5 whitespace-nowrap text-black">

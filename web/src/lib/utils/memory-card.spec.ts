@@ -58,6 +58,7 @@ describe('memory card text', () => {
     });
 
     it('builds a season recap title from the season key, not a baked English label', () => {
+      expect(titleOf('year_recap', { year: 2025, count: 1302 })).toBe('Your 2025');
       expect(titleOf('season_recap', { seasonYear: 2025, season: 'autumn', count: 20 })).toBe('Autumn 2025');
     });
 
@@ -125,6 +126,7 @@ describe('memory card text', () => {
     });
 
     it('counts the photos in a season recap', () => {
+      expect(subtitleOf('year_recap', { year: 2025, count: 20 })).toBe('20 photos');
       expect(subtitleOf('season_recap', { seasonYear: 2025, season: 'autumn', count: 20 })).toBe('20 photos');
     });
 

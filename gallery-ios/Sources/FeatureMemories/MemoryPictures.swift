@@ -54,6 +54,9 @@ public final class MemoryPictures {
   /// 0xRRGGBB, of the whole photo.
   public static func color(_ photo: MemoryPhoto) -> UInt32 { photo.facts.thumbHash.map { ThumbHash.average($0) } ?? 0x777777 }
 
+  /// So small that it is a blur.
+  public func blur(_ photo: MemoryPhoto) -> CGImage? { hash(photo) }
+
   private func hash(_ photo: MemoryPhoto) -> CGImage? {
     let slot = Slot(photo, .card)
     if let known = hashes[slot] { return known }

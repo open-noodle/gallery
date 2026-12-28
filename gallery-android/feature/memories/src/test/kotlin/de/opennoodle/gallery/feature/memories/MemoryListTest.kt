@@ -26,6 +26,7 @@ import de.opennoodle.gallery.ui.design.shell.LocalPageDock
 import de.opennoodle.gallery.ui.design.shell.PageDock
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -180,6 +181,22 @@ class MemoryListTest {
     world.memories.pages.getValue(false).value = MemoryPage(many.take(3))
     compose.waitForIdle()
     assertTrue(!shows("memories-local") && !shows("offline"))
+  }
+
+  // A year recap among them
+
+  @Test
+  fun `a year recap opens its pages, and the others are played without it`() {
+    show(MemoryPage(listOf(yearRecap()) + many))
+    card("recap 2025").assertContentDescriptionEquals("Memory, Your 2025, 1 photo").performClick()
+    assertEquals(2025, world.stage.recap!!.year)
+    assertNull(world.stage.play)
+    compose.runOnIdle { world.stage.closed(world.stage.recap!!) }
+    card("m2").performClick()
+    compose.waitForIdle()
+    val play = world.stage.play!!
+    assertEquals(listOf(many.size, 2), listOf(play.memories.size, play.at))
+    assertNotNull("and is found again", play.cards!!.rectOf(id("m2")))
   }
 
   @Test

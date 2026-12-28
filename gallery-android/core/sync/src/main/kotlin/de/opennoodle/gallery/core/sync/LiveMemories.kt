@@ -12,6 +12,7 @@ import de.opennoodle.gallery.core.api.SyncStatusPort
 import de.opennoodle.gallery.core.api.UserPreferences
 import de.opennoodle.gallery.core.api.laneOf
 import de.opennoodle.gallery.core.api.midnight
+import de.opennoodle.gallery.core.api.newRecapFirst
 import de.opennoodle.gallery.core.db.DatabaseCollections
 import de.opennoodle.gallery.core.model.AccountKey
 import de.opennoodle.gallery.core.model.AppError
@@ -93,12 +94,13 @@ class LiveMemories internal constructor(
     ) { (said, hasFailed), synced -> laneOf(said, hasFailed, today, synced) }
       // Photos change all the time while a sync runs; which memories there are does not.
       .distinctUntilChanged(::isSame)
-      .flatMapLatest { source -> if (source == null) flowOf(null) else read.memoryPhotos(account, source.photos).map { source.memories(it) } }
+      .flatMapLatest { source -> if (source == null) flowOf(null) else read.memoryPhotos(account, source.photos).map { source.memories(it).newRecapFirst(today) } }
       .distinctUntilChanged { a, b -> a === b || a != null && b != null && areSame(a, b) }
   }
 
   private fun isSame(one: LaneSource?, other: LaneSource?) = one === other || one != null && other != null && one.said == other.said &&
-    one.synced.map { it.id } == other.synced.map { it.id } && one.photos == other.photos && one.synced.map { it.facts to it.isSaved } == other.synced.map { it.facts to it.isSaved }
+    one.synced.map { it.id } == other.synced.map { it.id } && one.photos == other.photos &&
+    one.synced.map { listOf(it.facts, it.isSaved, it.showAt, it.isSeen) } == other.synced.map { listOf(it.facts, it.isSaved, it.showAt, it.isSeen) }
 
   private fun areSame(one: List<Memory>, other: List<Memory>) = one.size == other.size && one.indices.all { one[it].isSame(other[it]) }
 
@@ -109,9 +111,9 @@ class LiveMemories internal constructor(
         value != null -> read.memoryPhotos(account, value.memories.flatMap { one -> one.photos.map { it.id } }).map { known ->
           MemoryPage(value.memories.mapNotNull(known::memory), isLocal = false, said.isRefreshing, said.error, said.hasMore)
         }
-        said.error != null && !said.isRefreshing -> day.flatMapLatest { read.memories(account, midnight(it), saved) }.flatMapLatest { synced ->
+        said.error != null && !said.isRefreshing -> day.flatMapLatest { today -> read.memories(account, midnight(today), saved).map { today to it } }.flatMapLatest { (today, synced) ->
           read.memoryPhotos(account, synced.flatMap { it.photos }).map { known ->
-            MemoryPage(synced.mapNotNull(known::memory), isLocal = true, error = said.error)
+            MemoryPage(synced.mapNotNull(known::memory).newRecapFirst(today), isLocal = true, error = said.error)
           }
         }
         else -> flowOf(MemoryPage(isRefreshing = said.isRefreshing))
@@ -141,6 +143,12 @@ class LiveMemories internal constructor(
     val known: KnownPhotos = read.memoryPhotosNow(account, memory.photos.map { it.id })
     return known.memory(memory)
   }
+
+  override suspend fun markSeen(id: RemoteId) {
+    if (lists.change(id, seenAt = clock().instant()) == null) again()
+  }
+
+  override suspend fun setSaved(id: RemoteId, on: Boolean): AppError? = lists.change(id, isSaved = on).also { if (it == null) again() }
 
   override fun again() = registry.invalidate(MemoryLists.TOPIC)
 
