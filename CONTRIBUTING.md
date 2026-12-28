@@ -35,10 +35,6 @@ The "large amount of back-and-forth" that some projects blame on LLM-generated c
 
 If you want to contribute to Immich but you don't feel comfortable programming in our tech stack, there are other ways you can help the team.
 
-### Translations
-
-All our translations are done through [Weblate](https://hosted.weblate.org/projects/immich). These rely entirely on the community; if you speak a language that isn't fully translated yet, submitting translations there is greatly appreciated!
-
 ### Datasets
 
 Help us improve our [Immich Datasets](https://datasets.immich.app) by submitting photos and videos taken from a variety of devices, including smartphones, DSLRs, and action cameras, as well as photos with unique features, such as panoramas, burst photos, and photo spheres. These datasets will be publicly available for anyone to use, do not submit private/sensitive photos.
