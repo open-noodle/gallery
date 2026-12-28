@@ -1,4 +1,4 @@
-import { Kysely, sql } from 'kysely';
+import { CompiledQuery, DummyDriver, Kysely, KyselyConfig, PostgresQueryCompiler, sql } from 'kysely';
 import { AssetOrderBy, AssetType, SharedLinkType, TimeBucketSize } from 'src/enum.js';
 import { GalleryAssetRepository } from 'src/gallery/repositories/gallery-asset.repository.js';
 import { AccessRepository } from 'src/repositories/access.repository.js';
@@ -39,6 +39,35 @@ const setup = async () => {
     sut.getTimeBucketHighlights(auth, { timeBuckets, limit, bucketSize });
   return { sut, ctx, auth, user, add, read };
 };
+
+/** Photos spread evenly over the days from 2024 on: six in ten from Tokyo, three from Berlin and one from Amalfi. */
+const addMany = (ownerId: string, count: number, dayCount: number) =>
+  sql`
+    with added as (
+      insert into asset ("ownerId", type, "originalPath", "fileCreatedAt", "fileModifiedAt", checksum,
+        "originalFileName", "localDateTime", "checksumAlgorithm")
+      select ${ownerId}::uuid, 'IMAGE', '/' || i, at, at, decode(md5(${ownerId} || i), 'hex'), i || '.jpg', at, 'sha1'
+      from generate_series(1, ${count}::int) i,
+        lateral (select timestamptz '2024-01-01' + i * ${dayCount}::int * interval '1 day' / ${count}::int as at) t
+      returning id, "originalPath"
+    )
+    insert into asset_exif ("assetId", city)
+    select id, case when substr("originalPath", 2)::int % 10 < 6 then 'Tokyo'
+      when substr("originalPath", 2)::int % 10 < 9 then 'Berlin' else 'Amalfi' end
+    from added
+  `.execute(database);
+
+type PlanNode = {
+  'Actual Loops': number;
+  'Rows Removed by Filter'?: number;
+  'Rows Removed by Join Filter'?: number;
+  Plans?: PlanNode[];
+};
+
+/** How many rows were read, or compared with another row, for nothing. */
+const wastedRows = (node: PlanNode): number =>
+  ((node['Rows Removed by Filter'] ?? 0) + (node['Rows Removed by Join Filter'] ?? 0)) * node['Actual Loops'] +
+  (node.Plans ?? []).reduce((total, child) => total + wastedRows(child), 0);
 
 const days = (assets: { date: string }[]) => assets.map(({ date }) => Number(date.slice(8)));
 
@@ -127,19 +156,7 @@ describe('getTimeBucketHighlights', () => {
     const { user, add, read } = await setup();
     // A small month beside it is still read in full.
     await add('2023-02-03', { city: 'Oslo' });
-    await sql`
-      with added as (
-        insert into asset ("ownerId", type, "originalPath", "fileCreatedAt", "fileModifiedAt", checksum,
-          "originalFileName", "localDateTime", "checksumAlgorithm")
-        select ${user.id}::uuid, 'IMAGE', '/' || i, at, at, decode(md5(${user.id} || i), 'hex'), i || '.jpg', at, 'sha1'
-        from generate_series(1, 9000) i, lateral (select timestamptz '2024-01-01' + i * interval '58 minutes' as at) t
-        returning id, "originalPath"
-      )
-      insert into asset_exif ("assetId", city)
-      select id, case when substr("originalPath", 2)::int % 10 < 6 then 'Tokyo'
-        when substr("originalPath", 2)::int % 10 < 9 then 'Berlin' else 'Amalfi' end
-      from added
-    `.execute(database);
+    await addMany(user.id, 4000, 360);
 
     const years = await read(['2023-01-01', '2024-01-01'], 12, Year);
     const [small, large] = years.toSorted((a, b) => a.timeBucket.localeCompare(b.timeBucket));
@@ -147,6 +164,40 @@ describe('getTimeBucketHighlights', () => {
     expect(small.places).toEqual(['Oslo']);
     expect(large.places).toEqual(['Tokyo', 'Berlin']);
     expect(large.assets).toHaveLength(12);
+  });
+
+  it('does not compare every photo with every day, however few photos Postgres expects', async () => {
+    const { user } = await setup();
+    await addMany(user.id, 2000, 1000);
+    const queries: CompiledQuery[] = [];
+    const recording = new Kysely<DB>({
+      dialect: {
+        createAdapter: () => database.getExecutor().adapter,
+        createDriver: () => new DummyDriver(),
+        createIntrospector: () => database.introspection,
+        createQueryCompiler: () => new PostgresQueryCompiler(),
+      },
+      log: ({ query }) => void queries.push(query),
+    } as KyselyConfig);
+    await new GalleryAssetRepository(recording).getTimeBucketHighlights(
+      { userIds: [user.id], timeBuckets: ['2024-01-01', '2025-01-01', '2026-01-01'], bucketSize: Year },
+      { limit: 12, withPlaces: true },
+    );
+    expect(queries).toHaveLength(1);
+
+    const plan = await database.transaction().execute(async (tx) => {
+      // The join that Postgres takes when it expects a handful of rows, as it does before it has counted a new import.
+      await sql`set local enable_hashjoin = off`.execute(tx);
+      await sql`set local enable_mergejoin = off`.execute(tx);
+      const { sql: text, parameters } = queries[0];
+      const { rows } = await tx.executeQuery<{ 'QUERY PLAN': Array<{ Plan: PlanNode }> }>(
+        CompiledQuery.raw(`explain (analyze, format json) ${text}`, [...parameters]),
+      );
+      return rows[0]['QUERY PLAN'][0].Plan;
+    });
+
+    // With every photo against every day it is two million.
+    expect(wastedRows(plan)).toBeLessThan(100_000);
   });
 
   it('groups by the date added when the timeline does', async () => {

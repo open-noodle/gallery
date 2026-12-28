@@ -80,6 +80,10 @@ bucket (all of them when there are fewer). `withPlaces=false` skips the places; 
 with 500,000 photos over 20 years, on Postgres 14 and 19: all years 0.4 s (1.3 s before these three), 60 months of bars
 0.09 s (0.47 s), against 0.3 s for `bucket-covers` of all years.
 
+The photos of the chosen days are looked up in a hash of those days, not joined to them. Before Postgres has counted a
+new import, or with filters it misjudges, it expects a handful of photos and compares each one with every day: 9.7 s for
+40,000 photos over 20 years, against 0.1 s with the lookup. A medium test forces that kind of plan and counts the rows.
+
 ## Web
 
 New code is in `web/src/lib/gallery/timeline/overview/`:

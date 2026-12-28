@@ -182,13 +182,24 @@ export class GalleryAssetRepository {
             sql<number>`(sum(count(*)) over (partition by "timeBucket"))::bigint`.as('bucketTotal'),
           ]),
       )
-      .with('ranked', (qb) =>
+      .with('chosen', (qb) =>
+        qb
+          .selectFrom('days')
+          .selectAll()
+          .where(isEvenPick('day', 'dayTotal', days)),
+      )
+      // `is true` keeps this a lookup in a hash of the chosen days. As a plain join, Postgres compares every photo with
+      // every day when it expects few photos: after an import, or with filters it misjudges.
+      .with('ofChosen', (qb) =>
         qb
           .selectFrom('wanted')
-          .innerJoin('days', (join) =>
-            join.onRef('days.timeBucket', '=', 'wanted.timeBucket').onRef('days.date', '=', 'wanted.date'),
-          )
-          .where(isEvenPick('day', 'dayTotal', days))
+          .selectAll()
+          .where(sql<SqlBool>`("date" in (select "date" from chosen)) is true`),
+      )
+      .with('ranked', (qb) =>
+        qb
+          .selectFrom('ofChosen as wanted')
+          .innerJoin('chosen as days', 'days.date', 'wanted.date')
           .select([
             'wanted.timeBucket',
             'wanted.date',
