@@ -38,7 +38,7 @@ export const holdView = (
     element.setAttribute('tabindex', '-1');
   }
   copy.setAttribute('aria-hidden', 'true');
-  copy.classList.add('gallery-held-view', 'absolute', 'inset-0', 'z-20', 'bg-light');
+  copy.classList.add('gallery-held-view', 'absolute', 'inset-0', 'z-8', 'bg-light');
   place(copy);
 
   // Scroll positions and canvas pixels do not clone, and only take once the copy is in the document.
