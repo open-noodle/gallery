@@ -856,7 +856,7 @@ describe(FaceSuggestionService.name, () => {
     });
 
     it('claims the row and assigns the face in the same transaction, then refreshes the feature photo', async () => {
-      const faceAssignment = { assignFaces: vi.fn().mockResolvedValue([]) };
+      const faceAssignment = { assignFaces: vi.fn().mockResolvedValue([]), queueSpaceFaceMatches: vi.fn() };
       (sut as unknown as { faceAssignmentService: typeof faceAssignment }).faceAssignmentService = faceAssignment;
       const face = AssetFaceFactory.create();
       const person = PersonFactory.create();
@@ -888,6 +888,7 @@ describe(FaceSuggestionService.name, () => {
         { personGroupId: person.personGroupId, faceIds: [face.id], strength: 'manual' },
         mocks.database,
       );
+      expect(faceAssignment.queueSpaceFaceMatches).toHaveBeenCalledWith([face.id]);
       expect(mocks.person.update).toHaveBeenCalledWith(
         expect.objectContaining({ personGroupId: person.personGroupId, faceAssetId: face.id }),
       );
