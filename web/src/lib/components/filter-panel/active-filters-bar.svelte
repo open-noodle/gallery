@@ -47,6 +47,8 @@
   interface Props {
     filters: FilterState;
     resultCount?: number;
+    /** Off where the page already shows the count: search results have it above the photos. */
+    showCount?: boolean;
     personNames?: Map<string, string>;
     tagNames?: Map<string, string>;
     albumNames?: Map<string, string>;
@@ -71,6 +73,7 @@
   let {
     filters,
     resultCount,
+    showCount = true,
     personNames,
     tagNames,
     albumNames,
@@ -258,7 +261,8 @@
 
   let hasActiveFilters = $derived(chips.length > 0 || searchQuery.trim().length > 0);
   let showAddAll = $derived(!!onAddAllToCollection && hasActiveFilters && resultCount !== undefined && resultCount > 0);
-  let showCountSeparator = $derived(resultCount !== undefined && (pinned.length > 0 || hasActiveFilters));
+  let countShown = $derived(showCount && resultCount !== undefined);
+  let showCountSeparator = $derived(countShown && (pinned.length > 0 || hasActiveFilters));
 </script>
 
 {#snippet chipPill({ label, icon, title, onRemove, testId, closeTestId }: ChipPill)}
@@ -297,9 +301,9 @@
     the single wrapping row it has always had.
   -->
   <div class="flex scrollbar-hidden items-center gap-2 overflow-x-auto pe-1 sm:contents">
-    {#if resultCount !== undefined}
+    {#if countShown}
       <span class="shrink-0 text-xs font-medium text-gray-500 dark:text-gray-400" data-testid="result-count">
-        {$t('filter_result_count', { values: { count: resultCount } })}
+        {$t('filter_result_count', { values: { count: resultCount ?? 0 } })}
       </span>
     {/if}
 

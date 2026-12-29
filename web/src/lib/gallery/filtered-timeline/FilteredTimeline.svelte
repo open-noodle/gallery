@@ -114,6 +114,7 @@
       getAssetMediaUrl({ id: controller.similarTo, size: AssetMediaSize.Thumbnail })}
     onClearSearch={controller.clearSearch}
     resultCount={resultCount ? controller.resultCount : undefined}
+    showCount={!controller.showSearchResults}
     personNames={controller.personNames}
     tagNames={controller.tagNames}
     albumNames={controller.albumNames}
@@ -166,6 +167,7 @@
             !selecting}
           filterActive={controller.activeFilterCount > 0 || controller.libraryViewActive}
           onExpandFilters={() => (controller.filterCollapsed = false)}
+          showPhotoSize={controller.showSearchResults && !selecting}
           showSearchButton={searchButton && controller.isBrowse && !selecting}
           onSearch={searchButton ? () => globalSearchManager.open() : undefined}
         />
