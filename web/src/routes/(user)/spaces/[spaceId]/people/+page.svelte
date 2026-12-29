@@ -9,6 +9,7 @@
   import { QueryParameter, timeBeforeShowLoadingSpinner } from '#lib/constants.ts';
   import Dropdown from '#lib/elements/Dropdown.svelte';
   import SearchBar from '#lib/elements/SearchBar.svelte';
+  import { rememberMerge } from '#lib/gallery/people/merged-people.ts';
   import { confirmAndMergeSpacePerson, findSpacePersonNamed } from '#lib/gallery/people/space-person-name-merge.ts';
   import { PeopleFilterBy, PeopleSortBy, peopleViewSettings } from '#lib/gallery/stores/preferences.store.ts';
   import { clearQueryParam } from '#lib/gallery/utils/clear-query-param.ts';
@@ -522,6 +523,7 @@
       return;
     }
 
+    rememberMerge(selectedPeople, targetPerson);
     toastManager.success($t('spaces_people_merged'));
     return targetPerson;
   };

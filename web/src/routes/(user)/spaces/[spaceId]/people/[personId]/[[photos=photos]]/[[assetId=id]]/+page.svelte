@@ -12,6 +12,7 @@
   import { createSpacePersonTimeline } from '#lib/gallery/filtered-timeline/person-timeline.ts';
   import PersonSuggestionReviewModal from '#lib/gallery/people/PersonSuggestionReviewModal.svelte';
   import SpaceFixMatchPanel from '#lib/gallery/people/SpaceFixMatchPanel.svelte';
+  import { rememberMerge } from '#lib/gallery/people/merged-people.ts';
   import { confirmAndMergeSpacePerson, findSpacePersonNamed } from '#lib/gallery/people/space-person-name-merge.ts';
   import { assetMultiSelectManager } from '#lib/managers/asset-multi-select-manager.svelte.ts';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
@@ -324,6 +325,7 @@
       return;
     }
 
+    rememberMerge(selectedPeople, targetPerson);
     toastManager.success($t('spaces_people_merged'));
     // Return the surviving target, not the page's route person — after an auto-swap
     // the route person is a merged-away source and would 404 on reload.

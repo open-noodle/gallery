@@ -613,6 +613,9 @@ describe('Spaces person detail page', () => {
         sharedSpacePersonMergeDto: { ids: ['same-space-candidate'] },
       });
     });
+    expect(JSON.parse(sessionStorage.getItem('gallery-merged-people')!)).toMatchObject({
+      'same-space-candidate': 'person-1',
+    });
     expect(sdkMock.mergeScopedPeople).not.toHaveBeenCalled();
   });
 
@@ -857,6 +860,7 @@ describe('Spaces person detail page', () => {
       });
     });
     expect(gotoMock).toHaveBeenCalledWith('/spaces/space-1/people/person-2', { replaceState: true });
+    expect(JSON.parse(sessionStorage.getItem('gallery-merged-people')!)).toMatchObject({ 'person-1': 'person-2' });
     expect(invalidateAllMock).not.toHaveBeenCalled();
   });
 

@@ -1,7 +1,8 @@
 import { QueryParameter } from '#lib/constants.ts';
+import { getSpacePersonOrUnavailable } from '#lib/gallery/people/person-page-load.ts';
 import { Route } from '#lib/route.ts';
 import { authenticate } from '#lib/utils/auth.ts';
-import { getMembers, getSpace, getSpacePerson, getSpacePersonStatistics } from '@immich/sdk';
+import { getMembers, getSpace } from '@immich/sdk';
 import type { PageLoad } from './$types';
 
 export const load = (async ({ url, params }) => {
@@ -20,12 +21,11 @@ export const load = (async ({ url, params }) => {
   const previousUrl = requestedPrevious === '' ? null : new URL(requestedPrevious.toString(), url);
   const previousRoute = previousUrl ? previousUrl.pathname + previousUrl.search : null;
 
-  const [space, members, person, statistics] = await Promise.all([
-    getSpace({ id: params.spaceId }),
-    getMembers({ id: params.spaceId }),
-    getSpacePerson({ id: params.spaceId, personId: params.personId }),
-    getSpacePersonStatistics({ id: params.spaceId, personId: params.personId }),
-  ]);
+  const [[space, members], [person, statistics]] = await getSpacePersonOrUnavailable(
+    params,
+    url,
+    Promise.all([getSpace({ id: params.spaceId }), getMembers({ id: params.spaceId })]),
+  );
 
   return {
     space,

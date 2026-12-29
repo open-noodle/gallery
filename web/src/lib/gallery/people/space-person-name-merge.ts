@@ -1,3 +1,4 @@
+import { rememberMerge } from '#lib/gallery/people/merged-people.ts';
 import { createCrossOwnerMergeHandlers, runMergeWithCrossOwnerConfirmation } from '#lib/utils/cross-owner-merge.ts';
 import { handleError } from '#lib/utils/handle-error.ts';
 import { normalizeSearchString } from '#lib/utils/string-utils.ts';
@@ -56,6 +57,7 @@ export const mergeSpacePersonInto = async ({ spaceId, sourceId, targetId }: Spac
     createCrossOwnerMergeHandlers(),
   );
   if (committed) {
+    rememberMerge([{ id: sourceId }], { id: targetId });
     toastManager.success(get(t)('spaces_people_merged'));
   }
   return committed;

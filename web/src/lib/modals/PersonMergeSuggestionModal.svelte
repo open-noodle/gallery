@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { rememberMerge } from '#lib/gallery/people/merged-people.ts';
   import {
     createCrossOwnerMergeHandlers,
     runMergeWithCrossOwnerConfirmation,
@@ -66,6 +67,7 @@
         return;
       }
 
+      rememberMerge([personToMerge], personToBeMergedInto);
       toastManager.primary($t('merge_people_successfully'));
       onClose([personToMerge, personToBeMergedInto]);
     } catch (error) {

@@ -79,7 +79,7 @@
 
   onResourceDelete(
     () => person && `/people/${person.id}`,
-    () => void goto(Route.people()),
+    () => void goto(Route.people(), { replaceState: true }),
   );
 
   let timelineManager = $state<TimelineManager>() as TimelineManager;
@@ -121,9 +121,10 @@
 
   onMount(() => {
     const action = page.url.searchParams.get(QueryParameter.ACTION);
-    const fallbackRoute = page.params.assetId ? Route.viewPerson(data.person) : Route.explore();
-
-    previousRoute = Route.continue(page.url.searchParams.get(QueryParameter.PREVIOUS_ROUTE), fallbackRoute).toString();
+    previousRoute = Route.continue(
+      page.url.searchParams.get(QueryParameter.PREVIOUS_ROUTE),
+      Route.explore(),
+    ).toString();
 
     if (action === 'merge') {
       viewMode = PersonPageViewMode.MERGE_PEOPLE;

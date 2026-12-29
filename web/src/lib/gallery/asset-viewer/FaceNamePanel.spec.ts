@@ -213,6 +213,8 @@ describe('FaceNamePanel', () => {
         id: 'ann',
         mergePersonDto: { ids: ['person-1'] },
       });
+      // Back can still open a photo of the person who is gone.
+      expect(JSON.parse(sessionStorage.getItem('gallery-merged-people')!)).toMatchObject({ 'person-1': 'ann' });
       expect(sdk.updatePerson).not.toHaveBeenCalled();
     });
 

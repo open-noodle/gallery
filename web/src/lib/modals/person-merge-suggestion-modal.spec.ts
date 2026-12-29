@@ -67,6 +67,11 @@ describe('PersonMergeSuggestionModal', () => {
       }),
     );
     expect(sdkMock.mergePersonLegacy).not.toHaveBeenCalled();
+    await vi.waitFor(() =>
+      expect(JSON.parse(sessionStorage.getItem('gallery-merged-people')!)).toMatchObject({
+        'space-visible-person': 'person-target',
+      }),
+    );
   });
 
   // #1100: a space editor renaming a space person to an existing space person's name owns neither side,
