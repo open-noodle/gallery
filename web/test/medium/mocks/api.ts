@@ -6,7 +6,6 @@ import { expect, type BrowserContext, type Request, type Route, type WebSocketRo
 
 const apiPattern = /^https?:\/\/[^/]+\/api\//;
 const socketPattern = /\/api\/socket\.io\//;
-const futoBackupsSocketPattern = /\/api\/futo-backups\/socket\.io\//;
 const customCssPattern = /^https?:\/\/[^/]+\/custom\.css$/;
 const mapStylePattern = /^https:\/\/tiles\.(?:immich\.cloud|openfreemap\.org)\//;
 const pagePattern = /^https?:\/\/[^/]+\/(?!api\/|_app\/)/;
@@ -24,7 +23,6 @@ const mockWebSocket = async (context: BrowserContext) => {
     sockets.set(context, socket);
     acceptSocketIo(socket);
   });
-  await context.routeWebSocket(futoBackupsSocketPattern, acceptSocketIo);
 };
 
 const acceptSocketIo = (socket: WebSocketRoute) => {

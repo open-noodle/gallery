@@ -45,6 +45,8 @@ extension WidgetContext {
 
   /// What a tile says while it is on: its first value, and how many more ("Anna +1").
   func short(_ tr: Strings) -> String {
+    // A fixed choice in the words it is offered in.
+    if widget.optionsFrom == .fixed, let one = all?.first(where: { chosen.contains($0.id) }) { return SearchWords.text(one.label, tr) }
     let tokens = widget.tokens(filters)
     guard let first = tokens.first, widget.kind != .toggle else { return SearchWords.key(widget.shortName, tr) }
     return SearchWords.text(first.text, tr) + (tokens.count > 1 ? " +\(tokens.count - 1)" : "")

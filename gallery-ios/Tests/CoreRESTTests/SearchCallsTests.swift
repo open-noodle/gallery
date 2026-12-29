@@ -203,6 +203,24 @@ struct SearchCallsTests {
     #expect(!none.hasPeople && !none.hasTags && !none.hasPlaces && !none.hasCameras && !none.hasRatings && !none.hasFavorites)
   }
 
+  /// `hasSharedFavorites` came later than the rest (specs/2026-12-05-shared-favorites-design.md): a server that leaves it
+  /// out has none to offer, in either answer.
+  @Test func sharedFavoritesAreOnlyWhereTheServerSaysSo() async throws {
+    let lists = #""cameraMakes":[],"countries":[],"mediaTypes":[],"ratings":[],"tags":[],"people":[],"hasUnnamedPeople":false,"#
+    let others = """
+      "hasAssets":true,"hasAssetsInAlbum":false,"hasAssetsNotInAlbum":true,"hasCameras":false,"hasFavorites":true,"hasImages":true,
+      "hasPeople":false,"hasPlaces":false,"hasRatings":false,"hasTags":false,"hasVideos":false
+      """
+    for (said, has) in [("", false), (#","hasSharedFavorites":false"#, false), (#","hasSharedFavorites":true"#, true)] {
+      let calls = SearchCalls(ApiCaller(Server([
+        "search/options": #"{"stale":false,"availability":{\#(others)\#(said)}}"#,
+        "search/suggestions/filters": #"{\#(lists)"hasAssetsInAlbum":false,"hasAssetsNotInAlbum":true,"hasFavorites":true\#(said)}"#,
+      ])))
+      #expect(try await calls.options(SearchParams()).availability?.hasSharedFavorites == has, "options \(said)")
+      #expect(try await calls.suggestions(SearchParams()).availability?.hasSharedFavorites == has, "suggestions \(said)")
+    }
+  }
+
   @Test func aPageKnowsTheNext() async throws {
     func next(_ value: String) async throws -> Int? {
       let albums = #"{"count":0,"facets":[],"items":[],"total":0}"#

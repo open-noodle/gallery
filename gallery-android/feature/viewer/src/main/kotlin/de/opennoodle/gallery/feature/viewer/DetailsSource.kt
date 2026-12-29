@@ -86,3 +86,21 @@ interface DetailsSource {
     override fun EditLocation(asset: RemoteId, onClose: (MutationResult?) -> Unit) = Unit
   }
 }
+
+/**
+ * [of] for a photo of the locked folder, whose details lead nowhere: a page, or another app, would stay when the folder locks and tell
+ * of the photo, and a map keeps what it drew on the disk.
+ */
+internal class LockedDetails(of: DetailsSource) : DetailsSource by of {
+  override fun canOpen(route: Route) = false
+  override fun open(route: Route) = Unit
+  override val canSearchTags get() = false
+  override fun searchTag(tag: Tag) = Unit
+  override fun viewPlace(at: GeoPoint) = Unit
+
+  @Composable
+  override fun MapPicture(at: GeoPoint, onOpen: () -> Unit, modifier: Modifier) = Unit
+
+  @Composable
+  override fun EditLocation(asset: RemoteId, onClose: (MutationResult?) -> Unit) = Unit
+}

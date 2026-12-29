@@ -4,10 +4,9 @@ name: Release Gallery Server
 # moves the floating git tags, creates the GitHub Release, and flips the
 # version endpoint that self-hosted instances poll.
 #
-# Mobile is released independently via "Release Mobile" — the two no
-# longer hand off through a draft release. To ship a server build that
-# matches a mobile release, pass the same `version` and the `commit` SHA
-# that the mobile run recorded in its summary.
+# The native apps are released independently via "Release Gallery Native Mobile".
+# To ship a server build that matches a mobile release, pass the same `version`
+# and the `commit` SHA that the mobile run recorded in its summary.
 #
 # See specs/2026-05-18-decoupled-release-design.md.
 

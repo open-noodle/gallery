@@ -7,7 +7,7 @@ struct TypingTests {
   // MARK: Given: a library
 
   static let names: [String: String] = [
-    "favorites": "Favorites", "filter_sheet_media_videos": "Videos", "filter_sheet_media_photos": "Photos",
+    "favorites": "Favorites", "filter_shared_favorites": "Shared favorites", "filter_sheet_media_videos": "Videos", "filter_sheet_media_photos": "Photos",
     "archived": "Archived", "untagged": "Untagged", "filter_has_album": "Has album", "filter_has_no_album": "Has no album",
     "search_select_all": "Select all", "search_add_all_to_album": "Add all to an album", "settings": "Settings",
     "trash": "Trash", "search_add_to_album": "Add to album", "search_create_album": "Create album",
@@ -249,6 +249,25 @@ struct TypingTests {
   }
 
   /// Given a page that fixes a widget or a server without it, then that widget suggests nothing.
+  /// Typed where a member shares theirs, both choices come by their whole names; elsewhere the switch alone.
+  @Test func sharedFavoritesAreTypedWhereAMemberSharesTheirs() {
+    func favorites(_ scope: SearchScope, shared: Bool, _ text: String) -> [TypingItem] {
+      section("filters", sections(text, Self.context { c in
+        c.scope = scope
+        c.options = SearchListsTests.options { $0.availability = SearchListsTests.without { $0.hasSharedFavorites = shared } }
+      }))?.items ?? []
+    }
+    #expect(favorites(.photos(), shared: true, "favo").map(title) == ["Favorites", "Shared favorites"])
+    #expect(favorites(.photos(), shared: true, "shared").count == 1)
+    #expect(favorites(.photos(), shared: false, "favo").count == 1 && favorites(.photos(), shared: false, "shared").isEmpty)
+    #expect(favorites(.album(Self.dolomites), shared: true, "shared").isEmpty)
+    var state = SearchState()
+    if case let .addFilter(widget, option)? = favorites(.photos(), shared: true, "shared").first?.primary {
+      widget.descriptor.select(option, in: &state.filters)
+    }
+    #expect(state.filters.favorites == .shared)
+  }
+
   @Test func filtersFollowWhatThePageShows() {
     #expect(section("filters", sections("favo", Self.context { $0.scope = .favorites })) == nil)
     #expect(section("filters", sections("kyoto", Self.context { $0.server = nil })) == nil, "nothing before the server answers")
@@ -312,7 +331,7 @@ struct TypingTests {
 
   // MARK: Prefixes
 
-  /// The prefix row reads @ People · # Tags · / Albums · > Actions, from the registry.
+  /// The prefixes are @ People · # Tags · / Albums · > Actions, from the registry.
   @Test func thePrefixRow() {
     #expect(registry.prefixes.map(\.char) == ["@", "#", "/", ">"])
     #expect(registry.prefixes.map(\.label) == ["people", "tags", "albums", "actions"])

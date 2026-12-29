@@ -130,11 +130,8 @@ public struct ShellView: View {
         .overlayPreferenceValue(HeaderItemsKey.self, alignment: .top) { wanted in
           if !tab.hasOwnHeader && (model.paths[tab.place] ?? []).isEmpty {
             // While a search is open here, its count stands in place of the tab's name.
-            if model.search?.place == tab.place.rawValue, let search = stage.grid(of: tab.place.rawValue)?.searchHeader {
-              search(.title).transition(.opacity)
-            } else {
-              HeaderRow(title: tr(tab.place.title), items: wanted).transition(.opacity)
-            }
+            let search = model.search?.place == tab.place.rawValue ? stage.grid(of: tab.place.rawValue)?.searchHeader : nil
+            HeaderRow(title: tr(tab.place.title), items: wanted, search: search?(.title))
           }
         }
       }
@@ -293,14 +290,21 @@ struct HeaderItemsKey: PreferenceKey {
 private struct HeaderRow: View {
   let title: String
   let items: Bool
+  /// Search's count, in place of the logo and the name.
+  let search: AnyView?
 
   var body: some View {
     HStack(alignment: .center, spacing: 10) {
-      HStack(spacing: 10) {
-        HomeLogo()
-        HomeTitle(title)
+      if let search {
+        search.transition(.opacity)
+      } else {
+        HStack(spacing: 10) {
+          HomeLogo()
+          HomeTitle(title)
+        }
+        .padding(.leading, 4)
+        .transition(.opacity)
       }
-      .padding(.leading, 4)
       Spacer(minLength: 0)
       if items {
         OfflineMark()

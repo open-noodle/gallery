@@ -43,9 +43,11 @@ fun Sheet(
 ) {
   // A sheet is a window of its own and does not inherit it.
   ModalBottomSheet(onDismiss, modifier.semantics { testTagsAsResourceId = true }, state) {
-    Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 24.dp, end = 24.dp, bottom = 16.dp), Arrangement.spacedBy(16.dp)) {
-      if (title != null) Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
-      content()
+    TextStays(LocalTextStays.current) {
+      Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 24.dp, end = 24.dp, bottom = 16.dp), Arrangement.spacedBy(16.dp)) {
+        if (title != null) Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+        content()
+      }
     }
   }
 }

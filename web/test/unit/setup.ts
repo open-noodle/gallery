@@ -7,10 +7,6 @@ for (const name of ['localStorage', 'sessionStorage']) {
 
 beforeAll(async () => {
   await init({ fallbackLocale: 'dev' });
-  // Gallery: imported here, not at the top. The package loads `$app/navigation`, and loading it before a spec registers
-  // its own `vi.mock('$app/navigation')` hands that spec the shared mock instead.
-  const { configureYucca } = await import('@futo-org/backups-orchestrator-ui');
-  configureYucca({ api: 'orchestrator', language: 'en' });
 });
 
 vi.mock('$app/env', () => ({ browser: true, dev: true, building: false, version: 'test' }));
