@@ -600,7 +600,7 @@ class AppCore(
       }
     }
   }
-  private val lockedTransfers = AppLockedTransfers(
+  val lockedTransfers = AppLockedTransfers(
     app, scope,
     OutgoingShares(scope, sessions, connection, app.cacheDir.resolve("outgoing-locked"), tasks).also { shares ->
       scope.launch { shares.clearLeftovers() }

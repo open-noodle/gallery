@@ -6,6 +6,7 @@ import de.opennoodle.gallery.core.api.PhotoExif
 import de.opennoodle.gallery.core.api.PhotoInfo
 import de.opennoodle.gallery.core.api.PhotoTags
 import de.opennoodle.gallery.core.api.UserPreferences
+import de.opennoodle.gallery.core.api.facts
 import de.opennoodle.gallery.core.model.GeoPoint
 import de.opennoodle.gallery.core.model.RemoteId
 import java.time.ZoneOffset
@@ -38,6 +39,8 @@ fun detailEdits(photo: AssetFacts, context: DetailsContext): Map<DetailEdit, Edi
     when (it) {
       DetailEdit.Rating -> context.preferences?.ratings == true
       DetailEdit.Tags -> context.preferences?.tags == true
+      // It is chosen on a map, which keeps what it drew on the disk.
+      DetailEdit.Location -> !photo.isLocked
       else -> true
     }
   }.associateWith { state }
@@ -51,7 +54,7 @@ enum class Section { Date, Offline, Owner, Description, People, Location, Techni
  * there and nothing to fill in; a file only on this phone its date and its file.
  */
 fun sheetSections(photo: AssetDetails, info: PhotoInfo?, people: Int, tags: PhotoTags?, context: DetailsContext): List<Section> {
-  val edits = detailEdits(de.opennoodle.gallery.core.api.AssetFacts(photo.ref, photo.owner), context)
+  val edits = detailEdits(photo.facts(), context)
   val onServer = photo.ref.remote != null && photo.owner != null
   val exif = info?.exif
   val preferences = context.preferences
