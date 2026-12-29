@@ -338,3 +338,39 @@ describe('a library deleted while its jobs wait', () => {
     expect(bucket.size).toBe(0);
   });
 });
+
+describe("a library folder named like one of Gallery's own", () => {
+  it('does not take the object of an uploaded photo for the file of a library photo', async () => {
+    const { ctx, newLibrary, migrate, paths } = setup();
+    const path = '/library/admin/IMG_1.jpg';
+    const upload = Buffer.from('uploaded photo');
+    const libraryFile = Buffer.from("library's file");
+    // a different size would stop the job for another reason
+    expect(libraryFile.length).toBe(upload.length);
+    // a test cannot create /library, so the disk is in memory too
+    const disk = new Map([[path, libraryFile]]);
+    vi.spyOn(StorageService, 'getDiskBackend').mockReturnValue({
+      exists: (key: string) => Promise.resolve(disk.has(key)),
+      stat: (key: string) => Promise.resolve({ size: disk.get(key)!.length }),
+      get: (key: string) => Promise.resolve({ stream: Readable.from([disk.get(key)!]) }),
+      put: async (key: string, stream: Readable) => {
+        disk.set(key, Buffer.concat(await stream.toArray()));
+      },
+      delete: (key: string) => {
+        disk.delete(key);
+        return Promise.resolve();
+      },
+    } as unknown as ReturnType<typeof StorageService.getDiskBackend>);
+    bucket.set(key(path), upload);
+    const library = await newLibrary(['/library']);
+    const { ownerId } = library;
+    await ctx.newAsset({ ownerId, libraryId: library.id, isExternal: true, originalPath: path });
+    await ctx.newAsset({ ownerId, originalPath: key(path) });
+
+    await expect(migrate('toS3')).resolves.toEqual([JobStatus.Failed]);
+
+    await expect(paths()).resolves.toEqual([path, key(path)]);
+    expect(bucket).toEqual(new Map([[key(path), upload]]));
+    expect(disk).toEqual(new Map([[path, libraryFile]]));
+  });
+});

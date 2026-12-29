@@ -43,6 +43,8 @@ By default, a migration to S3 leaves [external libraries](/features/libraries) a
 
 To move them too, turn on **Include external libraries**. If you also delete source files, the photos are deleted **from your own folders**, and S3 holds the only copy.
 
+A library is not moved when its folder is `/library`, `/upload`, `/thumbs`, `/encoded-video`, `/profile` or `/backups`, or lies inside one of them. Gallery's own folders have these names, so the library's files would get the same names in the bucket as Gallery's own files, such as uploaded photos. Those files fail and stay in your folder. To move them, mount the library under another path, such as `/mnt/library`, and change its import path. Gallery then imports the files as new photos, as it does whenever [a file's path changes](/features/libraries).
+
 Once an external photo is on S3:
 
 - Library scans leave it alone. Changing, moving or deleting the file in your folder no longer changes the photo in Gallery.

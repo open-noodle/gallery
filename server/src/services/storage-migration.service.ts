@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { StorageCore } from 'src/cores/storage.core.js';
 import { OnJob } from 'src/decorators.js';
 import { AssetFileType, JobName, JobStatus, QueueName } from 'src/enum.js';
-import { toS3Key } from 'src/gallery/utils/s3-key.js';
+import { storageFolderOfKey, toS3Key } from 'src/gallery/utils/s3-key.js';
 import { StorageMigrationDirection } from 'src/repositories/storage-migration.repository.js';
 import { BaseService } from 'src/services/base.service.js';
 import { StorageService } from 'src/services/storage.service.js';
@@ -331,6 +331,19 @@ export class StorageMigrationService extends BaseService {
       if (library?.deletedAt && direction === 'toS3') {
         this.logger.log(`Skipping a file of a deleted external library: ${sourcePath}`);
         return JobStatus.Skipped;
+      }
+
+      // A library file's key is its path without the leading slash. Under a folder named like one of Gallery's own
+      // (/library, /upload, ...) that is a key Gallery gives its own files, an uploaded photo's for one, and nothing
+      // keeps the two apart: isLibraryFileInUse sees only library photos. This job could adopt or overwrite the other
+      // file, and deleting either photo for good would delete the object both name. So the file stays in its folder,
+      // and neither backend is asked anything.
+      const ownFolder = library && direction === 'toS3' ? storageFolderOfKey(targetPath) : undefined;
+      if (ownFolder) {
+        this.logger.error(
+          `Not migrating ${sourcePath} to S3: its key ${targetPath} would be inside ${ownFolder}/, where Gallery keeps its own files. Mount the library under another path to move it.`,
+        );
+        return JobStatus.Failed;
       }
 
       // The disk backend creates missing folders. For a library folder that is not mounted that is a folder inside the
