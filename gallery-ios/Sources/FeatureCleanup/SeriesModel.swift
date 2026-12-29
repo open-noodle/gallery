@@ -1,5 +1,6 @@
 import CoreModel
 import Foundation
+import GalleryImages
 import GalleryStrings
 import Observation
 
@@ -40,6 +41,8 @@ public final class SeriesModel {
   public var queue: CleanupQueue { state.queue }
   public var isDuplicates: Bool { queue == .duplicates }
   var words: CleanupWords { feature.words }
+  /// How a frame's video is played on its card; nil for a photo, or where the app plays none.
+  func video(_ asset: CleanupAsset) -> (@Sendable (CleanupAsset) async -> PlayableVideo?)? { asset.isVideo ? feature.ports.video : nil }
   public var view: CleanupPrefs.View { feature.prefs.view(queue) }
   public var isOnline: Bool { feature.reachable }
   public var trashEnabled: Bool { feature.ports.trashEnabled() }

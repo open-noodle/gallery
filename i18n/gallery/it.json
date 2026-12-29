@@ -1146,6 +1146,8 @@
   "cleanup_unsaved_marks_title": "Scartare i contrassegni?",
   "cleanup_up_next": "Prossime",
   "cleanup_up_to_count": "fino a {count}",
+  "cleanup_videos_body": "In Pulizia un video ora si riproduce direttamente sulla sua scheda, anche tra i duplicati, così vedi quale copia tenere. Tocca il pulsante di riproduzione al centro.",
+  "cleanup_videos_title": "Riproduci i video durante la pulizia",
   "cleanup_view_larger": "Ingrandisci",
   "cleanup_year_reviewed": "Anno revisionato",
   "cleanup_years_ago": "{count, plural, one {# anno fa} other {# anni fa}}",

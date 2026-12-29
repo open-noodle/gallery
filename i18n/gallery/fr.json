@@ -1146,6 +1146,8 @@
   "cleanup_unsaved_marks_title": "Abandonner vos marques ?",
   "cleanup_up_next": "À suivre",
   "cleanup_up_to_count": "jusqu'à {count}",
+  "cleanup_videos_body": "Dans Nettoyage, une vidéo se lit maintenant sur sa carte, y compris parmi les doublons, pour voir quelle copie garder. Touchez le bouton de lecture au centre.",
+  "cleanup_videos_title": "Lisez les vidéos pendant le nettoyage",
   "cleanup_view_larger": "Agrandir",
   "cleanup_year_reviewed": "Année vérifiée",
   "cleanup_years_ago": "{count, plural, one {il y a # an} other {il y a # ans}}",

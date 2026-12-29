@@ -1,5 +1,13 @@
 package de.opennoodle.gallery.feature.cleanup
 
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.click
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Canvas
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Paint
+import de.opennoodle.gallery.core.rest.cleanup.CleanupPhoto
 import androidx.compose.ui.test.onFirst
 
 import androidx.compose.ui.test.hasClickAction
@@ -410,6 +418,114 @@ class CleanupScreenTest {
     compose.onNodeWithTag("apply-series").assertIsNotEnabled().assertTextContains("Keep at least one copy")
     compose.onNodeWithTag("chip-instead").performClick()
     compose.onNodeWithTag("apply-series").assertIsEnabled().assertTextContains("Not duplicates")
+  }
+
+  private fun playSays(what: String) = compose.onNodeWithTag("card-play").assert(SemanticsMatcher.expectValue(SemanticsProperties.ContentDescription, listOf(what)))
+
+  @Test
+  fun `a duplicate's video plays on its card, the same button pauses it, and neither changes the marks`() {
+    val copies = listOf(photo(301).copy(isVideo = true), photo(302).copy(isVideo = true), photo(303))
+    server.duplicates = listOf(CleanupSeries(rid(300), copies, setOf(rid(301))))
+    val clip = FakeClip()
+    val videos = FakeVideos(mapOf(rid(301) to clip))
+    compose.setContent {
+      Window {
+        val pageScope = rememberCoroutineScope()
+        val session = remember { hub.series(CleanupQueue.Duplicates, actions, on = pageScope) }
+        SeriesPage(session, hub, settings, { edit -> settings = edit(settings) }, videos, SessionNav({ left++ }, {}))
+      }
+    }
+    compose.waitForIdle()
+    playSays("Play")
+    assertTrue("nothing is fetched until it is asked for", videos.asked.isEmpty())
+    val outcome = "Keep 1 · Trash 2"
+    compose.onNodeWithTag("apply-series").assertTextContains(outcome)
+
+    compose.onNodeWithTag("card-play").performClick()
+    compose.waitForIdle()
+    assertEquals(listOf("start", "play"), clip.calls)
+    compose.runOnIdle { clip.listener.onFrame(16f / 9) }
+    playSays("Pause")
+    compose.onNodeWithTag("card-play").performClick()
+    playSays("Play")
+    compose.onNodeWithTag("apply-series").assertTextContains(outcome)
+    compose.onNodeWithTag("card-play").performClick()
+    playSays("Pause")
+    compose.onNodeWithTag("frame-info").performClick()
+    compose.waitForIdle()
+    assertEquals("not behind the details", "pause", clip.calls.last())
+
+    compose.onNodeWithTag("details-keep").performScrollTo().performClick()
+    compose.waitForIdle()
+
+    // Another copy is another video, and this one has nothing to play.
+    compose.onNodeWithTag("frame:${rid(302)}").performClick()
+    compose.waitForIdle()
+    assertEquals("release", clip.calls.last())
+    assertEquals(2, clip.calls.count { it == "play" })
+    compose.onNodeWithTag("card-play").performClick()
+    compose.waitForIdle()
+    playSays("Play")
+    compose.onAllNodesWithTag("card-clip", useUnmergedTree = true).assertCountEquals(0)
+
+    compose.onNodeWithTag("frame:${rid(303)}").performClick()
+    compose.waitForIdle()
+    compose.onAllNodesWithTag("card-play").assertCountEquals(0)
+  }
+
+  @Test
+  fun `another copy never wears the picture of the one before`() {
+    val colours = mapOf(rid(301) to Color.Red, rid(302) to Color.Blue)
+    val pictures = object : CleanupPictures by CleanupPictures.None {
+      override fun known(photo: CleanupPhoto) = ImageBitmap(4, 4).also { Canvas(it).drawRect(Rect(0f, 0f, 4f, 4f), Paint().apply { color = colours.getValue(photo.id) }) }
+    }
+    server.duplicates = listOf(CleanupSeries(rid(300), listOf(photo(301), photo(302)), setOf(rid(301))))
+    compose.setContent {
+      Window {
+        val pageScope = rememberCoroutineScope()
+        val session = remember { hub.series(CleanupQueue.Duplicates, actions, on = pageScope) }
+        SeriesPage(session, hub, settings, { edit -> settings = edit(settings) }, pictures, SessionNav({ left++ }, {}))
+      }
+    }
+    fun shown(): Color {
+      val at = compose.onNodeWithTag("big-frame").fetchSemanticsNode().boundsInWindow.center
+      return compose.runOnIdle {
+        val window = compose.activity.window.decorView
+        val drawn = android.graphics.Bitmap.createBitmap(window.width, window.height, android.graphics.Bitmap.Config.ARGB_8888)
+        window.draw(android.graphics.Canvas(drawn))
+        Color(drawn.getPixel(at.x.toInt(), at.y.toInt()))
+      }
+    }
+    compose.waitForIdle()
+    assertEquals(Color.Red, shown())
+    compose.onNodeWithTag("frame:${rid(302)}").performClick()
+    compose.waitForIdle()
+    assertEquals(Color.Blue, shown())
+  }
+
+  @Test
+  fun `a video in the deck plays on the card in hand, and a tap beside the button still opens its details`() {
+    server.pages = mapOf(CleanupQueue.SpaceHogs to listOf(photo(1).copy(isVideo = true), photo(2).copy(isVideo = true)))
+    val clip = FakeClip()
+    compose.setContent {
+      Window {
+        val pageScope = rememberCoroutineScope()
+        val session = remember { hub.session(SessionKey(CleanupQueue.SpaceHogs), actions, null, {}, on = pageScope) }
+        SessionPage(session, hub, settings, { edit -> settings = edit(settings) }, FakeVideos(mapOf(rid(1) to clip)), SessionNav({ left++ }, {}))
+      }
+    }
+    compose.waitForIdle()
+    compose.onNodeWithTag("card-play").performClick()
+    compose.waitForIdle()
+    assertEquals(listOf("start", "play"), clip.calls)
+    assertTrue("the details stay closed", "details" !in server.calls)
+    compose.onNodeWithTag("card").performTouchInput { click(topCenter + Offset(0f, 40f)) }
+    compose.waitForIdle()
+    assertTrue("details" in server.calls)
+    assertEquals("not behind the details", "pause", clip.calls.last())
+    compose.onNodeWithTag("details-keep").performScrollTo().performClick()
+    compose.waitForIdle()
+    assertEquals("release", clip.calls.last())
   }
 
   private fun overview(today: Int = 815, photos: Boolean = true) {

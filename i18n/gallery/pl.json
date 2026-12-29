@@ -1146,6 +1146,8 @@
   "cleanup_unsaved_marks_title": "Odrzucić oznaczenia?",
   "cleanup_up_next": "Następne",
   "cleanup_up_to_count": "do {count}",
+  "cleanup_videos_body": "W Czyszczeniu film odtwarza się teraz na swojej karcie, także wśród duplikatów, więc widać, którą kopię zachować. Dotknij przycisku odtwarzania pośrodku.",
+  "cleanup_videos_title": "Odtwarzaj filmy podczas czyszczenia",
   "cleanup_view_larger": "Powiększ",
   "cleanup_year_reviewed": "Rok przejrzany",
   "cleanup_years_ago": "{count, plural, one {# rok temu} few {# lata temu} many {# lat temu} other {# roku temu}}",

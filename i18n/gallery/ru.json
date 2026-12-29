@@ -1146,6 +1146,8 @@
   "cleanup_unsaved_marks_title": "Отменить отметки?",
   "cleanup_up_next": "Далее",
   "cleanup_up_to_count": "до {count}",
+  "cleanup_videos_body": "В разделе «Очистка» видео теперь воспроизводится прямо на карточке, в том числе среди дубликатов, и видно, какую копию оставить. Нажмите кнопку воспроизведения в центре.",
+  "cleanup_videos_title": "Смотрите видео во время очистки",
   "cleanup_view_larger": "Увеличить",
   "cleanup_year_reviewed": "Год просмотрен",
   "cleanup_years_ago": "{count, plural, one {# год назад} few {# года назад} many {# лет назад} other {# года назад}}",

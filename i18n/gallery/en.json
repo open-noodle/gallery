@@ -1146,6 +1146,8 @@
   "cleanup_unsaved_marks_title": "Discard your marks?",
   "cleanup_up_next": "Up next",
   "cleanup_up_to_count": "up to {count}",
+  "cleanup_videos_body": "In Cleanup, a video now plays right on its card, also among duplicates, so you can see which copy to keep. Tap the play button in the middle.",
+  "cleanup_videos_title": "Play videos while you clean up",
   "cleanup_view_larger": "View larger",
   "cleanup_year_reviewed": "Year reviewed",
   "cleanup_years_ago": "{count, plural, one {# year ago} other {# years ago}}",

@@ -123,6 +123,37 @@ class FakeServer : CleanupServer {
   override suspend fun albumsOf(id: RemoteId) = listOf("Summer").also { calls += "albums" }
 }
 
+/** Plays nothing, and remembers what it was told. [listener] says what a player would. */
+class FakeClip : CardClip {
+  val calls = mutableListOf<String>()
+  lateinit var listener: CardClip.Listener
+
+  override fun start(into: android.view.TextureView, listener: CardClip.Listener) {
+    calls += "start"
+    this.listener = listener
+  }
+
+  override fun play() {
+    calls += "play"
+    listener.onPlaying(true)
+  }
+
+  override fun pause() {
+    calls += "pause"
+    listener.onPlaying(false)
+  }
+
+  override fun release() {
+    calls += "release"
+  }
+}
+
+/** No pictures, and the videos in [clips]; another has nothing to play. */
+class FakeVideos(private val clips: Map<RemoteId, CardClip>) : CleanupPictures by CleanupPictures.None {
+  val asked = mutableListOf<RemoteId>()
+  override suspend fun video(photo: CleanupPhoto): CardClip? = clips[photo.id].also { asked += photo.id }
+}
+
 class FakeActions : CleanupActions {
   val restored = mutableListOf<List<RemoteId>>()
   val stacked = mutableListOf<List<RemoteId>>()
