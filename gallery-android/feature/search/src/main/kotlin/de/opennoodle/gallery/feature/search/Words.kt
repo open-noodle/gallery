@@ -2,6 +2,7 @@ package de.opennoodle.gallery.feature.search
 
 import de.opennoodle.gallery.core.rest.search.AlbumFilter
 import de.opennoodle.gallery.core.rest.search.DateFilter
+import de.opennoodle.gallery.core.rest.search.FavoritesFilter
 import de.opennoodle.gallery.core.rest.search.MediaFilter
 import de.opennoodle.gallery.core.rest.search.QuickRange
 import de.opennoodle.gallery.core.rest.search.SearchOrder
@@ -117,7 +118,7 @@ internal class Words(private val s: Strings) {
   fun extra(extra: Extra, state: SearchState): String {
     val f = state.filters
     return when (extra) {
-      Extra.Favorites -> s.get(S.search_mode_favorites_only)
+      Extra.Favorites -> s.get(if (f.favorites == FavoritesFilter.Shared) S.filter_shared_favorites else S.search_mode_favorites_only)
       Extra.MediaType -> media(f.media)
       Extra.Rating -> s.get(S.filter_chip_rating, "rating" to (f.minRating ?: 0))
       Extra.Camera -> f.camera?.let { it.model ?: s.get(S.search_mode_camera_any, "make" to it.make) }.orEmpty()
@@ -284,6 +285,8 @@ internal val WIDGET_KEYS: Map<String, de.opennoodle.gallery.ui.design.strings.St
     "tags" to S.tags, "camera" to S.camera, "filter_text" to S.filter_text, "albums" to S.albums, "untagged" to S.untagged,
     "filter_unidentified_people" to S.filter_unidentified_people,
     "filter_sheet_media_videos" to S.filter_sheet_media_videos, "filter_sheet_media_photos" to S.filter_sheet_media_photos,
+    "filter_shared_favorites" to S.filter_shared_favorites, "search_mode_favorites_mine" to S.search_mode_favorites_mine,
+    "search_mode_favorites_shared" to S.search_mode_favorites_shared,
     "filter_has_no_album" to S.filter_has_no_album, "filter_has_album" to S.filter_has_album,
   )
 }

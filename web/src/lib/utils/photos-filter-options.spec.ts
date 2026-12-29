@@ -25,4 +25,17 @@ describe('photos timeline options — favorites compose with cross-user scopes (
     expect(options.withSharedSpaces).toBe(true);
     expect(options.withPartners).toBe(true);
   });
+
+  it('sends withSharedFavorites only with the Shared favorites value', () => {
+    const shared = buildPhotosTimelineOptions(
+      { ...createFilterState(), isFavorite: true, sharedFavorites: true },
+      MY_USER_ID,
+    );
+    expect(shared).toMatchObject({ isFavorite: true, withSharedFavorites: true, withSharedSpaces: true });
+    const mine = buildPhotosTimelineOptions({ ...createFilterState(), isFavorite: true }, MY_USER_ID);
+    expect(mine.withSharedFavorites).toBeUndefined();
+    // A stale flag without the Favorites filter means nothing and is not sent.
+    const stale = buildPhotosTimelineOptions({ ...createFilterState(), sharedFavorites: true }, MY_USER_ID);
+    expect(stale.withSharedFavorites).toBeUndefined();
+  });
 });

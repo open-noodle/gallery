@@ -167,6 +167,10 @@ extension SearchFilters {
         dropped.people.append(person)
       }
     }
+    if favorites == .shared, !scope.offersSharedFavorites {
+      kept.favorites = .mine
+      dropped.favorites = .shared
+    }
     guard !keepsFixed else { return (kept, dropped) }
     for section in scope.fixedSections {
       switch section {
@@ -181,13 +185,16 @@ extension SearchFilters {
     return (kept, dropped)
   }
 
-  /// What was dropped on the way out comes back: the people who are not here again, and each fixed filter where nothing has
-  /// taken its place.
-  mutating func restore(_ dropped: SearchFilters) {
+  /// What was dropped on the way out to `scope` comes back: the people who are not here again, and each fixed filter where
+  /// nothing has taken its place. Shared favorites come back over the viewer's own they became there, unless those were
+  /// turned off since.
+  mutating func restore(_ dropped: SearchFilters, from scope: SearchScope) {
     for person in dropped.people where !people.contains(where: { $0.isSame(person) }) { people.append(person) }
     if album == .any { album = dropped.album }
     if place == nil { place = dropped.place }
-    if !favoritesOnly { favoritesOnly = dropped.favoritesOnly }
+    let isOpen = !scope.fixedSections.contains(.favorites)
+    if favorites == .all, !isOpen { favorites = dropped.favorites == .shared && archivedOnly ? .mine : dropped.favorites }
+    if favorites == .mine, isOpen, dropped.favorites == .shared, !archivedOnly { favorites = .shared }
     if !archivedOnly { archivedOnly = dropped.archivedOnly }
     if mediaType == .all { mediaType = dropped.mediaType }
   }
@@ -219,7 +226,7 @@ extension SearchSession {
     guard let stop = trail.popLast() else { return SearchFilters() }
     var (kept, dropped) = state.filters.moved(
       from: scope, to: stop.scope, isQuery: state.isQueryMode, spaces: spaces, keepsFixed: true)
-    kept.restore(stop.dropped)
+    kept.restore(stop.dropped, from: scope)
     state.filters = kept
     scope = stop.scope
     place = stop.place

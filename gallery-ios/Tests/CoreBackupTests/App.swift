@@ -133,7 +133,7 @@ final class FakeSync: SyncStatusPort {
         ), album.assets.filter { there.contains($0) }
       )
     }
-    let owner = Cloud.id(user)
+    let owner = Cloud.id(user), covers = cloud.state.withLock { $0.covers }
     do {
       try await db.write { transaction in
         try transaction.startSession(session)
@@ -141,6 +141,10 @@ final class FakeSync: SyncStatusPort {
           try transaction.delete(.remoteAsset, id)
         }
         try transaction.upsertAssets(rows, viewer: session.account.userId, now: 1, zone: .gmt)
+        for id in try transaction.query("SELECT id FROM stack", row: { $0.id(0) }) where covers[id] == nil {
+          try transaction.delete(.stack, id)
+        }
+        for (id, cover) in covers { try transaction.upsert(.stack, [id, 0, 0, owner, cover]) }
         let made = Set(albums.map(\.0.id))
         for id in try transaction.query("SELECT id FROM remote_album", row: { $0.id(0) }) where forgets && !made.contains(id) {
           try transaction.patchAlbumDeleted(id)

@@ -114,7 +114,7 @@ class LiveSearchServer(private val transport: HttpTransport) : SearchServer {
         hasPlaces = strings(r["countries"]).isNotEmpty(), hasCameras = strings(r["cameraMakes"]).isNotEmpty(),
         hasRatings = (r["ratings"] as? JsonArray).orEmpty().isNotEmpty(), hasImages = "IMAGE" in types, hasVideos = "VIDEO" in types,
         hasFavorites = r.bool("hasFavorites") == true, hasAssetsInAlbum = r.bool("hasAssetsInAlbum") == true,
-        hasAssetsNotInAlbum = r.bool("hasAssetsNotInAlbum") == true,
+        hasAssetsNotInAlbum = r.bool("hasAssetsNotInAlbum") == true, hasSharedFavorites = r.bool("hasSharedFavorites") == true,
       ),
       people = r.rows("people").mapNotNull { person ->
         val id = person.text("id") ?: return@mapNotNull null
@@ -265,6 +265,7 @@ class LiveSearchServer(private val transport: HttpTransport) : SearchServer {
       p.takenBefore?.let { put("takenBefore", SearchParams.instant(it)) }
       p.ownerId?.let { put("ownerId", it) }
       p.spaceId?.let { put("spaceId", it) }
+      p.withSharedFavorites?.let { put("withSharedFavorites", it) }
       p.withSharedSpaces?.let { put("withSharedSpaces", it) }
     }
 
@@ -287,7 +288,7 @@ class LiveSearchServer(private val transport: HttpTransport) : SearchServer {
       "spaceId" to p.spaceId, "spacePersonIds" to p.spacePersonIds.orEmpty(), "state" to p.state, "tagIds" to p.tagIds.orEmpty(),
       "takenAfter" to p.takenAfter?.let(SearchParams::instant), "takenBefore" to p.takenBefore?.let(SearchParams::instant),
       "type" to p.type?.wire, "visibility" to p.visibility?.wire, "withPartners" to p.withPartners, "withSharedSpaces" to p.withSharedSpaces,
-      "libraryView" to p.libraryView?.wire,
+      "withSharedFavorites" to p.withSharedFavorites, "libraryView" to p.libraryView?.wire,
     )
 
     /** The suggestion endpoints take the album as `albumId` and, in a space, space people as `personIds`. */
@@ -316,6 +317,7 @@ class LiveSearchServer(private val transport: HttpTransport) : SearchServer {
             it.bool("hasAssets") == true, it.bool("hasPeople") == true, it.bool("hasTags") == true, it.bool("hasPlaces") == true,
             it.bool("hasCameras") == true, it.bool("hasRatings") == true, it.bool("hasImages") == true, it.bool("hasVideos") == true,
             it.bool("hasFavorites") == true, it.bool("hasAssetsInAlbum") == true, it.bool("hasAssetsNotInAlbum") == true,
+            it.bool("hasSharedFavorites") == true,
             hasUnidentifiedPeople = it.bool("hasUnidentifiedPeople") == true,
           )
         },

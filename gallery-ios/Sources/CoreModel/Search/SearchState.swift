@@ -137,6 +137,10 @@ public enum SearchDate: Hashable, Sendable {
   }
 }
 
+/// Everything, the viewer's own favorites, or those and the ones members share with the viewer in a space
+/// (specs/2026-12-05-shared-favorites-design.md).
+public enum SearchFavorites: Hashable, Sendable, CaseIterable { case all, mine, shared }
+
 public struct SearchFilters: Hashable, Sendable {
   public internal(set) var people: [SearchPerson] = []
   public private(set) var tags: [SearchTag] = []
@@ -146,9 +150,12 @@ public struct SearchFilters: Hashable, Sendable {
   /// At least this many stars.
   public var minRating: Int?
   public var mediaType = SearchMediaType.all
-  public var favoritesOnly = false
+  public var favoritesOnly = false { didSet { if !favoritesOnly { sharedFavorites = false } } }
+  /// With `favoritesOnly`: also those members share. Only a page that offers them asks for them (`offersSharedFavorites`).
+  public private(set) var sharedFavorites = false
   public var album = SearchAlbumFilter.any
-  public var archivedOnly = false
+  /// Shared favorites live on the timeline, which this leaves: of the two, the one chosen last holds.
+  public var archivedOnly = false { didSet { if archivedOnly { sharedFavorites = false } } }
   /// Photos with a face the viewer has no name for.
   public var unidentifiedPeople = false
   public var text = SearchText()
@@ -156,6 +163,15 @@ public struct SearchFilters: Hashable, Sendable {
 
   public init() {}
   public var isEmpty: Bool { self == SearchFilters() }
+
+  public var favorites: SearchFavorites {
+    get { !favoritesOnly ? .all : sharedFavorites ? .shared : .mine }
+    set {
+      if newValue == .shared { archivedOnly = false }
+      favoritesOnly = newValue != .all
+      sharedFavorites = newValue == .shared
+    }
+  }
 
   public mutating func toggle(_ person: SearchPerson) {
     if people.contains(where: { $0.filterId == person.filterId }) {
@@ -299,7 +315,7 @@ extension KeyedDecodingContainer {
 
 extension SearchFilters: Codable {
   private enum Keys: String, CodingKey {
-    case people, tags, untagged, place, camera, minRating, mediaType, favoritesOnly, album, archivedOnly, unidentifiedPeople, text, date
+    case people, tags, untagged, place, camera, minRating, mediaType, favoritesOnly, sharedFavorites, album, archivedOnly, unidentifiedPeople, text, date
   }
 
   public init(from decoder: any Decoder) throws {
@@ -316,6 +332,7 @@ extension SearchFilters: Codable {
     favoritesOnly = box.lenient(Bool.self, .favoritesOnly) ?? false
     album = box.lenient(SearchAlbumFilter.self, .album) ?? .any
     archivedOnly = box.lenient(Bool.self, .archivedOnly) ?? false
+    if favoritesOnly, !archivedOnly { sharedFavorites = box.lenient(Bool.self, .sharedFavorites) ?? false }
     unidentifiedPeople = box.lenient(Bool.self, .unidentifiedPeople) ?? false
     text = box.lenient(SearchText.self, .text) ?? SearchText()
     date = box.lenient(SearchDate.self, .date)
@@ -331,6 +348,8 @@ extension SearchFilters: Codable {
     try box.encodeIfPresent(minRating, forKey: .minRating)
     try box.encode(mediaType, forKey: .mediaType)
     try box.encode(favoritesOnly, forKey: .favoritesOnly)
+    // Left out while off, so a search without it is stored as it always was.
+    if sharedFavorites { try box.encode(true, forKey: .sharedFavorites) }
     try box.encode(album, forKey: .album)
     try box.encode(archivedOnly, forKey: .archivedOnly)
     try box.encode(unidentifiedPeople, forKey: .unidentifiedPeople)

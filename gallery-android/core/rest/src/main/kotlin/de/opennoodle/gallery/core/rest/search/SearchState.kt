@@ -82,6 +82,12 @@ sealed interface DateFilter {
   }
 }
 
+/**
+ * Everything, the viewer's own favorites, or those and the ones members share with the viewer in a space
+ * (specs/2026-12-05-shared-favorites-design.md).
+ */
+enum class FavoritesFilter { All, Mine, Shared }
+
 @Serializable
 data class Filters(
   val people: List<PersonPick> = emptyList(),
@@ -93,6 +99,8 @@ data class Filters(
   val minRating: Int? = null,
   val media: MediaFilter = MediaFilter.All,
   val favoritesOnly: Boolean = false,
+  /** With [favoritesOnly]: also those members share. Set through [favorites]; only a page that offers them asks for them. */
+  val sharedFavorites: Boolean = false,
   val album: AlbumFilter = AlbumFilter.Any,
   val archivedOnly: Boolean = false,
   val text: TextFilters = TextFilters(),
@@ -101,6 +109,21 @@ data class Filters(
   val unidentifiedPeople: Boolean = false,
 ) {
   val isEmpty: Boolean get() = this == Filters()
+
+  val favorites: FavoritesFilter
+    get() = when {
+      !favoritesOnly -> FavoritesFilter.All
+      sharedFavorites && !archivedOnly -> FavoritesFilter.Shared
+      else -> FavoritesFilter.Mine
+    }
+
+  /** Shared favorites live on the timeline, which [archivedOnly] leaves: of the two, the one chosen last holds. */
+  fun favorites(choice: FavoritesFilter) = copy(
+    favoritesOnly = choice != FavoritesFilter.All, sharedFavorites = choice == FavoritesFilter.Shared,
+    archivedOnly = archivedOnly && choice != FavoritesFilter.Shared,
+  )
+
+  fun archivedOnly(on: Boolean) = copy(archivedOnly = on, sharedFavorites = sharedFavorites && !on)
 }
 
 /** A text query or a reference photo, never both. */
@@ -175,17 +198,23 @@ data class SearchState(val filters: Filters = Filters(), val query: Query = Quer
 
   fun media(media: MediaFilter) = with(filters.copy(media = media))
 
-  fun favoritesOnly(on: Boolean) = with(filters.copy(favoritesOnly = on))
+  fun favoritesOnly(on: Boolean) = favorites(if (on) FavoritesFilter.Mine else FavoritesFilter.All)
+
+  fun favorites(choice: FavoritesFilter) = with(filters.favorites(choice))
 
   fun album(album: AlbumFilter) = with(filters.copy(album = album))
 
-  fun archivedOnly(on: Boolean) = with(filters.copy(archivedOnly = on))
+  fun archivedOnly(on: Boolean) = with(filters.archivedOnly(on))
 
   fun unidentifiedPeople(on: Boolean) = with(filters.copy(unidentifiedPeople = on))
 
   fun text(text: TextFilters) = with(filters.copy(text = text))
 
   fun date(date: DateFilter?) = with(filters.copy(date = date))
+
+  /** What [scope] offers of it: favorites members share are the viewer's own where the page has no such choice. */
+  fun fitted(scope: SearchScope) =
+    if (!scope.offersSharedFavorites && filters.favorites == FavoritesFilter.Shared) favorites(FavoritesFilter.Mine) else this
 
   /** Clear all: every filter and the query. */
   fun cleared() = SearchState()

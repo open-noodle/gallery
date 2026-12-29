@@ -332,7 +332,14 @@ data class WidgetEntry(val id: SearchWidgetId, val size: WidgetSize)
 // ---- The search state, through the catalogue
 
 /** A widget as one page shows it. A hidden one is not listed at all; [isEnabled] false is greyed. */
-data class SearchWidgetState(val id: SearchWidgetId, val isActive: Boolean, val isEnabled: Boolean)
+data class SearchWidgetState(
+  val id: SearchWidgetId, val isActive: Boolean, val isEnabled: Boolean,
+  /** Favorites as two choices, because a member shares theirs here. */
+  val isDivided: Boolean = false,
+) {
+  /** The widget as this page shows it. */
+  val descriptor: SearchWidget get() = if (isDivided) Catalogue.dividedFavorites else id.descriptor
+}
 
 /** Those of [ids] that show on this page, in that order. Stock Immich has no options, so no widget that lists the server's. */
 fun SearchState.widgets(
@@ -341,10 +348,18 @@ fun SearchState.widgets(
   capabilities: SearchCapabilities,
   options: Options,
   wholeScope: SearchAvailability?,
-): List<SearchWidgetState> = ids.map { it.descriptor }.mapNotNull { widget ->
-  if (!options.facetsSupported && widget.optionsFrom == SearchWidget.OptionsFrom.Server) return@mapNotNull null
-  val shown = widget.availability(filters, scope, capabilities, wholeScope, options.availability)
-  if (shown == WidgetAvailability.Hidden) null else SearchWidgetState(widget.id, widget.isActive(filters, scope), shown == WidgetAvailability.Available)
+): List<SearchWidgetState> {
+  // Once chosen it stays, so that it can be changed back.
+  val isShared = scope.offersSharedFavorites &&
+    ((wholeScope ?: options.availability)?.hasSharedFavorites == true || filters.favorites == FavoritesFilter.Shared)
+  return ids.mapNotNull { id ->
+    val isDivided = id == SearchWidgetId.Favorites && isShared
+    val widget = if (isDivided) Catalogue.dividedFavorites else id.descriptor
+    if (!options.facetsSupported && widget.optionsFrom == SearchWidget.OptionsFrom.Server) return@mapNotNull null
+    val shown = widget.availability(filters, scope, capabilities, wholeScope, options.availability)
+    if (shown == WidgetAvailability.Hidden) null
+    else SearchWidgetState(id, widget.isActive(filters, scope), shown == WidgetAvailability.Available, isDivided)
+  }
 }
 
 /** Those that are on and that this page does not fix. */
@@ -388,6 +403,9 @@ private fun split(id: String): Pair<String, String?> = id.split(PART).let { it[0
 
 /** A toggle's one option. */
 private const val ON = "on"
+
+/** Favorites' second one, where members share theirs. */
+private const val SHARED = "shared"
 
 private fun nonBlank(text: String?): String? = text?.trim()?.takeIf { it.isNotEmpty() }
 
@@ -495,10 +513,52 @@ private object Catalogue {
     has = { a, _ -> a.hasPlaces },
   )
 
-  val favorites = toggle(
-    SearchWidgetId.Favorites, "favorites", SearchSymbol.Favorite, SearchSymbol.FavoriteFilled, Section.Favorites, "favoritesOnly",
-    isOn = { it.favoritesOnly }, set = { f, on -> f.copy(favoritesOnly = on) }, has = { a, _ -> a.hasFavorites },
-  )
+  val favorites = favorites(shared = false)
+
+  /** Favorites where a member shares theirs with the viewer: two choices in place of the switch. */
+  val dividedFavorites = favorites(shared = true)
+
+  private fun favorites(shared: Boolean): SearchWidget {
+    fun options(mine: String, others: String) =
+      listOfNotNull(WidgetOption(ON, WidgetText.Key(mine)), WidgetOption(SHARED, WidgetText.Key(others)).takeIf { shared })
+    return SearchWidget(
+      SearchWidgetId.Favorites, name = "favorites", symbol = SearchSymbol.Favorite,
+      kind = if (shared) SearchWidget.Kind.Single else SearchWidget.Kind.Toggle, section = Section.Favorites, binds = setOf("favoritesOnly", "sharedFavorites"),
+      sizes = listOf(WidgetSize.Tile, WidgetSize.Strip), defaultSize = WidgetSize.Tile,
+      optionsFrom = if (shared) SearchWidget.OptionsFrom.Fixed else SearchWidget.OptionsFrom.None,
+      active = { it.favoritesOnly }, clearing = { it.favorites(FavoritesFilter.All) },
+      tokening = { f ->
+        when (f.favorites) {
+          FavoritesFilter.All -> emptyList()
+          FavoritesFilter.Mine -> listOf(FieldToken(SearchWidgetId.Favorites, ON, WidgetText.Key("favorites")))
+          FavoritesFilter.Shared -> listOf(FieldToken(SearchWidgetId.Favorites, SHARED, WidgetText.Key("filter_shared_favorites")))
+        }
+      },
+      // Under the widget's own name, so short; typing says them whole.
+      listing = { if (shared) options("search_mode_favorites_mine", "search_mode_favorites_shared") else options("favorites", "") },
+      choosing = { f ->
+        when (f.favorites) {
+          FavoritesFilter.All -> emptySet()
+          FavoritesFilter.Mine -> setOf(ON)
+          FavoritesFilter.Shared -> setOf(SHARED)
+        }
+      },
+      selecting = { option, f ->
+        val choice = if (option.id == SHARED) FavoritesFilter.Shared else FavoritesFilter.Mine
+        f.favorites(if (f.favorites == choice) FavoritesFilter.All else choice)
+      },
+      activeSymbol = { SearchSymbol.FavoriteFilled },
+      // Somebody else's are reason enough to show it.
+      has = { a, _ -> a.hasFavorites || shared && a.hasSharedFavorites },
+      typing = { text, _, words ->
+        if (!Fuzzy.has(text, 3)) emptyList()
+        else options("favorites", "filter_shared_favorites").mapNotNull { option ->
+          val name = words.name(option.label)
+          Fuzzy.score(name, text)?.let { TypedOption(option, name, it) }
+        }
+      },
+    )
+  }
 
   val mediaType = SearchWidget(
     SearchWidgetId.MediaType, name = "search_mode_photo_or_video", shortName = "media_type", symbol = SearchSymbol.Image,
@@ -528,7 +588,7 @@ private object Catalogue {
 
   val archived = toggle(
     SearchWidgetId.Archived, "archived", SearchSymbol.Archive, null, Section.Archived, "archivedOnly",
-    isOn = { it.archivedOnly }, set = { f, on -> f.copy(archivedOnly = on) }, has = { _, _ -> true },
+    isOn = { it.archivedOnly }, set = { f, on -> f.archivedOnly(on) }, has = { _, _ -> true },
   )
 
   val rating = SearchWidget(

@@ -36,7 +36,7 @@ private struct ZoomIn: ViewModifier {
 }
 
 private enum SpaceSheet: Identifiable {
-  case edit(Space), members, link
+  case edit(Space), members, link, preferences
   var id: String { String(describing: self).prefix { $0 != "(" }.description }
 }
 
@@ -305,8 +305,7 @@ private struct SpacePageContentView: View {
 
   private var menu: some View {
     Menu {
-      button(.showInTimeline, model.isShownInTimeline ? S.spaces_hide_from_timeline : S.spaces_show_on_timeline,
-             model.isShownInTimeline ? "eye.slash" : "eye") { toggleTimeline() }
+      button(.setPreferences, S.spaces_your_preferences, "slider.horizontal.3") { sheet = .preferences }
       if let people = spaces.hooks.people { button(.viewPeople, S.people, "person.crop.square") { people(model.id) } }
       button(.viewMembers, S.members, "person.2") { sheet = .members }
       if let share = spaces.hooks.shareLink { button(.edit, S.create_shared_link, "link") { share(model.id) } }
@@ -391,6 +390,7 @@ private struct SpacePageContentView: View {
       LinkAlbumsScreen(spaces, space: model.id, folder: nil) { linkAlbums($0) }
     case .members:
       MembersScreen(spaces, MembersModel(model.id, spaces.ports)) { await leaveSpace() }
+    case .preferences: PreferencesScreen(PreferencesModel(model.id, spaces.ports))
     }
   }
 
@@ -419,18 +419,6 @@ private struct SpacePageContentView: View {
       let error = await model.setCover(asset: asset)
       if error != nil { Haptics.shared.play(.reject) }
       shell.say(tr(error == nil ? S.space_cover_updated : S.errors_unable_to_update_space_cover))
-    }
-  }
-
-  private func toggleTimeline() {
-    let showing = !model.isShownInTimeline
-    Task {
-      if await model.toggleTimeline() != nil {
-        Haptics.shared.play(.reject)
-        shell.say(tr(S.space_album_timeline_update_failed))
-      } else {
-        shell.say(tr(showing ? S.spaces_added_to_timeline : S.spaces_removed_from_timeline))
-      }
     }
   }
 

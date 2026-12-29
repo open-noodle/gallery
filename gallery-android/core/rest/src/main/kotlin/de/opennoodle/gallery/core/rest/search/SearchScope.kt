@@ -20,6 +20,8 @@ sealed interface SearchScope {
   /** The screen's name, for the field's hint. Not part of its identity. */
   val name: String? get() = null
   val fixed: Set<Section> get() = emptySet()
+  /** Favorites members share are offered in Photos and in a space, as on the web. */
+  val offersSharedFavorites: Boolean get() = this is Photos || this is Space
   /** People go out as `spacePersonIds`. */
   val usesSpacePeople: Boolean get() = false
   /** The person a person's page holds: picked, and not to be taken away. */
@@ -156,6 +158,7 @@ fun paramsOf(scope: SearchScope, state: SearchState, capabilities: SearchCapabil
     minRating = filters.minRating,
     type = if (open(Section.MediaType)) filters.media.kind ?: base.type else base.type,
     isFavorite = if (open(Section.Favorites) && filters.favoritesOnly) true else base.isFavorite,
+    withSharedFavorites = true.takeIf { open(Section.Favorites) && scope.offersSharedFavorites && filters.favorites == FavoritesFilter.Shared },
     isInAlbum = if (open(Section.Albums) && filters.album == AlbumFilter.InAlbum) true else null,
     isNotInAlbum = if (open(Section.Albums) && filters.album == AlbumFilter.NotInAlbum) true else null,
     hasUnidentifiedPeople = if (filters.unidentifiedPeople && capabilities.unidentifiedPeople) true else null,
@@ -171,7 +174,7 @@ fun paramsOf(scope: SearchScope, state: SearchState, capabilities: SearchCapabil
   val shown = if (open(Section.Archived) && filters.archivedOnly) params.archivedOnly() else params
   // A server from before per-user favorites refuses partners and spaces with favorites (5.2.0 answers 400): its favorites are the
   // owner's own, so they are asked for alone.
-  return if (shown.isFavorite == true && !capabilities.viewerFavorites) shown.copy(withPartners = null, withSharedSpaces = null) else shown
+  return if (shown.isFavorite == true && !capabilities.viewerFavorites) shown.copy(withPartners = null, withSharedSpaces = null, withSharedFavorites = null) else shown
 }
 
 private val MediaFilter.kind: SearchKind? get() = when (this) {

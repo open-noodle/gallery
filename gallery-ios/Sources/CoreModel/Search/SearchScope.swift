@@ -44,6 +44,14 @@ public enum SearchScope: Hashable, Sendable {
     }
   }
 
+  /// Favorites members share are offered in Photos and in a space, as on the web.
+  public var offersSharedFavorites: Bool {
+    switch self {
+    case .photos, .space: true
+    default: false
+    }
+  }
+
   func leavesOpen(_ section: SearchSection) -> Bool { !fixedSections.contains(section) }
 
   /// Selected people go out as space people.
@@ -132,6 +140,8 @@ public struct SearchParams: Hashable, Sendable {
   public var minRating: Int?
   public var type: SearchMediaType?
   public var isFavorite: Bool?
+  /// With `isFavorite`: also those members share with the viewer, in the one space where `spaceId` says so.
+  public var withSharedFavorites: Bool?
   public var isInAlbum: Bool?
   public var isNotInAlbum: Bool?
   /// Only a server with `unidentifiedPeople` reads it.
@@ -164,6 +174,7 @@ public struct SearchParams: Hashable, Sendable {
     p.ownerId = nil
     p.spaceId = nil
     p.withSharedSpaces = nil
+    p.withSharedFavorites = nil
     p.withPartners = nil
     p.libraryView = nil
     return p
@@ -206,10 +217,11 @@ public struct SearchServer: Hashable, Sendable {
 extension SearchState {
   /// What this server can run of it: without smart search, a text or similar-photo query is dropped and its filters stay, so
   /// that a search restored, recalled or flowing in never asks for what the server refuses.
-  public func fitted(to server: SearchServer) -> SearchState {
-    guard isQueryMode, !server.hasSmartSearch else { return self }
+  /// And what `scope` offers of it: favorites members share are the viewer's own where the page has no such choice.
+  public func fitted(to server: SearchServer, in scope: SearchScope) -> SearchState {
     var fitted = self
-    fitted.clearQuery()
+    if isQueryMode, !server.hasSmartSearch { fitted.clearQuery() }
+    if !scope.offersSharedFavorites, filters.favorites == .shared { fitted.filters.favorites = .mine }
     return fitted
   }
 }
@@ -245,7 +257,10 @@ extension SearchParams {
     model = filters.camera?.model
     minRating = filters.minRating
     if scope.leavesOpen(.mediaType), filters.mediaType != .all { type = filters.mediaType }
-    if scope.leavesOpen(.favorites), filters.favoritesOnly { isFavorite = true }
+    if scope.leavesOpen(.favorites), filters.favoritesOnly {
+      isFavorite = true
+      if scope.offersSharedFavorites, filters.sharedFavorites { withSharedFavorites = true }
+    }
     if scope.leavesOpen(.albums) {
       isInAlbum = filters.album == .inAlbum ? true : nil
       isNotInAlbum = filters.album == .notInAlbum ? true : nil
@@ -264,9 +279,10 @@ extension SearchParams {
     case let .similar(id): queryAssetId = "\(id)"
     }
     if filters.archivedOnly {
-      // Shared spaces, partners and the library view exist only on the timeline.
+      // Shared spaces, the favorites shared in them, partners and the library view exist only on the timeline.
       visibility = .archive
       withSharedSpaces = nil
+      withSharedFavorites = nil
       withPartners = nil
       libraryView = nil
     }

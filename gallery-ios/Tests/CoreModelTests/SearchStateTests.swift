@@ -29,16 +29,16 @@ struct SearchStateTests {
     var text = SearchState()
     text.filters.favoritesOnly = true
     text.submit("dogs")
-    #expect(text.fitted(to: Self.newest).query == .none && text.fitted(to: Self.newest).filters.favoritesOnly)
-    #expect(text.fitted(to: Self.newest).sort == .newest, "no relevance without a query")
+    #expect(text.fitted(to: Self.newest, in: .photos()).query == .none && text.fitted(to: Self.newest, in: .photos()).filters.favoritesOnly)
+    #expect(text.fitted(to: Self.newest, in: .photos()).sort == .newest, "no relevance without a query")
     var similar = SearchState()
     similar.setReference(Self.photo)
-    #expect(similar.fitted(to: Self.newest).query == .none)
+    #expect(similar.fitted(to: Self.newest, in: .photos()).query == .none)
     let smart = SearchServer(isGallery: true, hasOptions: true, localTakenRange: true, features: ["smartSearch"])
-    #expect(text.fitted(to: smart) == text && similar.fitted(to: smart) == similar)
+    #expect(text.fitted(to: smart, in: .photos()) == text && similar.fitted(to: smart, in: .photos()) == similar)
     var plain = SearchState()
     plain.filters.favoritesOnly = true
-    #expect(plain.fitted(to: Self.newest) == plain)
+    #expect(plain.fitted(to: Self.newest, in: .photos()) == plain)
   }
 
   @Test func aNewTextStartsAtRelevanceAndKeepsTheSortUntilItChanges() {
@@ -216,6 +216,78 @@ struct SearchStateTests {
     let until = Self.params(on: server) { $0.filters.date = .custom(from: nil, to: day) }
     #expect(
       until.takenBefore == (localTakenRange ? "2024-06-06T00:00:00.000Z" : "2024-06-05T21:59:59.999Z") && until.takenAfter == nil)
+  }
+
+  // MARK: Favorites (specs/2026-12-05-shared-favorites-design.md)
+
+  @Test func favoritesAreEverythingOnesOwnOrAlsoThoseMembersShare() {
+    var f = SearchFilters()
+    #expect(f.favorites == .all && !f.favoritesOnly && f.isEmpty)
+    f.favorites = .shared
+    #expect(f.favoritesOnly && f.sharedFavorites && f.favorites == .shared)
+    f.favorites = .mine
+    #expect(f.favoritesOnly && !f.sharedFavorites && f.favorites == .mine)
+    f.favorites = .shared
+    f.favoritesOnly = false
+    #expect(f.isEmpty, "nothing is left of it")
+  }
+
+  /// They are on the timeline, archived photos are not: of the two, the one chosen last holds.
+  @Test func sharedFavoritesAndArchivedOnlyDoNotGoTogether() {
+    var f = SearchFilters()
+    f.archivedOnly = true
+    f.favorites = .shared
+    #expect(!f.archivedOnly && f.favorites == .shared)
+    f.archivedOnly = true
+    #expect(f.archivedOnly && f.favorites == .mine)
+    f.favorites = .mine
+    #expect(f.archivedOnly, "one's own can be archived")
+  }
+
+  /// Sent in Photos and in a space, with the space; nowhere else, whatever the filters say, and never to a stock server.
+  @Test func onlyPhotosAndASpaceAskForSharedFavorites() {
+    let shared: (inout SearchState) -> Void = { $0.filters.favorites = .shared }
+    let photos = Self.params(.photos(), shared), space = Self.params(.space(Self.id(2)), shared)
+    #expect(photos.isFavorite == true && photos.withSharedFavorites == true && photos.withSharedSpaces == true)
+    #expect(space.isFavorite == true && space.withSharedFavorites == true && space.spaceId == "\(Self.id(2))")
+    let others: [SearchScope] = [
+      .album(Self.id(1)), .spaceAlbum(Self.id(1)), .favorites, .videos, .archive(owner: Self.id(4)), .place("Kyoto"), .person(Self.id(5)),
+      .spacePerson(space: Self.id(2), person: Self.id(6)), .recentlyAdded(owner: Self.id(4)), .recentlyTaken(owner: Self.id(4)),
+    ]
+    for scope in others {
+      let p = Self.params(scope, shared)
+      #expect(!scope.offersSharedFavorites && p.withSharedFavorites == nil && p.isFavorite == true, "\(scope)")
+    }
+    for scope in [SearchScope.photos(), .space(Self.id(2))] {
+      #expect(Self.params(scope) { $0.filters.favorites = .mine }.withSharedFavorites == nil, "\(scope)")
+      #expect(Self.params(scope, on: SearchServer(isGallery: false, hasOptions: false, localTakenRange: false), shared).upstreamOnly().withSharedFavorites == nil, "stock, \(scope)")
+    }
+    let query = Self.params { $0.filters.favorites = .shared; $0.submit("beach") }
+    #expect(query.withSharedFavorites == true && query.query == "beach")
+  }
+
+  /// A search recalled or restored where the page has no such choice is the viewer's own.
+  @Test func aRecalledSearchIsFittedToThePage() {
+    var s = SearchState()
+    s.filters.favorites = .shared
+    s.filters.minRating = 3
+    for scope in [SearchScope.photos(), .space(Self.id(2))] { #expect(s.fitted(to: Self.newest, in: scope) == s, "\(scope)") }
+    let album = s.fitted(to: Self.newest, in: .album(Self.id(1)))
+    #expect(album.filters.favorites == .mine && album.filters.minRating == 3)
+  }
+
+  @Test func sharedFavoritesAreStoredOnlyWhileOnAndAnOlderAppReadsThemAsItsOwn() throws {
+    func text(_ f: SearchFilters) throws -> String { String(decoding: try JSONEncoder().encode(f), as: UTF8.self) }
+    func read(_ json: String) throws -> SearchFilters { try JSONDecoder().decode(SearchFilters.self, from: Data(json.utf8)) }
+    var f = SearchFilters()
+    f.favorites = .shared
+    #expect(try read(text(f)) == f)
+    #expect(try text(f).contains(#""favoritesOnly":true"#), "what an older app reads")
+    f.favorites = .mine
+    #expect(try !text(f).contains("sharedFavorites"))
+    #expect(try read(#"{"sharedFavorites":true}"#).isEmpty, "never without favorites")
+    #expect(try read(#"{"favoritesOnly":true,"sharedFavorites":true,"archivedOnly":true}"#).favorites == .mine)
+    #expect(try read(#"{"favoritesOnly":true,"sharedFavorites":"yes"}"#).favorites == .mine)
   }
 
   // MARK: Scopes

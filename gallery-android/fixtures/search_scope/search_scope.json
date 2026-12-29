@@ -1205,6 +1205,438 @@
           }
         }
       ]
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/SearchMovesTests.swift > SearchMovesTests > sharedFavoritesAreOnesOwnWhereTheyAreNotOfferedAndComeBack()",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "session",
+          "input": {
+            "start": {
+              "place": "photos",
+              "depth": 0,
+              "scope": "photos",
+              "anchor": "a",
+              "filters": {
+                "favorites": "shared"
+              }
+            },
+            "spaces": {
+              "dataset": "familyShown"
+            },
+            "ops": [
+              {
+                "move": "space:family",
+                "place": "photos",
+                "depth": 1
+              },
+              {
+                "check": true
+              },
+              {
+                "back": true
+              },
+              {
+                "check": true
+              }
+            ]
+          },
+          "expected": {
+            "results": [
+              {
+                "dropped": {}
+              },
+              {
+                "place": "photos",
+                "depth": 1,
+                "scope": "space:family",
+                "anchor": null,
+                "backStop": "photos",
+                "trail": [
+                  "photos"
+                ],
+                "filters": {
+                  "favorites": "shared"
+                }
+              },
+              {
+                "dropped": {}
+              },
+              {
+                "place": "photos",
+                "depth": 0,
+                "scope": "photos",
+                "anchor": "a",
+                "backStop": null,
+                "trail": [],
+                "filters": {
+                  "favorites": "shared"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "fn": "session",
+          "input": {
+            "start": {
+              "place": "photos",
+              "depth": 0,
+              "scope": "photos",
+              "anchor": "a",
+              "filters": {
+                "favorites": "shared"
+              }
+            },
+            "spaces": {
+              "dataset": "familyShown"
+            },
+            "ops": [
+              {
+                "move": "album:trip",
+                "place": "photos",
+                "depth": 1
+              },
+              {
+                "check": true
+              },
+              {
+                "back": true
+              },
+              {
+                "check": true
+              }
+            ]
+          },
+          "expected": {
+            "results": [
+              {
+                "dropped": {
+                  "favorites": "shared"
+                }
+              },
+              {
+                "place": "photos",
+                "depth": 1,
+                "scope": "album:trip",
+                "anchor": null,
+                "backStop": "photos",
+                "trail": [
+                  "photos"
+                ],
+                "filters": {
+                  "favorites": "mine"
+                }
+              },
+              {
+                "dropped": {}
+              },
+              {
+                "place": "photos",
+                "depth": 0,
+                "scope": "photos",
+                "anchor": "a",
+                "backStop": null,
+                "trail": [],
+                "filters": {
+                  "favorites": "shared"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "fn": "session",
+          "input": {
+            "start": {
+              "place": "photos",
+              "depth": 0,
+              "scope": "photos",
+              "anchor": "a",
+              "filters": {
+                "favorites": "shared"
+              }
+            },
+            "spaces": {
+              "dataset": "familyShown"
+            },
+            "ops": [
+              {
+                "move": "album:trip",
+                "place": "photos",
+                "depth": 1
+              },
+              {
+                "check": true
+              },
+              {
+                "set": {
+                  "favorites": "all"
+                }
+              },
+              {
+                "back": true
+              },
+              {
+                "check": true
+              }
+            ]
+          },
+          "expected": {
+            "results": [
+              {
+                "dropped": {
+                  "favorites": "shared"
+                }
+              },
+              {
+                "place": "photos",
+                "depth": 1,
+                "scope": "album:trip",
+                "anchor": null,
+                "backStop": "photos",
+                "trail": [
+                  "photos"
+                ],
+                "filters": {
+                  "favorites": "mine"
+                }
+              },
+              null,
+              {
+                "dropped": {}
+              },
+              {
+                "place": "photos",
+                "depth": 0,
+                "scope": "photos",
+                "anchor": "a",
+                "backStop": null,
+                "trail": [],
+                "filters": {}
+              }
+            ]
+          }
+        },
+        {
+          "fn": "session",
+          "input": {
+            "start": {
+              "place": "photos",
+              "depth": 0,
+              "scope": "photos",
+              "anchor": "a",
+              "filters": {
+                "favorites": "shared"
+              }
+            },
+            "spaces": {
+              "dataset": "familyShown"
+            },
+            "ops": [
+              {
+                "move": "album:trip",
+                "place": "photos",
+                "depth": 1
+              },
+              {
+                "check": true
+              },
+              {
+                "set": {
+                  "archivedOnly": true
+                }
+              },
+              {
+                "back": true
+              },
+              {
+                "check": true
+              }
+            ]
+          },
+          "expected": {
+            "results": [
+              {
+                "dropped": {
+                  "favorites": "shared"
+                }
+              },
+              {
+                "place": "photos",
+                "depth": 1,
+                "scope": "album:trip",
+                "anchor": null,
+                "backStop": "photos",
+                "trail": [
+                  "photos"
+                ],
+                "filters": {
+                  "favorites": "mine"
+                }
+              },
+              null,
+              {
+                "dropped": {}
+              },
+              {
+                "place": "photos",
+                "depth": 0,
+                "scope": "photos",
+                "anchor": "a",
+                "backStop": null,
+                "trail": [],
+                "filters": {
+                  "favorites": "mine",
+                  "archivedOnly": true
+                }
+              }
+            ]
+          }
+        },
+        {
+          "fn": "session",
+          "input": {
+            "start": {
+              "place": "photos",
+              "depth": 0,
+              "scope": "photos",
+              "anchor": "a",
+              "filters": {
+                "favorites": "shared"
+              }
+            },
+            "spaces": {
+              "dataset": "familyShown"
+            },
+            "ops": [
+              {
+                "move": "favorites",
+                "place": "photos",
+                "depth": 1
+              },
+              {
+                "check": true
+              },
+              {
+                "back": true
+              },
+              {
+                "check": true
+              }
+            ]
+          },
+          "expected": {
+            "results": [
+              {
+                "dropped": {
+                  "favorites": "shared"
+                }
+              },
+              {
+                "place": "photos",
+                "depth": 1,
+                "scope": "favorites",
+                "anchor": null,
+                "backStop": "photos",
+                "trail": [
+                  "photos"
+                ],
+                "filters": {}
+              },
+              {
+                "dropped": {}
+              },
+              {
+                "place": "photos",
+                "depth": 0,
+                "scope": "photos",
+                "anchor": "a",
+                "backStop": null,
+                "trail": [],
+                "filters": {
+                  "favorites": "shared"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "fn": "session",
+          "input": {
+            "start": {
+              "place": "photos",
+              "depth": 0,
+              "scope": "photos",
+              "anchor": "a",
+              "filters": {
+                "favorites": "shared"
+              }
+            },
+            "spaces": {
+              "dataset": "familyShown"
+            },
+            "ops": [
+              {
+                "move": "favorites",
+                "place": "photos",
+                "depth": 1
+              },
+              {
+                "check": true
+              },
+              {
+                "set": {
+                  "archivedOnly": true
+                }
+              },
+              {
+                "back": true
+              },
+              {
+                "check": true
+              }
+            ]
+          },
+          "expected": {
+            "results": [
+              {
+                "dropped": {
+                  "favorites": "shared"
+                }
+              },
+              {
+                "place": "photos",
+                "depth": 1,
+                "scope": "favorites",
+                "anchor": null,
+                "backStop": "photos",
+                "trail": [
+                  "photos"
+                ],
+                "filters": {}
+              },
+              null,
+              {
+                "dropped": {}
+              },
+              {
+                "place": "photos",
+                "depth": 0,
+                "scope": "photos",
+                "anchor": "a",
+                "backStop": null,
+                "trail": [],
+                "filters": {
+                  "favorites": "mine",
+                  "archivedOnly": true
+                }
+              }
+            ]
+          }
+        }
+      ]
     }
   ]
 }

@@ -75,7 +75,7 @@ struct QuickFilterBar: View {
   }
 
   private func icon(_ shown: SearchWidgetState) -> some View {
-    let widget = shown.id.descriptor
+    let widget = shown.descriptor
     let filters = model.session?.state.filters ?? SearchFilters()
     let values = widget.accessibilityValue(filters)
     return Button {

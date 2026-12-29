@@ -24,7 +24,7 @@ class SearchWidgetsTest {
         .toggleTag(TagPick("t1", "beach")).toggleTag(TagPick("t2", "food")).place(PlacePick("Japan", city = "Kyoto"))
         .camera(CameraPick("Sony", "A7")).minRating(3).media(MediaFilter.Videos).favoritesOnly(true).album(AlbumFilter.NotInAlbum)
         .archivedOnly(true).text(TextFilters(ocr = "menu", fileName = "IMG", description = "dinner")).unidentifiedPeople(true).date(DateFilter.Year(2024)).filters,
-      SearchState().untagged(true).media(MediaFilter.Photos).album(AlbumFilter.InAlbum)
+      SearchState().untagged(true).media(MediaFilter.Photos).album(AlbumFilter.InAlbum).favorites(FavoritesFilter.Shared)
         .date(DateFilter.Custom(from = LocalDate.of(2026, 12, 6).toEpochDay())).filters,
     )
 
@@ -123,7 +123,7 @@ class SearchWidgetsTest {
     val empty = children(Filters())
     val labels = empty.keys
     assertEquals(
-      setOf("people", "tags", "untagged", "place", "camera", "minRating", "media", "favoritesOnly", "album", "archivedOnly", "text", "date", "unidentifiedPeople"),
+      setOf("people", "tags", "untagged", "place", "camera", "minRating", "media", "favoritesOnly", "sharedFavorites", "album", "archivedOnly", "text", "date", "unidentifiedPeople"),
       labels,
     )
     // The samples set every property, so a new one fails here until it is added to them.
@@ -165,6 +165,55 @@ class SearchWidgetsTest {
     filters = tags.select(tags.options(loaded)!![0], untagged.select(WidgetOption("on", WidgetText.Key("untagged")), filters))
     assertTrue(!untagged.isActive(filters) && tags.isActive(filters))
     assertTrue(untagged.isActive(untagged.flip(filters)) && !tags.isActive(untagged.flip(filters)))
+  }
+
+  /** Where a member shares theirs, favorites are a choice of two: one's own, or also those. */
+  @Test
+  fun `favorites divide in two where a member shares theirs`() {
+    val state = SearchState().widgets(listOf(SearchWidgetId.Favorites), SearchScope.Photos(), gallery, Options(availability = availability { it.copy(hasSharedFavorites = true) }), null)
+    val widget = state.single().descriptor
+    val (mine, shared) = widget.options(loaded)!!
+    assertEquals(listOf(WidgetText.Key("search_mode_favorites_mine"), WidgetText.Key("search_mode_favorites_shared")), listOf(mine.label, shared.label))
+    assertEquals(SearchWidget.Kind.Single, widget.kind)
+    var f = widget.select(mine, Filters())
+    assertEquals(FavoritesFilter.Mine to setOf(mine.id), f.favorites to widget.selected(f))
+    f = widget.select(shared, f)
+    assertEquals("one in place of the other", FavoritesFilter.Shared to setOf(shared.id), f.favorites to widget.selected(f))
+    assertEquals(listOf(WidgetText.Key("filter_shared_favorites")), widget.tokens(f).map { it.text })
+    assertEquals("chosen again it is taken back", FavoritesFilter.All, widget.select(shared, f).favorites)
+    // Everything else about it is the switch's.
+    val plain = SearchWidgetId.Favorites.descriptor
+    assertEquals(SearchWidget.Kind.Toggle to 1, plain.kind to plain.options(loaded)!!.size)
+    assertEquals(listOf(plain.id, plain.name, plain.sizes, plain.defaultSize), listOf(widget.id, widget.name, widget.sizes, widget.defaultSize))
+    assertEquals(plain.tokens(f), widget.tokens(f))
+    assertEquals(Filters(), plain.clear(f))
+  }
+
+  /**
+   * Divided in Photos and in a space only, and only while the server says a member shares theirs: one that does not say (an older
+   * server) has the switch alone. Chosen, it stays whatever the server says, so that it can be changed back.
+   */
+  @Test
+  fun `where favorites are divided`() {
+    fun shown(scope: SearchScope, whole: Boolean? = null, now: Boolean? = null, mine: Boolean = true, favorites: FavoritesFilter = FavoritesFilter.All): SearchWidgetState? {
+      fun of(shared: Boolean?) = shared?.let { s -> availability { it.copy(hasFavorites = mine, hasSharedFavorites = s) } }
+      return SearchState().favorites(favorites).widgets(listOf(SearchWidgetId.Favorites), scope, gallery, Options(availability = of(now)), of(whole)).firstOrNull()
+    }
+    for (scope in listOf(SearchScope.Photos(), SearchScope.Space("s"))) {
+      assertEquals("$scope", true, shown(scope, whole = true, now = true)?.isDivided)
+      assertEquals("the whole scope not read yet: $scope", true, shown(scope, now = true)?.isDivided)
+      assertEquals("other filters leave none of them: $scope", true, shown(scope, whole = true, now = false)?.isDivided)
+      assertEquals("$scope", false, shown(scope, whole = false, now = false)?.isDivided)
+      assertEquals("nothing read: $scope", false, shown(scope)?.isDivided)
+      assertEquals("chosen: $scope", true, shown(scope, whole = false, now = false, favorites = FavoritesFilter.Shared)?.isDivided)
+      // Somebody else's alone are reason enough to show it, and not to grey it.
+      assertEquals("$scope", true, shown(scope, whole = true, now = true, mine = false)?.isEnabled)
+      assertEquals("$scope", false, shown(scope, whole = true, now = false, mine = false)?.isEnabled)
+      assertNull("$scope", shown(scope, whole = false, now = false, mine = false))
+    }
+    assertEquals(false, shown(SearchScope.Album("a"), whole = true, now = true)?.isDivided)
+    assertNull(shown(SearchScope.Album("a"), whole = true, now = true, mine = false))
+    assertNull("the page is that filter", shown(SearchScope.Favorites, whole = true, now = true))
   }
 
   @Test
