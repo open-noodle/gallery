@@ -205,7 +205,7 @@ const screenReads = (ctx: SweepContext, { auth, spaceId, albumId, personId, mont
   const people = ctx.getService(PersonService);
   const galleryPeople = ctx.getService(GalleryPeopleService);
 
-  const Month = TimeBucketSize.Month;
+  const { Month, Year } = TimeBucketSize;
   const Day = TimeBucketSize.Day;
   const both = { userId: auth.user.id, withSharedSpaces: true, visibility: AssetVisibility.Timeline };
   const dimensions = [...searchOptionsDimensions];
@@ -218,6 +218,15 @@ const screenReads = (ctx: SweepContext, { auth, spaceId, albumId, personId, mont
     'space: one month': () => timeline.getTimeBucket(auth, { spaceId, bucketSize: Month, timeBucket: month }),
     'space: one day': () => timeline.getTimeBucket(auth, { spaceId, bucketSize: Day, timeBucket: day }),
     'space: covers': () => timeline.getTimeBucketCovers(auth, { spaceId, bucketSize: Month, timeBuckets: [month] }),
+    'space: highlights': () =>
+      timeline.getTimeBucketHighlights(auth, { spaceId, bucketSize: Month, timeBuckets: [month], limit: 60 }),
+    'space: highlights of a year': () =>
+      timeline.getTimeBucketHighlights(auth, {
+        spaceId,
+        bucketSize: Year,
+        timeBuckets: [`${month.slice(0, 4)}-01-01`],
+        limit: 12,
+      }),
     'space: filter suggestions': () => search.getFilterSuggestions(auth, { spaceId }),
     'space: make suggestions': () => search.getSearchSuggestions(auth, { spaceId, type: make }),
     'space: tag suggestions': () => search.getTagSuggestions(auth, { spaceId }),

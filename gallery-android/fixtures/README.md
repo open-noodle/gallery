@@ -238,11 +238,11 @@ are `{timeline: [space ids]}`, the spaces the viewer's timeline shows; `{}` is a
 `search_typing`, plus `spaceAlbum:<id>`, `spacePerson:<space>:<person>`, `place:<city>`, `recentlyAdded` and `recentlyTaken`; the owner
 of `archive` and the recent lists is the viewer. **Places** are tabs: `photos`, `spaces`, `albums`. **Anchors** are labels: `a` is where
 the start page's grid stood. **Filters** are written without their defaults: `people` (filter ids), `place: [country, city]`,
-`album` (`inAlbum`, `notInAlbum`), `minRating`, `date` (`year 2024`), `favoritesOnly`, `archivedOnly`, `media`.
+`album` (`inAlbum`, `notInAlbum`), `minRating`, `date` (`year 2024`), `favorites` (`mine`, `shared`), `archivedOnly`, `media`.
 
 **Ops.** `move` (a scope, with `place` and `depth`: a page with that scope pushed there) and `back` answer `{dropped}`; `library` (the
 Library's scope, with `anchor`, where its grid stands) answers `{dropped}` too, and from another tab keeps that tab's pages for the
-way back. `set` edits the filters (`addPerson`, `minRating`, `date`) and answers null. `check` answers the session: `place`, `depth`,
+way back. `set` edits the filters (`addPerson`, `minRating`, `date`, `favorites`, `archivedOnly`) and answers null. `check` answers the session: `place`, `depth`,
 `scope`, `anchor`, `backStop` (the scope Back returns to, or null), `trail` (the scopes of the way back, oldest first), `filters`.
 `stop` answers the last stop of the way back (`place`, `depth`, `scope`, `anchor`, `dropped`). `roundTrip` saves the session and reads
 it back: `{same, trail}`.

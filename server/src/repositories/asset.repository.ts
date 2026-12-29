@@ -86,6 +86,8 @@ interface LivePhotoSearchOptions {
 
 interface AssetBuilderOptions {
   isFavorite?: boolean;
+  /** Fork, with isFavorite: also hearts shared through a Space (gallery/utils/shared-favorites.ts). */
+  withSharedFavorites?: boolean;
   isNotInAlbum?: boolean;
   isInAlbum?: boolean;
   isTrashed?: boolean;
@@ -1308,6 +1310,7 @@ export class AssetRepository {
       .select(['id', 'originalPath', 'isOffline', 'status', 'fileModifiedAt'])
       .where('libraryId', '=', libraryId)
       .where('isExternal', '=', true)
+      .where('originalPath', 'like', '/%') // gallery-fork: a photo moved to S3 is not in the folder being scanned
       .where('originalPath', '>', after)
       .orderBy('originalPath')
       .limit(JOBS_LIBRARY_PAGINATION_SIZE)

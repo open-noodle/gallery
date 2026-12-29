@@ -279,8 +279,8 @@ jobs:
           PLATFORM: ${{ matrix.platform }}
         run: echo "platform-pair=${PLATFORM//\//-}" >> "$GITHUB_OUTPUT"
 
-      # The OpenVINO image compiles onnxruntime from source. With ml_openvino_from set, this leg passes on the
-      # platform digest of that tag's image instead, and merge-ml tags it like a fresh build.
+      # With ml_openvino_from set, the OpenVINO leg builds nothing. It passes on the platform digest of that
+      # tag's image, and merge-ml tags it like a fresh build.
       - name: Reuse an earlier OpenVINO image
         id: reuse
         if: matrix.device == 'openvino' && inputs.ml_openvino_from != ''
@@ -299,6 +299,14 @@ jobs:
           echo "Reusing ${ref} (${digest}) for ${PLATFORM}"
           echo "digest=${digest}" >> "$GITHUB_OUTPUT"
 
+      # Replaces the Dockerfile stage that compiles onnxruntime with the image "Gallery OpenVINO Builder" pushed for
+      # the same inputs. When it is missing or the lookup fails, the build compiles the stage.
+      - name: Find the prebuilt OpenVINO builder
+        id: openvino
+        if: matrix.device == 'openvino' && steps.reuse.outcome == 'skipped'
+        continue-on-error: true
+        uses: ./.github/actions/gallery-openvino-builder
+
       - name: Build and push by digest
         id: build
         if: steps.reuse.outcome == 'skipped'
@@ -309,6 +317,7 @@ jobs:
           platforms: ${{ matrix.platform }}
           build-args: |
             DEVICE=${{ matrix.device }}
+          build-contexts: ${{ steps.openvino.outputs.build-contexts }}
           outputs: type=image,"name=ghcr.io/open-noodle/gallery-ml",push-by-digest=true,name-resolution=short,push=true
           cache-from: type=gha,scope=ml-${{ matrix.device }}-${{ steps.prepare.outputs.platform-pair }}
           cache-to: type=gha,scope=ml-${{ matrix.device }}-${{ steps.prepare.outputs.platform-pair }},mode=max

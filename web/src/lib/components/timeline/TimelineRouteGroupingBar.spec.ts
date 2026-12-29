@@ -36,6 +36,19 @@ describe('TimelineRouteGroupingBar', () => {
     await expect.element(page.elementLocator(bar)).not.toHaveClass('bg-gray-50', 'dark:bg-gray-900', 'border-b');
   });
 
+  it('hides the card size control only while filters are on', async () => {
+    const props = { grouping: 'month' as const, onGroupingChange: () => {}, resultCount: 5, onAddAllToCollection() {} };
+    const { rerender } = await render(TimelineRouteGroupingBar, { props });
+    const control = page.getByTestId('overview-size-control');
+    await expect.element(control).toBeInTheDocument();
+
+    await rerender({ ...props, filters: { ...createFilterState(), rating: 4 } });
+    await expect.element(control).not.toBeInTheDocument();
+
+    await rerender({ ...props, filters: createFilterState() });
+    await expect.element(control).toBeInTheDocument();
+  });
+
   it('emits grouping changes without mutating temporal filters', async () => {
     const changes: TimelineGrouping[] = [];
     const filters: FilterState = { ...createFilterState(), selectedYear: 2024, selectedMonth: 3 };

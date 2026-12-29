@@ -61,7 +61,7 @@ private object Sources {
   /** The union of every widget's `suggest`, ranked by the fuzzy score, then count; at most four. */
   val filters = TypingSource("filters", 10, { TypingText.key("filters") }, Typed) { query, context ->
     val server = context.server ?: return@TypingSource emptyList()
-    val shown = context.state.widgets(scope = context.scope, capabilities = server, options = context.options, wholeScope = null).map { it.id }
+    val shown = context.state.widgets(scope = context.scope, capabilities = server, options = context.options, wholeScope = null)
     rank(shown.flatMap { it.descriptor.suggest(query.text, context.options, context.words, context.state.filters) }).take(MOST_FILTERS)
   }
 
@@ -205,8 +205,7 @@ private object Sources {
   /** Every option of one widget under its prefix, all of them before anything follows it. Nothing where the widget is hidden here. */
   private fun listed(id: SearchWidgetId, query: TypingQuery, context: TypingContext): List<TypingItem> {
     val server = context.server ?: return emptyList()
-    if (context.state.widgets(listOf(id), context.scope, server, context.options, null).isEmpty()) return emptyList()
-    val widget = id.descriptor
+    val widget = context.state.widgets(listOf(id), context.scope, server, context.options, null).firstOrNull()?.descriptor ?: return emptyList()
     if (Fuzzy.isBlank(query.text)) return widget.suggestAll(context.options, context.state.filters)
     return rank(widget.suggest(query.text, context.options, context.words, context.state.filters))
   }

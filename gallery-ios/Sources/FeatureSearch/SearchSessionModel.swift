@@ -204,7 +204,7 @@ public final class SearchSessionModel {
       guard !Task.isCancelled, self.asked == ask else { return }
       // A text or a similar photo the server cannot search (smart search off) is dropped before it is asked for: restored,
       // recalled or flowing in, it would only fail.
-      let fitted = now.state.fitted(to: server)
+      let fitted = now.state.fitted(to: server, in: now.scope)
       if fitted != now.state { return self.change { $0.state = fitted } }
       target.show(feature.timeline(now.scope, now.state, on: server, beside: Self.page(now.scope)))
       self.results = target.results
@@ -403,6 +403,9 @@ public final class SearchSessionModel {
     let shown = session.state.widgets(in: session.scope, on: server, options: options.options, wholeScope: options.whole.value)
     return Dictionary(shown.map { ($0.id, $0) }) { a, _ in a }
   }
+
+  /// The widget as this page shows it.
+  public func widget(_ id: SearchWidgetID) -> SearchWidget { pageStates[id]?.descriptor ?? id.descriptor }
 
   /// The results' total once it is known: "Show N photos".
   public var total: Int? {

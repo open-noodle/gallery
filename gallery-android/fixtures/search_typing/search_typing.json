@@ -6,6 +6,7 @@
   "datasets": {
     "names": {
       "favorites": "Favorites",
+      "filter_shared_favorites": "Shared favorites",
       "filter_sheet_media_videos": "Videos",
       "filter_sheet_media_photos": "Photos",
       "archived": "Archived",
@@ -25,6 +26,7 @@
     },
     "actNames": {
       "favorites": "Favorites",
+      "filter_shared_favorites": "Shared favorites",
       "filter_sheet_media_videos": "Videos",
       "filter_sheet_media_photos": "Photos",
       "archived": "Archived",
@@ -423,7 +425,10 @@
         "id": "editDateTime",
         "title": "Change date & time"
       }
-    ]
+    ],
+    "sharedLibrary": {
+      "availability": "everythingShared"
+    }
   },
   "cases": [
     {
@@ -1857,6 +1862,152 @@
               ]
             },
             "text": "star",
+            "only": "filters"
+          },
+          "expected": {
+            "section": null
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/TypingTests.swift > sharedFavoritesAreTypedWhereAMemberSharesTheirs",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "section",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "names"
+              },
+              "options": {
+                "dataset": "sharedLibrary"
+              }
+            },
+            "text": "favo",
+            "only": "filters",
+            "rows": [
+              "title"
+            ]
+          },
+          "expected": {
+            "section": {
+              "rows": [
+                "Favorites",
+                "Shared favorites"
+              ]
+            }
+          }
+        },
+        {
+          "fn": "section",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "names"
+              },
+              "options": {
+                "dataset": "sharedLibrary"
+              }
+            },
+            "text": "shared",
+            "only": "filters",
+            "rows": [
+              "title"
+            ]
+          },
+          "expected": {
+            "section": {
+              "rows": [
+                "Shared favorites"
+              ]
+            }
+          }
+        },
+        {
+          "fn": "section",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "names"
+              },
+              "options": {
+                "dataset": "sharedLibrary"
+              },
+              "scope": "space:family"
+            },
+            "text": "favo",
+            "only": "filters",
+            "rows": [
+              "title"
+            ]
+          },
+          "expected": {
+            "section": {
+              "rows": [
+                "Favorites",
+                "Shared favorites"
+              ]
+            }
+          }
+        },
+        {
+          "fn": "section",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "names"
+              },
+              "options": {
+                "dataset": "library"
+              }
+            },
+            "text": "favo",
+            "only": "filters",
+            "rows": [
+              "title"
+            ]
+          },
+          "expected": {
+            "section": {
+              "rows": [
+                "Favorites"
+              ]
+            }
+          }
+        },
+        {
+          "fn": "section",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "names"
+              },
+              "options": {
+                "dataset": "library"
+              }
+            },
+            "text": "shared",
+            "only": "filters"
+          },
+          "expected": {
+            "section": null
+          }
+        },
+        {
+          "fn": "section",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "names"
+              },
+              "options": {
+                "dataset": "sharedLibrary"
+              },
+              "scope": "album:kyoto2023"
+            },
+            "text": "shared",
             "only": "filters"
           },
           "expected": {

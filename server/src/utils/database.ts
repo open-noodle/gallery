@@ -49,6 +49,7 @@ import {
 } from 'src/gallery/utils/database.js';
 import { personSidecarColumns } from 'src/gallery/utils/person-sidecar.js';
 import { isExpectedSearchOptionsProbeTimeout } from 'src/gallery/utils/search-options-probe.js';
+import { favoriteFilterFor } from 'src/gallery/utils/shared-favorites.js';
 import { inViewerAlbum } from 'src/gallery/utils/viewer-albums.js';
 import {
   AssetSearchBuilderOptions,
@@ -65,7 +66,7 @@ import {
   albumConfinedToViewer,
   albumMembership,
   ownedOrSharedWithViewer,
-  spaceAssetPathBranches,
+  spaceAssetReached,
   spaceVisibilityGate,
 } from 'src/utils/shared-space-album-scope.js';
 import { dateTruncUnitForTimeBucketSize } from 'src/utils/timeline-bucket.js';
@@ -553,13 +554,10 @@ export function searchAssetBuilderLegacy(kysely: Kysely<DB>, options: AssetSearc
     .$if(!!options.spaceId && !options.timelineSpaceIds, (qb) =>
       qb.where((eb) =>
         eb.and([
-          eb.or(
-            spaceAssetPathBranches(eb, {
-              correlateAssetId: 'asset.id',
-              correlateLibraryId: 'asset.libraryId',
-              scope: { spaceId: options.spaceId! },
-              albumTimelineGate: 'space-tab',
-            }),
+          spaceAssetReached(
+            eb,
+            { scope: { spaceId: options.spaceId! }, albumTimelineGate: 'space-tab' },
+            options.wholeScope,
           ),
           // Fork RBAC (M3/Slice 10): elevation only unlocks the CALLER'S OWN locked/archived
           // folder. The caller's own (and partner) rows follow the resolved visibility applied
@@ -653,6 +651,7 @@ export function searchAssetBuilderLegacy(kysely: Kysely<DB>, options: AssetSearc
           options.timelineSpaceIds && {
             scope: { spaceIds: options.timelineSpaceIds },
             albumTimelineGate: 'space-tab',
+            wholeScope: options.wholeScope,
           },
         ),
       ),
@@ -703,11 +702,7 @@ export function searchAssetBuilderLegacy(kysely: Kysely<DB>, options: AssetSearc
     )
     .$if(!!options.type, (qb) => qb.where('asset.type', '=', options.type!))
     .$if(options.isFavorite !== undefined, (qb) =>
-      qb.where((eb) =>
-        options.isFavorite
-          ? favoriteExistsFor(eb, options.authUserId!)
-          : eb.not(favoriteExistsFor(eb, options.authUserId!)),
-      ),
+      qb.where((eb) => favoriteFilterFor(eb, options.authUserId!, options)),
     )
     .$if(options.isOffline !== undefined, (qb) => qb.where('asset.isOffline', '=', options.isOffline!))
     .$if(options.isEncoded !== undefined, (qb) =>
@@ -725,10 +720,10 @@ export function searchAssetBuilderLegacy(kysely: Kysely<DB>, options: AssetSearc
       qb.where('asset.livePhotoVideoId', options.isMotion ? 'is not' : 'is', null),
     )
     .$if(!!options.isNotInAlbum && (!options.albumIds || options.albumIds.length === 0), (qb) =>
-      qb.where((eb) => eb.not(inViewerAlbum(eb, options.authUserId))),
+      qb.where((eb) => eb.not(inViewerAlbum(eb, options.authUserId, options.wholeScope))),
     )
     .$if(!!options.isInAlbum && (!options.albumIds || options.albumIds.length === 0), (qb) =>
-      qb.where((eb) => inViewerAlbum(eb, options.authUserId)),
+      qb.where((eb) => inViewerAlbum(eb, options.authUserId, options.wholeScope)),
     )
     .$if(options.withStacked === false, (qb) => qb.where('asset.stackId', 'is', null))
     .$if(!!options.withExif, withExifInner)

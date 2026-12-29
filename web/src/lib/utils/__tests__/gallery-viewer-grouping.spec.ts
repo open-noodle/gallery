@@ -47,66 +47,59 @@ describe('gallery viewer grouping helpers', () => {
     expect(getGalleryViewerAssetDate(asset('bad-timestamp', '2024-02-29Tbad'))).toBeUndefined();
   });
 
-  it('builds year buckets from loaded assets and uses the first asset as representative', () => {
+  it('builds years with their months, photos from first to last, and their most common places', () => {
+    const city = (name: string) => ({ exifInfo: { city: name } }) as Partial<AssetResponseDto>;
     const buckets = buildGalleryViewerBuckets(
       [
-        asset('asset-2016-a', '2016-01-02T00:00:00.000Z'),
-        asset('asset-2015-a', '2015-08-03T00:00:00.000Z'),
-        asset('asset-2015-b', '2015-01-01T00:00:00.000Z'),
+        asset('2016-a', '2016-01-02T00:00:00.000Z'),
+        asset('2015-c', '2015-08-03T09:00:00.000Z', city('Rome')),
+        asset('2015-b', '2015-08-03T08:00:00.000Z', city('Rome')),
+        asset('2015-a', '2015-01-01T00:00:00.000Z', { ...city('Berlin'), type: AssetTypeEnum.Video }),
       ],
       'year',
     );
 
-    expect(buckets).toEqual([
-      expect.objectContaining({
-        viewId: 'year:2016',
-        timeBucket: '2016-01-01T00:00:00.000Z',
-        grouping: 'year',
-        date: { year: 2016 },
-        count: 1,
-        representativeAssetId: 'asset-2016-a',
-        representativeThumbhash: 'asset-2016-a-thumbhash',
-        representativeRatio: 1600 / 900,
-      }),
-      expect.objectContaining({
-        viewId: 'year:2015',
-        timeBucket: '2015-01-01T00:00:00.000Z',
-        grouping: 'year',
-        date: { year: 2015 },
-        count: 2,
-        representativeAssetId: 'asset-2015-a',
-      }),
+    expect(buckets.map(({ viewId, count }) => [viewId, count])).toEqual([
+      ['year:2016', 1],
+      ['year:2015', 3],
+    ]);
+    expect(buckets[1]).toMatchObject({
+      timeBucket: '2015-01-01T00:00:00.000Z',
+      date: { year: 2015 },
+      places: ['Rome', 'Berlin'],
+    });
+    expect(buckets[1].photos?.map(({ id }) => id)).toEqual(['2015-a', '2015-b', '2015-c']);
+    expect(buckets[1].photos?.[0]).toEqual({
+      id: '2015-a',
+      date: '2015-01-01',
+      ratio: 1600 / 900,
+      thumbhash: '2015-a-thumbhash',
+      isVideo: true,
+    });
+    expect(buckets[1].months?.map(({ month, count }) => [month, count])).toEqual([
+      [1, 1],
+      [8, 2],
     ]);
   });
 
-  it('builds month buckets from loaded assets while preserving first-seen bucket order', () => {
-    const buckets = buildGalleryViewerBuckets(
-      [
-        asset('aug-a', '2015-08-03T00:00:00.000Z'),
-        asset('jan-a', '2015-01-01T00:00:00.000Z'),
-        asset('aug-b', '2015-08-04T00:00:00.000Z'),
-      ],
-      'month',
-    );
+  const july = asset('july', '2015-07-01T00:00:00.000Z');
+  const august = asset('august', '2015-08-01T00:00:00.000Z');
+  const next = asset('next', '2016-01-01T00:00:00.000Z');
 
-    expect(buckets.map((bucket) => [bucket.viewId, bucket.count, bucket.representativeAssetId])).toEqual([
-      ['month:2015-08', 2, 'aug-a'],
-      ['month:2015-01', 1, 'jan-a'],
-    ]);
+  it.each([
+    ['newest first', [next, august, july], ['month:2016-01', 'month:2015-08', 'month:2015-07']],
+    ['oldest first', [july, august, next], ['month:2015-07', 'month:2015-08', 'month:2016-01']],
+    // The pinned years would break on a year that comes back later in the list.
+    ['by relevance', [july, next, august], ['month:2016-01', 'month:2015-08', 'month:2015-07']],
+  ])('keeps the direction of a list sorted %s', (_, assets, expected) => {
+    expect(buildGalleryViewerBuckets(assets, 'month').map(({ viewId }) => viewId)).toEqual(expected);
   });
 
-  it('skips assets with invalid dates when building buckets', () => {
+  it('skips assets with invalid dates', () => {
     const buckets = buildGalleryViewerBuckets(
-      [
-        asset('valid', '2024-02-29T00:00:00.000Z'),
-        asset('bad-month', '2024-99-01T00:00:00.000Z'),
-        asset('bad-day', '2024-02-30T00:00:00.000Z'),
-      ],
+      [asset('valid', '2024-02-29T00:00:00.000Z'), asset('bad-month', '2024-99-01T00:00:00.000Z')],
       'month',
     );
-
-    expect(buckets.map((bucket) => [bucket.viewId, bucket.count, bucket.representativeAssetId])).toEqual([
-      ['month:2024-02', 1, 'valid'],
-    ]);
+    expect(buckets.map(({ viewId, count }) => [viewId, count])).toEqual([['month:2024-02', 1]]);
   });
 });

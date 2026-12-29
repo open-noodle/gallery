@@ -204,7 +204,7 @@ public struct SearchLayer: View {
     }
     .sheet(item: $sheet, onDismiss: typeOn) { shown in
       if case let .picker(id) = shown {
-        PickerSheet(model: model, widget: id.descriptor) {
+        PickerSheet(model: model, widget: model.widget(id)) {
           sheet = nil
           // The keyboard rises as the sheet goes, not after it.
           typeOn()

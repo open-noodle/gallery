@@ -101,6 +101,10 @@ public actor SystemPhotoLibrary: PhotoLibrary {
       } catch let error as PHPhotosError where Self.isForgotten(error) {
         return nil
       }
+      // What the cover of a burst is told of goes for every frame: which albums it is in, and that it is the cover.
+      try each(PHAsset.named(changes.touched.map(\.localIdentifier), Self.options())) { asset in
+        for frame in Self.frames(under: asset) { changes.touched.insert(frame.key) }
+      }
       return changes
     }
   }
@@ -123,9 +127,9 @@ public actor SystemPhotoLibrary: PhotoLibrary {
   public func photos(_ keys: [DeviceKey]) throws -> [DevicePhoto] {
     try reading {
       var found: [DeviceKey: DevicePhoto] = [:]
-      let assets = PHAsset.fetchAssets(withLocalIdentifiers: keys.map(\.localIdentifier), options: Self.options())
+      let assets = PHAsset.named(keys.map(\.localIdentifier), Self.options())
       try each(assets) { asset in
-        guard Self.isListed(asset) else { return }
+        if asset.isHidden { return }
         // The files of a photo are loaded one photo at a time, and what that leaves behind with them.
         autoreleasepool { found[asset.key] = asset.photo(PhotoResources(asset)) }
       }
@@ -133,10 +137,22 @@ public actor SystemPhotoLibrary: PhotoLibrary {
     }
   }
 
-  /// Asked for by name, the library also answers with the photos of a burst that nobody picked.
-  private static func isListed(_ asset: PHAsset) -> Bool {
-    if asset.isHidden { return false }
-    return asset.burstIdentifier == nil || asset.representsBurst || !asset.burstSelectionTypes.isEmpty
+  public func frames(ofBurst id: String) throws -> [DeviceKey] {
+    let options = Self.options()
+    options.includeHiddenAssets = true
+    return try reading {
+      var frames: [DeviceKey] = []
+      try each(PHAsset.fetchAssets(withBurstIdentifier: id, options: options)) { frames.append($0.key) }
+      return frames
+    }
+  }
+
+  /// The frames that are where the cover `asset` is; none under any other photo. PhotoKit lists only the cover in an album,
+  /// whatever it is asked for. Picked frames too, or choosing an album would back up the others and leave them out.
+  private static func frames(under asset: PHAsset) -> [PHAsset] {
+    guard asset.representsBurst, let burst = asset.burstIdentifier else { return [] }
+    let frames = PHAsset.fetchAssets(withBurstIdentifier: burst, options: options())
+    return frames.objects(at: IndexSet(integersIn: 0..<frames.count)).filter { !$0.representsBurst }
   }
 
   public func albums() throws -> [LibraryAlbum] {
@@ -170,23 +186,46 @@ public actor SystemPhotoLibrary: PhotoLibrary {
 
   public func members(of album: String) throws -> [DeviceKey] {
     try reading {
-      var members: [DeviceKey] = []
-      if let assets = fetch(album, Self.options()) { try each(assets) { members.append($0.key) } }
-      return members
+      var members = Set<DeviceKey>()
+      if let assets = fetch(album, Self.options()) {
+        try each(assets) { asset in
+          members.insert(asset.key)
+          for frame in Self.frames(under: asset) { members.insert(frame.key) }
+        }
+      }
+      return Array(members)
     }
   }
 
   public func members(of album: String, among keys: [DeviceKey]) throws -> [DeviceKey] {
     try reading {
-      var members: [DeviceKey] = []
-      for start in stride(from: 0, to: keys.count, by: 500) {
+      let wanted = Set(keys), asked = try withCovers(keys)
+      var members = Set<DeviceKey>()
+      for start in stride(from: 0, to: asked.count, by: 500) {
         let options = Self.options()
-        let some = keys[start..<min(start + 500, keys.count)].map(\.localIdentifier)
-        options.predicate = NSPredicate(format: "localIdentifier IN %@", some)
-        if let assets = fetch(album, options) { try each(assets) { members.append($0.key) } }
+        options.predicate = NSPredicate(format: "localIdentifier IN %@", Array(asked[start..<min(start + 500, asked.count)]))
+        guard let assets = fetch(album, options) else { continue }
+        try each(assets) { asset in
+          members.insert(asset.key)
+          for frame in Self.frames(under: asset) { members.insert(frame.key) }
+        }
       }
-      return members
+      return Array(members.intersection(wanted))
     }
+  }
+
+  /// With the cover of every burst that one of them is a frame of.
+  private func withCovers(_ keys: [DeviceKey]) throws -> [String] {
+    var ids = Set(keys.map(\.localIdentifier)), bursts = Set<String>()
+    try each(PHAsset.named(Array(ids), Self.options())) { asset in
+      if let burst = asset.burst, burst.role != .cover { bursts.insert(burst.id) }
+    }
+    for burst in bursts {
+      try each(PHAsset.fetchAssets(withBurstIdentifier: burst, options: Self.options())) { asset in
+        if asset.representsBurst { ids.insert(asset.localIdentifier) }
+      }
+    }
+    return Array(ids)
   }
 
   private func fetch(_ album: String, _ options: PHFetchOptions) -> PHFetchResult<PHAsset>? {
@@ -197,6 +236,7 @@ public actor SystemPhotoLibrary: PhotoLibrary {
   private static func options() -> PHFetchOptions {
     let options = PHFetchOptions()
     options.includeHiddenAssets = false
+    options.includeAllBurstAssets = true
     return options
   }
 

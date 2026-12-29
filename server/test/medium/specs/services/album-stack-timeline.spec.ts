@@ -1,7 +1,7 @@
 import { Kysely } from 'kysely';
 import type { AuthDto } from 'src/dtos/auth.dto.js';
 import type { TimeBucketDto } from 'src/dtos/time-bucket.dto.js';
-import { AlbumUserRole, TimeBucketSize } from 'src/enum.js';
+import { AlbumUserRole, SharedSpaceRole, TimeBucketSize } from 'src/enum.js';
 import { SpaceAlbumRepository } from 'src/gallery/repositories/space-album.repository.js';
 import { GalleryAlbumService } from 'src/gallery/services/gallery-album.service.js';
 import { AccessRepository } from 'src/repositories/access.repository.js';
@@ -146,6 +146,27 @@ describe('album timeline withStacked', () => {
 
     expect(result.ids).toEqual([early.id]);
     expect(result.count).toBe(1);
+  });
+
+  it('collapses a stack its owner contributed through a space', async () => {
+    const { ctx, sut } = setup();
+    const { user: owner } = await ctx.newUser();
+    const { user: contributor } = await ctx.newUser();
+    const auth = factory.auth({ user: { id: contributor.id } });
+    const { early, late, loose } = await createStackFixture(ctx, contributor.id);
+    const { album } = await ctx.newAlbum({ ownerId: owner.id });
+    const { space } = await ctx.newSharedSpace({ createdById: owner.id });
+    await ctx.newSharedSpaceMember({ spaceId: space.id, userId: owner.id, role: SharedSpaceRole.Owner });
+    await ctx.newSharedSpaceMember({ spaceId: space.id, userId: contributor.id, role: SharedSpaceRole.Editor });
+    await ctx.newSharedSpaceAlbum({ spaceId: space.id, albumId: album.id });
+    for (const { id: assetId } of [early, late, loose]) {
+      await ctx.newAlbumSpaceAsset({ albumId: album.id, assetId, spaceId: space.id });
+    }
+
+    // The primary is not in the album, so the earliest contributed photo stands for the stack.
+    const { ids, count } = await albumBucket(sut, auth, album.id, { withStacked: true });
+    expect(ids).toEqual([loose.id, early.id]);
+    expect(count).toBe(2);
   });
 
   it("leaves another user's stack expanded and unbadged in a shared album", async () => {
