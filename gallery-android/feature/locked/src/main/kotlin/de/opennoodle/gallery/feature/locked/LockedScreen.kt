@@ -85,10 +85,10 @@ import de.opennoodle.gallery.ui.design.strings.tr
 
 /**
  * The locked folder, or the question for the PIN. In no screenshot and no recents picture from the first frame on, and covered while
- * something else has the screen. Whoever owns [model] closes the folder in the background ([LockedModel.leave]).
+ * something else has the screen. Whoever owns [model] closes the folder in the background ([LockedModel.leave]). [isCovered]: see [LockedGuard].
  */
 @Composable
-fun LockedScreen(model: LockedModel, grid: LockedGrid, onBack: () -> Unit, modifier: Modifier = Modifier) {
+fun LockedScreen(model: LockedModel, grid: LockedGrid, onBack: () -> Unit, modifier: Modifier = Modifier, isCovered: () -> Boolean = { false }) {
   val state by model.state.collectAsStateWithLifecycle()
   val messages = remember { SnackbarHostState() }
   LaunchedEffect(model) { model.enter() }
@@ -96,7 +96,7 @@ fun LockedScreen(model: LockedModel, grid: LockedGrid, onBack: () -> Unit, modif
   LockedMessages(model, messages)
   val view = state.view
   OnBack(BackLayer.Details, LockedModel.canGoBack(view)) { model.back() }
-  LockedGuard(true, model::touched, modifier) {
+  LockedGuard(true, model::touched, modifier, isCovered) {
     when (view) {
       LockedView.Open -> {
         val photos by model.photos.collectAsStateWithLifecycle()
@@ -112,10 +112,11 @@ fun LockedScreen(model: LockedModel, grid: LockedGrid, onBack: () -> Unit, modif
 
 /**
  * [content] is kept as secret as the folder's page while [on]: in no screenshot and no recents picture, covered while something else
- * has the screen, and every touch is use of the folder. For the page, and for what shows its photos over it.
+ * has the screen, and every touch is use of the folder. For the page, and for what shows its photos over it. [isCovered], a snapshot
+ * state: covered with nothing in front, because the folder is about to close.
  */
 @Composable
-fun LockedGuard(on: Boolean, onTouched: () -> Unit, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+fun LockedGuard(on: Boolean, onTouched: () -> Unit, modifier: Modifier = Modifier, isCovered: () -> Boolean = { false }, content: @Composable () -> Unit) {
   if (on) SecureWindow()
   val touched by rememberUpdatedState(onTouched)
   val touches = if (!on) Modifier else Modifier.pointerInput(Unit) {
@@ -126,16 +127,16 @@ fun LockedGuard(on: Boolean, onTouched: () -> Unit, modifier: Modifier = Modifie
   }
   Box(modifier.fillMaxSize().then(touches)) {
     content()
-    if (on) Cover()
+    if (on) Cover(isCovered)
   }
 }
 
 /** Another window is in front: the system's questions, a menu of recents. Nothing is read over its edge. */
 @Composable
-private fun Cover() {
+private fun Cover(isCovered: () -> Boolean) {
   val owner = LocalLifecycleOwner.current
   val lifecycle by owner.lifecycle.currentStateFlow.collectAsState()
-  if (!lifecycle.isAtLeast(Lifecycle.State.RESUMED)) {
+  if (isCovered() || !lifecycle.isAtLeast(Lifecycle.State.RESUMED)) {
     Surface(Modifier.fillMaxSize().testTag("covered"), color = MaterialTheme.colorScheme.surface) { }
   }
 }
