@@ -36,7 +36,8 @@
   const options = $derived(filtered.options);
   const count = $derived(filtered.resultCount ?? 0);
   const countLabel = $derived(
-    shouldShowRecentlyAddedCount(count, filtered.hasActiveFilters)
+    // Search results have the count above the photos.
+    !filtered.showSearchResults && shouldShowRecentlyAddedCount(count, filtered.hasActiveFilters)
       ? $t('items_count', { values: { count } })
       : undefined,
   );

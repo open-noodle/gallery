@@ -19,38 +19,15 @@ const minimalWorkflow = [
   '      build_ml:',
   '      version:',
   '      commit:',
-  '      environment:',
-  '      build_target:',
   'jobs:',
   '  build:',
   '    steps:',
   '      - uses: ./.github/actions/apply-branding',
   '      - uses: docker/build-push-action@v6',
-  '      - name: Build signed Android App Bundle',
-  '      - run: flutter build appbundle --release',
-  '      - uses: ./.github/workflows/gallery-build-mobile.yml',
   '      - run: echo ghcr.io/open-noodle/gallery-server',
   '      - run: echo ghcr.io/open-noodle/gallery-ml',
   '      - run: echo ghcr.io/open-noodle/gallery-server:${RC_TAG}',
   '      - run: echo ghcr.io/open-noodle/gallery-ml:${RC_TAG}',
-].join('\n');
-
-const mobileSmokeWorkflow = [
-  'on:',
-  '  workflow_dispatch:',
-  '    inputs:',
-  '      ref:',
-  'jobs:',
-  '  smoke:',
-  '    steps:',
-  '      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd',
-  '      - uses: ./.github/actions/apply-branding',
-  '      - uses: immich-app/devtools/actions/use-mise@7b8610a904d57da241e4ddba17fa62b62b15aed4',
-  '      - run: mise //mobile:install:ci',
-  '      - run: mise //mobile:codegen',
-  '      - run: mise //mobile:analyze',
-  '      - run: mise //mobile:test',
-  '      - run: flutter build apk --debug',
 ].join('\n');
 
 const mlSmokeWorkflow = [
@@ -98,7 +75,7 @@ describe('classifyConfidenceSurfaces', () => {
     ).toEqual([]);
   });
 
-  it('classifies mobile, ml, branding, release, docker, and ownership surfaces', () => {
+  it('classifies ml, branding, release, docker, and ownership surfaces', () => {
     expect(
       classifyConfidenceSurfaces([
         'mobile/lib/routing/router.dart',
@@ -112,7 +89,6 @@ describe('classifyConfidenceSurfaces', () => {
       { surface: 'branding', files: ['branding/scripts/apply-branding.sh'] },
       { surface: 'docker', files: ['server/Dockerfile'] },
       { surface: 'ml', files: ['machine-learning/immich_ml/main.py'] },
-      { surface: 'mobile', files: ['mobile/lib/routing/router.dart'] },
       { surface: 'ownership', files: ['docs/fork/ownership.yml'] },
       { surface: 'release', files: ['.github/workflows/gallery-rc-build.yml'] },
     ]);
@@ -130,10 +106,7 @@ describe('renderRequiredConfidenceChecks', () => {
       '176',
       {
         makeTargets: new Set(['gallery-branding-check', 'gallery-ml-smoke']),
-        workflows: new Set([
-          'gallery-mobile-smoke.yml',
-          'gallery-ml-smoke.yml',
-        ]),
+        workflows: new Set(['gallery-ml-smoke.yml']),
       },
     );
 
@@ -142,9 +115,6 @@ describe('renderRequiredConfidenceChecks', () => {
     );
     expect(details).toContain(
       'make gallery-ml-smoke (required by docker: server/Dockerfile, machine-learning/Dockerfile; ml: machine-learning/Dockerfile)',
-    );
-    expect(details).toContain(
-      'gh workflow run gallery-mobile-smoke.yml --ref rebase/upstream-batch-176 (required by mobile: mobile/lib/routing/router.dart)',
     );
     expect(details).toContain(
       'gh workflow run gallery-ml-smoke.yml --ref rebase/upstream-batch-176 (required by docker: server/Dockerfile, machine-learning/Dockerfile; ml: machine-learning/Dockerfile)',
@@ -169,9 +139,6 @@ describe('renderRequiredConfidenceChecks', () => {
       'planned Slice 5 check: make gallery-ml-smoke (target missing; required by docker: server/Dockerfile, machine-learning/Dockerfile; ml: machine-learning/Dockerfile)',
     );
     expect(details).toContain(
-      'planned Slice 4 workflow: gallery-mobile-smoke.yml (workflow missing; required by mobile: mobile/lib/routing/router.dart)',
-    );
-    expect(details).toContain(
       'planned Slice 5 workflow: gallery-ml-smoke.yml (workflow missing; required by docker: server/Dockerfile, machine-learning/Dockerfile; ml: machine-learning/Dockerfile)',
     );
   });
@@ -188,8 +155,6 @@ describe('renderRequiredConfidenceChecks', () => {
       workflowTexts: {
         '.github/workflows/gallery-rc-build.yml': minimalWorkflow,
         '.github/workflows/gallery-release-server-only.yml': minimalWorkflow,
-        '.github/workflows/gallery-release-mobile.yml': minimalWorkflow,
-        '.github/workflows/gallery-build-mobile.yml': minimalWorkflow,
       },
     });
     const details = results.find(
@@ -203,9 +168,6 @@ describe('renderRequiredConfidenceChecks', () => {
       'planned Slice 3 check: make gallery-branding-check (target missing; required by docker: server/Dockerfile, machine-learning/Dockerfile)',
     );
     expect(details).toContain(
-      'gh workflow run gallery-mobile-smoke.yml --ref rebase/upstream-batch-176 (required by mobile: mobile/lib/routing/router.dart)',
-    );
-    expect(details).toContain(
       'make gallery-ml-smoke (required by docker: server/Dockerfile, machine-learning/Dockerfile; ml: machine-learning/Dockerfile)',
     );
     expect(details).toContain(
@@ -213,9 +175,6 @@ describe('renderRequiredConfidenceChecks', () => {
     );
     expect(details).not.toContain(
       'planned Slice 5 check: make gallery-ml-smoke (target missing; required by docker: server/Dockerfile, machine-learning/Dockerfile; ml: machine-learning/Dockerfile)',
-    );
-    expect(details).not.toContain(
-      'planned Slice 4 workflow: gallery-mobile-smoke.yml (workflow missing; required by mobile: mobile/lib/routing/router.dart)',
     );
     expect(details).not.toContain(
       'planned Slice 5 workflow: gallery-ml-smoke.yml (workflow missing; required by docker: server/Dockerfile, machine-learning/Dockerfile; ml: machine-learning/Dockerfile)',
@@ -251,34 +210,6 @@ describe('validateGalleryWorkflowText', () => {
         requireServerImage: true,
         requireMlImage: true,
         requireRcSummaryLinks: true,
-      },
-    );
-
-    expect(result.ok).toBe(true);
-  });
-
-  it('passes for the mobile smoke workflow structure', () => {
-    const result = validateGalleryWorkflowText(
-      'gallery-mobile-smoke.yml',
-      mobileSmokeWorkflow,
-      {
-        requireDispatch: true,
-        requiredDispatchInputs: ['ref'],
-        requireBranding: true,
-        brandingBeforeMarkers: [
-          'mise //mobile:codegen',
-          'mise //mobile:analyze',
-          'mise //mobile:test',
-          'flutter build apk --debug',
-        ],
-        requiredWorkflowReferences: [
-          'immich-app/devtools/actions/use-mise',
-          'mise //mobile:install:ci',
-          'mise //mobile:codegen',
-          'mise //mobile:analyze',
-          'mise //mobile:test',
-          'flutter build apk --debug',
-        ],
       },
     );
 
@@ -376,55 +307,6 @@ describe('validateGalleryWorkflowText', () => {
     );
   });
 
-  it('fails when the mobile smoke workflow misses branding or generated drift checks', () => {
-    const result = validateGalleryWorkflowText(
-      'gallery-mobile-smoke.yml',
-      [
-        'on:',
-        '  workflow_dispatch:',
-        '    inputs:',
-        '      ref:',
-        'jobs:',
-        '  smoke:',
-        '    steps:',
-        '      - uses: immich-app/devtools/actions/use-mise@7b8610a904d57da241e4ddba17fa62b62b15aed4',
-        '      - run: flutter pub get',
-        '      - run: mise //mobile:codegen:dart',
-        '      - run: mise //mobile:analyze',
-        '      - run: mise //mobile:test',
-        '      - run: flutter build apk --debug',
-      ].join('\n'),
-      {
-        requireDispatch: true,
-        requiredDispatchInputs: ['ref'],
-        requireBranding: true,
-        brandingBeforeMarkers: ['flutter build apk --debug'],
-        requiredWorkflowReferences: [
-          'mise //mobile:codegen:translation',
-          'mise //mobile:codegen:pigeon',
-          'tj-actions/verify-changed-files',
-          'mobile/**/*.g.dart',
-          'mobile/**/*.gr.dart',
-          'mobile/**/*.drift.dart',
-        ],
-      },
-    );
-
-    expect(result.ok).toBe(false);
-    expect(result.details).toContain(
-      'gallery-mobile-smoke.yml is missing ./.github/actions/apply-branding',
-    );
-    expect(result.details).toContain(
-      'gallery-mobile-smoke.yml is missing workflow reference mise //mobile:codegen:translation',
-    );
-    expect(result.details).toContain(
-      'gallery-mobile-smoke.yml is missing workflow reference tj-actions/verify-changed-files',
-    );
-    expect(result.details).toContain(
-      'gallery-mobile-smoke.yml is missing workflow reference mobile/**/*.drift.dart',
-    );
-  });
-
   it('fails when workflow dispatch is missing', () => {
     const result = validateGalleryWorkflowText(
       'gallery-rc-build.yml',
@@ -505,78 +387,23 @@ describe('validateGalleryWorkflowText', () => {
     ]);
   });
 
-  it('fails when gallery-build-mobile branding appears after mobile build markers', () => {
-    const result = validateGalleryWorkflowText(
-      'gallery-build-mobile.yml',
-      [
-        'on:',
-        '  workflow_dispatch:',
-        'jobs:',
-        '  build:',
-        '    steps:',
-        '      - name: Build signed Android App Bundle',
-        '      - run: flutter build appbundle --release',
-        '      - uses: ./.github/actions/apply-branding',
-      ].join('\n'),
-      {
-        requireBranding: true,
-        brandingBeforeMarkers: [
-          'Build signed Android App Bundle',
-          'flutter build',
-        ],
-      },
-    );
-
-    expect(result.details).toEqual([
-      'gallery-build-mobile.yml must apply branding before Build signed Android App Bundle',
-      'gallery-build-mobile.yml must apply branding before flutter build',
-    ]);
-  });
-
-  it('fails when release-mobile stops delegating to the branded mobile build workflow', () => {
-    const result = validateGalleryWorkflowText(
-      'gallery-release-mobile.yml',
-      [
-        'on:',
-        '  workflow_dispatch:',
-        '    inputs:',
-        '      version:',
-        'jobs:',
-        '  build-mobile:',
-        '    steps:',
-        '      - run: flutter build appbundle --release',
-      ].join('\n'),
-      {
-        requireDispatch: true,
-        requiredDispatchInputs: ['version'],
-        requiredWorkflowReferences: ['gallery-build-mobile.yml'],
-      },
-    );
-
-    expect(result.details).toEqual([
-      'gallery-release-mobile.yml is missing workflow reference gallery-build-mobile.yml',
-    ]);
-  });
-
   it('reports path-specific failures for malformed workflow structure', () => {
     const result = validateGalleryWorkflowText(
-      'gallery-build-mobile.yml',
+      'gallery-rc-build.yml',
       'not a workflow',
       {
         requireDispatch: true,
-        requiredDispatchInputs: ['environment', 'version', 'build_target'],
+        requiredDispatchInputs: ['rc_tag'],
         requireBranding: true,
-        brandingBeforeMarkers: ['flutter build'],
+        brandingBeforeMarkers: ['docker/build-push-action'],
       },
     );
 
     expect(result.details).toEqual([
-      'gallery-build-mobile.yml is missing workflow_dispatch',
-      'gallery-build-mobile.yml is missing workflow_dispatch input environment',
-      'gallery-build-mobile.yml is missing workflow_dispatch input version',
-      'gallery-build-mobile.yml is missing workflow_dispatch input build_target',
-      'gallery-build-mobile.yml is missing ./.github/actions/apply-branding',
-      'gallery-build-mobile.yml is missing mobile build marker flutter build',
+      'gallery-rc-build.yml is missing workflow_dispatch',
+      'gallery-rc-build.yml is missing workflow_dispatch input rc_tag',
+      'gallery-rc-build.yml is missing ./.github/actions/apply-branding',
+      'gallery-rc-build.yml is missing build marker docker/build-push-action',
     ]);
   });
 
@@ -600,8 +427,6 @@ describe('validateGalleryWorkflowText', () => {
       '/tmp/gallery-missing-workflows',
       {
         '.github/workflows/gallery-rc-build.yml': minimalWorkflow,
-        '.github/workflows/gallery-release-mobile.yml': minimalWorkflow,
-        '.github/workflows/gallery-build-mobile.yml': minimalWorkflow,
       },
     );
 
@@ -614,33 +439,12 @@ describe('validateGalleryWorkflowText', () => {
     );
   });
 
-  it('requires the Gallery mobile smoke workflow in release workflow assertions', () => {
-    const result = runGalleryWorkflowAssertions(
-      '/tmp/gallery-missing-workflows',
-      {
-        '.github/workflows/gallery-rc-build.yml': minimalWorkflow,
-        '.github/workflows/gallery-release-server-only.yml': minimalWorkflow,
-        '.github/workflows/gallery-release-mobile.yml': minimalWorkflow,
-        '.github/workflows/gallery-build-mobile.yml': minimalWorkflow,
-        '.github/workflows/gallery-mobile-smoke.yml': '',
-      },
-    );
-
-    expect(result.ok).toBe(false);
-    expect(result.details).toContain(
-      '.github/workflows/gallery-mobile-smoke.yml is missing workflow_dispatch',
-    );
-  });
-
   it('requires the Gallery ML smoke workflow in release workflow assertions', () => {
     const result = runGalleryWorkflowAssertions(
       '/tmp/gallery-missing-workflows',
       {
         '.github/workflows/gallery-rc-build.yml': minimalWorkflow,
         '.github/workflows/gallery-release-server-only.yml': minimalWorkflow,
-        '.github/workflows/gallery-release-mobile.yml': minimalWorkflow,
-        '.github/workflows/gallery-build-mobile.yml': minimalWorkflow,
-        '.github/workflows/gallery-mobile-smoke.yml': mobileSmokeWorkflow,
       },
     );
 
@@ -801,9 +605,6 @@ describe('runRebaseConfidenceAudits', () => {
       workflowTexts: {
         '.github/workflows/gallery-rc-build.yml': minimalWorkflow,
         '.github/workflows/gallery-release-server-only.yml': minimalWorkflow,
-        '.github/workflows/gallery-release-mobile.yml': minimalWorkflow,
-        '.github/workflows/gallery-build-mobile.yml': minimalWorkflow,
-        '.github/workflows/gallery-mobile-smoke.yml': mobileSmokeWorkflow,
         '.github/workflows/gallery-ml-smoke.yml': mlSmokeWorkflow,
       },
     });
@@ -831,8 +632,6 @@ describe('runRebaseConfidenceAudits', () => {
       workflowTexts: {
         '.github/workflows/gallery-rc-build.yml': minimalWorkflow,
         '.github/workflows/gallery-release-server-only.yml': minimalWorkflow,
-        '.github/workflows/gallery-release-mobile.yml': minimalWorkflow,
-        '.github/workflows/gallery-build-mobile.yml': minimalWorkflow,
       },
       ownership: {
         manifest: ownershipManifest,

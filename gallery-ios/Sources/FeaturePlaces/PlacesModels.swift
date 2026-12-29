@@ -22,6 +22,8 @@ import UIMotion
   /// The map's options, as the user left them on this device.
   public var options: () -> MapOptions = { MapOptions() }
   public var setOptions: (MapOptions) -> Void = { _ in }
+  /// The maps app the user chose for a photo's place.
+  public var mapsApp: () -> MapsApp = { .apple }
   /// A photo's small picture, `pixels` on its longer side; nil where there is none.
   public var picture: (RemoteId, Int) async -> CGImage? = { _, _ in nil }
   public var now: @Sendable () -> Int64 = { Int64(Date().timeIntervalSince1970 * 1000) }

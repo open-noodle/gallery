@@ -141,7 +141,9 @@ describe('parent tags query cost (#891)', () => {
       suggestions: ctx.get(FilterSuggestionRepository),
       facets: ctx.get(SmartFacetRepository),
     });
-    const statements = recorder.statements.map((node) => db.getExecutor().compileQuery(node, { queryId: 'explain' }));
+    const statements = recorder.statements
+      .map((node) => db.getExecutor().compileQuery(node, { queryId: 'explain' }))
+      .filter((statement) => !statement.sql.startsWith('SET LOCAL'));
     return { result, statements };
   };
 

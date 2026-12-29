@@ -126,7 +126,10 @@ export abstract class GalleryBaseService {
       facePersonVerdictRepository: this.facePersonVerdictRepository,
       faceRepairDeclineRepository: this.faceRepairDeclineRepository,
       faceRepairRepository: this.faceRepairRepository,
+      jobRepository: this.jobRepository,
+      logger: this.logger,
       personRepository: this.personRepository,
+      sharedSpaceRepository: this.sharedSpaceRepository,
     });
     this.backendMedia = new BackendMediaServer({
       assetRepository: this.assetRepository,

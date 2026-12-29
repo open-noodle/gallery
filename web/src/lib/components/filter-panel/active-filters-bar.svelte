@@ -48,6 +48,8 @@
   interface Props {
     filters: FilterState;
     resultCount?: number;
+    /** Off where the page already shows the count: search results have it above the photos. */
+    showCount?: boolean;
     personNames?: Map<string, string>;
     tagNames?: Map<string, string>;
     albumNames?: Map<string, string>;
@@ -55,6 +57,8 @@
     onRemoveFilter: (type: string, id?: string) => void;
     onClearAll: () => void;
     searchQuery?: string;
+    /** The photo the search started from ("View similar photos"), shown instead of the search icon. */
+    searchThumbnailUrl?: string;
     onClearSearch?: () => void;
     embedded?: boolean;
     /**
@@ -70,6 +74,7 @@
   let {
     filters,
     resultCount,
+    showCount = true,
     personNames,
     tagNames,
     albumNames,
@@ -77,6 +82,7 @@
     onRemoveFilter,
     onClearAll,
     searchQuery = '',
+    searchThumbnailUrl,
     onClearSearch,
     embedded = false,
     onAddAllToCollection,
@@ -260,7 +266,8 @@
 
   let hasActiveFilters = $derived(chips.length > 0 || searchQuery.trim().length > 0);
   let showAddAll = $derived(!!onAddAllToCollection && hasActiveFilters && resultCount !== undefined && resultCount > 0);
-  let showCountSeparator = $derived(resultCount !== undefined && (pinned.length > 0 || hasActiveFilters));
+  let countShown = $derived(showCount && resultCount !== undefined);
+  let showCountSeparator = $derived(countShown && (pinned.length > 0 || hasActiveFilters));
 </script>
 
 {#snippet chipPill({ label, icon, title, onRemove, testId, closeTestId }: ChipPill)}
@@ -299,9 +306,9 @@
     the single wrapping row it has always had.
   -->
   <div class="flex scrollbar-hidden items-center gap-2 overflow-x-auto pe-1 sm:contents">
-    {#if resultCount !== undefined}
+    {#if countShown}
       <span class="shrink-0 text-xs font-medium text-gray-500 dark:text-gray-400" data-testid="result-count">
-        {$t('filter_result_count', { values: { count: resultCount } })}
+        {$t('filter_result_count', { values: { count: resultCount ?? 0 } })}
       </span>
     {/if}
 
@@ -314,7 +321,11 @@
         class="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-immich-primary/30 bg-immich-primary/10 py-1 pr-1 pl-2.5 text-xs font-medium text-immich-primary dark:border-immich-dark-primary/30 dark:bg-immich-dark-primary/10 dark:text-immich-dark-primary"
         data-testid="search-chip"
       >
-        <Icon icon={mdiMagnify} size="14" />
+        {#if searchThumbnailUrl}
+          <img src={searchThumbnailUrl} alt="" class="-my-0.5 -ml-1.5 size-5 rounded-full object-cover" />
+        {:else}
+          <Icon icon={mdiMagnify} size="14" />
+        {/if}
         <span>{searchQuery}</span>
         <button
           type="button"

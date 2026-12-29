@@ -112,6 +112,9 @@ class BackupEngine(
   /** By row. A row that is not here shows what sync says. */
   val tiles: StateFlow<Map<RowKey, TileUpload>> = tileStates.asStateFlow()
 
+  /** When the newest photo was taken that this run has begun with by itself. Null outside a run and before its first one. */
+  private val newestBegun = MutableStateFlow<Long?>(null)
+
   private val busyNow = MutableStateFlow(false)
 
   /** The uploader is at work, if only to find out what there is. */
@@ -221,6 +224,7 @@ class BackupEngine(
         next.ended = true
         holders.filter { it.loop === next }
       }
+      newestBegun.value = null
       running.value = emptyMap()
       result.onSuccess { done ->
         lastStop.value = done.stop
@@ -257,7 +261,7 @@ class BackupEngine(
     private val queue = UploadQueue(
       session, server, sessions, facts, device, originals, sync, journal, settler, limits, clock, steps,
       gate = { kind, type -> gates.reason(kind, type) },
-      hasRoom = { size -> room?.left?.let { size <= it } ?: true },
+      hasRoom = ::hasRoom,
       factsVersion = factsVersion::get,
       onAnswered = ::answered,
       onManualFailed = ::manualFailed,
@@ -434,6 +438,7 @@ class BackupEngine(
 
     private fun begin(scope: CoroutineScope, job: UploadJob) {
       queue.busy[job.source] = job.sha1
+      if (job.kind == UploadKind.Automatic) newestBegun.update { maxOf(it ?: job.createdAt, job.createdAt) }
       show(job, 0)
       tile(job, TileUpload.Sending(0f))
       tell(job, TaskState.Running(0, job.version.size))
@@ -732,7 +737,7 @@ class BackupEngine(
     // What others see of it
 
     private fun show(job: UploadJob, sent: Long) =
-      running.update { it + (job.source to UploadingFile(job.source, job.name, sent, job.version.size, job.kind, job.type == DeviceFileType.Video)) }
+      running.update { it + (job.source to UploadingFile(job.source, job.name, sent, job.version.size, job.kind, job.type == DeviceFileType.Video, job.createdAt)) }
 
     /** Also of one that went out as an automatic upload and was asked for meanwhile. */
     private fun tell(job: UploadJob, state: TaskState) {
@@ -834,9 +839,13 @@ class BackupEngine(
     delay(millis)
   }.distinctUntilChanged()
 
-  suspend fun status(): BackupStatus = backupStatus(active, gates.now(), facts, journal, sync.status.value, device.access.value, running.value.values.toList(), clock(), busyNow.value, lastStop.value)
+  suspend fun status(): BackupStatus = backupStatus(
+    active, gates.now(), facts, journal, sync.status.value, device.access.value, running.value.values.toList(), clock(), busyNow.value, lastStop.value, newestBegun.value, ::hasRoom,
+  )
 
-  private val lists = BackupLists(facts, journal, clock) { size -> room?.left?.let { size <= it } ?: true }
+  private fun hasRoom(size: Long) = room?.left?.let { size <= it } ?: true
+
+  private val lists = BackupLists(facts, journal, clock, ::hasRoom)
 
   /** What a count of [BackupTotals] is about. */
   suspend fun photos(group: BackupGroup, after: BackupCursor?, limit: Int): BackupPhotos =

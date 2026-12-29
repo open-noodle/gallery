@@ -16,6 +16,7 @@ import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -116,6 +117,24 @@ class SpacePagesTest {
     compose.onAllNodesWithTag("tile:0").assertCountEquals(1)
     assertEquals(TimelineScope.Space(family), timelines.opened.single())
     assertEquals(listOf<CollectionChange>(CollectionChange.SpaceViewed(family)), collections.changes)
+  }
+
+  @Test
+  fun `the space's people are one tap away on the bar, and not in the menu too`() {
+    spacePage(SpaceRole.Viewer)
+    compose.onNodeWithTag("space-view-people").performClick()
+    assertEquals(listOf<Route>(Route.SpacePeople(family)), opened)
+    compose.onNodeWithTag("space-menu").performClick()
+    compose.onNodeWithTag("menu-members").assertIsDisplayed()
+    compose.onAllNodesWithText("People").assertCountEquals(0)
+  }
+
+  @Test
+  fun `where the app cannot open a space's people, the bar does not offer them`() {
+    collections.showSpace(space("Family", SpaceRole.Owner))
+    page { SpacePage(it, collections, PlainGrid, NoPictures, CollectionHooks({ opened += it }, canOpen = { route -> route !is Route.SpacePeople })) { left++ } }
+    compose.onNodeWithTag("space-add").assertIsDisplayed()
+    compose.onAllNodesWithTag("space-view-people").assertCountEquals(0)
   }
 
   @Test

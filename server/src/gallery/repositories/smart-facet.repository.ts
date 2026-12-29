@@ -13,6 +13,7 @@ import {
 } from 'src/gallery/repositories/filter-suggestion.repository.js';
 import { isAiStarredCondition } from 'src/gallery/utils/ai-star.js';
 import { ASPECT_CLASSES } from 'src/gallery/utils/aspect-class-sql.js';
+import { withoutParallelWorkers } from 'src/gallery/utils/database.js';
 import { personIsPet } from 'src/gallery/utils/person-sidecar.js';
 import { SEARCH_OPTIONS_PROBE, isSearchOptionsProbeTimeout } from 'src/gallery/utils/search-options-probe.js';
 import { favoriteFilterFor, sharedFavoriteExistsFor, sharesFavoritesWith } from 'src/gallery/utils/shared-favorites.js';
@@ -454,8 +455,17 @@ export class SmartFacetRepository {
   })
   async getSearchOptions(options: SearchOptionsQuery): Promise<SearchOptionsResult> {
     if (options.mode === 'browse') {
-      // No temp table and no session setting, so the lists run concurrently on the pool, as getFilterSuggestions does.
-      return this.computeSearchOptions(this.db, options);
+      // No temp table, so the lists run concurrently on the pool, as getFilterSuggestions does. The availability probes
+      // stop at their first match and open transactions of their own.
+      const parts = await Promise.all(
+        options.dimensions.map((dimension) => {
+          const part = { ...options, dimensions: [dimension] };
+          return dimension === 'availability'
+            ? this.computeSearchOptions(this.db, part)
+            : withoutParallelWorkers(this.db, (trx) => this.computeSearchOptions(trx, part));
+        }),
+      );
+      return Object.assign({}, ...parts) as SearchOptionsResult;
     }
 
     return this.db.transaction().execute(async (trx) => {

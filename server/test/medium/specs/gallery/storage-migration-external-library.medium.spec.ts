@@ -152,7 +152,7 @@ const setup = () => {
     return [...originals, ...files].map(({ path }) => path).toSorted();
   };
 
-  return { ctx, newLibrary, newPhoto, migrate, paths };
+  return { sut, ctx, repository, newLibrary, newPhoto, migrate, paths };
 };
 
 const newFile = async (name: string) => {
@@ -163,6 +163,29 @@ const newFile = async (name: string) => {
 };
 
 const key = (path: string) => path.slice(1);
+
+/**
+Replaces the disk with one in memory, for library folders a test cannot create, such as /library; call it after
+`setup()`. `folders` are empty folders that are there, with a trailing slash; the folder of a file always is.
+*/
+const inMemoryDisk = (files: Iterable<[string, Buffer]>, folders: string[] = []) => {
+  const disk = new Map(files);
+  const isFolder = (path: string) =>
+    path.endsWith('/') && [...folders, ...disk.keys()].some((item) => item.startsWith(path));
+  vi.spyOn(StorageService, 'getDiskBackend').mockReturnValue({
+    exists: (path: string) => Promise.resolve(disk.has(path) || isFolder(path)),
+    stat: (path: string) => Promise.resolve({ size: disk.get(path)!.length }),
+    get: (path: string) => Promise.resolve({ stream: Readable.from([disk.get(path)!]) }),
+    put: async (path: string, stream: Readable) => {
+      disk.set(path, Buffer.concat(await stream.toArray()));
+    },
+    delete: (path: string) => {
+      disk.delete(path);
+      return Promise.resolve();
+    },
+  } as unknown as ReturnType<typeof StorageService.getDiskBackend>);
+  return disk;
+};
 
 describe('moving an external library back to disk', () => {
   it('puts the file back in the folder of its library', async () => {
@@ -301,4 +324,184 @@ it('copies a file two photos name once, there and back, when their jobs run at t
   expect(toS3).toHaveBeenCalledTimes(1);
   await expect(migrate('toDisk', true)).resolves.toEqual([JobStatus.Success, JobStatus.Success]);
   expect(toDisk).toHaveBeenCalledTimes(1);
+});
+
+describe('a library deleted while its jobs wait', () => {
+  it('leaves its files in the folder', async () => {
+    const { ctx, newLibrary, newPhoto, migrate, paths } = setup();
+    const path = await newFile('IMG_1.jpg');
+    const sidecar = await newFile('IMG_1.jpg.xmp');
+    const library = await newLibrary();
+    await newPhoto(library, 'IMG_1.jpg', 'IMG_1.jpg.xmp');
+    // what deleting a library does first; its photos keep their rows until their own jobs run
+    await ctx.get(LibraryRepository).softDelete(library.id);
+
+    await expect(migrate('toS3')).resolves.toEqual([JobStatus.Skipped, JobStatus.Skipped]);
+
+    await expect(paths()).resolves.toEqual([path, sidecar]);
+    expect(existsSync(path)).toBe(true);
+    expect(existsSync(sidecar)).toBe(true);
+    expect(bucket.size).toBe(0);
+  });
+
+  it('still puts files that are already on S3 back in the folder (control)', async () => {
+    const { ctx, newLibrary, newPhoto, migrate, paths } = setup();
+    const path = await newFile('IMG_1.jpg');
+    const sidecar = await newFile('IMG_1.jpg.xmp');
+    const library = await newLibrary();
+    await newPhoto(library, 'IMG_1.jpg', 'IMG_1.jpg.xmp');
+    await expect(migrate('toS3')).resolves.toEqual([JobStatus.Success, JobStatus.Success]);
+    await ctx.get(LibraryRepository).softDelete(library.id);
+
+    await expect(migrate('toDisk')).resolves.toEqual([JobStatus.Success, JobStatus.Success]);
+
+    await expect(paths()).resolves.toEqual([path, sidecar]);
+    expect(existsSync(path)).toBe(true);
+    expect(existsSync(sidecar)).toBe(true);
+    expect(bucket.size).toBe(0);
+  });
+});
+
+describe("a library folder named like one of Gallery's own", () => {
+  it('does not take the object of an uploaded photo for the file of a library photo', async () => {
+    const { ctx, newLibrary, migrate, paths } = setup();
+    const path = '/library/admin/IMG_1.jpg';
+    const upload = Buffer.from('uploaded photo');
+    const libraryFile = Buffer.from("library's file");
+    // a different size would stop the job for another reason
+    expect(libraryFile.length).toBe(upload.length);
+    // a test cannot create /library, so the disk is in memory too
+    const disk = inMemoryDisk([[path, libraryFile]]);
+    bucket.set(key(path), upload);
+    const library = await newLibrary(['/library']);
+    const { ownerId } = library;
+    await ctx.newAsset({ ownerId, libraryId: library.id, isExternal: true, originalPath: path });
+    await ctx.newAsset({ ownerId, originalPath: key(path) });
+
+    await expect(migrate('toS3')).resolves.toEqual([JobStatus.Failed]);
+
+    await expect(paths()).resolves.toEqual([path, key(path)]);
+    expect(bucket).toEqual(new Map([[key(path), upload]]));
+    expect(disk).toEqual(new Map([[path, libraryFile]]));
+  });
+});
+
+describe("a rollback to a key like one of Gallery's own", () => {
+  it('leaves the library photo on disk when an uploaded photo has taken its old key', async () => {
+    const { sut, ctx, repository, newLibrary, paths } = setup();
+    const path = '/library/admin/IMG_1.jpg';
+    const library = await newLibrary(['/library']);
+    const { ownerId } = library;
+    // an earlier batch brought the library photo back to disk, then an uploaded photo was given its key
+    const { asset } = await ctx.newAsset({ ownerId, libraryId: library.id, isExternal: true, originalPath: path });
+    await ctx.newAsset({ ownerId, originalPath: key(path) });
+    const batchId = crypto.randomUUID();
+    await repository.createLogEntry({
+      entityType: 'asset',
+      entityId: asset.id,
+      fileType: 'original',
+      oldPath: key(path),
+      newPath: path,
+      direction: 'toDisk',
+      batchId,
+    });
+
+    await expect(sut.rollback(batchId)).resolves.toEqual({ rolledBack: 0, failed: 1, total: 1 });
+
+    await expect(paths()).resolves.toEqual([path, key(path)]);
+    await expect(repository.getLogEntriesByBatch(batchId)).resolves.toHaveLength(1);
+  });
+
+  it('still rolls an uploaded photo back to its key (control)', async () => {
+    const { sut, ctx, repository, paths } = setup();
+    const oldPath = 'library/admin/IMG_2.jpg';
+    const newPath = join(root, 'data', oldPath);
+    const { user } = await ctx.newUser();
+    const { asset } = await ctx.newAsset({ ownerId: user.id, originalPath: newPath });
+    const batchId = crypto.randomUUID();
+    await repository.createLogEntry({
+      entityType: 'asset',
+      entityId: asset.id,
+      fileType: 'original',
+      oldPath,
+      newPath,
+      direction: 'toDisk',
+      batchId,
+    });
+
+    await expect(sut.rollback(batchId)).resolves.toEqual({ rolledBack: 1, failed: 0, total: 1 });
+
+    await expect(paths()).resolves.toEqual([oldPath]);
+    await expect(repository.getLogEntriesByBatch(batchId)).resolves.toEqual([]);
+  });
+});
+
+describe('a library photo and an uploaded photo on one object', () => {
+  it.each([{ first: 'library photo' }, { first: 'uploaded photo' }])(
+    'brings both back to disk with their file when the $first goes first',
+    async ({ first }) => {
+      const { sut, ctx, newLibrary, paths } = setup();
+      const libraryPath = '/library/admin/IMG_1.jpg';
+      const sourcePath = key(libraryPath);
+      const uploadPath = join(root, 'data', sourcePath);
+      const disk = inMemoryDisk([], ['/library/']);
+      // an earlier release could leave both rows on one object
+      bucket.set(sourcePath, Buffer.from('one object'));
+      const library = await newLibrary(['/library']);
+      const { ownerId } = library;
+      const { asset: libraryPhoto } = await ctx.newAsset({
+        ownerId,
+        libraryId: library.id,
+        isExternal: true,
+        originalPath: sourcePath,
+      });
+      const { asset: uploadedPhoto } = await ctx.newAsset({ ownerId, originalPath: sourcePath });
+      const isLibraryFirst = first === 'library photo';
+      const batchId = crypto.randomUUID();
+
+      const results: JobStatus[] = [];
+      for (const { id } of isLibraryFirst ? [libraryPhoto, uploadedPhoto] : [uploadedPhoto, libraryPhoto]) {
+        results.push(
+          await sut.handleMigration({
+            batchId,
+            direction: 'toDisk',
+            deleteSource: true,
+            entityType: 'asset',
+            entityId: id,
+            fileType: 'original',
+            sourcePath,
+          }),
+        );
+      }
+
+      expect(results).toEqual([JobStatus.Success, JobStatus.Success]);
+      await expect(paths()).resolves.toEqual([uploadPath, libraryPath].toSorted());
+      expect(disk.get(libraryPath)?.toString()).toBe('one object');
+      expect(disk.get(uploadPath)?.toString()).toBe('one object');
+      // the uploaded photo's job deletes the object unless a library photo still names it; a library photo's job never
+      // deletes an object at a key like one of Gallery's own
+      expect(bucket.has(sourcePath)).toBe(!isLibraryFirst);
+    },
+  );
+});
+
+describe('a library deleted while one of its files is being sent', () => {
+  it('keeps the file in the folder', async () => {
+    const { ctx, newLibrary, newPhoto, migrate, paths } = setup();
+    const path = await newFile('IMG_1.jpg');
+    const library = await newLibrary();
+    await newPhoto(library, 'IMG_1.jpg');
+    const s3 = StorageService.getS3Backend()!;
+    const put = s3.put.bind(s3);
+    vi.spyOn(s3, 'put').mockImplementation(async (...args) => {
+      await ctx.get(LibraryRepository).softDelete(library.id);
+      return put(...args);
+    });
+
+    await expect(migrate('toS3')).resolves.toEqual([JobStatus.Success]);
+
+    expect(existsSync(path)).toBe(true);
+    await expect(paths()).resolves.toEqual([key(path)]);
+    expect(bucket.has(key(path))).toBe(true);
+  });
 });

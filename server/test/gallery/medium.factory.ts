@@ -47,6 +47,8 @@ const FOLLOWERS: [Dep, Dep][] = [
   [PersonRepository, GalleryPersonRepository],
   // MetadataService.handleSidecarCheck saves through GalleryAssetRepository.saveSidecarCheck
   [AssetRepository, GalleryAssetRepository],
+  // every face placement asks SharedSpaceRepository which spaces to match again (FaceAssignmentService, #1227)
+  [FaceRepairRepository, SharedSpaceRepository],
 ];
 
 export const withGalleryFollowers = <T extends { real: Dep[]; mock: Dep[] }>(options: T): T => {

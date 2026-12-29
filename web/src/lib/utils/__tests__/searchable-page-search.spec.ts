@@ -20,6 +20,13 @@ describe('searchable page URL state', () => {
     });
   });
 
+  it('a typed search replaces a search by similar photo', () => {
+    const url = new URL('https://gallery.test/photos?similar=asset-1&rating=4');
+
+    expect(getSearchablePageState(url)).toMatchObject({ query: '', similarTo: 'asset-1', sortOrder: 'relevance' });
+    expect(buildSearchablePageUrl(url, 'beach')).toBe('/photos?rating=4&q=beach');
+  });
+
   it('detects spaces and space photos as searchable pages', () => {
     expect(getSearchablePageState(new URL('https://gallery.test/spaces/space-1')).basePath).toBe('/spaces/space-1');
     expect(getSearchablePageState(new URL('https://gallery.test/spaces/space-1/photos')).basePath).toBe(

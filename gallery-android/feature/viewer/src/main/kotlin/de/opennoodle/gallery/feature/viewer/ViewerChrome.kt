@@ -139,7 +139,8 @@ internal fun ViewerChrome(
     if (result == SnackbarResult.ActionPerformed && undo != null) scope.launch { undo() }
     message = null
   }
-  var confirm by remember { mutableStateOf<ViewerAct?>(null) }
+  // Of this photo: when it goes meanwhile, the next one is not what was asked about.
+  var confirm by remember(photo.ref.row) { mutableStateOf<ViewerAct?>(null) }
   val strings = LocalStrings.current
 
   LaunchedEffect(told) {
@@ -169,8 +170,9 @@ internal fun ViewerChrome(
   }
 
   fun ask(act: ViewerAct) {
-    // Deleting for good is asked first; the trash takes it back.
-    if (act == ViewerAct.Bar(ViewerButton.Delete) && origin == ViewerOrigin.Trash || act == ViewerAct.Menu(ViewerAction.Delete) && origin == ViewerOrigin.Trash) confirm = act else run(act)
+    // Deleting for good is asked first; the trash takes it back, and has no locked photos.
+    val isForGood = origin == ViewerOrigin.Trash || origin == ViewerOrigin.Locked
+    if (isForGood && (act == ViewerAct.Bar(ViewerButton.Delete) || act == ViewerAct.Menu(ViewerAction.Delete))) confirm = act else run(act)
   }
 
   // What Spatial Scene and the moments have to say, said like the rest.
@@ -199,7 +201,8 @@ internal fun ViewerChrome(
               photo.isVideo() && player.hasClip -> VideoControls(player)
               !online && photo.ref.device == null && photo.isVideo() -> Note(tr(S.viewer_video_elsewhere))
               !online && photo.ref.device == null && !picture.isExact -> Note(tr(S.viewer_full_size_elsewhere))
-              stack.size > 1 && origin != ViewerOrigin.Trash -> StackStrip(stage, stack, stackShown ?: photo, onStack)
+              // Others of a locked photo's stack are not of the folder.
+              stack.size > 1 && origin != ViewerOrigin.Trash && origin != ViewerOrigin.Locked -> StackStrip(stage, stack, stackShown ?: photo, onStack)
               else -> Unit
             }
           }
@@ -330,7 +333,8 @@ private fun extraEntries(photo: AssetDetails, online: Boolean, extras: ChromeExt
 
 @Composable
 private fun Menu(stage: ViewerStage, context: de.opennoodle.gallery.core.api.ViewerContext, onDetails: () -> Unit, act: (ViewerAct) -> Unit, extra: List<MenuExtra>) {
-  val entries = viewerMenu(context).filter { (action, _) -> action == ViewerAction.OpenInfo || stage.actions.handles(action) }
+  val offered = if (context.isInLockedFolder) lockedMenu(context) else viewerMenu(context)
+  val entries = offered.filter { (action, _) -> action == ViewerAction.OpenInfo || stage.actions.handles(action) }
   if (entries.isEmpty() && extra.isEmpty()) return
   var open by remember { mutableStateOf(false) }
   Box {
@@ -368,6 +372,15 @@ private fun MenuRow(text: String, icon: ImageVector, tag: String, enabled: Boole
     colors = if (danger) MenuDefaults.itemColors(textColor = red, leadingIconColor = red) else MenuDefaults.itemColors(),
   )
 }
+
+/**
+ * The menu of a locked photo, whose bar has Share alone: what iOS has there, without casting, which the server refuses for locked
+ * photos, and without troubleshooting, whose page knows none. What is new in the menu does not come here by itself.
+ */
+private fun lockedMenu(context: de.opennoodle.gallery.core.api.ViewerContext) =
+  listOf(ViewerAction.OpenInfo, ViewerAction.Slideshow, ViewerAction.RemoveFromLockedFolder, ViewerAction.Delete)
+    .filter { de.opennoodle.gallery.core.api.isShown(it, context) }
+    .map { it to if (context.isOnline || it == ViewerAction.OpenInfo || it == ViewerAction.Slideshow) null else de.opennoodle.gallery.core.api.DisabledReason.Offline }
 
 /** Entries that remove the photo from somewhere. */
 private val DANGER = setOf(ViewerAction.RemoveFromAlbum, ViewerAction.RemoveDeviceCopy, ViewerAction.Delete)

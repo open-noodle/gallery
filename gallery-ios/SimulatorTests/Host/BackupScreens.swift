@@ -36,6 +36,9 @@ enum Shown {
 
   static let now: Int64 = Int64(Date().timeIntervalSince1970 * 1000)
 
+  /// One photo every nine days, back from today.
+  static func taken(_ n: Int) -> Int64 { now - Int64(n) * 9 * 86_400_000 }
+
   /// A made-up picture: a gradient of its own colours for each row.
   static func picture(_ row: RowKey, _ side: Int) -> CGImage? {
     let side = max(side, 8), hue = CGFloat((row.low * 37) % 100) / 100
@@ -109,13 +112,18 @@ private final class ShownBackup: Backup {
     default: nil
     }
     let uploads = state == "uploading" ? [
-      RunningUpload(device: DeviceKey("1"), row: nil, name: "IMG_4211.HEIC", kind: .automatic, step: .sending, sent: 1_800_000, total: 3_100_000, speed: 2_400_000),
-      RunningUpload(device: DeviceKey("2"), row: nil, name: "IMG_4210.MOV", kind: .automatic, step: .fetching(0.4)),
+      RunningUpload(
+        device: DeviceKey("1"), row: RowKey(low: 1), name: "IMG_4211.HEIC", createdAt: Shown.taken(1), kind: .automatic, step: .sending,
+        sent: 1_800_000, total: 3_100_000, speed: 2_400_000),
+      RunningUpload(
+        device: DeviceKey("2"), row: RowKey(low: 2), name: "IMG_4210.MOV", createdAt: Shown.taken(2), kind: .automatic,
+        step: .fetching(0.4)),
     ] : []
     running = LiveValue(uploads)
     status = LiveValue(BackupStatus(
       sentence: .blocked(.checking), reason: reason, photos: reason, videos: reason, totals: Shown.totals(state),
-      onlyPicked: state == "limited", running: uploads, checkedAt: Shown.now - (state == "away" ? 30 * 3_600_000 : 240_000), held: []))
+      onlyPicked: state == "limited", running: uploads, checkedAt: Shown.now - (state == "away" ? 30 * 3_600_000 : 240_000), held: [],
+      newestLeft: Shown.totals(state).map { $0.waiting > $0.failing.values.reduce(0, +) } == true ? Shown.taken(1) : nil))
     if state == "between" { Task { [status] in await Self.oneAfterAnother(status) } }
   }
 
@@ -126,13 +134,14 @@ private final class ShownBackup: Backup {
       let name = "IMG_\(4300 + n).HEIC", total: Int64 = 3_100_000
       for step in 0...8 {
         let upload = RunningUpload(
-          device: DeviceKey("\(n)"), row: nil, name: name, kind: .automatic, step: .sending, sent: total * Int64(step) / 8,
-          total: total, speed: 2_400_000)
+          device: DeviceKey("\(n)"), row: RowKey(low: Int64(n)), name: name, createdAt: Shown.taken(n), kind: .automatic,
+          step: .sending, sent: total * Int64(step) / 8, total: total, speed: 2_400_000)
         status.update { $0?.running = [upload] }
         try? await Task.sleep(for: .milliseconds(150))
       }
       status.update {
         $0?.running = []
+        $0?.newestLeft = Shown.taken(n + 1)
         $0?.totals?.backedUp += 1
         $0?.totals?.waiting -= 1
       }

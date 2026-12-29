@@ -4,18 +4,27 @@ import android.app.Application
 import android.content.Intent
 import android.graphics.Bitmap
 import android.os.SystemClock
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.AndroidUiDispatcher
 import de.opennoodle.gallery.app.platform.AndroidBiometrics
 import de.opennoodle.gallery.app.platform.shareIntent
 import de.opennoodle.gallery.core.api.AccountData
 import de.opennoodle.gallery.core.api.ActionContext
 import de.opennoodle.gallery.core.api.AssetDetails
 import de.opennoodle.gallery.core.api.AssetMutationsPort
+import de.opennoodle.gallery.core.api.Mutation
 import de.opennoodle.gallery.core.api.ServerLink
 import de.opennoodle.gallery.core.api.SessionEndHook
 import de.opennoodle.gallery.core.api.ShareQuality
 import de.opennoodle.gallery.core.api.TimelinePort
 import de.opennoodle.gallery.core.api.TimelineScope
+import de.opennoodle.gallery.core.api.ViewerAction
+import de.opennoodle.gallery.core.api.ViewerButton
+import de.opennoodle.gallery.core.api.ViewerOrigin
 import de.opennoodle.gallery.core.api.clears
 import de.opennoodle.gallery.core.api.withoutDevice
 import de.opennoodle.gallery.core.db.DatabaseLockedPhotos
@@ -38,9 +47,17 @@ import de.opennoodle.gallery.feature.locked.LockedModel
 import de.opennoodle.gallery.feature.locked.LockedPhotos
 import de.opennoodle.gallery.feature.locked.LockedPictures
 import de.opennoodle.gallery.feature.locked.LockedTransfers
+import de.opennoodle.gallery.feature.viewer.ActOutcome
+import de.opennoodle.gallery.feature.viewer.ViewerAct
+import de.opennoodle.gallery.feature.viewer.ViewerActions
+import de.opennoodle.gallery.ui.design.strings.S
+import de.opennoodle.gallery.ui.design.strings.StringKey
+import de.opennoodle.gallery.ui.design.strings.Strings
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.delay
@@ -48,11 +65,15 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.plus
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import kotlin.time.Duration.Companion.minutes
 
@@ -92,6 +113,10 @@ class LockedVault(
   val leaves: Flow<Unit> = gone
   private var page: LockedModel? = null
 
+  /** What shows the folder is covered for the moment it takes to close. */
+  var isCovered by mutableStateOf(false)
+    private set
+
   /** Main thread. */
   fun page(timelines: TimelinePort, context: Flow<ActionContext>, mutations: AssetMutationsPort, transfers: LockedTransfers): LockedModel =
     page ?: LockedModel(main, folder, biometrics, online) {
@@ -102,10 +127,15 @@ class LockedVault(
   /** The page is not what is seen. Main thread. */
   fun left() = page?.leave() ?: folder.close()
 
-  /** [foreground] false: nothing of the app is seen. */
-  fun watch(foreground: Flow<Boolean>, screenOn: Flow<Boolean>) {
+  /** [foreground] false: nothing of the app is seen. [isScreenOn]: asked now, where [screenOn] hears of it. */
+  fun watch(foreground: Flow<Boolean>, screenOn: Flow<Boolean>, isScreenOn: () -> Boolean) {
     main.launch { closeOutOfSight(folder, foreground) { gone.tryEmit(Unit) } }
-    main.launch { screenOn.collect { if (!it) folder.close() } }
+    main.launch { closeWithTheScreen(folder, screenOn, isScreenOn, { isCovered = it }, ::frames) }
+  }
+
+  /** Something that has just changed is drawn. With the screen dark there may be no frames, and then nothing to see either. */
+  private suspend fun frames() {
+    withTimeoutOrNull(FRAMES_MS) { withContext(AndroidUiDispatcher.Main) { repeat(2) { withFrameNanos { } } } }
   }
 
   companion object {
@@ -126,6 +156,38 @@ internal suspend fun closeOutOfSight(folder: LockedFolder, foreground: Flow<Bool
   folder.close()
   if (wasOpen) onLeft()
 }
+
+/**
+ * Closes [folder] when the screen goes off. Android says so late, on a busy phone after the screen is on again, but knows it from the
+ * moment the key is pressed: so it is asked while the folder is open. Closing takes all of the folder off the screen, which one frame
+ * may need long for: what covers it comes in a frame before.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+internal suspend fun closeWithTheScreen(
+  folder: LockedFolder, screenOn: Flow<Boolean>, isScreenOn: () -> Boolean, cover: (Boolean) -> Unit, frames: suspend () -> Unit,
+) {
+  val asked = folder.isOpen.transformLatest { open ->
+    while (open) {
+      if (!isScreenOn()) emit(Unit)
+      delay(ASKED_MS)
+    }
+  }
+  merge(screenOn.filter { !it }.map { }, asked).collect {
+    // A PIN may be on its way, and would open it.
+    if (!folder.isOpen.value) return@collect folder.close()
+    try {
+      cover(true)
+      frames()
+      folder.close()
+      frames()
+    } finally {
+      cover(false)
+    }
+  }
+}
+
+private const val ASKED_MS = 100L
+private const val FRAMES_MS = 200L
 
 /** Whoever locked it: nothing of a locked photo stays in the caches. */
 fun CoroutineScope.forgetLocked(locked: DatabaseLockedPhotos, forget: suspend (List<AssetDetails>) -> Unit) = launch {
@@ -153,9 +215,12 @@ class AppLockedTransfers(
       photos.map { it.withoutDevice() }, ShareQuality.Original)
     val prepared = try {
       preparing.await()
-    } catch (e: Throwable) {
+    } catch (e: CancellationException) {
       preparing.cancel()
       throw e
+    } catch (_: Exception) {
+      // As the viewer has it for any other photo; thrown on, it would end the app.
+      return AppError.Unreachable
     }
     if (prepared.files.isEmpty()) return prepared.error ?: AppError.Gone
     scope.launch {
@@ -173,6 +238,44 @@ class AppLockedTransfers(
 
   private companion object {
     val KEPT = 10.minutes
+  }
+}
+
+/** [base], but for a photo of the locked folder, which goes the ways of the folder's own page ([LockedPhotos]) and no others. */
+internal class LockedViewerActions(
+  private val base: ViewerActions,
+  private val folder: LockedFolder,
+  private val mutations: AssetMutationsPort,
+  private val transfers: LockedTransfers,
+  private val strings: () -> Strings,
+) : ViewerActions by base {
+  override fun handles(action: ViewerAction) = action == ViewerAction.RemoveFromLockedFolder || base.handles(action)
+
+  override suspend fun act(act: ViewerAct, photo: AssetDetails, origin: ViewerOrigin, scope: TimelineScope?): ActOutcome =
+    if (origin == ViewerOrigin.Locked) locked(act, photo) else base.act(act, photo, origin, scope)
+
+  override suspend fun act(act: ViewerAct, photo: AssetDetails, origin: ViewerOrigin): ActOutcome = act(act, photo, origin, null)
+
+  private suspend fun locked(act: ViewerAct, photo: AssetDetails): ActOutcome {
+    val asset = listOfNotNull(photo.ref.remote)
+    return when (act) {
+      ViewerAct.Bar(ViewerButton.Share) -> transfers.share(listOf(photo))?.let { ActOutcome.Failed(it) } ?: ActOutcome.Done
+      ViewerAct.Menu(ViewerAction.RemoveFromLockedFolder) -> change(Mutation.Unlock(asset), S.remove_from_lock_folder_action_prompt)
+      // There is no trash for them.
+      ViewerAct.Menu(ViewerAction.Delete) -> change(Mutation.DeleteForever(asset), S.assets_permanently_deleted_count)
+      // Whatever is new is not offered there, and does nothing until somebody has looked at it.
+      else -> ActOutcome.Done
+    }
+  }
+
+  private suspend fun change(mutation: Mutation, told: StringKey): ActOutcome {
+    val result = mutations.start(mutation).also(folder::during).await()
+    result.error?.let {
+      // The server may have closed the folder.
+      folder.check()
+      return ActOutcome.Failed(it)
+    }
+    return ActOutcome.Told(strings().get(told, "count" to 1), result.undo?.let { back -> { mutations.start(back).await().error } })
   }
 }
 

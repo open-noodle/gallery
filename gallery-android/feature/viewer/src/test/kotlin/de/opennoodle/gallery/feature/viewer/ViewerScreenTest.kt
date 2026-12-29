@@ -248,6 +248,26 @@ class ViewerScreenTest {
   }
 
   @Test
+  fun `closed at once for another page, the tile is drawn again`() {
+    show(photo(1), photo(2))
+    assertEquals(row(1), scene.places.hidden)
+    compose.runOnIdle { scene.stage.close() }
+    compose.waitForIdle()
+    compose.onNodeWithTag("viewer").assertDoesNotExist()
+    assertNull(scene.places.hidden)
+  }
+
+  @Test
+  fun `a link opened over it draws the tile again`() {
+    show(photo(1), photo(2))
+    assertEquals(row(1), scene.places.hidden)
+    compose.runOnIdle { scene.stage.open(TimelineScope.RemoteAssets(emptyList()), row(2), origin = ViewerOrigin.DeepLink) }
+    compose.waitForIdle()
+    compose.onNodeWithTag("viewer").assertIsDisplayed()
+    assertNull(scene.places.hidden)
+  }
+
+  @Test
   fun `a swipe goes to the next photo, which the cell under it follows`() {
     show(photo(1), photo(2), photo(3))
     compose.onNodeWithTag("viewer-pages").performTouchInput { swipeLeft() }

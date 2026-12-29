@@ -1,4 +1,4 @@
-import { ExpressionBuilder, SelectQueryBuilder, sql } from 'kysely';
+import { ExpressionBuilder, Kysely, SelectQueryBuilder, Transaction, sql } from 'kysely';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { PostgresError } from 'postgres';
 import { DB } from 'src/schema/index.js';
@@ -50,6 +50,28 @@ export const retryOnDeadlock = async <T>(
       await sleep(delayMs * attempt + Math.random() * delayMs);
     }
   }
+};
+
+/**
+Run a read in a transaction of its own, planned without parallel workers (#1639).
+
+For screens that run many reads at once. A parallel hash join keeps its table in shared memory, so on Postgres 19 a few
+together need more than the 128 MB of docker-compose.yml, or Docker's 64 MB, and Postgres fails them with "could not
+resize shared memory segment". They also share the same cores: the whole filter panel is faster without workers. A read
+that runs alone is slower without them, so this is not a setting for the whole server.
+*/
+export const withoutParallelWorkers = <T>(db: Kysely<DB>, read: (trx: Transaction<DB>) => Promise<T>): Promise<T> =>
+  db.transaction().execute(async (trx) => {
+    await sql`SET LOCAL max_parallel_workers_per_gather = 0`.execute(trx);
+    return read(trx);
+  });
+
+/** {@link withoutParallelWorkers} for a repository method: its `this.db` is that transaction. */
+export const WithoutParallelWorkers = (_target: object, _key: string | symbol, descriptor: PropertyDescriptor) => {
+  const read = descriptor.value;
+  descriptor.value = function (this: { db: Kysely<DB> }, ...args: unknown[]) {
+    return withoutParallelWorkers(this.db, (trx) => read.apply(Object.create(this, { db: { value: trx } }), args));
+  };
 };
 
 /**

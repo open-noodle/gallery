@@ -17,6 +17,7 @@ import de.opennoodle.gallery.core.image.Tiles
 import de.opennoodle.gallery.core.model.AssetRef
 import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.core.model.RowKey
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -81,10 +82,14 @@ internal class FakePictures(var loads: Boolean = true, var now: () -> Long = { 0
 
   /** Photos that come. The others never do. */
   var arrives: (Long) -> Boolean = { true }
+
+  /** While set, squares wait for it, as those of a slow server. */
+  var held: CompletableDeferred<Unit>? = null
   private val photos: suspend (List<RowKey>) -> List<ImageSubject.Photo> = { rows -> rows.map { ImageSubject.Photo(AssetRef(it, RemoteId(1, it.low)), 1) } }
   private val load: suspend (ImageSubject.Photo, Int) -> Loaded<Bitmap> = { photo, side ->
     requested += photo.ref.row.low
     if (!loads || !arrives(photo.ref.row.low)) kotlinx.coroutines.awaitCancellation()
+    held?.await()
     Loaded(photo(photo.ref.row.low, side), true)
   }
   private val squares = Squares(SoftwareGraphics)

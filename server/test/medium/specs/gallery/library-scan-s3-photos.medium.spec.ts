@@ -11,6 +11,7 @@ import { EventRepository } from 'src/repositories/event.repository.js';
 import { JobRepository } from 'src/repositories/job.repository.js';
 import { LibraryRepository } from 'src/repositories/library.repository.js';
 import { LoggingRepository } from 'src/repositories/logging.repository.js';
+import { StorageMigrationRepository } from 'src/repositories/storage-migration.repository.js';
 import { StorageRepository } from 'src/repositories/storage.repository.js';
 import { DB } from 'src/schema/index.js';
 import { LibraryService } from 'src/services/library.service.js';
@@ -97,7 +98,14 @@ const setup = async () => {
       .where('libraryId', '=', library.id)
       .execute();
 
-  return { path, newPhoto, scan, rows };
+  /** what a migration with "delete source" does last: save the photo's key, then delete its file */
+  const moveToS3 = async (id: string) => {
+    const migration = new StorageMigrationRepository(database);
+    await expect(migration.updateAssetOriginalPath(id, path, path.slice(1))).resolves.toBe(true);
+    await rm(path);
+  };
+
+  return { sut, ctx, library, path, newPhoto, scan, rows, moveToS3 };
 };
 
 describe('library scan with originals on S3', () => {
@@ -146,5 +154,66 @@ describe('library scan with originals on S3', () => {
     await scan();
 
     await expect(rows()).resolves.toEqual([{ id, originalPath: path, isOffline: true, deletedAt: expect.any(Date) }]);
+  });
+});
+
+describe('a photo that moves to S3 while its library is scanned', () => {
+  it('keeps a photo that moves after the scan has read its row and before it reads the folder', async () => {
+    const { ctx, path, newPhoto, scan, rows, moveToS3 } = await setup();
+    const { id } = await newPhoto(path);
+    // the scan starts both reads together, so the folder read waits for the row
+    const rowRead = Promise.withResolvers<void>();
+    const assets = ctx.get(AssetRepository);
+    const getLibraryScanPage = assets.getLibraryScanPage.bind(assets);
+    vi.spyOn(assets, 'getLibraryScanPage').mockImplementation(async (libraryId, after) => {
+      const page = await getLibraryScanPage(libraryId, after);
+      rowRead.resolve();
+      return page;
+    });
+    const storage = ctx.get(StorageRepository);
+    const walkOrdered = storage.walkOrdered.bind(storage);
+    vi.spyOn(storage, 'walkOrdered').mockImplementation(async function* (options) {
+      await rowRead.promise;
+      await moveToS3(id);
+      yield* walkOrdered(options);
+    });
+
+    await scan();
+
+    // without the path check in setOffline the photo is offline and in the trash, where no later scan looks at it
+    await expect(rows()).resolves.toEqual([{ id, originalPath: path.slice(1), isOffline: false, deletedAt: null }]);
+  });
+
+  it('keeps a photo that moves after the watcher has found it by its path on disk', async () => {
+    const { sut, ctx, library, path, newPhoto, rows, moveToS3 } = await setup();
+    const { id } = await newPhoto(path);
+    const assets = ctx.get(AssetRepository);
+    const getByPath = assets.getByLibraryIdAndOriginalPath.bind(assets);
+    vi.spyOn(assets, 'getByLibraryIdAndOriginalPath').mockImplementation(async (libraryId, originalPath) => {
+      const asset = await getByPath(libraryId, originalPath);
+      await moveToS3(id);
+      return asset;
+    });
+
+    await sut.handleAssetRemoval({ libraryId: library.id, paths: [path] });
+
+    // without the path check in setOffline the photo is offline and in the trash
+    await expect(rows()).resolves.toEqual([{ id, originalPath: path.slice(1), isOffline: false, deletedAt: null }]);
+  });
+
+  it('brings back a trashed photo that moves after the scan has found its file (control)', async () => {
+    const { ctx, path, newPhoto, scan, rows, moveToS3 } = await setup();
+    const { id } = await newPhoto(path, { isOffline: true, deletedAt: new Date() });
+    const assets = ctx.get(AssetRepository);
+    const setOnline = assets.setOnline.bind(assets);
+    vi.spyOn(assets, 'setOnline').mockImplementation(async (ids) => {
+      await moveToS3(id);
+      return setOnline(ids);
+    });
+
+    await scan();
+
+    // passes with and without the path check in setOffline: setOnline must not get one, the photo is online on S3
+    await expect(rows()).resolves.toEqual([{ id, originalPath: path.slice(1), isOffline: false, deletedAt: null }]);
   });
 });

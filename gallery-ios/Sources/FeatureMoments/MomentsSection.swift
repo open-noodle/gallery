@@ -27,6 +27,8 @@ public struct MomentsSection: View {
         ScrollView(.horizontal, showsIndicators: false) {
           HStack(spacing: 8) { ForEach(model.people) { chip($0) } }.padding(.vertical, 2)
         }
+        // All in sight, a swipe is the viewer's, as over the row of people.
+        .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
         if let open = model.open {
           moments(of: model.people.first { $0.id == open })
         }
@@ -73,6 +75,7 @@ public struct MomentsSection: View {
             ForEach(all) { moment in Moment(model: model, moment: moment, starred: moment.id == starred, side: tile) }
           }
         }
+        .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
         .accessibilityLabel(someone?.name ?? "")
       }
     }
