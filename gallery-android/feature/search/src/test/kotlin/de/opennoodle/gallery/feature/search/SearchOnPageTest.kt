@@ -7,6 +7,7 @@ import de.opennoodle.gallery.core.api.IndexSnapshot
 import de.opennoodle.gallery.core.api.PageTimeline
 import de.opennoodle.gallery.core.api.RowChange
 import de.opennoodle.gallery.core.api.TimelineCapability
+import de.opennoodle.gallery.core.api.TimelineOrder
 import de.opennoodle.gallery.core.api.TimelineScope
 import de.opennoodle.gallery.core.api.TimelineSource
 import de.opennoodle.gallery.core.api.TimelineState
@@ -115,7 +116,7 @@ class SearchOnPageTest {
     assertEquals(TimelineScope.Main(), index.scope)
     assertEquals("the first page and one ahead", listOf(1, 2), server.pages)
     assertEquals(200, rows())
-    assertTrue("ranked: one group with no days", (page.state.value as TimelineState.Ready).snapshot.days.all { it == 0 })
+    assertEquals("ranked: the grid draws no dates", TimelineOrder.Ranked, (page.state.value as TimelineState.Ready).snapshot.order)
 
     // The grid draws row 150: its picture is asked of the search, which reads on.
     val shown = (page.state.value as TimelineState.Ready).snapshot
