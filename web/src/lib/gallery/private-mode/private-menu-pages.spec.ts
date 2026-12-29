@@ -14,7 +14,11 @@ const pages: Record<string, string> = { photos, albums, favorites, archive, pers
 
 describe('selection menus with the private-mode items', () => {
   it.each(Object.keys(pages))('%s renders PrivateMarkMenuItems inside its selection menu', (name) => {
-    const source = pages[name].replaceAll(/<!--[\s\S]*?-->/g, '');
+    let source = pages[name];
+    for (let previous = ''; previous !== source;) {
+      previous = source;
+      source = source.replaceAll(/<!--[\s\S]*?-->/g, '');
+    }
     const menus = source.match(/<ButtonContextMenu\b[\s\S]*?<\/ButtonContextMenu>/g) ?? [];
     expect(menus.some((menu) => /<PrivateMarkMenuItems\b/.test(menu))).toBe(true);
   });

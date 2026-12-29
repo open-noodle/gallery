@@ -59,6 +59,10 @@
         true,
         true
       ],
+      "isPrivate": [
+        false,
+        false
+      ],
       "isTrashed": [
         false,
         false

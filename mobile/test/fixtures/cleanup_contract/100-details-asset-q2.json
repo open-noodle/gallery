@@ -51,6 +51,7 @@
       "isEdited": false,
       "isFavorite": false,
       "isOffline": false,
+      "isPrivate": false,
       "isTrashed": false,
       "libraryId": null,
       "livePhotoVideoId": null,

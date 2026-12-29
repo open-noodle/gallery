@@ -36,4 +36,4 @@ Private mode can only be turned off when no photo is private. The settings page 
 
 ## The mobile apps
 
-The Gallery and Immich mobile apps do not show private photos yet, not even unlocked, and they offer no way to mark them. On your own phone, a private photo that is still in the phone's camera roll shows on the device folder pages, because those list the phone's own files; Gallery serves no picture or details for it while you are locked. In the Immich and older Gallery apps, a private photo in the trash shows in the Trash, without a picture. Free up space treats private photos like any other backed-up photo.
+The Gallery and stock upstream mobile apps do not show private photos yet, not even unlocked, and they offer no way to mark them. On your own phone, a private photo that is still in the phone's camera roll shows on the device folder pages, because those list the phone's own files; Gallery serves no picture or details for it while you are locked. In stock upstream apps and older Gallery apps, a private photo in the trash shows in the Trash, without a picture. Free up space treats private photos like any other backed-up photo.
