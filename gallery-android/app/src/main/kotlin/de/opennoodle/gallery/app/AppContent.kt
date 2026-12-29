@@ -74,6 +74,7 @@ import de.opennoodle.gallery.feature.memories.MemoryPlayer
 import de.opennoodle.gallery.feature.people.PeopleModel
 import de.opennoodle.gallery.feature.people.PeoplePage
 import de.opennoodle.gallery.feature.search.PageSearch
+import de.opennoodle.gallery.feature.search.PhotoPutsKeyboardAway
 import de.opennoodle.gallery.feature.people.PersonModel
 import de.opennoodle.gallery.feature.people.PersonPage
 import de.opennoodle.gallery.feature.settings.AdvancedActions
@@ -219,6 +220,7 @@ private fun SignedIn(
   val covering = remember { Covering() }
   val search = rememberSearchSession(core, session, model)
   WireSearchActions(core, search, model)
+  PhotoPutsKeyboardAway(search.typing) { viewer.opened != null }
   // The selection bar's Search, on every page with a selection bar, those drawing their own too.
   val selectionSearch = remember(core, model, search, settings.readOnly) {
     if (settings.readOnly) null else searchWithSelection(model::navigate, { now -> startSearch(core, now, Policy(readOnly = core.appSettings.state.value.readOnly)) }, search.typing)

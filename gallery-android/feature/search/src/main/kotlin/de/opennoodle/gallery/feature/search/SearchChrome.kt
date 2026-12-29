@@ -41,7 +41,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
@@ -207,6 +209,16 @@ internal fun SearchBar(model: SearchModel, onClose: () -> Unit, ui: TypingUi, mo
       }
     }
   }
+}
+
+/**
+ * A photo opened over the page that is searched puts the keyboard away, which stood on the photo. It is not back when the photo is
+ * closed; what is typed and every filter are. [isOpen] reads snapshot state.
+ */
+@Composable
+fun PhotoPutsKeyboardAway(typing: TypingModel, isOpen: () -> Boolean) {
+  val reads by rememberUpdatedState(isOpen)
+  LaunchedEffect(typing) { snapshotFlow { reads() }.collect { if (it) typing.scrolled() } }
 }
 
 /**

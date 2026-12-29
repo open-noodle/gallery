@@ -147,6 +147,7 @@ import de.opennoodle.gallery.feature.search.LocalSearchFaces
 import de.opennoodle.gallery.feature.search.PageSearch
 import de.opennoodle.gallery.feature.search.PageSearchChrome
 import de.opennoodle.gallery.feature.search.PageSearchCount
+import de.opennoodle.gallery.feature.search.PhotoPutsKeyboardAway
 import de.opennoodle.gallery.feature.search.SearchModel
 import de.opennoodle.gallery.feature.search.SearchSession
 import de.opennoodle.gallery.feature.sharing.sharingRows
@@ -534,6 +535,7 @@ class BenchApp(private val activity: ComponentActivity, val core: FakeCore, val 
         override fun toggleReadOnly() = Unit
       }
     }
+    PhotoPutsKeyboardAway(search.typing) { viewer.opened != null }
     val hub by cleanup.collectAsStateWithLifecycle()
     val hasCleanup = hub?.support?.collectAsStateWithLifecycle()?.value is Support.Supported
     CompositionLocalProvider(LocalMemoryStage provides memories, LocalTimelineDrag provides search.typing::scrolled) {

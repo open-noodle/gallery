@@ -6,6 +6,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.key.Key
@@ -488,6 +491,34 @@ class TypingPanelTest {
     type()
     compose.onNodeWithTag("search-typing").assertExists()
     assertEquals("anna", typing.text.value)
+  }
+
+  @Test fun `a photo that opens closes typing, which stays closed after it, with what is typed and the filters`() {
+    val model = model(state = SearchState().let { it.copy(filters = it.filters.copy(favoritesOnly = true)) })
+    val typing = TypingModel(work)
+    var photo by mutableStateOf(false)
+    compose.setContent {
+      Window {
+        PhotoPutsKeyboardAway(typing) { photo }
+        SearchControls(model, {}, typing = typing)
+      }
+    }
+    compose.waitUntil(5_000) { model.options.value.people != null }
+    type()
+    compose.onNodeWithTag("search-field").performTextInput("anna")
+    compose.waitUntil(5_000) { typing.text.value == "anna" }
+    compose.onNodeWithTag("search-typing").assertExists()
+    for (open in listOf(true, false)) {
+      compose.runOnIdle { photo = open }
+      compose.waitForIdle()
+      compose.onNodeWithTag("search-typing").assertDoesNotExist()
+      compose.onNodeWithTag("search-close").assertExists()
+    }
+    assertEquals("anna", typing.text.value)
+    assertTrue(model.state.value.filters.favoritesOnly)
+    // And a tap on the field goes on from there.
+    type()
+    compose.onNodeWithTag("search-typing").assertExists()
   }
 
   @Test fun `before typing, the recent searches, one tapped comes back, Clear empties them`() {
