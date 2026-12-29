@@ -16,6 +16,7 @@ import de.opennoodle.gallery.core.db.CoreDatabase
 import de.opennoodle.gallery.core.db.DatabaseBackupFacts
 import de.opennoodle.gallery.core.db.DatabaseServerCache
 import de.opennoodle.gallery.core.db.DeviceStore
+import de.opennoodle.gallery.core.db.completedAt
 import de.opennoodle.gallery.core.db.openTestDatabase
 import de.opennoodle.gallery.core.device.DeviceIndex
 import de.opennoodle.gallery.core.device.DeviceScanner
@@ -265,13 +266,23 @@ class App(
   }
 
   suspend fun syncs() {
-    val before = syncClock.get()
     check(sync.sync()) { logged.joinToString("\n") }
-    // The status hears of it from the database a moment later; whatever starts next would take that for news.
-    withTimeout(LONG) { sync.status.first { (it.completedAt ?: 0) > before } }
+    synced()
   }
 
-  suspend fun run(reason: RunReason = RunReason.App, budget: Budget = Budget.Unlimited): RunResult = engine.run(reason, budget)
+  suspend fun run(reason: RunReason = RunReason.App, budget: Budget = Budget.Unlimited): RunResult {
+    synced()
+    return engine.run(reason, budget)
+  }
+
+  /**
+   * The status hears of a sync from the database a moment later. A run that begins before that counts the sync as not there yet and
+   * leaves what depends on it to the run after it, and whatever else starts next would take it for news.
+   */
+  private suspend fun synced() {
+    val session = (sessions.state.value as? SessionState.Active)?.session ?: return
+    withTimeout(LONG) { sync.status.first { it.completedAt == db.read { completedAt(session) } } }
+  }
 
   /** Everything there is, with the index first. */
   suspend fun backUp(): RunResult {
