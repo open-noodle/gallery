@@ -232,6 +232,25 @@ public func appleMapsLink(_ c: Coordinate, zoom: Int = 16) -> URL? {
   return URL(string: "https://maps.apple.com/?ll=\(at)&q=\(at)&z=\(zoom)")
 }
 
+/// The maps app a photo's place opens in, as the user chose it.
+public enum MapsApp: String, CaseIterable, Sendable {
+  case apple, google
+
+  public func link(_ c: Coordinate) -> URL? {
+    switch self {
+    case .apple: appleMapsLink(c)
+    case .google: googleMapsLink(c)
+    }
+  }
+}
+
+/// Google Maps for a place, by its documented address (Maps URLs), which needs no key. The system opens it in the Google Maps app
+/// where that is installed and in the browser otherwise. The comma is escaped, as Google asks. Only on the user's word, since the
+/// place then goes to Google.
+public func googleMapsLink(_ c: Coordinate) -> URL? {
+  URL(string: "https://www.google.com/maps/search/?api=1&query=\(plainDecimal(c.latitude))%2C\(plainDecimal(c.longitude))")
+}
+
 /// Never as `1e-05`, which is no coordinate to a maps app, and the same in every language: seven decimals at most (about a
 /// centimetre), trailing zeros dropped, at least one kept.
 public func plainDecimal(_ value: Double) -> String {

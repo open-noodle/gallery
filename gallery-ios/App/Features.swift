@@ -301,6 +301,7 @@ import UITimeline
     let options = Slot<MapOptions>()
     s.options = { options.value ?? MapOptions() }
     s.setOptions = { options.set($0) }
+    s.mapsApp = { settings.value.mapsApp }
     s.feel = { Haptics.shared.play($0) }
     places = PlacesModel(s)
     map = MapModel(s)
