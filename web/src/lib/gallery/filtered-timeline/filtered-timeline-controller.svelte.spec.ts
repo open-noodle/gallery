@@ -386,7 +386,7 @@ describe('FilteredTimelineController', () => {
       sut.onFiltersChange({ ...sut.filters, isFavorite: true });
       expect(sut.temporalAnchor).toEqual({ year: 2020 });
       sut.onFiltersChange({ ...sut.filters, selectedYear: 2021 });
-      expect(sut.temporalAnchor).toBeUndefined();
+      expect(sut.temporalAnchor).not.toEqual({ year: 2020 });
 
       const album = createController({ urlMode: 'filter-state', hydrate: () => createFilterState() });
       album.temporalAnchor = { year: 2020 };
@@ -409,6 +409,45 @@ describe('FilteredTimelineController', () => {
       sut.onClearAll();
       expect(sut.filters.isFavorite).toBeUndefined();
       expect(gotoMock).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('the place in the timeline', () => {
+    const nearest = { year: 2019, month: 4, nearest: {} };
+
+    beforeEach(() => {
+      topVisibleAnchorMock.mockReturnValue({ year: 2019, month: 4 });
+      timeline = { ...stubTimeline(), scrollTop: 500, grouping: 'month' } as unknown as typeof timeline;
+    });
+
+    it.each<[string, (sut: FilteredTimelineController) => void]>([
+      ['a filter', (sut) => sut.onFiltersChange({ ...sut.filters, mediaType: 'video' })],
+      ['a removed chip', (sut) => sut.onRemoveFilter('favorites')],
+      ['clear all', (sut) => sut.onClearAll()],
+    ])('is kept by %s', (_, change) => {
+      navigate('/photos?favorite=true');
+      const sut = createController();
+      change(sut);
+      expect(gotoMock).toHaveBeenCalledTimes(1);
+      expect(sut.temporalAnchor).toEqual(nearest);
+      expect(sut.isReturning).toBe(true);
+    });
+
+    it('is not kept at the top', () => {
+      (timeline as unknown as { scrollTop: number }).scrollTop = 0;
+      const sut = createController();
+      sut.onFiltersChange({ ...sut.filters, isFavorite: true });
+      expect(sut.temporalAnchor).toBeUndefined();
+    });
+
+    it('is left by a link or Back to other filters', () => {
+      const sut = createController();
+      sut.onFiltersChange({ ...sut.filters, isFavorite: true });
+      navigate(gotoMock.mock.calls[0][0]);
+      expect(sut.temporalAnchor).toEqual(nearest);
+
+      navigate('/photos?type=video');
+      expect(sut.temporalAnchor).toBeUndefined();
     });
   });
 

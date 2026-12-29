@@ -170,6 +170,7 @@
         changeKey={controller.showSearchResults ? '' : JSON.stringify(controller.timelineQuery)}
         scope={controller.config.entityKey?.() ?? ''}
         loading={controller.isTimelineLoading}
+        returning={controller.isReturning}
       >
         {#if controller.showSearchResults && !pickerOpen}
           <SmartSearchResults

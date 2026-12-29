@@ -7,8 +7,10 @@ import {
   type FilterState,
   type FilterSuggestionsResponse,
 } from '#lib/components/filter-panel/filter-panel.ts';
+import { KeptPlace } from '#lib/gallery/timeline/kept-place.ts';
 import { getTimelineTopVisibleAnchor } from '#lib/gallery/timeline/timeline-anchor.ts';
 import { assetMultiSelectManager } from '#lib/managers/asset-multi-select-manager.svelte.ts';
+import { assetViewerManager } from '#lib/managers/asset-viewer-manager.svelte.ts';
 import {
   registerSelectionContext,
   type RegisterSelectionContextOptions,
@@ -54,11 +56,11 @@ import {
   type SmartSearchFacetsResponseDto,
 } from '@immich/sdk';
 import { modalManager, type ActionItem } from '@immich/ui';
-import { mapValues } from 'lodash-es';
+import { isEqual, mapValues } from 'lodash-es';
 import { untrack } from 'svelte';
 import { SvelteMap } from 'svelte/reactivity';
 import { get } from 'svelte/store';
-import { goto } from '$app/navigation';
+import { beforeNavigate, goto } from '$app/navigation';
 import { page } from '$app/state';
 import { HeldTimeBuckets } from './held-time-buckets';
 
@@ -142,7 +144,28 @@ const emptyFilterSuggestions = (): FilterSuggestionsResponse => ({
   hasUnidentifiedPeople: false,
 });
 
-const replaceUrl = (url: string) => void goto(url, { replace: true, reset: false });
+const replaceUrl = (url: string) => goto(url, { replace: true, reset: false });
+
+const readAtParam = () => new URLSearchParams(location.search).get('at');
+
+const openPhoto = () => (assetViewerManager.isViewing ? assetViewerManager.asset : undefined);
+
+/**
+Names the photo the timeline shows in the address, for a reload and for coming back to the page. Not a navigation, and
+`page.url` does not get it: that would make the timeline focus the photo, away from the filter being typed in.
+*/
+const writeAtParam = (assetId: string | undefined) => {
+  const url = new URL(location.href);
+  if ((url.searchParams.get('at') ?? undefined) === assetId) {
+    return;
+  }
+  if (assetId) {
+    url.searchParams.set('at', assetId);
+  } else {
+    url.searchParams.delete('at');
+  }
+  history.replaceState(history.state, '', url);
+};
 
 /**
 Fork-only state behind every filtered timeline route: filter state and its URL round trip, the
@@ -181,6 +204,12 @@ export class FilteredTimelineController {
   // Plain, not $state: the URL effect must depend on the page URL alone, so recording a URL as handled
   // from a click handler never re-runs it (#1386).
   #lastHandledUrl = '';
+  readonly #keptPlace = new KeptPlace();
+  /** The navigation a filter change started. Its end scrolls the timeline to the top unless an anchor is pending. */
+  #navigation?: Promise<unknown>;
+  #navigationType?: string;
+  /** The photo that was open in the viewer when the last navigation started. */
+  #leftPhoto?: AssetResponseDto;
 
   readonly showSearchResults = $derived(this.query.trim().length > 0);
   readonly activeFilterCount = $derived(getActiveFilterCount(this.filters));
@@ -204,6 +233,10 @@ export class FilteredTimelineController {
       (timeline.months?.some((month) => month.isInOrNearViewport && !month.isLoaded) ?? false)
     );
   });
+  /** The reloaded timeline has yet to go to where the user was. */
+  readonly isReturning = $derived(
+    this.isBrowse && !this.showSearchResults && !!this.temporalAnchor?.nearest && this.totalAssetCount > 0,
+  );
   readonly panelTimeBuckets = $derived(
     this.showSearchResults ? (this.smartFacets?.timeBuckets ?? []) : this.#browseTimeBuckets(),
   );
@@ -232,6 +265,27 @@ export class FilteredTimelineController {
       });
     }
     $effect(() => this.#onUrlChange());
+
+    // The library view (#1038) is the one filter that is not in the URL.
+    let libraryView = untrack(() => this.timelineQuery.libraryView);
+    $effect.pre(() => {
+      const next = this.timelineQuery.libraryView;
+      if (next !== libraryView) {
+        libraryView = next;
+        untrack(() => this.#keepPlace());
+      }
+    });
+    beforeNavigate(({ type, shallow }) => {
+      if (shallow) {
+        return;
+      }
+      this.#navigationType = type;
+      const timeline = this.#timeline();
+      this.#leftPhoto = openPhoto();
+      if (type !== 'popstate' && timeline?.isInitialized && this.#keptPlace.hasMoved(timeline)) {
+        writeAtParam(undefined);
+      }
+    });
   }
 
   /** Remount key for the panel: a mode or query switch swaps its whole suggestions provider. */
@@ -333,7 +387,7 @@ export class FilteredTimelineController {
     this.isLoading = false;
     const nextUrl = buildSearchablePageUrl(currentPageUrl(), '', this.filters.sortOrder, this.filters);
     if (nextUrl) {
-      replaceUrl(nextUrl);
+      void replaceUrl(nextUrl);
     }
   };
 
@@ -349,7 +403,7 @@ export class FilteredTimelineController {
     this.#hydrateFromUrl();
     this.isLoading = false;
     this.grouping = 'day';
-    this.temporalAnchor = undefined;
+    this.#forgetPlace();
   }
 
   // --- grouping and zoom -----------------------------------------------------------------------
@@ -373,7 +427,19 @@ export class FilteredTimelineController {
   };
 
   onTemporalAnchorResolved = () => {
-    this.temporalAnchor = undefined;
+    const anchor = this.temporalAnchor;
+    if (!anchor?.nearest || !this.#navigation) {
+      this.#arrive();
+      return;
+    }
+    void this.#navigation.finally(() =>
+      // After the timeline has handled the end of the navigation.
+      setTimeout(() => {
+        if (this.temporalAnchor === anchor) {
+          this.#arrive();
+        }
+      }, 0),
+    );
   };
 
   // --- bulk actions: the timeline is unmounted while results show (#908) ------------------------
@@ -450,6 +516,30 @@ export class FilteredTimelineController {
 
   // --- internals -------------------------------------------------------------------------------
 
+  /** Call before a change to the filters reloads the timeline: it opens where the user is, not at the top. */
+  #keepPlace(viewed = openPhoto()) {
+    if (this.temporalAnchor && !this.temporalAnchor.nearest) {
+      // Still on its way to a year or month the user asked for.
+      return;
+    }
+    this.temporalAnchor = this.#keptPlace.keep(this.#timeline(), { viewed, atAssetId: readAtParam() });
+  }
+
+  #forgetPlace() {
+    this.#keptPlace.forget();
+    this.temporalAnchor = undefined;
+  }
+
+  #arrive() {
+    const isKept = !!this.temporalAnchor?.nearest;
+    this.temporalAnchor = undefined;
+    if (isKept) {
+      writeAtParam(this.#keptPlace.arrive(this.#timeline()));
+    } else {
+      this.#keptPlace.forget();
+    }
+  }
+
   #timeline() {
     return this.config.getTimelineManager();
   }
@@ -511,9 +601,16 @@ export class FilteredTimelineController {
   */
   #navigate(nextUrl: string) {
     const url = resolvePageUrl(nextUrl);
+    this.#keepPlace();
     this.filters = this.#readFilters(url);
     this.#lastHandledUrl = this.#urlToken(url);
-    replaceUrl(nextUrl);
+    const navigation = replaceUrl(nextUrl);
+    this.#navigation = navigation;
+    void navigation?.finally(() => {
+      if (this.#navigation === navigation) {
+        this.#navigation = undefined;
+      }
+    });
   }
 
   #hydrateFromUrl() {
@@ -537,6 +634,7 @@ export class FilteredTimelineController {
     const nextQuery = getSearchablePageState(currentPageUrl()).query;
     untrack(() => {
       const queryChanged = nextQuery !== this.query;
+      const timelineQuery = this.timelineQuery;
       if (queryChanged) {
         // A new query invalidates the facets outright; a failed fetch would otherwise keep
         // annotating the new results with the previous query's total and buckets.
@@ -547,6 +645,14 @@ export class FilteredTimelineController {
       }
       this.filters = this.#readFilters();
       this.query = nextQuery;
+      if (queryChanged || !isEqual(timelineQuery, this.timelineQuery)) {
+        // A link or Back opens the page where its address says, or at the top.
+        if (this.#navigationType === 'goto' && !page.url.searchParams.has('at')) {
+          this.#keepPlace(this.#leftPhoto);
+        } else {
+          this.#forgetPlace();
+        }
+      }
       this.isLoading = false;
       this.#lastHandledUrl = token;
       consumeTypedSearchNamesInto(page.url.pathname + page.url.search, this.personNames, this.tagNames);
