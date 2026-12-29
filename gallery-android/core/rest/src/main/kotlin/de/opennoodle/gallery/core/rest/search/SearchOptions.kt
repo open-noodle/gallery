@@ -18,6 +18,8 @@ data class SearchAvailability(
   val hasFavorites: Boolean,
   val hasAssetsInAlbum: Boolean,
   val hasAssetsNotInAlbum: Boolean,
+  /** False from a server that does not say. */
+  val hasUnidentifiedPeople: Boolean = false,
 )
 
 /**
@@ -93,7 +95,11 @@ data class SearchCapabilities(
    */
   val features: Set<String> = emptySet(),
 ) {
+  /** Can filter by faces without a name. An older server would ignore the filter and show every photo. */
+  val unidentifiedPeople: Boolean get() = isGallery && UNIDENTIFIED_PEOPLE in features
+
   companion object {
+    const val UNIDENTIFIED_PEOPLE = "unidentifiedPeople"
     val Stock = SearchCapabilities(isGallery = false, searchOptions = false, localTakenRange = false, viewerFavorites = false)
   }
 }

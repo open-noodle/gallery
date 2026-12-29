@@ -33,6 +33,7 @@
         "hasPlaces": true,
         "hasRatings": false,
         "hasTags": true,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false
       }
     },

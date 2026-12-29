@@ -329,6 +329,7 @@ const SearchOptionsRequestSchema = z
     isFavorite: z.boolean().optional().describe("Filter by the caller's favorites"),
     isInAlbum: z.boolean().optional().describe('Filter assets in at least one album'),
     isNotInAlbum: z.boolean().optional().describe('Filter assets not in any album'),
+    hasUnidentifiedPeople: hasUnidentifiedPeopleBody,
     visibility: AssetVisibilitySchema.optional().describe(
       'Filter by visibility. Unset: timeline + archive in browse mode, everything but locked in query mode',
     ),
@@ -464,6 +465,10 @@ const SearchOptionsAvailabilitySchema = z
     hasAssetsNotInAlbum: z
       .boolean()
       .describe('Whether any matching asset belongs to no album, ignoring the album filters'),
+    hasUnidentifiedPeople: z
+      .boolean()
+      .optional()
+      .describe('Whether any matching asset has a face the caller has no name for, ignoring hasUnidentifiedPeople'),
   })
   .meta({ id: 'SearchOptionsAvailabilityDto' });
 

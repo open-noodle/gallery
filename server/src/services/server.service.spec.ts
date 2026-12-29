@@ -163,6 +163,7 @@ describe(ServerService.name, () => {
         localTakenRange: true,
         searchOptions: true,
         searchFavoritesAcrossSpaces: true,
+        unidentifiedPeople: true,
         spatialScene: false,
         dataSaverVideo: false,
         rawUpload: true,

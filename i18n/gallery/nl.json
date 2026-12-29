@@ -2467,6 +2467,8 @@
   "unable_to_load_face_statistics": "Kan gezichtsstatistieken niet laden",
   "unassign_face": "Gezichtstoewijzing ongedaan maken",
   "unassigned": "Niet toegewezen",
+  "unidentified_people_body": "Tik bij Zoeken op Filters en dan op Onbekende mensen om de foto's en video's te zien met minstens één gezicht dat je geen naam hebt gegeven. Het filter verschijnt zodra ook je server is bijgewerkt.",
+  "unidentified_people_title": "Vind mensen zonder naam",
   "unlink_album_from_space": "Album ontkoppelen van {space}",
   "unlink_album_from_space_confirmation": "Dit album uit \"{space}\" verwijderen? Bestanden in dit album verschijnen daar niet meer.",
   "upstream_project": "Upstream-project",

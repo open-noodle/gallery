@@ -97,6 +97,8 @@ data class Filters(
   val archivedOnly: Boolean = false,
   val text: TextFilters = TextFilters(),
   val date: DateFilter? = null,
+  /** Photos with a face the viewer has no name for. */
+  val unidentifiedPeople: Boolean = false,
 ) {
   val isEmpty: Boolean get() = this == Filters()
 }
@@ -178,6 +180,8 @@ data class SearchState(val filters: Filters = Filters(), val query: Query = Quer
   fun album(album: AlbumFilter) = with(filters.copy(album = album))
 
   fun archivedOnly(on: Boolean) = with(filters.copy(archivedOnly = on))
+
+  fun unidentifiedPeople(on: Boolean) = with(filters.copy(unidentifiedPeople = on))
 
   fun text(text: TextFilters) = with(filters.copy(text = text))
 

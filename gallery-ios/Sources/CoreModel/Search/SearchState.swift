@@ -149,6 +149,8 @@ public struct SearchFilters: Hashable, Sendable {
   public var favoritesOnly = false
   public var album = SearchAlbumFilter.any
   public var archivedOnly = false
+  /// Photos with a face the viewer has no name for.
+  public var unidentifiedPeople = false
   public var text = SearchText()
   public var date: SearchDate?
 
@@ -297,7 +299,7 @@ extension KeyedDecodingContainer {
 
 extension SearchFilters: Codable {
   private enum Keys: String, CodingKey {
-    case people, tags, untagged, place, camera, minRating, mediaType, favoritesOnly, album, archivedOnly, text, date
+    case people, tags, untagged, place, camera, minRating, mediaType, favoritesOnly, album, archivedOnly, unidentifiedPeople, text, date
   }
 
   public init(from decoder: any Decoder) throws {
@@ -314,6 +316,7 @@ extension SearchFilters: Codable {
     favoritesOnly = box.lenient(Bool.self, .favoritesOnly) ?? false
     album = box.lenient(SearchAlbumFilter.self, .album) ?? .any
     archivedOnly = box.lenient(Bool.self, .archivedOnly) ?? false
+    unidentifiedPeople = box.lenient(Bool.self, .unidentifiedPeople) ?? false
     text = box.lenient(SearchText.self, .text) ?? SearchText()
     date = box.lenient(SearchDate.self, .date)
   }
@@ -330,6 +333,7 @@ extension SearchFilters: Codable {
     try box.encode(favoritesOnly, forKey: .favoritesOnly)
     try box.encode(album, forKey: .album)
     try box.encode(archivedOnly, forKey: .archivedOnly)
+    try box.encode(unidentifiedPeople, forKey: .unidentifiedPeople)
     try box.encode(text, forKey: .text)
     try box.encodeIfPresent(date, forKey: .date)
   }

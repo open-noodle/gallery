@@ -2469,6 +2469,8 @@
   "unable_to_load_face_statistics": "Nie można wczytać statystyk twarzy",
   "unassign_face": "Usuń przypisanie twarzy",
   "unassigned": "Nieprzypisane",
+  "unidentified_people_body": "W wyszukiwaniu dotknij Filtry, a potem Niezidentyfikowane osoby, aby zobaczyć zdjęcia i filmy z co najmniej jedną nienazwaną twarzą. Filtr pojawi się, gdy serwer też będzie zaktualizowany.",
+  "unidentified_people_title": "Znajdź osoby bez nazwy",
   "unlink_album_from_space": "Odłącz album od {space}",
   "unlink_album_from_space_confirmation": "Usunąć ten album z \"{space}\"? Pliki z tego albumu nie będą już widoczne w tym Space.",
   "upstream_project": "Projekt źródłowy",

@@ -152,7 +152,7 @@ class SearchContractTest(private val flow: Flow) {
       "$prefix availability",
       a.mapValues { it.value.jsonPrimitive.booleanOrNull },
       mapOf(
-        "hasAssets" to o.hasAssets, "hasAssetsInAlbum" to o.hasAssetsInAlbum, "hasAssetsNotInAlbum" to o.hasAssetsNotInAlbum,
+        "hasAssets" to o.hasAssets, "hasAssetsInAlbum" to o.hasAssetsInAlbum, "hasAssetsNotInAlbum" to o.hasAssetsNotInAlbum, "hasUnidentifiedPeople" to o.hasUnidentifiedPeople,
         "hasCameras" to o.hasCameras, "hasFavorites" to o.hasFavorites, "hasImages" to o.hasImages, "hasPeople" to o.hasPeople,
         "hasPlaces" to o.hasPlaces, "hasRatings" to o.hasRatings, "hasTags" to o.hasTags, "hasVideos" to o.hasVideos,
       ),

@@ -8343,6 +8343,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasPlaces": false,
         "hasRatings": false,
         "hasTags": false,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [],
@@ -8363,6 +8364,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasPlaces": false,
         "hasRatings": false,
         "hasTags": false,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [],
@@ -8383,6 +8385,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasPlaces": true,
         "hasRatings": false,
         "hasTags": true,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [
@@ -8413,6 +8416,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasPlaces": false,
         "hasRatings": false,
         "hasTags": false,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [],
@@ -8433,6 +8437,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasPlaces": false,
         "hasRatings": false,
         "hasTags": false,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [],
@@ -8453,6 +8458,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasPlaces": false,
         "hasRatings": false,
         "hasTags": false,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [],
@@ -8473,6 +8479,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasPlaces": false,
         "hasRatings": false,
         "hasTags": false,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [],
@@ -8508,6 +8515,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasPlaces": false,
         "hasRatings": false,
         "hasTags": false,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [],
@@ -8528,6 +8536,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasPlaces": false,
         "hasRatings": false,
         "hasTags": false,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [],
@@ -8548,6 +8557,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasPlaces": true,
         "hasRatings": false,
         "hasTags": true,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [
@@ -8578,6 +8588,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasPlaces": false,
         "hasRatings": false,
         "hasTags": false,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [],
@@ -8598,6 +8609,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasPlaces": false,
         "hasRatings": false,
         "hasTags": false,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [],
@@ -8618,6 +8630,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasPlaces": false,
         "hasRatings": false,
         "hasTags": false,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [],
@@ -8638,6 +8651,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasPlaces": false,
         "hasRatings": false,
         "hasTags": false,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [],
@@ -8673,6 +8687,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasPlaces": true,
         "hasRatings": false,
         "hasTags": false,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [
@@ -8699,6 +8714,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasPlaces": true,
         "hasRatings": false,
         "hasTags": true,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [
@@ -8736,6 +8752,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasPlaces": true,
         "hasRatings": false,
         "hasTags": true,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [
@@ -8766,6 +8783,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasPlaces": true,
         "hasRatings": false,
         "hasTags": false,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [
@@ -8792,6 +8810,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasPlaces": true,
         "hasRatings": false,
         "hasTags": true,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [
@@ -8842,6 +8861,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasPlaces": true,
         "hasRatings": false,
         "hasTags": true,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [
@@ -8896,6 +8916,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasPlaces": true,
         "hasRatings": false,
         "hasTags": true,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [
@@ -8936,6 +8957,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasPlaces": true,
         "hasRatings": false,
         "hasTags": true,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [
@@ -8977,6 +8999,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasPlaces": true,
         "hasRatings": false,
         "hasTags": false,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [
@@ -9005,6 +9028,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasPlaces": true,
         "hasRatings": false,
         "hasTags": false,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [
@@ -9031,6 +9055,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasPlaces": true,
         "hasRatings": false,
         "hasTags": true,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [
@@ -9068,6 +9093,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasPlaces": true,
         "hasRatings": false,
         "hasTags": true,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [
@@ -9098,6 +9124,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasPlaces": true,
         "hasRatings": false,
         "hasTags": false,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [
@@ -9124,6 +9151,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasPlaces": true,
         "hasRatings": false,
         "hasTags": true,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [
@@ -9174,6 +9202,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasPlaces": true,
         "hasRatings": false,
         "hasTags": true,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [
@@ -9228,6 +9257,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasPlaces": true,
         "hasRatings": false,
         "hasTags": true,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [
@@ -9268,6 +9298,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasPlaces": true,
         "hasRatings": false,
         "hasTags": true,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [
@@ -9309,6 +9340,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasPlaces": true,
         "hasRatings": false,
         "hasTags": false,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [
@@ -9337,6 +9369,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasPlaces": false,
         "hasRatings": false,
         "hasTags": false,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [],
@@ -9357,6 +9390,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasPlaces": false,
         "hasRatings": false,
         "hasTags": false,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [],
@@ -9378,6 +9412,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasPlaces": false,
         "hasRatings": false,
         "hasTags": false,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [],
@@ -9398,6 +9433,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasPlaces": true,
         "hasRatings": false,
         "hasTags": true,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [
@@ -9444,6 +9480,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasPlaces": false,
         "hasRatings": false,
         "hasTags": false,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [],
@@ -9464,6 +9501,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasPlaces": false,
         "hasRatings": false,
         "hasTags": false,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [],
@@ -9499,6 +9537,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasPlaces": false,
         "hasRatings": false,
         "hasTags": false,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [],
@@ -9519,6 +9558,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasPlaces": true,
         "hasRatings": false,
         "hasTags": true,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [
@@ -9548,6 +9588,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasPlaces": false,
         "hasRatings": false,
         "hasTags": false,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [],
@@ -9568,6 +9609,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasPlaces": true,
         "hasRatings": false,
         "hasTags": true,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [
@@ -9605,6 +9647,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasPlaces": true,
         "hasRatings": false,
         "hasTags": true,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [
@@ -9642,6 +9685,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasPlaces": true,
         "hasRatings": false,
         "hasTags": true,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [
@@ -9675,6 +9719,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasPlaces": true,
         "hasRatings": false,
         "hasTags": true,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [
@@ -9716,6 +9761,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasPlaces": true,
         "hasRatings": false,
         "hasTags": false,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [
@@ -9755,6 +9801,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasPlaces": false,
         "hasRatings": false,
         "hasTags": false,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [],
@@ -9775,6 +9822,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasPlaces": false,
         "hasRatings": false,
         "hasTags": false,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [],
@@ -9796,6 +9844,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasPlaces": false,
         "hasRatings": false,
         "hasTags": false,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [],
@@ -9816,6 +9865,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasPlaces": true,
         "hasRatings": false,
         "hasTags": true,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [
@@ -9855,6 +9905,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasPlaces": true,
         "hasRatings": false,
         "hasTags": true,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [
@@ -9894,6 +9945,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasPlaces": true,
         "hasRatings": false,
         "hasTags": true,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [
@@ -9926,6 +9978,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasPlaces": true,
         "hasRatings": false,
         "hasTags": true,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [
@@ -9967,6 +10020,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasPlaces": true,
         "hasRatings": false,
         "hasTags": false,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [
@@ -9995,6 +10049,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasPlaces": false,
         "hasRatings": false,
         "hasTags": false,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [],
@@ -10015,6 +10070,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasPlaces": false,
         "hasRatings": false,
         "hasTags": false,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [],
@@ -10036,6 +10092,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasPlaces": false,
         "hasRatings": false,
         "hasTags": false,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [],
@@ -10056,6 +10113,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasPlaces": false,
         "hasRatings": false,
         "hasTags": false,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [],
@@ -10076,6 +10134,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasPlaces": false,
         "hasRatings": false,
         "hasTags": false,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [],
@@ -10096,6 +10155,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasPlaces": true,
         "hasRatings": false,
         "hasTags": true,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [
@@ -10124,6 +10184,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasPlaces": true,
         "hasRatings": false,
         "hasTags": true,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [
@@ -10165,6 +10226,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasPlaces": true,
         "hasRatings": false,
         "hasTags": false,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [
@@ -10193,6 +10255,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasPlaces": true,
         "hasRatings": false,
         "hasTags": false,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [
@@ -10219,6 +10282,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasPlaces": true,
         "hasRatings": false,
         "hasTags": true,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [
@@ -10256,6 +10320,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasPlaces": true,
         "hasRatings": false,
         "hasTags": true,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [
@@ -10286,6 +10351,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasPlaces": true,
         "hasRatings": false,
         "hasTags": false,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [
@@ -10312,6 +10378,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasPlaces": true,
         "hasRatings": false,
         "hasTags": true,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [
@@ -10362,6 +10429,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasPlaces": true,
         "hasRatings": false,
         "hasTags": true,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [
@@ -10416,6 +10484,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasPlaces": true,
         "hasRatings": false,
         "hasTags": true,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [
@@ -10456,6 +10525,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasPlaces": true,
         "hasRatings": false,
         "hasTags": true,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [
@@ -10497,6 +10567,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasPlaces": true,
         "hasRatings": false,
         "hasTags": false,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [
@@ -10525,6 +10596,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasPlaces": false,
         "hasRatings": false,
         "hasTags": false,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [],
@@ -10545,6 +10617,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasPlaces": true,
         "hasRatings": false,
         "hasTags": false,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [
@@ -10572,6 +10645,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasPlaces": false,
         "hasRatings": false,
         "hasTags": false,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [],
@@ -10592,6 +10666,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasPlaces": true,
         "hasRatings": false,
         "hasTags": false,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [
@@ -10618,6 +10693,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasPlaces": true,
         "hasRatings": false,
         "hasTags": false,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [
@@ -10644,6 +10720,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasPlaces": true,
         "hasRatings": false,
         "hasTags": false,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [

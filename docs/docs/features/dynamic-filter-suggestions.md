@@ -33,6 +33,8 @@ The People section starts with **Unidentified people**. It lists the photos and 
 
 People you have hidden and pets do not count. In a shared space, the names you see there count, and on photos of other members only the space's unnamed people do. The choice is hidden when no photo matches. You can also open the list from the three-dot menu on the People page.
 
+In the iPhone and Android apps, **Unidentified people** is a card of its own on the [Filters page](/features/native-apps/search#the-filters-page), with the same answer. The apps offer it once your server knows the filter.
+
 ## Sections you do not see
 
 A filter section only appears when it can change what you are looking at.

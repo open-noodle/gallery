@@ -2468,6 +2468,8 @@
   "unable_to_load_face_statistics": "Gesichtsstatistiken konnten nicht geladen werden",
   "unassign_face": "Gesichtszuordnung aufheben",
   "unassigned": "Nicht zugewiesen",
+  "unidentified_people_body": "Tippe in der Suche auf Filter und dann auf Unbekannte Personen, um die Fotos und Videos mit mindestens einem Gesicht zu sehen, das du nicht benannt hast. Der Filter erscheint, sobald auch dein Server aktuell ist.",
+  "unidentified_people_title": "Noch unbenannte Personen finden",
   "unlink_album_from_space": "Album-Verknüpfung mit {space} aufheben",
   "unlink_album_from_space_confirmation": "Dieses Album aus \"{space}\" entfernen? Dateien in diesem Album werden dort nicht mehr angezeigt.",
   "upstream_project": "Upstream-Projekt",

@@ -16,6 +16,7 @@ import { personIsPet } from 'src/gallery/utils/person-sidecar.js';
 import { SEARCH_OPTIONS_PROBE, isSearchOptionsProbeTimeout } from 'src/gallery/utils/search-options-probe.js';
 import { isActiveDistanceThreshold } from 'src/gallery/utils/smart-search.js';
 import { withTimeBucketAssetFilters } from 'src/gallery/utils/time-bucket-filter.js';
+import { hasUnidentifiedPeople, type UnidentifiedPeopleViewer } from 'src/gallery/utils/unidentified-people.js';
 import { inViewerAlbum } from 'src/gallery/utils/viewer-albums.js';
 import { TimeBucketOptions } from 'src/repositories/asset.repository.js';
 import { probes } from 'src/repositories/database.repository.js';
@@ -64,7 +65,10 @@ export type SearchOptionsSmartQuery = Omit<AssetSearchBuilderOptions, 'visibilit
   visibility?: AssetVisibility | 'not-locked';
   embedding: string;
   maxDistance?: number;
-};
+} & Pick<AssetFilter, 'hasUnidentifiedPeople'>;
+
+/** Browse mode: the options of `/timeline/buckets`. */
+type SearchOptionsTimeline = TimeBucketOptions & Pick<AssetFilter, 'hasUnidentifiedPeople'>;
 
 /**
 What one request computes. `availability` is the chip row: whether each dimension has any option, the #910 flags
@@ -87,7 +91,7 @@ export type SearchOptionsQuery = {
 } & (
   | {
       mode: 'browse';
-      timeline: TimeBucketOptions;
+      timeline: SearchOptionsTimeline;
       favorites: TimeBucketOptions;
       /** `tagIds: null`: assets with no tag. `/timeline/buckets` has no way to ask for it. */
       untagged: boolean;
@@ -96,14 +100,15 @@ export type SearchOptionsQuery = {
 );
 
 /** The filter a list ignores, so the user can switch value (single choice) or widen a union (browse tags). */
-type Facet = 'time' | 'places' | 'cameras' | 'tags' | 'ratings' | 'mediaTypes' | 'favorites' | 'albums';
+type Facet =
+  'time' | 'places' | 'cameras' | 'tags' | 'ratings' | 'mediaTypes' | 'favorites' | 'albums' | 'unidentifiedPeople';
 
 /**
 Browse: the keys each list drops. Tags are ANY there, a union the user widens one tag at a time, so like the
 single-choice lists they drop their own filter: a tag counts the photos it would match with everything else.
 The favourites probe runs on its own request (`favorites`) instead.
 */
-const browseExcludes: Record<Exclude<Facet, 'favorites'>, (keyof TimeBucketOptions)[]> = {
+const browseExcludes: Record<Exclude<Facet, 'favorites'>, (keyof SearchOptionsTimeline)[]> = {
   time: ['takenAfter', 'takenBefore'],
   places: ['country', 'state', 'city'],
   cameras: ['make', 'model'],
@@ -111,13 +116,17 @@ const browseExcludes: Record<Exclude<Facet, 'favorites'>, (keyof TimeBucketOptio
   ratings: ['rating'],
   mediaTypes: ['assetType'],
   albums: ['isInAlbum', 'isNotInAlbum'],
+  unidentifiedPeople: ['hasUnidentifiedPeople'],
 };
 
 /**
 Query: the keys each list drops. Tags are ALL there, so they keep their filter and list what co-occurs with the
 selection; Untagged (`tagIds: null`) goes, since choosing a tag replaces it.
 */
-const queryExcludes: Record<Facet, (options: SearchOptionsSmartQuery) => (keyof AssetSearchBuilderOptions)[]> = {
+const queryExcludes: Record<
+  Facet,
+  (options: SearchOptionsSmartQuery) => (keyof AssetSearchBuilderOptions | 'hasUnidentifiedPeople')[]
+> = {
   time: () => ['takenAfter', 'takenBefore'],
   places: () => ['country', 'state', 'city'],
   cameras: () => ['make', 'model'],
@@ -126,6 +135,7 @@ const queryExcludes: Record<Facet, (options: SearchOptionsSmartQuery) => (keyof 
   mediaTypes: () => ['type'],
   favorites: () => ['isFavorite'],
   albums: () => ['isInAlbum', 'isNotInAlbum'],
+  unidentifiedPeople: () => ['hasUnidentifiedPeople'],
 };
 
 export type SearchOptionsPerson = FilterSuggestionPerson & {
@@ -147,6 +157,7 @@ export interface SearchOptionsAvailability {
   hasFavorites: boolean;
   hasAssetsInAlbum: boolean;
   hasAssetsNotInAlbum: boolean;
+  hasUnidentifiedPeople: boolean;
 }
 
 /** Only the requested dimensions are present. */
@@ -709,6 +720,8 @@ export class SmartFacetRepository {
             build: (scoped) => scoped.select(one).where((eb) => favoriteExistsFor(eb, options.callerId)),
           };
 
+    const viewer: UnidentifiedPeopleViewer = options.mode === 'browse' ? options.timeline : options.search;
+
     const probes: Record<keyof SearchOptionsAvailability, AvailabilityProbe> = {
       hasAssets: { scope: scope(), build: (scoped) => scoped.select(one) },
       hasPeople: { scope: scope(), build: (scoped) => this.searchOptionsPeopleProbe(people, scoped) },
@@ -727,6 +740,10 @@ export class SmartFacetRepository {
       hasFavorites: favorite,
       hasAssetsInAlbum: album(true),
       hasAssetsNotInAlbum: album(false),
+      hasUnidentifiedPeople: {
+        scope: scope('unidentifiedPeople'),
+        build: (scoped) => scoped.select(one).where(hasUnidentifiedPeople(viewer)),
+      },
     };
     const names = Object.keys(probes) as AvailabilityFlag[];
     const answer = (results: boolean[]) =>

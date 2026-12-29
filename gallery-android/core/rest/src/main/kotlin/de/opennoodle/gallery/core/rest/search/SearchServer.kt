@@ -258,6 +258,7 @@ class LiveSearchServer(private val transport: HttpTransport) : SearchServer {
       p.isFavorite?.let { put("isFavorite", it) }
       p.isInAlbum?.let { put("isInAlbum", it) }
       p.isNotInAlbum?.let { put("isNotInAlbum", it) }
+      p.hasUnidentifiedPeople?.let { put("hasUnidentifiedPeople", it) }
       p.visibility?.let { put("visibility", it.wire) }
       p.ocr?.let { put("ocr", it) }
       p.takenAfter?.let { put("takenAfter", SearchParams.instant(it)) }
@@ -279,6 +280,7 @@ class LiveSearchServer(private val transport: HttpTransport) : SearchServer {
     internal fun timelineQuery(p: SearchParams, order: SearchOrder, byUpload: Boolean): List<Pair<String, Any?>> = listOf(
       "albumId" to p.albumId, "city" to p.city, "country" to p.country, "description" to p.description, "isFavorite" to p.isFavorite,
       "isInAlbum" to p.isInAlbum, "isNotInAlbum" to p.isNotInAlbum, "make" to p.make, "model" to p.model, "ocr" to p.ocr,
+      "hasUnidentifiedPeople" to p.hasUnidentifiedPeople,
       // Newest first is the default and not sent.
       "order" to (if (order == SearchOrder.Oldest) "asc" else null), "orderBy" to (if (byUpload) "createdAt" else null),
       "originalFileName" to p.originalFileName, "ownerId" to p.ownerId, "personIds" to p.personIds.orEmpty(), "rating" to p.minRating,
@@ -314,6 +316,7 @@ class LiveSearchServer(private val transport: HttpTransport) : SearchServer {
             it.bool("hasAssets") == true, it.bool("hasPeople") == true, it.bool("hasTags") == true, it.bool("hasPlaces") == true,
             it.bool("hasCameras") == true, it.bool("hasRatings") == true, it.bool("hasImages") == true, it.bool("hasVideos") == true,
             it.bool("hasFavorites") == true, it.bool("hasAssetsInAlbum") == true, it.bool("hasAssetsNotInAlbum") == true,
+            hasUnidentifiedPeople = it.bool("hasUnidentifiedPeople") == true,
           )
         },
         total = r.int("total"),

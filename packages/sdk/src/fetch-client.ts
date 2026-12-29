@@ -3637,6 +3637,8 @@ export type SearchOptionsRequestDto = {
     description?: string;
     /** What to compute: availability (the default, LIMIT 1 probes for the chip row) and/or option lists with counts. Ask for availability first, then fetch the lists in parallel */
     dimensions?: SearchOptionsDimension[];
+    /** Only assets with at least one visible face the viewer has no name for: a face of an unnamed person or of no person. People the viewer hid and pets do not count. False is the same as leaving it out */
+    hasUnidentifiedPeople?: boolean;
     /** Filter by the caller's favorites */
     isFavorite?: boolean;
     /** Filter assets in at least one album */
@@ -3710,6 +3712,8 @@ export type SearchOptionsAvailabilityDto = {
     hasRatings: boolean;
     /** Whether the tag list would have a tag */
     hasTags: boolean;
+    /** Whether any matching asset has a face the caller has no name for, ignoring hasUnidentifiedPeople */
+    hasUnidentifiedPeople?: boolean;
     /** Whether any video matches, ignoring the type filter */
     hasVideos: boolean;
 };
@@ -4318,6 +4322,8 @@ export type ServerFeaturesDto = {
     syncRequestTypes?: string[];
     /** Whether trash feature is enabled */
     trash: boolean;
+    /** Whether POST /search/options and the requests its filters go to take hasUnidentifiedPeople. Absent on older servers, which ignore it. */
+    unidentifiedPeople?: boolean;
 };
 export type LicenseKeyDto = {
     /** Activation key */

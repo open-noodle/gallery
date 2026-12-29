@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -65,6 +66,7 @@ import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -308,12 +310,17 @@ private fun GenericContent(c: WidgetContext) {
 @Composable
 private fun Tile(c: WidgetContext) {
   val short = WidgetValues.short(c.widget.tokens(c.filters).map { it.text }, c.widget.kind == SearchWidget.Kind.Toggle, c.words::text, c.words.key(c.widget.shortName))
-  Column(Modifier.fillMaxSize().clearAndSetSemantics { }, Arrangement.spacedBy(2.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
-    Icon(c.widget.symbol(c.filters).icon(), null, Modifier.size(24.dp), tint = if (c.isActive) c.ink else c.soft)
-    Text(
-      if (c.isActive) short else c.words.key(c.widget.shortName), style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
-      textAlign = TextAlign.Center,
-    )
+  val name = if (c.isActive) short else c.words.key(c.widget.shortName)
+  val style = MaterialTheme.typography.labelMedium
+  val measurer = rememberTextMeasurer()
+  BoxWithConstraints(Modifier.fillMaxSize().clearAndSetSemantics { }) {
+    // A toggle's name of several words goes on two lines when one is too short, under a smaller symbol.
+    val wide = c.widget.kind == SearchWidget.Kind.Toggle && ' ' in name &&
+      measurer.measure(name, style, maxLines = 1).size.width > constraints.maxWidth
+    Column(Modifier.fillMaxSize(), Arrangement.spacedBy(if (wide) 0.dp else 2.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
+      Icon(c.widget.symbol(c.filters).icon(), null, Modifier.size(if (wide) 18.dp else 24.dp), tint = if (c.isActive) c.ink else c.soft)
+      Text(name, style = style, maxLines = if (wide) 2 else 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+    }
   }
 }
 
@@ -321,10 +328,7 @@ private fun Tile(c: WidgetContext) {
 @Composable
 private fun Strip(c: WidgetContext) {
   when {
-    c.widget.kind == SearchWidget.Kind.Toggle -> Column(Modifier.fillMaxSize(), Arrangement.spacedBy(4.dp)) {
-      Header(c, end = { MiniSwitch(c) })
-      c.all?.firstOrNull()?.count?.let { Text(tr(S.memory_assets_count, "count" to it), color = c.soft, style = VALUE) }
-    }
+    c.widget.kind == SearchWidget.Kind.Toggle -> Toggle(c)
     c.widget.optionsFrom == SearchWidget.OptionsFrom.None -> Column(Modifier.fillMaxSize(), Arrangement.spacedBy(4.dp)) {
       Header(c)
       Text(c.words.values(c.widget.accessibilityValue(c.filters)), color = c.soft, style = VALUE, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -334,6 +338,14 @@ private fun Strip(c: WidgetContext) {
       val shown = WidgetValues.first(c.all, c.chosen, WidgetValues.shown(WidgetSize.Strip))
       if (shown == null) Skeleton(Modifier.size(90.dp, 18.dp)) else Fitting(4.dp) { shown.forEach { ValueChip(c, it) } }
     }
+  }
+}
+
+@Composable
+private fun Toggle(c: WidgetContext) {
+  Column(Modifier.fillMaxSize(), Arrangement.spacedBy(4.dp, if (c.size == WidgetSize.Row) Alignment.CenterVertically else Alignment.Top)) {
+    Header(c, end = { MiniSwitch(c) })
+    c.all?.firstOrNull()?.count?.let { Text(tr(S.memory_assets_count, "count" to it), color = c.soft, style = VALUE) }
   }
 }
 
@@ -355,6 +367,7 @@ private fun MiniSwitch(c: WidgetContext) {
 /** Segments with "All" first where there are three choices or fewer; scrolling chips otherwise. */
 @Composable
 private fun RowContent(c: WidgetContext) {
+  if (c.widget.kind == SearchWidget.Kind.Toggle) return Toggle(c)
   val all = c.all
   Column(Modifier.fillMaxSize(), Arrangement.spacedBy(4.dp)) {
     Header(c)

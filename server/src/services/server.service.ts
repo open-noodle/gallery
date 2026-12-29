@@ -161,6 +161,7 @@ export class ServerService extends BaseService {
       localTakenRange: true,
       searchOptions: true,
       searchFavoritesAcrossSpaces: true,
+      unidentifiedPeople: true,
       ...spatialSceneServerFeatures(machineLearning),
       dataSaverVideo: ffmpeg.dataSaver.enabled,
       rawUpload: true,

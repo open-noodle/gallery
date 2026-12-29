@@ -109,8 +109,8 @@ class LayoutEditorTest {
   fun `TalkBack's moves say where the widget stands, and a move that cannot change anything saves nothing`() {
     val settings = Settings()
     val e = editor(settings)
-    assertEquals(SearchLayout.Position(3, 12), e.moveEarlier(SearchWidgetId.Favorites))
-    assertEquals(SearchLayout.Position(1, 12), e.moveToStart(SearchWidgetId.Favorites))
+    assertEquals(SearchLayout.Position(3, 13), e.moveEarlier(SearchWidgetId.Favorites))
+    assertEquals(SearchLayout.Position(1, 13), e.moveToStart(SearchWidgetId.Favorites))
     val now = stored(settings)
     assertNull(e.moveEarlier(SearchWidgetId.Favorites))
     assertEquals(now, stored(settings))
@@ -124,7 +124,7 @@ class LayoutEditorTest {
     val e = editor(Settings())
     e.shown = SearchWidgetId.entries.toSet() - SearchWidgetId.People
     e.columns = 2
-    assertEquals(SearchLayout.Position(1, 11), e.position(SearchWidgetId.When))
+    assertEquals(SearchLayout.Position(1, 12), e.position(SearchWidgetId.When))
     assertNull(e.position(SearchWidgetId.People))
     e.stepSize(SearchWidgetId.When)
     // When was Small; the next by area is Medium, drawn 2×2 on two columns.

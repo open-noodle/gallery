@@ -154,10 +154,16 @@ struct GenericWidget: View {
   /// The symbol, and the name or the value when set.
   private var tile: some View {
     Button(action: c.open) {
-      VStack(spacing: 3) {
-        Image(systemName: c.widget.symbol(c.filters)).font(.title3.weight(.medium)).symbolSays(SearchWords.key(c.widget.name, tr))
-        Text(c.isActive ? c.short(tr) : SearchWords.key(c.widget.shortName, tr))
-          .font(.caption2.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
+      Group {
+        if c.widget.kind == .toggle {
+          // A name of several words goes on two lines when one is too short, under a smaller symbol.
+          ViewThatFits(in: .horizontal) {
+            tileFace(.title3, lines: 1).fixedSize()
+            tileFace(.footnote, lines: 2)
+          }
+        } else {
+          tileFace(.title3, lines: 1)
+        }
       }
       .frame(maxWidth: .infinity, maxHeight: .infinity)
       .contentShape(.rect)
@@ -171,22 +177,18 @@ struct GenericWidget: View {
     .accessibilityIdentifier("widget-\(c.widget.id.rawValue)-open")
   }
 
+  private func tileFace(_ symbol: Font, lines: Int) -> some View {
+    VStack(spacing: lines == 1 ? 3 : 1) {
+      Image(systemName: c.widget.symbol(c.filters)).font(symbol.weight(.medium)).symbolSays(SearchWords.key(c.widget.name, tr))
+      Text(c.isActive ? c.short(tr) : SearchWords.key(c.widget.shortName, tr))
+        .font(.caption2.weight(.semibold)).lineLimit(lines).minimumScaleFactor(0.8).multilineTextAlignment(.center)
+    }
+  }
+
   /// Name and value; a toggle's switch and count; a list's first values as chips.
   @ViewBuilder private var strip: some View {
     if c.widget.kind == .toggle {
-      VStack(alignment: .leading, spacing: 2) {
-        HStack {
-          WidgetHeader(c: c)
-          Toggle(SearchWords.key(c.widget.name, tr), isOn: Binding(get: { c.isActive }, set: { _ in c.open() }))
-            .labelsHidden()
-            .controlSize(.mini)
-            .tint(c.isActive ? c.ink.opacity(0.45) : Color.accentColor)
-            .accessibilityIdentifier("switch-\(c.widget.id.rawValue)")
-        }
-        if let count = c.all?.first?.count {
-          Text(tr(S.memory_assets_count, ["count": .number(count)])).font(.caption).foregroundStyle(.secondary)
-        }
-      }
+      toggle
     } else if c.widget.optionsFrom == .none {
       VStack(alignment: .leading, spacing: 4) {
         WidgetHeader(c: c)
@@ -201,10 +203,28 @@ struct GenericWidget: View {
     }
   }
 
+  private var toggle: some View {
+    VStack(alignment: .leading, spacing: 2) {
+      HStack {
+        WidgetHeader(c: c)
+        Toggle(SearchWords.key(c.widget.name, tr), isOn: Binding(get: { c.isActive }, set: { _ in c.open() }))
+          .labelsHidden()
+          .controlSize(.mini)
+          .tint(c.isActive ? c.ink.opacity(0.45) : Color.accentColor)
+          .accessibilityIdentifier("switch-\(c.widget.id.rawValue)")
+      }
+      if let count = c.all?.first?.count {
+        Text(tr(S.memory_assets_count, ["count": .number(count)])).font(.caption).foregroundStyle(.secondary)
+      }
+    }
+  }
+
   /// Segments where there are four choices or fewer, scrolling chips otherwise.
   /// A segmented control has no room under the name in one row of the grid: it stands beside it.
   @ViewBuilder private var row: some View {
-    if c.widget.kind == .single, let all = c.all, all.count <= 3 {
+    if c.widget.kind == .toggle {
+      toggle.frame(maxHeight: .infinity)
+    } else if c.widget.kind == .single, let all = c.all, all.count <= 3 {
       HStack(spacing: 10) {
         WidgetHeader(c: c).fixedSize()
         Picker(SearchWords.key(c.widget.name, tr), selection: Binding(

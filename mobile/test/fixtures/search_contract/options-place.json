@@ -43,6 +43,7 @@
         "hasPlaces": true,
         "hasRatings": true,
         "hasTags": true,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false
       },
       "cameraMakes": [

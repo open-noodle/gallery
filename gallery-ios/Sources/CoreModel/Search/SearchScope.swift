@@ -13,7 +13,7 @@ public enum LibraryView: String, CaseIterable, Sendable { case both, personal, s
 
 /// What a screen may fix: the key of `fixedSections`. Each widget of the catalogue names its own (`SearchWidget.section`).
 public enum SearchSection: String, CaseIterable, Sendable {
-  case people, when, places, tags, favorites, mediaType, rating, camera, albums, text, archived, untagged
+  case people, when, places, tags, favorites, mediaType, rating, camera, albums, text, archived, untagged, unidentifiedPeople
 }
 
 public enum SearchScope: Hashable, Sendable {
@@ -134,6 +134,8 @@ public struct SearchParams: Hashable, Sendable {
   public var isFavorite: Bool?
   public var isInAlbum: Bool?
   public var isNotInAlbum: Bool?
+  /// Only a server with `unidentifiedPeople` reads it.
+  public var hasUnidentifiedPeople: Bool?
   public var visibility: SearchVisibility?
   public var ocr: String?
   public var description: String?
@@ -158,6 +160,7 @@ public struct SearchParams: Hashable, Sendable {
     p.personIds = personIds.map { $0.filter { !$0.utf8.contains(0x3A) } }
     p.spacePersonIds = nil
     p.isInAlbum = nil
+    p.hasUnidentifiedPeople = nil
     p.ownerId = nil
     p.spaceId = nil
     p.withSharedSpaces = nil
@@ -192,6 +195,9 @@ public struct SearchServer: Hashable, Sendable {
   }
 
   public static let stock = SearchServer(isGallery: false, hasOptions: false, localTakenRange: false)
+
+  /// Can filter by faces without a name. An older server would ignore the filter and show every photo.
+  public var hasUnidentifiedPeople: Bool { isGallery && features.contains("unidentifiedPeople") }
 
   /// `/search/smart`, which text and similar-photo searches read. A server that has it off answers 400 to both.
   public var hasSmartSearch: Bool { features.contains("smartSearch") }
@@ -244,6 +250,7 @@ extension SearchParams {
       isInAlbum = filters.album == .inAlbum ? true : nil
       isNotInAlbum = filters.album == .notInAlbum ? true : nil
     }
+    if filters.unidentifiedPeople, server.hasUnidentifiedPeople { hasUnidentifiedPeople = true }
     ocr = nonBlank(filters.text.ocr)
     // Smart search filters by neither, so the options drop them too: the counts must describe the results beside them.
     description = isQuery ? nil : nonBlank(filters.text.description)

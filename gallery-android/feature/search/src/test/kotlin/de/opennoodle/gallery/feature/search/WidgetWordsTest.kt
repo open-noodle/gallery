@@ -14,7 +14,7 @@ import org.junit.Test
 class WidgetWordsTest {
   @Test fun `every name, short name and token key of the catalogue has its words`() {
     val keys = SearchWidget.all.flatMap { widget ->
-      val on = Filters(people = emptyList(), media = MediaFilter.Videos, album = AlbumFilter.NotInAlbum, favoritesOnly = true, archivedOnly = true, untagged = true)
+      val on = Filters(people = emptyList(), media = MediaFilter.Videos, album = AlbumFilter.NotInAlbum, favoritesOnly = true, archivedOnly = true, untagged = true, unidentifiedPeople = true)
       val also = Filters(media = MediaFilter.Photos, album = AlbumFilter.InAlbum)
       val tokens = (widget.tokens(on) + widget.tokens(also)).map { it.text } + widget.options(Options()).orEmpty().map { it.label }
       listOf(widget.name, widget.shortName) + tokens.filterIsInstance<WidgetText.Key>().map { it.key }

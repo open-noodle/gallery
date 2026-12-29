@@ -40,6 +40,12 @@ export const GalleryServerFeaturesExtension = {
     .describe(
       'Whether a favourites browse (isFavorite=true) may combine withSharedSpaces/withPartners with an unset visibility: own favourites incl. archived, plus partners and member spaces in timeline visibility. Absent on older servers.',
     ),
+  unidentifiedPeople: z
+    .boolean()
+    .optional()
+    .describe(
+      'Whether POST /search/options and the requests its filters go to take hasUnidentifiedPeople. Absent on older servers, which ignore it.',
+    ),
   ...SpatialSceneServerFeatures,
   ...DataSaverVideoServerFeatures,
   ...RawUploadServerFeatures,

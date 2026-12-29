@@ -34,6 +34,8 @@ data class SearchParams(
   val isFavorite: Boolean? = null,
   val isInAlbum: Boolean? = null,
   val isNotInAlbum: Boolean? = null,
+  /** Only a server with `unidentifiedPeople` reads it. */
+  val hasUnidentifiedPeople: Boolean? = null,
   val visibility: SearchVisibility? = null,
   val ocr: String? = null,
   val description: String? = null,

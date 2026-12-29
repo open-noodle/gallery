@@ -36,6 +36,7 @@
         "hasPlaces": true,
         "hasRatings": false,
         "hasTags": false,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false
       }
     },

@@ -2483,6 +2483,8 @@
   "unable_to_load_face_statistics": "无法加载人脸统计信息",
   "unassign_face": "取消人脸分配",
   "unassigned": "未分配",
+  "unidentified_people_body": "在搜索中点按“筛选器”，再点按“未识别的人物”，即可查看至少有一张未命名人脸的照片和视频。服务器也更新后，此筛选器才会出现。",
+  "unidentified_people_title": "查找尚未命名的人物",
   "unlink_album_from_space": "取消相簿与 {space} 的关联",
   "unlink_album_from_space_confirmation": "要将此相簿从“{space}”中移除吗？该相簿中的资源将不再显示在该 Space 中。",
   "upstream_project": "上游项目",

@@ -2471,6 +2471,8 @@
   "unable_to_load_face_statistics": "Unable to load face statistics",
   "unassign_face": "Unassign face",
   "unassigned": "Unassigned",
+  "unidentified_people_body": "In Search, tap Filters and then Unidentified people to see the photos and videos with at least one face you have not named. It appears once your server is up to date too.",
+  "unidentified_people_title": "Find people you have not named",
   "unlink_album_from_space": "Unlink album from {space}",
   "unlink_album_from_space_confirmation": "Remove this album from \"{space}\"? Assets in this album will no longer appear in that space.",
   "upstream_project": "Upstream Project",

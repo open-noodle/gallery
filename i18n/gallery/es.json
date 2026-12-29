@@ -2465,6 +2465,8 @@
   "unable_to_load_face_statistics": "No se pueden cargar las estadísticas de caras",
   "unassign_face": "Quitar asignación de cara",
   "unassigned": "Sin asignar",
+  "unidentified_people_body": "En la búsqueda, toca Filtros y luego Personas sin identificar para ver las fotos y los vídeos con al menos una cara a la que no le has puesto nombre. El filtro aparece cuando tu servidor también está actualizado.",
+  "unidentified_people_title": "Encuentra a las personas sin nombre",
   "unlink_album_from_space": "Desvincular álbum de {space}",
   "unlink_album_from_space_confirmation": "¿Quitar este álbum de \"{space}\"? Los archivos de este álbum dejarán de aparecer en ese Space.",
   "upstream_project": "Proyecto original",
