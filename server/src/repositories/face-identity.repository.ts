@@ -16,6 +16,7 @@ import {
   setPersonIdentity,
 } from 'src/gallery/utils/person-sidecar.js';
 import { repairSpacePersonCovers } from 'src/gallery/utils/space-person-cover.js';
+import { foldIntoRegroupedPeople, isRegroupedPerson } from 'src/gallery/utils/space-person-succession.js';
 import type { PersonStatistics } from 'src/repositories/person.repository.js';
 import { DB } from 'src/schema/index.js';
 import { FaceIdentityFaceSource, FaceIdentityFaceTable } from 'src/schema/tables/face-identity-face.table.js';
@@ -3474,8 +3475,14 @@ export class FaceIdentityRepository {
       if (currentIdentityId === group.identityId) {
         targetPersonId = person.id;
       } else {
+        if (currentIdentityId && (await this.carryOverRegroupedPerson(currentIdentityId, group.identityId))) {
+          // This space person now has the identity of its faces.
+          currentIdentityId = group.identityId;
+        }
         const existingPerson = await this.getSpacePersonByIdentity(person.spaceId, group.identityId, person.id);
-        if (existingPerson) {
+        if (currentIdentityId === group.identityId) {
+          targetPersonId = person.id;
+        } else if (existingPerson) {
           targetPersonId = existingPerson.id;
         } else if (currentIdentityId) {
           // Race-safe: a concurrent backfill/face-match pass may create this identity's space person
@@ -3940,6 +3947,37 @@ export class FaceIdentityRepository {
         spaceProfileConflictCount,
       };
     });
+  }
+
+  /**
+  Gives the space people of a person who no longer exists the identity recognition put their faces on, when that is
+  certainly the same person ({@link isRegroupedPerson}). The space people stay the rows they are, so whatever editors
+  gave them stays too. Returns whether it did.
+  */
+  @GenerateSql({ params: [DummyValue.UUID, DummyValue.UUID] })
+  async carryOverRegroupedPerson(fromIdentityId: string, toIdentityId: string): Promise<boolean> {
+    const carriedOver = await retryOnDeadlock(() =>
+      this.db.transaction().execute(async (trx) => {
+        if (!(await isRegroupedPerson(trx, fromIdentityId, toIdentityId))) {
+          return [];
+        }
+        // The merge engine's lock (IdentityMergePropagationService.lockMergePropagation): a merge by hand decides first.
+        await sql`select pg_advisory_xact_lock(hashtext('identity-merge-propagation'))`.execute(trx);
+        // Like every merge, before any write (the rule is on ensurePersonIdentity).
+        await this.lockIdentitiesForMerge({ targetIdentityId: toIdentityId, sourceIdentityIds: [fromIdentityId] }, trx);
+        if (!(await isRegroupedPerson(trx, fromIdentityId, toIdentityId))) {
+          return [];
+        }
+        await foldIntoRegroupedPeople(trx, fromIdentityId, toIdentityId);
+        await this.mergeIdentitiesAfterProfileResolution(
+          { targetIdentityId: toIdentityId, sourceIdentityIds: [fromIdentityId], source: 'shared-space-evidence' },
+          trx,
+        );
+        return trx.selectFrom('shared_space_person').select('id').where('identityId', '=', toIdentityId).execute();
+      }),
+    );
+    await this.recountSpacePersons(carriedOver.map(({ id }) => id));
+    return carriedOver.length > 0;
   }
 
   async mergeIdentitiesAfterProfileResolution(

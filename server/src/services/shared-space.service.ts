@@ -4177,10 +4177,7 @@ export class SharedSpaceService extends BaseService {
 
     const faces = await this.sharedSpaceRepository.getAssetFacesForMatching(assetId);
     for (const face of faces) {
-      const selectedSpaceAssignments = await this.sharedSpaceRepository.getPersonFaceAssignmentsForSpace(
-        face.id,
-        spaceId,
-      );
+      const selectedSpaceAssignments = await this.getSpaceFaceAssignments(spaceId, face);
 
       // Strict gate: only faces native recognition has already assigned to a global
       // person are eligible to join a space-person. This guarantees every face in a
@@ -4281,10 +4278,7 @@ export class SharedSpaceService extends BaseService {
     // Process pet faces (detected by pet detection, no embeddings)
     const petFaces = await this.sharedSpaceRepository.getPetFacesForAsset(assetId);
     for (const petFace of petFaces) {
-      const selectedSpaceAssignments = await this.sharedSpaceRepository.getPersonFaceAssignmentsForSpace(
-        petFace.id,
-        spaceId,
-      );
+      const selectedSpaceAssignments = await this.getSpaceFaceAssignments(spaceId, petFace);
 
       if (!petFace.personId) {
         continue;
@@ -4370,6 +4364,28 @@ export class SharedSpaceService extends BaseService {
       await this.sharedSpaceRepository.deleteOrphanedPersonsByIds(spaceId, [...stalePersonIds]);
     }
     return [...affectedPersonIds];
+  }
+
+  /**
+  The space people holding a face. When recognition made a new person of an old one's faces, the old one's space person
+  is handed over first, so the face is already where it belongs (#1683).
+  */
+  private async getSpaceFaceAssignments(
+    spaceId: string,
+    face: { id: string; personId: string | null; identityId?: string | null },
+  ): Promise<SpaceFaceAssignment[]> {
+    const assignments = await this.sharedSpaceRepository.getPersonFaceAssignmentsForSpace(face.id, spaceId);
+    for (const { identityId } of face.personId && face.identityId ? assignments : []) {
+      if (
+        identityId &&
+        identityId !== face.identityId &&
+        (await this.faceIdentityRepository.carryOverRegroupedPerson(identityId, face.identityId!))
+      ) {
+        await this.queueSpacePersonMetadataBackfill(face.identityId);
+        return this.sharedSpaceRepository.getPersonFaceAssignmentsForSpace(face.id, spaceId);
+      }
+    }
+    return assignments;
   }
 
   private async findOrCreateCompatibleSpacePersonForIdentity(input: {
