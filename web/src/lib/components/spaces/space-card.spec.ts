@@ -1,4 +1,5 @@
 import SpaceCard from '#lib/components/spaces/space-card.svelte';
+import { mediaQueryManager } from '#lib/stores/media-query-manager.svelte.ts';
 import { SharedSpaceRole, type SharedSpaceMemberResponseDto, type SharedSpaceResponseDto } from '@immich/sdk';
 import { init, register, waitLocale } from 'svelte-i18n';
 import { render } from 'vitest-browser-svelte';
@@ -130,6 +131,14 @@ describe('SpaceCard component', () => {
       const card = page.getByTestId('space-card').element();
       await userEvent.hover(card);
       expect(page.getByTestId('space-menu-button').element()).toBeInTheDocument();
+    });
+
+    it('should not show menu button under a finger', async () => {
+      vi.spyOn(mediaQueryManager, 'pointerCoarse', 'get').mockReturnValue(true);
+      await render(SpaceCard, { space: makeSpace() });
+      await userEvent.hover(page.getByTestId('space-card'));
+      expect(page.getByTestId('space-menu-button').query()).toBeNull();
+      vi.restoreAllMocks();
     });
 
     it('should show "Pin to top" when not pinned after hovering and clicking menu', async () => {
