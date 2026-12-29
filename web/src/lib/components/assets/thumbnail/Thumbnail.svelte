@@ -20,8 +20,8 @@
     mdiFileGifBox,
     mdiHeart,
     mdiMagnifyPlusOutline,
+    mdiMotionOutline,
     mdiMotionPauseOutline,
-    mdiMotionPlayOutline,
     mdiRotate360,
   } from '@mdi/js';
   import { onMount } from 'svelte';
@@ -276,7 +276,7 @@
             url={getAssetPlaybackUrl({ id: asset.livePhotoVideoId, cacheKey: asset.thumbhash })}
             enablePlayback={mouseOver && $playVideoThumbnailOnHover}
             pauseIcon={mdiMotionPauseOutline}
-            playIcon={mdiMotionPlayOutline}
+            playIcon={mdiMotionOutline}
             showTime={false}
             curve={selected}
             playbackOnIconHover={!$playVideoThumbnailOnHover}
