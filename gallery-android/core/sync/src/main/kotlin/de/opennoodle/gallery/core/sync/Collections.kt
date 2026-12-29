@@ -15,7 +15,9 @@ import de.opennoodle.gallery.core.api.LogLevel
 import de.opennoodle.gallery.core.api.MAX_SPACE_ASSETS
 import de.opennoodle.gallery.core.api.Memories
 import de.opennoodle.gallery.core.api.MemoryLists
+import de.opennoodle.gallery.core.api.MergeRefusal
 import de.opennoodle.gallery.core.api.MutationResult
+import de.opennoodle.gallery.core.api.NamesakeScope
 import de.opennoodle.gallery.core.api.Outcome
 import de.opennoodle.gallery.core.api.Partners
 import de.opennoodle.gallery.core.api.PendingUpload
@@ -180,7 +182,7 @@ class Collections(
 
   override val partners: Flow<Partners> = ofAccount(Partners.None) { read.partners(it) }
 
-  override val people = People(scope, account, read, lists, registry, sync, ::peopleOn, ::facesOf)
+  override val people = People(scope, account, read, lists, registry, sync, ::peopleOn, ::facesOf, ::namesakeOf)
 
   override val places = object : PlacesCollection {
     override val list: Flow<List<Place>> = ofAccount(emptyList()) { read.places(it) }
@@ -204,6 +206,13 @@ class Collections(
     val session = (sessions.state.value as? SessionState.Active)?.session ?: return PersonFaces(error = AppError.Unauthorized)
     var found = PersonFaces()
     return Changing(session).ask({ facesOf(person, page) }) { found = it }?.let { PersonFaces(error = it) } ?: found
+  }
+
+  private suspend fun namesakeOf(person: PersonRef, name: String, among: NamesakeScope): Person? {
+    val session = (sessions.state.value as? SessionState.Active)?.session ?: return null
+    var found: Person? = null
+    Changing(session).ask({ namesakeOf(person, name, among) }) { found = it }?.let { log(LogLevel.Info, "who has the name: $it", null) }
+    return found
   }
 
   override fun pendingUploads(target: CollectionTarget): Flow<List<PendingUpload>> = uploads.pending(target)
@@ -328,6 +337,7 @@ class Collections(
       is CollectionChange.DeleteFolder -> done({ server.deleteFolder(change.space, change.folder) }) { patchFolderDeleted(change.space, change.folder, now()) }
       is CollectionChange.EditPerson -> editPerson(change)
       is CollectionChange.SetPersonPicture -> setPicture(change)
+      is CollectionChange.MergePerson -> mergePerson(change)
       is CollectionChange.MoveSpaceAlbum -> done({ server.moveAlbum(change.space, change.album, change.folder) }) {
         patchAlbumMoved(change.space, change.album, change.folder, now())
       }
@@ -367,6 +377,14 @@ class Collections(
       }
       if (error == null) people.edited(change.person, PersonEdit(now(), name, change.birthDate))
       return CollectionResult(error)
+    }
+
+    /** Nothing is written here either: their faces come as the other's with the next sync, and until then who is gone is left out. */
+    private suspend fun mergePerson(change: CollectionChange.MergePerson): CollectionResult {
+      var refusal: MergeRefusal? = null
+      val error = ask({ mergePerson(change.person, change.into, change.isConfirmed) }) { refusal = it }
+      if (error == null && refusal == null) people.merged(change.person, change.into)
+      return CollectionResult(error, refusal = refusal)
     }
 
     /** Nothing is written here: the new picture comes with the person's next `updatedAt`, and until then whoever draws faces knows of it. */
@@ -623,6 +641,7 @@ class Collections(
       is CollectionChange.DeleteFolder -> setOf(space)
       is CollectionChange.EditPerson -> setOf(person.id)
       is CollectionChange.SetPersonPicture -> setOf(person.id)
+      is CollectionChange.MergePerson -> setOf(person.id, into.id)
       is CollectionChange.MoveSpaceAlbum -> setOf(space, album)
       is CollectionChange.AddPartner -> setOf(user)
       is CollectionChange.RemovePartner -> setOf(user)

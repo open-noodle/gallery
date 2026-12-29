@@ -289,6 +289,9 @@ sealed interface CollectionChange {
   /** One of their faces becomes their picture: [face], or else theirs on the photo [asset]. For whoever may [EditPerson]. */
   data class SetPersonPicture(val person: PersonRef, val face: RemoteId? = null, val asset: RemoteId? = null) : CollectionChange
 
+  /** [person] becomes [into], whose name and page stay; [person] is gone then. [isConfirmed] answers [MergeRefusal.NeedsConfirmation]. */
+  data class MergePerson(val person: PersonRef, val into: PersonRef, val isConfirmed: Boolean = false) : CollectionChange
+
   /** Null is the space itself. */
   data class MoveSpaceAlbum(val space: RemoteId, val album: RemoteId, val folder: RemoteId?) : CollectionChange
 
@@ -309,8 +312,10 @@ class CollectionResult(
   val failed: Map<RemoteId, AppError> = emptyMap(),
   /** The person's `updatedAt` with their new picture. */
   val version: Long? = null,
+  /** Two people are still two, and why. */
+  val refusal: MergeRefusal? = null,
 ) {
-  val isSuccess: Boolean get() = error == null && failed.isEmpty()
+  val isSuccess: Boolean get() = error == null && failed.isEmpty() && refusal == null
 }
 
 /** What is wrong with the name or the place of a folder. */
@@ -490,6 +495,7 @@ object CollectionTopics {
     is CollectionChange.ShowAlbumInSpace -> setOf(SPACES, space(change.space), albumLinks(change.album))
     is CollectionChange.EditPerson -> setOfNotNull(PEOPLE, change.person.space?.let(::activity))
     is CollectionChange.SetPersonPicture -> setOf(PEOPLE)
+    is CollectionChange.MergePerson -> setOfNotNull(PEOPLE, change.person.space?.let(::activity))
     is CollectionChange.HideAlbumFromMyTimeline, is CollectionChange.CreateFolder, is CollectionChange.RenameFolder, is CollectionChange.MoveFolder,
     is CollectionChange.DeleteFolder, is CollectionChange.MoveSpaceAlbum, is CollectionChange.AddPartner, is CollectionChange.RemovePartner,
     is CollectionChange.ShowPartnerInTimeline,

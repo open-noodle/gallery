@@ -122,6 +122,8 @@ fun PeoplePage(model: PeopleModel, faces: FacePictures, onOpen: (PersonRef) -> U
         override fun filter(by: PeopleFilter) = model.filter(by)
         override fun retry() = model.retry()
         override suspend fun name(person: PersonRef, name: String) = model.edits.name(person, name)
+        override suspend fun namesake(person: PersonRef, name: String) = model.edits.namesake(person, name)
+        override suspend fun merge(person: PersonRef, into: PersonRef, isConfirmed: Boolean) = model.edits.merge(person, into, isConfirmed)
         override fun back() = onBack()
         override fun density(to: CardDensity) = model.density(to)
       }
@@ -131,14 +133,11 @@ fun PeoplePage(model: PeopleModel, faces: FacePictures, onOpen: (PersonRef) -> U
   )
 }
 
-interface PeopleActions {
+interface PeopleActions : PersonNaming {
   fun open(person: PersonRef)
   fun sort(by: PeopleSort)
   fun filter(by: PeopleFilter)
   fun retry()
-
-  /** Null when it was done. */
-  suspend fun name(person: PersonRef, name: String): AppError?
   fun back()
 
   /** Pinched, or chosen in the sort sheet. */
@@ -173,8 +172,8 @@ fun PeopleScreen(state: PeopleState, faces: FacePictures, actions: PeopleActions
     }
   }
   naming?.let { ref ->
-    val person = state.list.people.firstOrNull { it.ref == ref }
-    NameDialog(person?.name.orEmpty(), { actions.name(ref, it) }) { naming = null }
+    val person = state.list.people.firstOrNull { it.ref == ref } ?: Person(ref, "")
+    NameDialog(person, faces, actions, state.rules.isOnline) { naming = null }
   }
 }
 

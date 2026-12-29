@@ -82,6 +82,7 @@ import de.opennoodle.gallery.feature.settings.AdvancedActions
 import de.opennoodle.gallery.feature.settings.MirrorSetting
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.compose.runtime.mutableIntStateOf
+import de.opennoodle.gallery.core.api.NamesakeScope
 import de.opennoodle.gallery.feature.settings.AdvancedScreen
 import de.opennoodle.gallery.feature.settings.AdvancedState
 import de.opennoodle.gallery.feature.settings.CertificateMessage
@@ -226,6 +227,12 @@ private fun SignedIn(
   }
   // The navigation says where a search is open; read-only mode ends it.
   LaunchedEffect(search, navigation.search, settings.readOnly) { search.follow(navigation.search.takeIf { !settings.readOnly }) }
+  // Whoever was merged into somebody else is gone: every page of theirs, on top or on the way back, is that of who stayed.
+  LaunchedEffect(core, model) {
+    core.collections.people.merges.collect { merges ->
+      if (merges.isNotEmpty()) model.navigate { merges.entries.fold(it) { now, (gone, stays) -> now.replace(Route.Person(gone.id, gone.space), Route.Person(stays.id, stays.space)) } }
+    }
+  }
   // A list's search the same: what is typed belongs to the list the navigation searches, and goes with it.
   val listed = PageSearch.listOf(navigation).takeIf { !settings.readOnly }
   LaunchedEffect(core, listed) { core.listSearch.follow(listed) }
@@ -500,9 +507,16 @@ private fun PageContent(
     is Route.Person -> {
       val scope = rememberCoroutineScope()
       val port = pagePort(core)
-      val person = remember(core, route) { PersonModel(scope, core.collections, port, core.collectionContext, PersonRef(route.id, route.space)) }
+      val space = route.space
+      val person = remember(core, route) {
+        val isInSpace = space != null && model.state.value?.navigation?.pages.orEmpty().any { it.route == Route.Space(space) || it.route == Route.SpacePeople(space) }
+        PersonModel(
+          scope, core.collections, port, core.collectionContext, PersonRef(route.id, space), if (isInSpace) NamesakeScope.Space(space) else NamesakeScope.Everybody,
+        )
+      }
       if (settings.readOnly) LaunchedEffect(id) { leave() }
-      else PersonPage(person, core.faces, remember(core) { PersonTimelineGrid(core.photoGrid) { scope, row -> core.viewer?.open(scope, row) } }, leave, videos = rememberPersonVideos(core))
+      // After a merge it is the page of whoever stayed, with nothing open.
+      else key(route) { PersonPage(person, core.faces, remember(core) { PersonTimelineGrid(core.photoGrid) { scope, row -> core.viewer?.open(scope, row) } }, leave, videos = rememberPersonVideos(core)) }
     }
     is Route.Search -> if (settings.readOnly) LaunchedEffect(id) { leave() } else SearchDestination(route, core, model, id)
     is Route.Photos, Route.DeviceAlbums, is Route.DeviceAlbum ->

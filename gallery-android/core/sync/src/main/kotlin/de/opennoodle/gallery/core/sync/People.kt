@@ -2,6 +2,7 @@ package de.opennoodle.gallery.core.sync
 
 import de.opennoodle.gallery.core.api.CollectionLists
 import de.opennoodle.gallery.core.api.CollectionTopics
+import de.opennoodle.gallery.core.api.NamesakeScope
 import de.opennoodle.gallery.core.api.PeopleCollection
 import de.opennoodle.gallery.core.api.PeopleFilter
 import de.opennoodle.gallery.core.api.PeopleList
@@ -30,6 +31,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -47,19 +49,24 @@ class People internal constructor(
   sync: SyncStatusPort,
   private val peopleOn: suspend (RemoteId, RemoteId?) -> List<Person>,
   private val facesOf: suspend (PersonRef, Int) -> PersonFaces,
+  private val namesakeOf: suspend (PersonRef, String, NamesakeScope) -> Person?,
 ) : PeopleCollection {
   private val edits = MutableStateFlow<Map<PersonRef, PersonEdit>>(emptyMap())
+
+  /** Who is gone, and whom they became. What was synced, or said before, still has them. */
+  override val merges = MutableStateFlow<Map<PersonRef, PersonRef>>(emptyMap())
 
   /** For a sign-out hook: an edit of one account's is not shown on the next one's person of the same id, even for a moment. */
   fun forget() {
     edits.value = emptyMap()
+    merges.value = emptyMap()
   }
   private val minimumFaces: Flow<Int> = sync.preferences.map { (it ?: UserPreferences()).minimumFaces }.distinctUntilChanged()
 
   init {
     scope.launch {
       // Nothing of one account's outlives it.
-      account.distinctUntilChanged().drop(1).collect { edits.value = emptyMap() }
+      account.distinctUntilChanged().drop(1).collect { forget() }
     }
     scope.launch {
       // Their server lists are not synced, but what is synced says when they may have changed. Once per stream: a first sync writes
@@ -75,6 +82,19 @@ class People internal constructor(
 
   internal fun edited(person: PersonRef, edit: PersonEdit) = edits.update { it + (person to (it[person]?.then(edit) ?: edit)) }
 
+  internal fun merged(person: PersonRef, into: PersonRef) {
+    edits.update { it - person }
+    merges.update { it + (person to into) - into }
+  }
+
+  /** Whom they are now, after every merge since. */
+  private fun survivor(ref: PersonRef): PersonRef {
+    var now = ref
+    while (true) now = merges.value[now]?.takeIf { it != ref } ?: return now
+  }
+
+  override suspend fun namesake(ref: PersonRef, name: String, scope: NamesakeScope): Person? = if (name.isBlank()) null else namesakeOf(ref, name, scope)
+
   override fun again() = registry.invalidate(CollectionTopics.PEOPLE)
 
   override fun list(query: PeopleQuery, space: RemoteId?): Flow<PeopleList> {
@@ -85,11 +105,14 @@ class People internal constructor(
       else minimumFaces.flatMapLatest { if (space == null) read.people(account, it) else read.spacePeople(account, space, it) }
     }
     val everybody = lists.people(space).state
-    return combine(server, own, edits) { said, mine, edits ->
+    return combine(server, own, edits, merges) { said, mine, edits, merges ->
       // What is known of it, and not a reason to read it.
-      peopleList(space, query, said, everybody.value.takeIf { query.filter != PeopleFilter.All }, mine, edits)
+      peopleList(space, query, said, everybody.value.takeIf { query.filter != PeopleFilter.All }, mine, edits).without(merges.keys)
     }
   }
+
+  private fun PeopleList.without(gone: Set<PersonRef>) =
+    if (people.none { it.ref in gone }) this else PeopleList(people.filter { it.ref !in gone }, origin, readAt, isRefreshing, error)
 
   override fun person(ref: PersonRef): Flow<PersonDetails> = if (ref.space != null) ofSpace(ref, ref.space!!) else {
     account.flatMapLatest { account ->
@@ -142,5 +165,8 @@ class People internal constructor(
 
   override suspend fun faces(ref: PersonRef, page: Int): PersonFaces = facesOf(ref, page)
 
-  override suspend fun on(asset: RemoteId, owner: RemoteId?): List<Person> = peopleOn(asset, owner)
+  override suspend fun on(asset: RemoteId, owner: RemoteId?): List<Person> = peopleOn(asset, owner).mapNotNull { person ->
+    val ref = survivor(person.ref)
+    if (ref == person.ref) person else person(ref).first { !it.isLoading }.person
+  }.distinctBy { it.ref }
 }

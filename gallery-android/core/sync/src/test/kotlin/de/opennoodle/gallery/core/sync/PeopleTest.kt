@@ -2,6 +2,8 @@ package de.opennoodle.gallery.core.sync
 
 import de.opennoodle.gallery.core.api.CollectionChange
 import de.opennoodle.gallery.core.api.CollectionTopics
+import de.opennoodle.gallery.core.api.MergeRefusal
+import de.opennoodle.gallery.core.api.NamesakeScope
 import de.opennoodle.gallery.core.api.PeopleFilter
 import de.opennoodle.gallery.core.api.PeopleOrigin
 import de.opennoodle.gallery.core.api.PeopleQuery
@@ -409,5 +411,76 @@ class PeopleTest {
     rig.sessions.signOut()
     assertEquals(emptyList<Any>(), people.on(id("mine"), id("viewer")))
     assertEquals(SessionState.SignedOut, rig.sessions.state.value)
+  }
+
+  // A name somebody has already
+
+  private fun namesake(name: String, title: String, vararg more: Pair<String, Any?>) = data("id" to "${id(name)}", "name" to title, *more)
+
+  @Test
+  fun `who has a name is asked among those the web asks, and is never the one being named`() = world {
+    val spaced = namesake("zoe", "zo\u00EB", "primaryProfile" to data("id" to "${id("zoe")}", "spaceId" to "${id("space")}", "type" to "space-person"))
+    answer = { SyncServerModel.json(JsonArray(listOf(namesake("ann", "Zoe"), namesake("lind", "Zoe Lind"), spaced))) }
+    val ann = PersonRef(id("ann"))
+    assertEquals(PersonRef(id("zoe"), id("space")), people.namesake(ann, "Zoe", NamesakeScope.Everybody)?.ref)
+    // By the name others see, not the viewer's own nickname.
+    answer = { SyncServerModel.json(JsonArray(listOf(namesake("zoe", "Zoe", "alias" to "Auntie")))) }
+    assertEquals(PersonRef(id("zoe"), id("space")), people.namesake(PersonRef(id("ann"), id("space")), "ZOE", NamesakeScope.Space(id("space")))?.ref)
+    assertNull(people.namesake(ann, "Auntie", NamesakeScope.Space(id("space"))))
+    assertTrue(calls[0].startsWith("GET /search/person") && calls[1].startsWith("GET /shared-spaces/${id("space")}/people"))
+    val asked = calls.size
+    assertNull("no name is nobody's", people.namesake(ann, " ", NamesakeScope.Everybody))
+    assertEquals(asked, calls.size)
+    answer = { refused(500) }
+    assertNull("the name can be saved all the same", people.namesake(ann, "Zoe", NamesakeScope.Everybody))
+  }
+
+  private suspend fun World.merge(from: PersonRef, into: PersonRef, isConfirmed: Boolean = false) = collections.start(CollectionChange.MergePerson(from, into, isConfirmed)).await()
+
+  @Test
+  fun `a merge goes where both are, to the one who stays`() = world {
+    answer = { SyncServerModel.json(JsonArray(listOf(data("id" to "${id("a")}", "success" to true)))) }
+    val (a, b, space) = listOf("a", "b", "space").map(::id)
+    assertTrue(merge(PersonRef(a), PersonRef(b)).isSuccess)
+    assertTrue(merge(PersonRef(a, space), PersonRef(b, space), isConfirmed = true).isSuccess)
+    assertTrue(merge(PersonRef(a, space), PersonRef(b)).isSuccess)
+    assertEquals(
+      listOf(
+        """POST /people/$b/merge {"ids":["$a"]}""", """POST /shared-spaces/$space/people/$b/merge {"ids":["$a"],"confirmCrossOwner":true}""",
+        """POST /people/same-person {"target":{"type":"person","id":"$b"},"sources":[{"type":"space-person","id":"$a","spaceId":"$space"}]}""",
+      ),
+      calls.filter { it.startsWith("POST") && "people" in it },
+    )
+  }
+
+  @Test
+  fun `who was merged is gone from the lists and the photo at once, though what is here still has them`() = world {
+    said().says(listOf(person("ann", title = "Ann"), person("mira", title = "Mira")))
+    rig.db.write { upsert(RemoteTable.Person, id("mira"), 0L, 7L, id("viewer"), "Mira", null, false, false, null, null) }
+    answer = { SyncServerModel.json(JsonArray(listOf(data("id" to "${id("ann")}", "success" to true)))) }
+    assertTrue(merge(PersonRef(id("ann")), PersonRef(id("mira"))).isSuccess)
+    assertEquals(listOf("Mira"), names())
+    assertEquals(listOf(PersonRef(id("mira"))), people.on(id("mine"), id("viewer")).map { it.ref })
+    assertEquals(mapOf(PersonRef(id("ann")) to PersonRef(id("mira"))), people.merges.value)
+  }
+
+  @Test
+  fun `why nothing was merged is said, and nobody is gone`() = world {
+    said().says(listOf(person("ann", title = "Ann"), person("mira", title = "Mira")))
+    val (ann, mira) = listOf("ann", "mira").map { PersonRef(id(it)) }
+    for ((code, why) in listOf(
+      "cross_owner_merge_confirmation_required" to MergeRefusal.NeedsConfirmation, "cross_owner_merge_blocked" to MergeRefusal.AcrossOwners,
+      "merge_not_accessible" to MergeRefusal.NotAccessible, "merge_conflict" to MergeRefusal.Conflict,
+    )) {
+      answer = { SyncServerModel.json(data("message" to "no", "code" to code), 403) }
+      assertEquals(why, merge(ann, mira).refusal)
+    }
+    // The viewer's own people: the server says so in an answer.
+    answer = { SyncServerModel.json(JsonArray(listOf(data("id" to "${id("ann")}", "success" to false)))) }
+    assertEquals(MergeRefusal.Other, merge(ann, mira).refusal)
+    answer = { refused(403) }
+    assertEquals(AppError.Forbidden, merge(ann, mira).error)
+    assertEquals(listOf("Ann", "Mira"), names())
+    assertTrue(people.merges.value.isEmpty())
   }
 }

@@ -6,6 +6,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.serialization.Serializable
 import java.time.LocalDate
 import java.time.Period
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 
 // People and pets. Faces are synced of the viewer's own photos only, so everybody else is the server's to name: a person has either
 // a row here, or a profile in a space. The two have ids and endpoints of their own, and must not be confused.
@@ -60,6 +62,27 @@ fun comparePeople(sort: PeopleSort): Comparator<Person> {
 /** As their texts compare. */
 private fun compareIds(a: RemoteId, b: RemoteId): Int =
   java.lang.Long.compareUnsigned(a.high, b.high).let { if (it != 0) it else java.lang.Long.compareUnsigned(a.low, b.low) }
+
+/** Among whom somebody with the typed name is looked for, as on the web. */
+sealed interface NamesakeScope {
+  /** Everybody the viewer sees: the People page and what it leads to. */
+  data object Everybody : NamesakeScope
+  data class Space(val space: RemoteId) : NamesakeScope
+}
+
+/** Why two people were not merged. */
+enum class MergeRefusal {
+  /** It would merge people of somebody else as well, which the administrator allows only when it is said again. */
+  NeedsConfirmation,
+
+  /** The same, where the administrator does not allow it. */
+  AcrossOwners,
+  NotAccessible,
+
+  /** Something changed the same people at the same time. */
+  Conflict,
+  Other,
+}
 
 /** How old somebody is, in the steps they are said in. */
 sealed interface Age {
@@ -173,7 +196,12 @@ data class PersonFace(val id: RemoteId, val takenOn: LocalDate? = null, val isPi
 /** A page of them, or why it could not be read. */
 class PersonFaces(val faces: List<PersonFace> = emptyList(), val hasMore: Boolean = false, val error: AppError? = null)
 
-/** People, as a part of [CollectionsPort]. Changing one is [CollectionChange.EditPerson] or [CollectionChange.SetPersonPicture]. */
+private val NoMerges = MutableStateFlow<Map<PersonRef, PersonRef>>(emptyMap())
+
+/**
+ * People, as a part of [CollectionsPort]. Changing one is [CollectionChange.EditPerson], [CollectionChange.SetPersonPicture] or
+ * [CollectionChange.MergePerson].
+ */
 interface PeopleCollection {
   /** Everybody the viewer sees, or with a [space] its people. Hidden ones are in no list. */
   fun list(query: PeopleQuery, space: RemoteId? = null): Flow<PeopleList>
@@ -188,6 +216,15 @@ interface PeopleCollection {
 
   /** The faces found of them, a page at a time from 1, for choosing their picture: the web's list. Only the server knows them. */
   suspend fun faces(ref: PersonRef, page: Int): PersonFaces = PersonFaces(error = AppError.Unsupported)
+
+  /** Who is gone, and whom they became, since the app started: whatever leads to the one must lead to the other. */
+  val merges: StateFlow<Map<PersonRef, PersonRef>> get() = NoMerges
+
+  /**
+   * Somebody other than [ref] who has the [name] already, hidden ones among them where the web looks for those too. Null also where
+   * that cannot be asked: the name is saved then, as on the web.
+   */
+  suspend fun namesake(ref: PersonRef, name: String, scope: NamesakeScope): Person? = null
 
   /** The user came back to where they are listed: they are read again when somebody looks. */
   fun again()

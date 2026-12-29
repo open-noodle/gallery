@@ -31,6 +31,8 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import de.opennoodle.gallery.core.api.CollectionResult
+import de.opennoodle.gallery.core.api.MergeRefusal
 import de.opennoodle.gallery.core.api.PeopleFilter
 import de.opennoodle.gallery.core.api.PeopleList
 import de.opennoodle.gallery.core.api.PeopleOrigin
@@ -73,6 +75,10 @@ class PeopleScreenTest {
   private var answer = answered(null)
   private val sizes = ArrayList<CardDensity>()
 
+  private var namesake: Person? = null
+  private val merged = ArrayList<Triple<PersonRef, PersonRef, Boolean>>()
+  private var mergeAnswer = CollectionResult()
+
   private fun answered(error: AppError?) = CompletableDeferred<AppError?>().also { it.complete(error) }
 
   private val actions = object : PeopleActions {
@@ -95,6 +101,12 @@ class PeopleScreenTest {
     override suspend fun name(person: PersonRef, name: String): AppError? {
       named += person to name
       return answer.await()
+    }
+
+    override suspend fun namesake(person: PersonRef, name: String) = namesake
+    override suspend fun merge(person: PersonRef, into: PersonRef, isConfirmed: Boolean): CollectionResult {
+      merged += Triple(person, into, isConfirmed)
+      return mergeAnswer
     }
 
     override fun back() {
@@ -485,5 +497,83 @@ class PeopleScreenTest {
     compose.onNodeWithTag("card-density:Medium").assertIsSelected()
     compose.onNodeWithTag("card-density:Large").performClick()
     assertEquals(listOf(CardDensity.Large), sizes)
+  }
+
+  // A name somebody has already
+
+  private fun type(name: String) {
+    edit(ben)
+    compose.onNodeWithTag("person-name-field").performTextReplacement(name)
+    compose.onNodeWithTag("save").performClick()
+    compose.waitForIdle()
+  }
+
+  private fun isAsked(isAsked: Boolean) = compose.onAllNodesWithTag("same-person").assertCountEquals(if (isAsked) 1 else 0)
+
+  @Test
+  fun `a name somebody has asks whether they are the same, and yes merges into who has it`() {
+    namesake = ann
+    show()
+    type("ann")
+    compose.onNodeWithText("Merge people - Ann").assertIsDisplayed()
+    compose.onNodeWithText("Are these the same person?").assertIsDisplayed()
+    assertEquals("nothing is done before the answer", 0, named.size + merged.size)
+    compose.onNodeWithTag("same-person-yes").performClick()
+    compose.waitForIdle()
+    assertEquals(listOf(Triple(ben.ref, ann.ref, false)), merged)
+    assertEquals(0, named.size)
+    isAsked(false)
+  }
+
+  @Test
+  fun `no saves the name for somebody else`() {
+    namesake = ann
+    show()
+    type("Ann")
+    compose.onNodeWithTag("same-person-no").performClick()
+    compose.waitForIdle()
+    assertEquals(listOf(ben.ref to "Ann"), named)
+    assertEquals(0, merged.size)
+    isAsked(false)
+  }
+
+  @Test
+  fun `a merge the server refused says why, and does not save the name`() {
+    namesake = ann
+    show()
+    type("Ann")
+    for ((why, text) in listOf(
+      MergeRefusal.AcrossOwners to "This merge would combine people that belong to another user", MergeRefusal.Other to "Cannot merge people",
+      MergeRefusal.Conflict to "This merge ran into a concurrent change",
+    )) {
+      mergeAnswer = CollectionResult(refusal = why)
+      compose.onNodeWithTag("same-person-yes").performClick()
+      compose.onNodeWithText(text, substring = true).assertIsDisplayed()
+    }
+    mergeAnswer = CollectionResult(AppError.Unreachable)
+    compose.onNodeWithTag("same-person-yes").performClick()
+    compose.onNodeWithText("The server cannot be reached").assertIsDisplayed()
+    isAsked(true)
+    assertEquals(0, named.size)
+  }
+
+  @Test
+  fun `people of somebody else are merged only once that is said again`() {
+    namesake = ann
+    mergeAnswer = CollectionResult(refusal = MergeRefusal.NeedsConfirmation)
+    show()
+    type("Ann")
+    compose.onNodeWithTag("same-person-yes").performClick()
+    compose.onNodeWithText("Merge people across owners").assertIsDisplayed()
+    compose.onNodeWithTag("other").performClick()
+    compose.waitForIdle()
+    assertEquals(listOf(false), merged.map { it.third })
+    isAsked(true)
+    compose.onNodeWithTag("same-person-yes").performClick()
+    mergeAnswer = CollectionResult()
+    compose.onNodeWithTag("confirm").performClick()
+    compose.waitForIdle()
+    assertEquals(listOf(false, false, true), merged.map { it.third })
+    isAsked(false)
   }
 }

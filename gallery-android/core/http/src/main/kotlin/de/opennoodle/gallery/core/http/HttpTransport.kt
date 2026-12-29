@@ -132,6 +132,8 @@ class HttpTransport(
       val message = message(body)
       return when {
         code == 401 -> AppError.Unauthorized
+        // A refused merge of people says why in a code, with a 403 or a 409.
+        code in 400..409 && codeOf(body) in MERGE_CODES -> AppError.Validation(codeOf(body))
         code == 403 -> AppError.Forbidden
         // A route this server does not have, as opposed to a thing that is not there.
         code == 404 && message.orEmpty().startsWith("Cannot ") -> AppError.Unsupported
@@ -141,6 +143,11 @@ class HttpTransport(
         else -> AppError.Unreachable
       }
     }
+
+    /** `merge-policy.ts` and `merge-error-code.ts` of the server. */
+    private val MERGE_CODES = setOf("cross_owner_merge_blocked", "cross_owner_merge_confirmation_required", "merge_not_accessible", "merge_conflict")
+
+    private fun codeOf(body: String): String? = (parseObject(body)?.get("code") as? JsonPrimitive)?.contentOrNull
 
     private fun message(body: String): String? {
       return when (val message = parseObject(body)?.get("message")) {
