@@ -1137,61 +1137,28 @@ from
   "asset"
 where
   "asset"."id" in ($1)
-  and (
-    not not exists (
-      select
-        1 as "private"
-      from
-        "asset_private"
-      where
-        "asset_private"."assetId" = "asset"."id"
-        and (
-          "asset"."ownerId" <> $2::uuid
-          or not exists (
-            select
-              1 as "unlocked"
-            from
-              "session_private_unlock"
-            where
-              "session_private_unlock"."sessionId" = $3::uuid
-              and (
-                "session_private_unlock"."expiresAt" is null
-                or "session_private_unlock"."expiresAt" > now()
-              )
-          )
-        )
-    )
-    or exists (
-      select
-        1 as "denied"
-      from
-        "asset" as "still"
-      where
-        "still"."livePhotoVideoId" = "asset"."id"
-        and not not exists (
+  and not not exists (
+    select
+      1 as "private"
+    from
+      "asset_private"
+    where
+      "asset_private"."assetId" = "asset"."id"
+      and (
+        "asset"."ownerId" <> $2::uuid
+        or not exists (
           select
-            1 as "private"
+            1 as "unlocked"
           from
-            "asset_private"
+            "session_private_unlock"
           where
-            "asset_private"."assetId" = "still"."id"
+            "session_private_unlock"."sessionId" = $3::uuid
             and (
-              "still"."ownerId" <> $4::uuid
-              or not exists (
-                select
-                  1 as "unlocked"
-                from
-                  "session_private_unlock"
-                where
-                  "session_private_unlock"."sessionId" = $5::uuid
-                  and (
-                    "session_private_unlock"."expiresAt" is null
-                    or "session_private_unlock"."expiresAt" > now()
-                  )
-              )
+              "session_private_unlock"."expiresAt" is null
+              or "session_private_unlock"."expiresAt" > now()
             )
         )
-    )
+      )
   )
 
 -- AccessRepository.assetPrivate.getPrivatePushRecipients
@@ -1201,29 +1168,11 @@ from
   "asset"
 where
   "asset"."id" in ($1)
-  and (
-    not not exists (
-      select
-        1 as "private"
-      from
-        "asset_private"
-      where
-        "asset_private"."assetId" = "asset"."id"
-    )
-    or exists (
-      select
-        1 as "denied"
-      from
-        "asset" as "still"
-      where
-        "still"."livePhotoVideoId" = "asset"."id"
-        and not not exists (
-          select
-            1 as "private"
-          from
-            "asset_private"
-          where
-            "asset_private"."assetId" = "still"."id"
-        )
-    )
+  and not not exists (
+    select
+      1 as "private"
+    from
+      "asset_private"
+    where
+      "asset_private"."assetId" = "asset"."id"
   )

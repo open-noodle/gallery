@@ -415,7 +415,7 @@ export class SharedSpaceService extends BaseService {
 
     let hasPets: boolean | undefined;
     if (space.faceRecognitionEnabled) {
-      hasPets = await this.sharedSpaceRepository.hasPetsBySpaceId(id);
+      hasPets = await this.sharedSpaceRepository.hasPetsBySpaceId(id, privateViewer(auth));
     }
 
     let linkedLibraries: SharedSpaceLinkedLibraryDto[] | undefined;
@@ -1042,13 +1042,12 @@ export class SharedSpaceService extends BaseService {
       assetIds.map((assetId) => ({ spaceId, assetId, addedById: auth.user.id })),
     );
 
-    await this.sharedSpaceRepository.update(spaceId, { lastActivityAt: new Date() });
-
     const shown = await unhiddenAssetIds(
       this.accessRepository,
       inserted.map(({ assetId }) => assetId),
     );
     if (inserted.length === 0 || shown.length > 0) {
+      await this.sharedSpaceRepository.update(spaceId, { lastActivityAt: new Date() });
       const shownIds = new Set(shown);
       await this.sharedSpaceRepository.logActivity({
         spaceId,

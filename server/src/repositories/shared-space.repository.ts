@@ -14,7 +14,12 @@ import {
 import type { PeopleFaceStatistics } from 'src/gallery/repositories/gallery-person.repository.js';
 import { notPrivateFor, type PrivateViewer } from 'src/gallery/utils/asset-private.js';
 import { identityFavorite } from 'src/gallery/utils/identity-favorite.js';
-import { hiddenSpacePersonCounts, notPrivateSql, viewerAssetCount } from 'src/gallery/utils/person-private.js';
+import {
+  hiddenSpacePersonCounts,
+  notPrivateSql,
+  spacePersonNotOnlyPrivate,
+  viewerAssetCount,
+} from 'src/gallery/utils/person-private.js';
 import { personIdentityId, personIsPet, personSpecies, personType } from 'src/gallery/utils/person-sidecar.js';
 import { notPrivateWhere } from 'src/gallery/utils/private-where.js';
 import { probes } from 'src/repositories/database.repository.js';
@@ -2470,12 +2475,13 @@ export class SharedSpaceRepository {
   // ==========================================
 
   @GenerateSql({ params: [DummyValue.UUID] })
-  async hasPetsBySpaceId(spaceId: string): Promise<boolean> {
+  async hasPetsBySpaceId(spaceId: string, privateViewer?: PrivateViewer): Promise<boolean> {
     const result = await this.db
       .selectFrom('shared_space_person')
       .select((eb) => eb.fn.countAll<number>().as('count'))
       .where('spaceId', '=', spaceId)
       .where('type', '=', 'pet')
+      .where((eb) => spacePersonNotOnlyPrivate(eb, privateViewer))
       .executeTakeFirstOrThrow();
     return result.count > 0;
   }

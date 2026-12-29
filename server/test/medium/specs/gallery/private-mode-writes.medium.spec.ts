@@ -14,6 +14,7 @@ Every test has a control on an ordinary photo, which the same call does change. 
 | Remove from a stack                 | "Asset not in stack", stays                    | removed                           |
 | Remove from a Space                 | not removed, not returned                      | removed                           |
 | Space activity of an add or remove  | not counted, not named; none if nothing else   | counted                           |
+| Space last activity of an add       | unchanged when only private photos added       | moved                             |
 | "Add all my photos" to a Space      | left out (a job: no session)                   | added                             |
 | Dismiss a duplicate group           | keeps its group                                | leaves it                         |
 | Album "new photos" notification     | no recipients when only private photos added   | the album's other users           |
@@ -22,8 +23,7 @@ Every test has a control on an ordinary photo, which the same call does change. 
 The lock (same file, "the lock"): changing how long an unlock lasts takes an unlocked session (while private mode is
 on); an API key gets no private count; another user's photo answers "only the owner" whether it was just marked or
 not; a locked Undo unmarks only what it marked; marking and unmarking tell the owner's partners, album users and Space
-members, and nobody else; a video half kept private under an ordinary still is counted, so private mode cannot be
-turned off over it.
+members, and nobody else.
 
 Mutation-checked once per row: with its hook removed, the row's private expectation fails.
 */
@@ -130,11 +130,7 @@ const setup = <S extends typeof BaseService>(Service: S) => {
   return { sut, ctx };
 };
 
-const markPrivate = (assetId: string, createdAt?: Date) =>
-  database
-    .insertInto('asset_private')
-    .values({ assetId, ...(createdAt && { createdAt }) })
-    .execute();
+const markPrivate = (assetId: string) => database.insertInto('asset_private').values({ assetId }).execute();
 
 const ownPhotos = (userId: string) => database.selectFrom('asset').select('id').where('ownerId', '=', userId);
 
@@ -551,6 +547,19 @@ describe('Spaces', () => {
     ]);
   });
 
+  it('leave the last activity alone on an add of private photos only', async () => {
+    const { sut, ctx } = setup(SharedSpaceService);
+    const { space, unlocked, open, secret } = await spaceWorld(ctx);
+    const lastActivity = () =>
+      database.selectFrom('shared_space').select('lastActivityAt').where('id', '=', space.id).executeTakeFirstOrThrow();
+
+    await sut.addAssets(unlocked, space.id, { assetIds: [secret.id] });
+    await expect(lastActivity()).resolves.toEqual({ lastActivityAt: null });
+
+    await sut.addAssets(unlocked, space.id, { assetIds: [open.id] });
+    await expect(lastActivity()).resolves.toEqual({ lastActivityAt: expect.any(Date) });
+  });
+
   it('leave private photos out of "add all my photos"', async () => {
     const { sut, ctx } = setup(SharedSpaceService);
     const { space, user, open } = await spaceWorld(ctx);
@@ -662,36 +671,6 @@ describe('the lock', () => {
     await expect(sut.getState(apiKey)).resolves.toMatchObject({ privateCount: null });
   });
 
-  it("undoes only the mark just made, not a video half's older one", async () => {
-    const { sut, ctx, user, locked } = await lockWorld();
-    const { asset: video } = await ctx.newAsset({ ownerId: user.id, visibility: AssetVisibility.Hidden });
-    const { asset: still } = await ctx.newAsset({ ownerId: user.id, livePhotoVideoId: video.id });
-    await markPrivate(video.id, new Date(Date.now() - 3_600_000));
-
-    await sut.setPrivate(locked, { ids: [still.id], isPrivate: true });
-    await sut.setPrivate(locked, { ids: [still.id], isPrivate: false });
-
-    const flags = await database
-      .selectFrom('asset_private')
-      .select('assetId')
-      .where('assetId', 'in', ownPhotos(user.id))
-      .execute();
-    const flagged = new Set(flags.map(({ assetId }) => assetId));
-    expect(flagged.has(still.id)).toBe(false);
-    expect(flagged.has(video.id)).toBe(true);
-  });
-
-  it('counts a video half kept private under an ordinary still, so private mode cannot be turned off over it', async () => {
-    const { sut, ctx, user, unlocked } = await lockWorld();
-    await database.deleteFrom('asset_private').where('assetId', 'in', ownPhotos(user.id)).execute();
-    const { asset: video } = await ctx.newAsset({ ownerId: user.id, visibility: AssetVisibility.Hidden });
-    await ctx.newAsset({ ownerId: user.id, livePhotoVideoId: video.id });
-    await markPrivate(video.id);
-
-    await expect(sut.getState(unlocked)).resolves.toMatchObject({ privateCount: 1 });
-    await expect(sut.update(unlocked, { enabled: false })).rejects.toThrow(BadRequestException);
-  });
-
   it('tells everyone who may see the photo, and nobody else', async () => {
     const { sut, ctx, user, unlocked, open } = await lockWorld();
     const [partner, albumUser, spaceMember, stranger] = await Promise.all(
@@ -726,5 +705,30 @@ describe('the lock', () => {
 
     await sut.setPrivate(unlocked, { ids: [still.id], isPrivate: true });
     await expect(sut.getState(unlocked)).resolves.toMatchObject({ privateCount: 1 });
+  });
+
+  it("marks and unmarks a Live Photo's two halves together, by either one's id", async () => {
+    const { sut, ctx, user, unlocked } = await lockWorld();
+    const { asset: video } = await ctx.newAsset({ ownerId: user.id, visibility: AssetVisibility.Hidden });
+    const { asset: still } = await ctx.newAsset({ ownerId: user.id, livePhotoVideoId: video.id });
+    const flagged = async () => {
+      const flags = await database
+        .selectFrom('asset_private')
+        .select('assetId')
+        .where('assetId', 'in', [still.id, video.id])
+        .execute();
+      return flags.map(({ assetId }) => assetId).toSorted();
+    };
+    const both = [still.id, video.id].toSorted();
+
+    for (const [mark, unmark] of [
+      [still, video],
+      [video, still],
+    ]) {
+      await sut.setPrivate(unlocked, { ids: [mark.id], isPrivate: true });
+      await expect(flagged()).resolves.toEqual(both);
+      await sut.setPrivate(unlocked, { ids: [unmark.id], isPrivate: false });
+      await expect(flagged()).resolves.toEqual([]);
+    }
   });
 });

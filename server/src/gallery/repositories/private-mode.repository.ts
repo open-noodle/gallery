@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { ExpressionBuilder, Kysely, sql } from 'kysely';
+import { Kysely, sql } from 'kysely';
 import { InjectKysely } from 'nestjs-kysely';
 import { DummyValue, GenerateSql } from 'src/decorators.js';
 import { AssetVisibility } from 'src/enum.js';
@@ -12,30 +12,10 @@ import {
 } from 'src/repositories/shared-space.repository.js';
 import { DB } from 'src/schema/index.js';
 import { anyUuid, asUuid } from 'src/utils/database.js';
-import { asBaseEb } from 'src/utils/shared-link-space-tether.js';
 
 export type PrivateModeSettings = { enabled: boolean; unlockMinutes: number | null };
 
 const DEFAULT_SETTINGS: PrivateModeSettings = { enabled: false, unlockMinutes: 15 };
-
-/**
-A private row the counts show: a photo, or a Live Photo's video half whose still is not private. Such a half's own
-flag (left from before the two were linked) is all that keeps it private, so it is counted, and "Mark all as not
-private" releases it; a half under a private still is the still's, counted once.
-*/
-const countedPrivate = (eb: ExpressionBuilder<DB, 'asset'>) =>
-  eb.or([
-    eb('asset.visibility', '!=', AssetVisibility.Hidden),
-    eb.not(
-      eb.exists(
-        eb
-          .selectFrom('asset as still')
-          .select('still.id')
-          .whereRef('still.livePhotoVideoId', '=', 'asset.id')
-          .where((still) => isPrivate(asBaseEb(still), 'still.id')),
-      ),
-    ),
-  ]);
 
 /**
 Private mode's writes (specs/2026-12-27-private-mode-design.md): the flag, the unlock, the setting, and what marking
@@ -141,7 +121,7 @@ export class PrivateModeRepository {
       .selectFrom('asset')
       .select((eb) => eb.fn.countAll<number>().as('count'))
       .where('asset.ownerId', '=', asUuid(userId))
-      .where(countedPrivate)
+      .where('asset.visibility', '!=', AssetVisibility.Hidden)
       .where((eb) => isPrivate(eb))
       .executeTakeFirstOrThrow();
     return count;
@@ -185,32 +165,35 @@ export class PrivateModeRepository {
     return this.db
       .selectFrom('asset')
       .select((eb) => ['asset.ownerId', eb.fn.countAll<number>().as('count')])
-      .where(countedPrivate)
+      .where('asset.visibility', '!=', AssetVisibility.Hidden)
       .where((eb) => isPrivate(eb))
       .groupBy('asset.ownerId')
       .execute();
   }
 
   /**
-  Of these ids, the ones the user owns, with the video half of each Live Photo among them. A Space editor may change
+  Of these ids, the ones the user owns, with both halves of each Live Photo among them. A Space editor may change
   many things on a member's photo, never this.
   */
   @GenerateSql({ params: [DummyValue.UUID, [DummyValue.UUID]] })
-  async getOwnedWithVideoHalves(userId: string, ids: string[]): Promise<string[]> {
+  async getOwnedWithLivePhotoHalves(userId: string, ids: string[]): Promise<string[]> {
     if (ids.length === 0) {
       return [];
     }
-    // A video half is the owner's too; joined on the owner so a foreign id can never ride along.
+    // The other half is the owner's too; joined on the owner so a foreign id can never ride along.
     const rows = await this.db
       .selectFrom('asset')
       .leftJoin('asset as video', (join) =>
         join.onRef('video.id', '=', 'asset.livePhotoVideoId').onRef('video.ownerId', '=', 'asset.ownerId'),
       )
-      .select(['asset.id', 'video.id as videoId'])
+      .leftJoin('asset as still', (join) =>
+        join.onRef('still.livePhotoVideoId', '=', 'asset.id').onRef('still.ownerId', '=', 'asset.ownerId'),
+      )
+      .select(['asset.id', 'video.id as videoId', 'still.id as stillId'])
       .where('asset.id', 'in', ids)
       .where('asset.ownerId', '=', asUuid(userId))
       .execute();
-    return [...new Set(rows.flatMap(({ id, videoId }) => [id, videoId]).filter((id) => id !== null))];
+    return [...new Set(rows.flatMap(({ id, videoId, stillId }) => [id, videoId, stillId]).filter((id) => id !== null))];
   }
 
   /**

@@ -1491,6 +1491,42 @@ from
 where
   "spaceId" = $1
   and "type" = $2
+  and (
+    not exists (
+      select
+        "asset_face"."id"
+      from
+        "shared_space_person_face"
+        inner join "asset_face" on "asset_face"."id" = "shared_space_person_face"."assetFaceId"
+        inner join "asset" on "asset"."id" = "asset_face"."assetId"
+      where
+        "shared_space_person_face"."personId" = "shared_space_person"."id"
+        and "asset_face"."deletedAt" is null
+        and "asset_face"."isVisible" = $3
+        and "asset"."deletedAt" is null
+    )
+    or exists (
+      select
+        "asset_face"."id"
+      from
+        "shared_space_person_face"
+        inner join "asset_face" on "asset_face"."id" = "shared_space_person_face"."assetFaceId"
+        inner join "asset" on "asset"."id" = "asset_face"."assetId"
+      where
+        "shared_space_person_face"."personId" = "shared_space_person"."id"
+        and "asset_face"."deletedAt" is null
+        and "asset_face"."isVisible" = $4
+        and "asset"."deletedAt" is null
+        and not exists (
+          select
+            1 as "private"
+          from
+            "asset_private"
+          where
+            "asset_private"."assetId" = "asset_face"."assetId"
+        )
+    )
+  )
 
 -- SharedSpaceRepository.getPersonsBySpaceId
 select

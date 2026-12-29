@@ -146,9 +146,9 @@ const seed = async () => {
 
   // Private mode (specs/2026-12-27-private-mode-design.md, Tests): photos marked private, one per arm that could grant
   // them by id. Only the owner on an unlocked session (`ownerPrivateUnlocked`) may be granted the `privateMode*`
-  // labels, and never `privateModeContribution`, which is the space editor's. The Live Photo video half has no row
-  // of its own, so it must be refused through its still. The stacks' other photos stay unlabeled, so the stack labels
-  // are the only new non-photo labels; stacks are narrowed where their contents are read, not by id.
+  // labels, and never `privateModeContribution`, which is the space editor's. The stacks' other photos stay
+  // unlabeled, so the stack labels are the only new non-photo labels; stacks are narrowed where their contents are
+  // read, not by id.
   const markPrivate = (assetIds: string[]) =>
     ctx.database
       .insertInto('asset_private')
@@ -209,6 +209,7 @@ const seed = async () => {
     privateModeStackPrimary.id,
     privateModeStackMember.id,
     privateModeLiveStill.id,
+    privateModeLiveVideo.id,
   ]);
   const { session: unlockedSession } = await ctx.newSession({ userId: owner.id });
   const { session: editorUnlockedSession } = await ctx.newSession({ userId: spaceEditor.id });

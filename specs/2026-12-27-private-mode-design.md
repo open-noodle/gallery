@@ -283,7 +283,7 @@ covered without changes. It runs beside `checkOtherAccess` (`Promise.all`), so a
 covers reads (view, download, thumbnail, original, playback, files, faces), writes (update, delete, copy, edits) and
 `AssetShare`: only the owner, unlocked, may add a private photo to an album, a Space or a link, where nobody else sees
 it. A phone session is never unlocked before PR 4, so a phone that re-adds a photo to a linked album is refused and
-nothing changes. A Live Photo's video half is judged through its still.
+nothing changes.
 
 **A photo the caller cannot see is a photo that is not there**, for writes too: it fails the way a missing photo or a
 missing link fails, with the same error, and nothing is changed. Adding to or removing from an album, a tag or a
@@ -309,10 +309,11 @@ hidden photo. The unlocked owner adding a private photo already on an individual
 photo already there (`linkAssetIdsSeenBy`: link reads leave out every private photo, so the add also looks at the
 stored rows the caller may see); locked, they get "no permission", as before. A Space activity row written before a
 photo was marked keeps its count ("added 3" while two are visible), as it does when one of them moves to the Locked
-Folder: no activity row is ever rewritten; its photo ids are taken out when read. One gap remains: the album's
-`lastActivityAt` still moves on a private-only add.
-Undo (unmarking within two minutes while locked) checks the time on every photo it would unmark, video halves
-included, and is open to any of the owner's locked sessions, not only the one that marked.
+Folder: no activity row is ever rewritten; its photo ids are taken out when read. A Space's `lastActivityAt`
+moves only when an add logs its activity, so an add of private photos only leaves it as it was, and a removal resets it from the newest
+photo everyone sees (`getLastAssetAddedAt`).
+Undo (unmarking within two minutes while locked) checks the time on every photo it is asked to unmark, and is open
+to any of the owner's locked sessions, not only the one that marked.
 
 ### Where it applies
 
@@ -445,11 +446,11 @@ themselves. The PR lists every hook and reports the diff against the upstream ta
 
 ### Live Photos and stacks
 
-- Marking a Live Photo marks its video half too; unmarking unmarks both. When a video half is linked to a still that is
-  already private (the metadata job links them after both uploads), the trigger `asset_live_photo_private` on `asset`
-  marks the video half too, so no stream sends it to anyone else; no upstream code line. Unlinking leaves the video half
-  private, and the owner unmarks it like any other photo. By id, a video half is judged through its still as well
-  (`AssetPrivateAccess.getDeniedIds`), so a pair that is out of step for any reason is still refused.
+- A Live Photo's two halves are one photo, as in Immich: marking or unmarking either half, by its id, marks or
+  unmarks both. When a video half is linked to a still that is already private (the metadata job links them after
+  both uploads), the trigger `asset_live_photo_private` on `asset` marks the video half too, so no stream sends it to
+  anyone else; no upstream code line. Unlinking leaves the video half private, and the owner unmarks it like any other
+  photo. By id, each half is judged by its own flag, like any photo.
 - Marking acts on the photos picked, as favorites do (`2026-07-20-per-user-favorites-design.md` §5.4). A locked viewer
   sees a stack's other photos, with a stand-in primary when the chosen one is private ("Counts and covers").
 

@@ -11,10 +11,7 @@ the truth table under Tests). Expectations come from the truth table, not from t
 | Album viewer                    | shown       | hidden  | hidden               | hidden              |
 
 World: A owns `open` (not private), `secret` (private), the Live Photo `liveStill` + hidden video half `liveVideo`,
-both marked as the mark endpoint does, and a second Live Photo `orphanStill` whose video half `orphanVideo` has no row
-of its own: the by-id check must refuse it through its still. Lists do not judge a video half through its still (they
-rely on both rows), so they leave `orphanVideo` out of their comparison. A's album holds `open`, `secret` and both
-stills; C is an album viewer. A shares their timeline with partner B. Search returns hidden video halves (upstream's
+both marked as the mark endpoint does. A's album holds `open`, `secret` and `liveStill`; C is an album viewer. A shares their timeline with partner B. Search returns hidden video halves (upstream's
 default excludes only Locked), which is why `liveVideo` shows in the unlocked owner's search.
 
 Mutation-checked once: with `notPrivateFor` returning `true`, every "hidden" expectation below fails.
@@ -60,14 +57,14 @@ let defaultDatabase: Kysely<DB>;
 
 const TAKEN = new Date('2024-03-15T12:00:00.000Z');
 
-type Label = 'open' | 'secret' | 'liveStill' | 'liveVideo' | 'orphanStill' | 'orphanVideo';
+type Label = 'open' | 'secret' | 'liveStill' | 'liveVideo';
 type Actor = 'ownerLocked' | 'ownerUnlocked' | 'ownerApiKey' | 'partner' | 'albumViewer';
 
 const actors: Actor[] = ['ownerLocked', 'ownerUnlocked', 'ownerApiKey', 'partner', 'albumViewer'];
 
 /** The truth table, per surface: the labels each actor gets. */
-const ALL_STILLS: Label[] = ['liveStill', 'open', 'orphanStill', 'secret'];
-const EVERYTHING: Label[] = ['liveStill', 'liveVideo', 'open', 'orphanStill', 'orphanVideo', 'secret'];
+const ALL_STILLS: Label[] = ['liveStill', 'open', 'secret'];
+const EVERYTHING: Label[] = ['liveStill', 'liveVideo', 'open', 'secret'];
 const expected: Record<string, Record<Actor, Label[]>> = {
   // Each actor's own timeline with partners; the video half is hidden, so it is never in a grid.
   timeline: {
@@ -86,19 +83,19 @@ const expected: Record<string, Record<Actor, Label[]>> = {
   },
   searchMetadata: {
     ownerLocked: ['open'],
-    ownerUnlocked: ['liveStill', 'liveVideo', 'open', 'orphanStill', 'secret'],
+    ownerUnlocked: ['liveStill', 'liveVideo', 'open', 'secret'],
     ownerApiKey: ['open'],
     partner: ['open'],
     albumViewer: [],
   },
   searchV3: {
     ownerLocked: ['open'],
-    ownerUnlocked: ['liveStill', 'liveVideo', 'open', 'orphanStill', 'secret'],
+    ownerUnlocked: ['liveStill', 'liveVideo', 'open', 'secret'],
     ownerApiKey: ['open'],
     partner: ['open'],
     albumViewer: [],
   },
-  // By id: the unlocked owner reaches the video half through its still; everyone else gets neither.
+  // By id: only the unlocked owner reaches the private photos, the video half included.
   assetView: {
     ownerLocked: ['open'],
     ownerUnlocked: EVERYTHING,
@@ -170,21 +167,13 @@ const seed = async () => {
   await newAsset('secret');
   await newAsset('liveVideo', { visibility: AssetVisibility.Hidden });
   await newAsset('liveStill', { livePhotoVideoId: ids.liveVideo });
-  await newAsset('orphanVideo', { visibility: AssetVisibility.Hidden });
-  await newAsset('orphanStill', { livePhotoVideoId: ids.orphanVideo });
 
-  // `orphanVideo` is not marked: by id it must be judged through its still.
   await ctx.database
     .insertInto('asset_private')
-    .values(['secret', 'liveStill', 'liveVideo', 'orphanStill'].map((label) => ({ assetId: ids[label as Label] })))
+    .values(['secret', 'liveStill', 'liveVideo'].map((label) => ({ assetId: ids[label as Label] })))
     .execute();
 
-  const { album } = await ctx.newAlbum({ ownerId: a.id, albumName: 'X' }, [
-    ids.open,
-    ids.secret,
-    ids.liveStill,
-    ids.orphanStill,
-  ]);
+  const { album } = await ctx.newAlbum({ ownerId: a.id, albumName: 'X' }, [ids.open, ids.secret, ids.liveStill]);
   await ctx.newAlbumUser({ albumId: album.id, userId: c.id, role: AlbumUserRole.Viewer });
 
   const { session: lockedSession } = await ctx.newSession({ userId: a.id });
@@ -209,9 +198,8 @@ type Auth = World['auths'][Actor];
 
 const surfaces = (world: World): Record<keyof typeof expected, (auth: Auth) => Promise<Label[]>> => {
   const { ctx, labels, ids } = world;
-  const toAllLabels = (assetIds: Iterable<string>) =>
+  const toLabels = (assetIds: Iterable<string>) =>
     [...assetIds].map((id) => labels.get(id) ?? (`unknown:${id}` as Label)).toSorted();
-  const toLabels = (assetIds: Iterable<string>) => toAllLabels(assetIds).filter((label) => label !== 'orphanVideo');
   const timeline = ctx.getService(TimelineService);
   const search = ctx.getService(SearchService);
   const access = ctx.get(AccessRepository);
@@ -247,9 +235,9 @@ const surfaces = (world: World): Record<keyof typeof expected, (auth: Auth) => P
       return toLabels(assets.items.map(({ id }) => id));
     },
     assetView: async (auth) =>
-      toAllLabels(await checkAccess(access, { auth, permission: Permission.AssetView, ids: Object.values(ids) })),
+      toLabels(await checkAccess(access, { auth, permission: Permission.AssetView, ids: Object.values(ids) })),
     assetShare: async (auth) =>
-      toAllLabels(await checkAccess(access, { auth, permission: Permission.AssetShare, ids: Object.values(ids) })),
+      toLabels(await checkAccess(access, { auth, permission: Permission.AssetShare, ids: Object.values(ids) })),
   };
 };
 
@@ -274,7 +262,7 @@ describe('private mode read paths', () => {
   // The badge column (`isPrivate` in a time bucket): a viewer on a session gets it, true only on their own private
   // photos, which only the unlocked owner is served; anyone else gets the upstream bucket, without it.
   it.each([
-    ['ownerUnlocked', { liveStill: true, open: false, orphanStill: true, secret: true }],
+    ['ownerUnlocked', { liveStill: true, open: false, secret: true }],
     ['ownerLocked', { open: false }],
     ['partner', { open: false }],
     ['ownerApiKey', undefined],

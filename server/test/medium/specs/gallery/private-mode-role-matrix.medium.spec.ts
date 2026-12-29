@@ -14,7 +14,7 @@ Expectations come from the table below, not from the service. After each call th
 table says the call does (`effect`); a refusal must leave it exactly as it was. The outcome grid is snapshotted.
 
 Mutation-checked once: with the owner check in `setPrivate` removed, every other actor's mark and unmark cell turned
-from refused to done; with the unlock check in `unmarkable` removed, O locked's "unmark earlier" turned too.
+from refused to done; with the unlock check in `requireUnmarkAllowed` removed, O locked's "unmark earlier" turned too.
 */
 import { Kysely } from 'kysely';
 import { AlbumUserRole, SharedLinkType, SharedSpaceRole } from 'src/enum.js';

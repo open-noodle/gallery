@@ -17,6 +17,9 @@ partner, who sees the photos but never the people.
 | partner                        | refused              | not a member        | refused                                 |
 | phones (SharedSpacePeopleV1)   | -                    | names `big`         | not sent, and deleted on marking        |
 
+The Pets tab (`hasPets`) counts only pets the reader may see: with Space zoe a pet, only the unlocked owner gets it;
+with Space ada a pet too, everyone does.
+
 Mutation-checked once: with the stand-in turned off (`PersonViewerReads.thumbnail` always serving the stored picture,
 `SharedSpaceService.getSpacePersonThumbnail` never taking the stand-in), all eight locked-owner and member cases of ada
 and zoe failed; the unlocked owner's still passed. The branch-by-branch cases were checked the same way: judging the
@@ -506,6 +509,26 @@ describe("a Space person's picture, branch by branch", () => {
       }
     },
   );
+});
+
+describe('the Pets tab', () => {
+  it('shows only for a pet the reader may see', async () => {
+    const { ctx, spaces, auths, space, spaceAda, spaceZoe } = await seed();
+    const makePet = (id: string) =>
+      ctx.database.updateTable('shared_space_person').set({ type: 'pet' }).where('id', '=', id).execute();
+    const hasPets = async () => {
+      const [ownerUnlocked, ownerLocked, member] = await Promise.all(
+        [auths.ownerUnlocked, auths.ownerLocked, auths.member].map((auth) => spaces.get(auth, space.id)),
+      );
+      return { ownerUnlocked: ownerUnlocked.hasPets, ownerLocked: ownerLocked.hasPets, member: member.hasPets };
+    };
+
+    await makePet(spaceZoe.id);
+    await expect(hasPets()).resolves.toEqual({ ownerUnlocked: true, ownerLocked: false, member: false });
+
+    await makePet(spaceAda.id);
+    await expect(hasPets()).resolves.toEqual({ ownerUnlocked: true, ownerLocked: true, member: true });
+  });
 });
 
 describe('Space people on the phones', () => {

@@ -94,25 +94,7 @@ from
   "asset"
 where
   "asset"."ownerId" = $1::uuid
-  and (
-    "asset"."visibility" != $2
-    or not exists (
-      select
-        "still"."id"
-      from
-        "asset" as "still"
-      where
-        "still"."livePhotoVideoId" = "asset"."id"
-        and exists (
-          select
-            1 as "private"
-          from
-            "asset_private"
-          where
-            "asset_private"."assetId" = "still"."id"
-        )
-    )
-  )
+  and "asset"."visibility" != $2
   and exists (
     select
       1 as "private"
@@ -165,25 +147,7 @@ select
 from
   "asset"
 where
-  (
-    "asset"."visibility" != $1
-    or not exists (
-      select
-        "still"."id"
-      from
-        "asset" as "still"
-      where
-        "still"."livePhotoVideoId" = "asset"."id"
-        and exists (
-          select
-            1 as "private"
-          from
-            "asset_private"
-          where
-            "asset_private"."assetId" = "still"."id"
-        )
-    )
-  )
+  "asset"."visibility" != $1
   and exists (
     select
       1 as "private"
@@ -195,14 +159,17 @@ where
 group by
   "asset"."ownerId"
 
--- PrivateModeRepository.getOwnedWithVideoHalves
+-- PrivateModeRepository.getOwnedWithLivePhotoHalves
 select
   "asset"."id",
-  "video"."id" as "videoId"
+  "video"."id" as "videoId",
+  "still"."id" as "stillId"
 from
   "asset"
   left join "asset" as "video" on "video"."id" = "asset"."livePhotoVideoId"
   and "video"."ownerId" = "asset"."ownerId"
+  left join "asset" as "still" on "still"."livePhotoVideoId" = "asset"."id"
+  and "still"."ownerId" = "asset"."ownerId"
 where
   "asset"."id" in ($1)
   and "asset"."ownerId" = $2::uuid

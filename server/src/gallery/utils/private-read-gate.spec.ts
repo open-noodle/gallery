@@ -409,9 +409,9 @@ export const ALLOWED: Record<string, string> = {
   //   requested ids
   'src/gallery/repositories/private-mode.repository.ts::PrivateModeRepository.getMarkedSince (asset_private)':
     REASON.privateMode,
-  //   PrivateModeService.setPrivate: returns which requested ids the caller owns (plus their video halves) to refuse
-  //   others' photos
-  'src/gallery/repositories/private-mode.repository.ts::PrivateModeRepository.getOwnedWithVideoHalves (asset)':
+  //   PrivateModeService.setPrivate: returns which requested ids the caller owns (plus the other half of each Live
+  //   Photo) to refuse others' photos
+  'src/gallery/repositories/private-mode.repository.ts::PrivateModeRepository.getOwnedWithLivePhotoHalves (asset)':
     REASON.privateMode,
   //   PrivateModeService.setPrivate/releasePrivatePhotos: the user ids to send resource events to, for the caller's
   //   own photos (owner-checked first); returns no photo
@@ -1757,10 +1757,6 @@ export const ALLOWED: Record<string, string> = {
   'src/repositories/shared-space.repository.ts::SharedSpaceRepository.getStackedAssetIds (asset)': REASON.callerChecks,
   //   names, links, counts of albums and settings: no fact about a photo
   'src/repositories/shared-space.repository.ts::SharedSpaceRepository.getTimelineHiddenScope (album)':
-    REASON.notAPhotoFact,
-  //   a yes/no over the Space's people of type pet (shows the Pets tab); the list itself leaves out people seen only
-  //   on private photos. A pet seen only on private photos keeps the tab showing, empty
-  'src/repositories/shared-space.repository.ts::SharedSpaceRepository.hasPetsBySpaceId (shared_space_person)':
     REASON.notAPhotoFact,
   //   the three request paths (Space update cover, getSpaceAssetFaces, createSpaceAssetFace) follow it with
   //   privateAssetHidden / requireAssetNotPrivateFor and the same answer; processSpaceFaceMatch (job) needs private

@@ -205,7 +205,7 @@ export class PrivateModeService extends BaseService {
 
     // Ownership first: nothing below may answer differently for another user's photo.
     const requested = [...new Set(dto.ids)];
-    const owned = await this.privateModeRepository.getOwnedWithVideoHalves(auth.user.id, requested);
+    const owned = await this.privateModeRepository.getOwnedWithLivePhotoHalves(auth.user.id, requested);
     const ownedSet = new Set(owned);
     if (requested.some((id) => !ownedSet.has(id))) {
       throw new ForbiddenException('Only the owner can mark a photo private');
@@ -215,7 +215,8 @@ export class PrivateModeService extends BaseService {
     if (dto.isPrivate) {
       await this.privateModeRepository.markPrivate(owned);
     } else {
-      await this.privateModeRepository.unmarkPrivate(await this.unmarkable(auth, requested, owned));
+      await this.requireUnmarkAllowed(auth, requested);
+      await this.privateModeRepository.unmarkPrivate(owned);
     }
 
     this.resourceRepository.send({ userIds: [auth.user.id], changed: [...LIST_RESOURCES, PRIVATE_MODE_RESOURCE] });
@@ -274,20 +275,17 @@ export class PrivateModeService extends BaseService {
   }
 
   /**
-  What this unmark may release. Unmarking shows the photos to everyone they are shared with, so it takes the PIN: a
-  session that is unlocked. Marking only hides, and works while locked; its Undo may unmark, locked, what was marked
-  moments ago, and only that, so a video half marked long before (under a still that was not private when they were
-  linked) stays private when its still's mark is undone.
+  Unmarking shows the photos to everyone they are shared with, so it takes the PIN: a session that is unlocked.
+  Marking only hides, and works while locked; its Undo may unmark, locked, what was marked moments ago, and only that.
   */
-  private async unmarkable(auth: AuthDto, requested: string[], owned: string[]): Promise<string[]> {
+  private async requireUnmarkAllowed(auth: AuthDto, requested: string[]) {
     if (await this.privateModeRepository.getUnlock(this.requireSession(auth))) {
-      return owned;
+      return;
     }
-    const recent = await this.privateModeRepository.getMarkedSince(owned, UNDO_WINDOW_SECONDS);
+    const recent = await this.privateModeRepository.getMarkedSince(requested, UNDO_WINDOW_SECONDS);
     if (requested.some((id) => !recent.has(id))) {
       throw new ForbiddenException('Unlock private mode first');
     }
-    return owned.filter((id) => recent.has(id));
   }
 
   private async requireUnlocked(auth: AuthDto) {

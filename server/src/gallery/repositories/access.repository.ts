@@ -603,8 +603,7 @@ export class AssetPrivateAccess {
 
   /**
   The ids whose photo the viewer may not see: a private photo that is not the viewer's own while their session is
-  unlocked (no viewer: every private photo), or a Live Photo video half whose still is such a photo. checkAccess drops
-  them from what it grants. Ids of rows that do not exist are not returned; nothing grants those anyway.
+  unlocked (no viewer: every private photo). checkAccess drops them from what it grants. Ids of rows that do not exist are not returned; nothing grants those anyway.
   */
   @GenerateSql({ params: [{ userId: DummyValue.UUID, sessionId: DummyValue.UUID }, 'asset', DummyValue.UUID_SET] })
   @ChunkedSet({ paramIndex: 2 })
@@ -613,17 +612,7 @@ export class AssetPrivateAccess {
       return new Set<string>();
     }
 
-    const denied = (eb: ExpressionBuilder<DB, 'asset'>) =>
-      eb.or([
-        eb.not(notPrivateFor(eb, viewer)),
-        eb.exists(
-          eb
-            .selectFrom('asset as still')
-            .select(eb.lit(1).as('denied'))
-            .whereRef('still.livePhotoVideoId', '=', 'asset.id')
-            .where((still) => still.not(notPrivateFor(asBaseEb(still), viewer, 'still.id', 'still.ownerId'))),
-        ),
-      ]);
+    const denied = (eb: ExpressionBuilder<DB, 'asset'>) => eb.not(notPrivateFor(eb, viewer));
 
     const rows = await (kind === 'asset'
       ? this.db
@@ -651,9 +640,9 @@ export class AssetPrivateAccess {
   }
 
   /**
-  Who may get a websocket push carrying these photos, sent to `userId`: `privateIds` are the private ones (a Live
-  Photo video half through its still), and `sessionIds` the user's sessions unlocked for the private ones they own.
-  A private photo of someone else is pushed to nobody. With no private photo among `assetIds` it costs one query.
+  Who may get a websocket push carrying these photos, sent to `userId`: `privateIds` are the private ones, and
+  `sessionIds` the user's sessions unlocked for the private ones they own. A private photo of someone else is pushed
+  to nobody. With no private photo among `assetIds` it costs one query.
   */
   @GenerateSql({ params: [DummyValue.UUID, DummyValue.UUID_SET] })
   async getPrivatePushRecipients(userId: string, assetIds: Set<string>) {
