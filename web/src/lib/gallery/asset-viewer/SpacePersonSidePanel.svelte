@@ -2,6 +2,7 @@
   import ImageThumbnail from '#lib/components/assets/thumbnail/ImageThumbnail.svelte';
   import LoadingSpinner from '#lib/components/shared-components/LoadingSpinner.svelte';
   import SpacePersonPicker from '#lib/gallery/asset-viewer/SpacePersonPicker.svelte';
+  import { createSpacePersonOnFace } from '#lib/gallery/asset-viewer/name-face.ts';
   import { type PickerCandidate } from '#lib/gallery/people/PersonPickerGrid.svelte';
   import { assetViewerManager } from '#lib/managers/asset-viewer-manager.svelte.ts';
   import { handleError } from '#lib/utils/handle-error.ts';
@@ -9,9 +10,7 @@
   import {
     AssetTypeEnum,
     attachSpacePersonFace,
-    createSpacePerson,
     deleteSpaceAssetFace,
-    deleteSpacePerson,
     detachSpacePersonFace,
     getSpaceAssetFaces,
     type SpaceAssetFaceResponseDto,
@@ -91,25 +90,10 @@
     }
   };
 
-  // Asked to create a person from a face of somebody who has a name, the server answers with that somebody. So the new
-  // person is created without the face and gets it after.
-  const createForNamedFace = async (face: SpaceAssetFaceResponseDto, name: string) => {
-    const person = await createSpacePerson({ id: spaceId, sharedSpacePersonCreateDto: { name } });
-    try {
-      await attachSpacePersonFace({ id: spaceId, personId: person.id, assetFaceId: face.id });
-    } catch (error) {
-      await deleteSpacePerson({ id: spaceId, personId: person.id }).catch(() => {});
-      throw error;
-    }
-    return person;
-  };
-
   const createAndAttach = async (face: SpaceAssetFaceResponseDto, name: string) => {
     isSavingNewPerson = true;
     try {
-      const person = await (face.spacePersonName
-        ? createForNamedFace(face, name)
-        : createSpacePerson({ id: spaceId, sharedSpacePersonCreateDto: { name, assetFaceId: face.id } }));
+      const person = await createSpacePersonOnFace(spaceId, face.id, name);
       updateFaceRow(face.id, person.id, person.name);
       closePicker();
       onRefresh();

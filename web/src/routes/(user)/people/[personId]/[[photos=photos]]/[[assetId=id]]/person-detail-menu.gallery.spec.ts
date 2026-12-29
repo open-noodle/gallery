@@ -165,7 +165,7 @@ describe('Fix incorrect match with photos of other people selected', () => {
     mockAssetMultiSelectManager.assets = [{ id: 'mine' }, { id: 'theirs' }];
   });
 
-  it('moves, counts and takes off the page only the photos of the user', async () => {
+  it('moves and takes off the page only the photos of the user', async () => {
     mockAssetMultiSelectManager.ownedAssets = [{ id: 'mine' }];
     await renderPage();
 
