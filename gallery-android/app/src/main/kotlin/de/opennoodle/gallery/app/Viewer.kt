@@ -166,6 +166,19 @@ internal fun showsHdr(screen: Configuration, sdk: Int = Build.VERSION.SDK_INT): 
 /** Where the photos of [scope] are drawn now: the Photos tab's grid, until other grids say so. */
 internal fun placesOf(core: AppCore, scope: TimelineScope) = if (scope is TimelineScope.Main) ({ core.photoPlaces() }) else ({ null })
 
+/** What the photo of [route] is seen among. An album's photos only where it is one of them ([inAlbum]); alone where there is nothing else. */
+internal fun scopeOf(route: Route.Asset, inAlbum: Boolean): TimelineScope {
+  val (photo, album, space) = route
+  return when {
+    // An album as the space shows it, whose page opens its own photos.
+    album != null && space != null -> TimelineScope.SpaceAlbum(space, album)
+    album != null && inAlbum -> TimelineScope.Album(album)
+    // A space's page opens its own photos, which its cover may be.
+    space != null -> TimelineScope.Space(space)
+    else -> TimelineScope.RemoteAssets(listOf(photo))
+  }
+}
+
 /**
  * A link to a photo opens it over whatever there is: alone, or among those of its album; one in the viewer's trash as trash. A locked
  * one does not open, and what does not open says so, without saying why (`deep_link.service.dart`).
@@ -176,11 +189,8 @@ fun AssetDestination(route: Route.Asset, core: AppCore, model: MainViewModel, le
     val viewer = core.viewer
     when (val found = core.timelines.linked(route.id)) {
       is LinkedPhoto.Shown -> {
-        // Among the album's photos only where it is one of them.
-        val album = route.album?.takeIf { found.row in core.collections.rowsOf(it) }
-        // A space's page opens its own photos, which its cover may be.
-        val scope = album?.let { TimelineScope.Album(it) } ?: route.space?.let { TimelineScope.Space(it) } ?: TimelineScope.RemoteAssets(listOf(route.id))
-        viewer?.open(scope, found.row, origin = ViewerOrigin.DeepLink)
+        val inAlbum = route.album?.let { found.row in core.collections.rowsOf(it) } == true
+        viewer?.open(scopeOf(route, inAlbum), found.row, origin = ViewerOrigin.DeepLink)
       }
       is LinkedPhoto.Trashed -> viewer?.open(TimelineScope.Trash, found.row, origin = ViewerOrigin.Trash)
       LinkedPhoto.NotHere -> model.tell(LinkNotice.NotHere)
