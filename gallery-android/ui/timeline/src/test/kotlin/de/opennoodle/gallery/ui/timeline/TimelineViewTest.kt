@@ -15,6 +15,7 @@ import android.view.accessibility.AccessibilityManager
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityNodeProvider
 import android.widget.FrameLayout
+import androidx.customview.widget.ExploreByTouchHelper
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.opennoodle.gallery.core.api.IndexSnapshot
 import de.opennoodle.gallery.core.api.TimelineOrder
@@ -1075,6 +1076,33 @@ class TimelineViewTest {
     val years = children().filter { it != 0 }.map(::node)
     assertTrue(Regex("\\d{4}, \\d+ photos").matches(years.first().contentDescription))
     children().forEach { assertFalse(boundsOf(it).isEmpty) }
+  }
+
+  /** By relevance nothing starts anywhere, so no level has a month or a year under a finger. */
+  @Test fun `a finger on a list ranked by relevance finds its photos where they are large, and the grid itself on dense levels`() {
+    listen()
+    fun byRelevance(n: Int, days: IntArray) = IndexSnapshot(
+      1, n, null, LongArray(n) { it + 1L }, days, IntArray(n), IntArray(n) { TileFlags.ON_SERVER }, days.indices.filter { it == 0 || days[it] != days[it - 1] }.toIntArray(), TimelineOrder.Ranked,
+    )
+    // As a search gives them: without days, or each photo with its own.
+    for (list in listOf(byRelevance(2_000, IntArray(2_000)), byRelevance(2_000, IntArray(2_000) { 20_000 - it * 7 % 900 }), byRelevance(1, IntArray(1)))) {
+      view.submit(list, afresh = true)
+      for (level in 0..Levels.last) {
+        view.snapTo(level)
+        frames(2)
+        val (x, y) = middle(0)
+        val event = MotionEvent.obtain(time, time, MotionEvent.ACTION_HOVER_ENTER, x, y, 0)
+        event.source = InputDevice.SOURCE_TOUCHSCREEN
+        view.dispatchGenericMotionEvent(event)
+        event.recycle()
+        val found = "${list.size} photos, level $level"
+        if (level <= Levels.TOUCHED) assertTrue(found, node(view.nodes.at(x, y)).contentDescription.startsWith("Image, "))
+        else assertEquals(found, ExploreByTouchHelper.INVALID_ID, view.nodes.at(x, y))
+        children().forEach { node(it) }
+        provider.performAction(0, AccessibilityNodeInfo.ACTION_SCROLL_FORWARD, null)
+      }
+    }
+    assertTrue("larger photos are one action away", view.createAccessibilityNodeInfo().actionList.any { it.id == GridNodes.ZOOM_IN })
   }
 
   @Test fun `the scrubber says where it is and moves a month`() {
