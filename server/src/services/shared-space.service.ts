@@ -81,6 +81,7 @@ import {
   SHARED_SPACE_ALBUM_FOLDER_MAX_DEPTH,
   visibleSpaceAssetVisibilities,
   type SpaceFaceAssignment,
+  type SpacePersonWithEmbedding,
 } from 'src/repositories/shared-space.repository.js';
 import { DB } from 'src/schema/index.js';
 import {
@@ -3480,7 +3481,9 @@ export class SharedSpaceService extends BaseService {
   has at least the loser's nameSource precedence). The subsequent mergeIdentities then sets the
   survivor onto the canonical target identity without colliding.
   */
-  private async collapseSameSpaceReconciliationConflicts(claim: SharedSpaceIdentityReconciliationClaim): Promise<void> {
+  private async collapseSameSpaceReconciliationConflicts(
+    claim: Pick<SharedSpaceIdentityReconciliationClaim, 'targetIdentityId' | 'sourceIdentityId'>,
+  ): Promise<void> {
     const pairs = await this.faceIdentityRepository.getSpaceMergeConflictPairs({
       targetIdentityId: claim.targetIdentityId,
       sourceIdentityIds: [claim.sourceIdentityId],
@@ -3896,18 +3899,14 @@ export class SharedSpaceService extends BaseService {
 
       const { person: matchPerson, distance } = compatibleMatches[0];
 
-      // One owner keeping two people on these identities means they are not the same person, however alike they look
-      // (#1227). Ask before moving any face: mergeIdentities below refuses such a pair only after its faces have moved.
-      // Its space count is no use here, because two people of one space always conflict there.
-      if (person.identityId && matchPerson.identityId && person.identityId !== matchPerson.identityId) {
-        const { personalProfileConflictCount } = await this.faceIdentityRepository.getMergeConflicts({
-          targetIdentityId: person.identityId,
-          sourceIdentityIds: [matchPerson.identityId],
-        });
-        if (personalProfileConflictCount > 0) {
-          this.logger.debug(`Dedup: keeping ${person.id} and ${matchPerson.id} apart, one owner has both people`);
-          continue;
-        }
+      if (
+        person.identityId &&
+        matchPerson.identityId &&
+        person.identityId !== matchPerson.identityId &&
+        !(await this.mayJoinSpacePeopleIdentities(person, matchPerson, { maxDistance, deletedIds: [...deletedIds] }))
+      ) {
+        this.logger.debug(`Dedup: keeping ${person.id} and ${matchPerson.id} apart`);
+        continue;
       }
 
       // Determine target (more faces) and source
@@ -3923,19 +3922,6 @@ export class SharedSpaceService extends BaseService {
       await this.sharedSpaceRepository.reassignPersonFacesSafe(source.id, target.id);
       await this.facePersonVerdictRepository.drainPendingForFaces(movedFaceIds.map(({ assetFaceId }) => assetFaceId));
       await this.sharedSpaceRepository.migrateAliases(source.id, target.id);
-
-      const candidateIdentityIds = [target.identityId, source.identityId].filter(
-        (identityId): identityId is string => !!identityId,
-      );
-      if (candidateIdentityIds.length > 0) {
-        const mergedIdentityId = await this.mergeIdentitiesForSpacePersonEvidence({
-          spaceId: job.spaceId,
-          targetSpacePersonId: target.id,
-          candidateIdentityIds,
-        });
-        await this.inheritSpacePersonMetadata(job.spaceId, target.id, mergedIdentityId);
-        affectedIdentityIds.add(mergedIdentityId);
-      }
 
       // Refresh representativeFaceId to a face with a valid embedding from the merged pool
       if (target.representativeFaceSource !== 'manual') {
@@ -3981,6 +3967,27 @@ export class SharedSpaceService extends BaseService {
         this.logger.warn(`Dedup: deletePerson failed for source ${source.id}: ${error}`);
       }
 
+      // Only now that the source is gone: while both are in the space, mergeIdentities refuses the pair, and the next
+      // match of their photos would split the two people again (#1682).
+      const identityId = target.identityId ?? source.identityId;
+      if (identityId) {
+        if (!target.identityId) {
+          await this.sharedSpaceRepository.updatePerson(target.id, { identityId });
+        } else if (source.identityId && source.identityId !== identityId) {
+          await this.collapseSameSpaceReconciliationConflicts({
+            targetIdentityId: identityId,
+            sourceIdentityId: source.identityId,
+          });
+          await this.faceIdentityRepository.mergeIdentities({
+            targetIdentityId: identityId,
+            sourceIdentityIds: [source.identityId],
+            source: 'shared-space-evidence',
+          });
+        }
+        await this.inheritSpacePersonMetadata(job.spaceId, target.id, identityId);
+        affectedIdentityIds.add(identityId);
+      }
+
       deletedIds.add(source.id);
       targetIds.add(target.id);
       passMerges++;
@@ -4018,6 +4025,49 @@ export class SharedSpaceService extends BaseService {
     }
 
     return JobStatus.Success;
+  }
+
+  /**
+  Whether dedup may join the identities of two look-alike people of a space, and so the people themselves: joined
+  without their identities, they would come apart at the next match. An identity reaches every account and space it is
+  on, so this asks the rules for automatic merges (specs/2026-05-05-accessible-identity-merge-cases-design.md).
+  */
+  private async mayJoinSpacePeopleIdentities(
+    person: SpacePersonWithEmbedding,
+    match: SpacePersonWithEmbedding,
+    options: { maxDistance: number; deletedIds: string[] },
+  ): Promise<boolean> {
+    const identities = { targetIdentityId: person.identityId!, sourceIdentityIds: [match.identityId!] };
+    // One owner with a person on each identity keeps the two apart (#1227).
+    const { personalProfileConflictCount } = await this.faceIdentityRepository.getMergeConflicts(identities);
+    if (personalProfileConflictCount > 0 || (await this.faceIdentityRepository.isAutomaticMergeRefused(identities))) {
+      return false;
+    }
+
+    for (const pair of await this.faceIdentityRepository.getSpaceMergeConflictPairs(identities)) {
+      // Editors who typed two different names said the same.
+      if (
+        pair.sourceNameSource === 'manual' &&
+        pair.targetNameSource === 'manual' &&
+        !isSamePersonName(pair.sourceName, pair.targetName)
+      ) {
+        return false;
+      }
+
+      // Each must look like nobody but the other, in every space that shows both, or it could be somebody else.
+      for (const { embedding, type } of [person, match]) {
+        const rivals = await this.sharedSpaceRepository.findClosestSpacePerson(pair.spaceId, embedding, {
+          maxDistance: options.maxDistance,
+          numResults: 1,
+          excludePersonIds: [pair.sourceId, pair.targetId, ...options.deletedIds],
+          type,
+        });
+        if (rivals.length > 0) {
+          return false;
+        }
+      }
+    }
+    return true;
   }
 
   @OnJob({ name: JobName.SharedSpacePersonMetadataBackfill, queue: QueueName.PeopleBackfill })

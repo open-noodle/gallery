@@ -2974,3 +2974,158 @@ where
     where
       "sourceType" = $1
   )
+
+-- FaceIdentityRepository.isAutomaticMergeRefused
+select
+  "face_identity"."id"
+from
+  "face_identity"
+where
+  "face_identity"."id" in ($1, $2)
+  and (
+    "face_identity"."type" != (
+      select
+        "target"."type"
+      from
+        "face_identity" as "target"
+      where
+        "target"."id" = $3
+    )
+    or exists (
+      select
+      from
+        "person_identity"
+        inner join "person" on "person"."personGroupId" = "person_identity"."personGroupId"
+      where
+        "person_identity"."identityId" = "face_identity"."id"
+        and "person"."isHidden" = $4
+    )
+    or exists (
+      select
+      from
+        "shared_space_person"
+      where
+        "shared_space_person"."identityId" = "face_identity"."id"
+        and "shared_space_person"."isHidden" = $5
+    )
+    or (
+      not exists (
+        select
+        from
+          "person_identity"
+          inner join "person" on "person"."personGroupId" = "person_identity"."personGroupId"
+        where
+          "person_identity"."identityId" = "face_identity"."id"
+      )
+      and exists (
+        select
+        from
+          "shared_space_person"
+          inner join "shared_space_person_face" on "shared_space_person_face"."personId" = "shared_space_person"."id"
+          inner join "face_identity_face" on "face_identity_face"."assetFaceId" = "shared_space_person_face"."assetFaceId"
+        where
+          "shared_space_person"."identityId" = "face_identity"."id"
+          and "face_identity_face"."source" != $6
+      )
+    )
+  )
+limit
+  $7
+WITH
+  target_centroid AS (
+    SELECT
+      grouped."group_key" AS "group_key",
+      array_agg(
+        grouped.v
+        ORDER BY
+          grouped.idx
+      )::real[]::vector AS centroid
+    FROM
+      (
+        SELECT
+          sampled."group_key" AS "group_key",
+          dims.idx AS idx,
+          avg(dims.val) AS v
+        FROM
+          (
+            SELECT
+              'target' AS "group_key",
+              target_search.embedding AS embedding
+            FROM
+              (
+                SELECT
+                  face_identity_face."assetFaceId"
+                FROM
+                  face_identity_face
+                WHERE
+                  face_identity_face."identityId" = $1
+                LIMIT
+                  200
+              ) AS target_face
+              INNER JOIN face_search AS target_search ON target_search."faceId" = target_face."assetFaceId"
+          ) AS sampled,
+          LATERAL unnest(sampled.embedding::real[]) WITH ORDINALITY AS dims (val, idx)
+        GROUP BY
+          sampled."group_key",
+          dims.idx
+      ) AS grouped
+    GROUP BY
+      grouped."group_key"
+  ),
+  source_centroid AS (
+    SELECT
+      grouped."group_key" AS "group_key",
+      array_agg(
+        grouped.v
+        ORDER BY
+          grouped.idx
+      )::real[]::vector AS centroid
+    FROM
+      (
+        SELECT
+          sampled."group_key" AS "group_key",
+          dims.idx AS idx,
+          avg(dims.val) AS v
+        FROM
+          (
+            SELECT
+              sampled."identityId" AS "group_key",
+              source_search.embedding AS embedding
+            FROM
+              (
+                SELECT
+                  face_identity_face."identityId",
+                  face_identity_face."assetFaceId",
+                  row_number() OVER (
+                    PARTITION BY
+                      face_identity_face."identityId"
+                    ORDER BY
+                      face_identity_face."assetFaceId"
+                  ) AS rn
+                FROM
+                  face_identity_face
+                WHERE
+                  face_identity_face."identityId" IN ($2)
+              ) AS sampled
+              INNER JOIN face_search AS source_search ON source_search."faceId" = sampled."assetFaceId"
+            WHERE
+              sampled.rn <= 200
+          ) AS sampled,
+          LATERAL unnest(sampled.embedding::real[]) WITH ORDINALITY AS dims (val, idx)
+        GROUP BY
+          sampled."group_key",
+          dims.idx
+      ) AS grouped
+    GROUP BY
+      grouped."group_key"
+  )
+SELECT
+  source_centroid."group_key" AS "identityId"
+FROM
+  source_centroid
+  CROSS JOIN target_centroid
+WHERE
+  target_centroid.centroid IS NOT NULL
+  AND (
+    target_centroid.centroid <=> source_centroid.centroid
+  ) > 0.5

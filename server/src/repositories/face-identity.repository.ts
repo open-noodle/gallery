@@ -4001,6 +4001,79 @@ export class FaceIdentityRepository {
   }
 
   /**
+  Whether an automatic merge is ruled out for another reason than a profile conflict: the identities differ in type, a
+  hidden person or space person is on one of them, the person of one was deleted (its space person waits for recognition
+  to group those faces again, and a look-alike must not take its typed name), or their faces do not look alike as a whole.
+  */
+  @GenerateSql({ params: [{ targetIdentityId: DummyValue.UUID, sourceIdentityIds: [DummyValue.UUID] }] })
+  async isAutomaticMergeRefused(input: { targetIdentityId: string; sourceIdentityIds: string[] }): Promise<boolean> {
+    const identityIds = [input.targetIdentityId, ...input.sourceIdentityIds];
+    const refused = await this.db
+      .selectFrom('face_identity')
+      .select('face_identity.id')
+      .where('face_identity.id', 'in', identityIds)
+      .where((eb) =>
+        eb.or([
+          eb(
+            'face_identity.type',
+            '!=',
+            eb
+              .selectFrom('face_identity as target')
+              .select('target.type')
+              .where('target.id', '=', input.targetIdentityId),
+          ),
+          eb.exists(
+            eb
+              .selectFrom('person_identity')
+              .innerJoin('person', 'person.personGroupId', 'person_identity.personGroupId')
+              .whereRef('person_identity.identityId', '=', 'face_identity.id')
+              .where('person.isHidden', '=', true),
+          ),
+          eb.exists(
+            eb
+              .selectFrom('shared_space_person')
+              .whereRef('shared_space_person.identityId', '=', 'face_identity.id')
+              .where('shared_space_person.isHidden', '=', true),
+          ),
+          // Nobody has the person, but somebody had: faces only editors placed are all linked by hand.
+          eb.and([
+            eb.not(
+              eb.exists(
+                eb
+                  .selectFrom('person_identity')
+                  .innerJoin('person', 'person.personGroupId', 'person_identity.personGroupId')
+                  .whereRef('person_identity.identityId', '=', 'face_identity.id'),
+              ),
+            ),
+            eb.exists(
+              eb
+                .selectFrom('shared_space_person')
+                .innerJoin('shared_space_person_face', 'shared_space_person_face.personId', 'shared_space_person.id')
+                .innerJoin(
+                  'face_identity_face',
+                  'face_identity_face.assetFaceId',
+                  'shared_space_person_face.assetFaceId',
+                )
+                .whereRef('shared_space_person.identityId', '=', 'face_identity.id')
+                .where('face_identity_face.source', '!=', 'manual'),
+            ),
+          ]),
+        ]),
+      )
+      .limit(1)
+      .executeTakeFirst();
+    if (refused) {
+      return true;
+    }
+    const inconsistent = await this.getEmbeddingInconsistentSourceIdentityIds(
+      this.db,
+      input.targetIdentityId,
+      input.sourceIdentityIds,
+    );
+    return inconsistent.length > 0;
+  }
+
+  /**
   Returns the same-space `shared_space_person` conflict pairs that block this identity merge:
   for every space holding both a target-identity row and a source-identity row, the two rows with
   the fields needed to choose a collapse survivor (id, name, nameSource, faceCount). Spans all

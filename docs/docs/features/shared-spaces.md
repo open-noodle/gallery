@@ -491,7 +491,7 @@ Shared spaces have to handle two things the personal pipeline doesn't:
 
 To make that work, the space runs an extra **space-person deduplication pass** after face matching. It looks for space people whose faces are within the similarity threshold and merges them. This pass runs repeatedly until no more merges happen.
 
-The pass is what lets cross-contributor bridging work (one "Dad" instead of two). It does not merge two people that one contributor has as two separate people in their own library, however alike they look: they may be two different people, such as siblings.
+The pass is what lets cross-contributor bridging work (one "Dad" instead of two). It does not merge two people that one contributor has as two separate people in their own library, however alike they look: they may be two different people, such as siblings. It also leaves people apart when a third person looks like both of them, when someone hid one of them, or when editors gave them two different names. You can still merge those by hand.
 
 If face recognition split one person in two in your library, the space shows two as well. Merge them in your own library and the space follows. Spaces where an earlier version had joined such a pair can show them separately again after their photos are matched again.
 

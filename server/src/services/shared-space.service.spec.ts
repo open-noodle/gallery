@@ -12665,9 +12665,18 @@ describe(SharedSpaceService.name, () => {
           embedding: '[1,2,3]',
         },
       ] as any);
-      mocks.sharedSpace.findClosestSpacePerson.mockResolvedValue([
-        { personId: 'source-space-person', name: '', distance: 0.2, identityId: 'source-identity', type: 'person' },
-      ]);
+      mocks.sharedSpace.findClosestSpacePerson.mockImplementation((_spaceId, _embedding, { excludePersonIds = [] }) =>
+        Promise.resolve(
+          [
+            { personId: 'target-space-person', name: '', distance: 0.2, identityId: 'target-identity', type: 'person' },
+            { personId: 'source-space-person', name: '', distance: 0.2, identityId: 'source-identity', type: 'person' },
+          ].filter(({ personId }) => !excludePersonIds.includes(personId)),
+        ),
+      );
+      mocks.faceIdentity.getSpaceMergeConflictPairs.mockResolvedValueOnce([
+        { spaceId, sourceId: 'source-space-person', targetId: 'target-space-person' },
+      ] as any);
+      mocks.faceIdentity.getSpaceMergeConflictPairs.mockResolvedValue([]);
       mocks.sharedSpace.getPersonById.mockResolvedValue({
         id: 'target-space-person',
         spaceId,
@@ -12694,6 +12703,10 @@ describe(SharedSpaceService.name, () => {
         sourceIdentityIds: ['source-identity'],
         source: 'shared-space-evidence',
       });
+      // While the source is still in the space, mergeIdentities refuses the pair (#1682).
+      expect(mocks.sharedSpace.deletePerson.mock.invocationCallOrder[0]).toBeLessThan(
+        mocks.faceIdentity.mergeIdentities.mock.invocationCallOrder[0],
+      );
     });
 
     it('should skip identity-backed dedup when more than one compatible space match exists', async () => {
