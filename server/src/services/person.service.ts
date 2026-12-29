@@ -45,6 +45,7 @@ import { requireAssetEditAccess } from 'src/gallery/utils/access-grants.js';
 import { withOwnedPersonAssetCounts } from 'src/gallery/utils/owned-person-asset-counts.js';
 import { crossOwnerMergeAuthorizer, resolveMinimumFaceCount } from 'src/gallery/utils/people-config.js';
 import { updatePersonWithType } from 'src/gallery/utils/person-type.js';
+import { recountSpacePeopleAfter } from 'src/gallery/utils/space-person-recount.js';
 import { PersonId } from 'src/repositories/person.repository.js';
 import { Resource } from 'src/resource-paths.js';
 import { DB } from 'src/schema/index.js';
@@ -642,7 +643,9 @@ export class PersonService extends BaseService {
     const faceIdsToRemove = [...mlFaceIds];
 
     if (facesToAdd.length > 0 || faceIdsToRemove.length > 0 || embeddings.length > 0) {
-      await this.personRepository.refreshFaces(facesToAdd, faceIdsToRemove, embeddings);
+      await recountSpacePeopleAfter(this.sharedSpaceRepository, faceIdsToRemove, () =>
+        this.personRepository.refreshFaces(facesToAdd, faceIdsToRemove, embeddings),
+      );
     }
 
     if (faceIdsToRemove.length > 0) {
@@ -1120,7 +1123,7 @@ export class PersonService extends BaseService {
     await this.requireAccess({ auth, permission: Permission.FaceDelete, ids: [id] });
 
     // Read first: a forced delete cascades to the space people's links to the face.
-    const spacePersonIds = await this.sharedSpaceRepository.getPersonIdsHoldingFace(id);
+    const spacePersonIds = await this.sharedSpaceRepository.getPersonIdsHoldingFaces([id]);
     await (dto.force ? this.personRepository.deleteAssetFace(id) : this.personRepository.softDeleteAssetFaces(id));
     await this.faceIdentityRepository.unlinkFaces([id]);
     await this.sharedSpaceRepository.recountPersons(spacePersonIds);

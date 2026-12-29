@@ -12,6 +12,7 @@ import type {
   VideoFaceSightingsResponseDto,
 } from 'src/gallery/dtos/video-face.dto.js';
 import type { VideoFaceRepository } from 'src/gallery/repositories/video-face.repository.js';
+import { recountSpacePeopleAfter } from 'src/gallery/utils/space-person-recount.js';
 import { videoFaceFrameFolder } from 'src/gallery/utils/video-face-detector.js';
 import {
   VIDEO_FACE_LOW_SCORE,
@@ -307,7 +308,7 @@ export class VideoFaceService extends BaseService {
         best: taken.change.best && toBestView(taken.change.best),
       });
     }
-    const repointed = await this.videoFaceRepository.moveSightings({
+    const repointed = await this.moveSightings({
       faces,
       faceId: toFaceId,
       deleteFaceIds: taken.change ? [] : [id],
@@ -353,7 +354,7 @@ export class VideoFaceService extends BaseService {
     if (added.best) {
       await this.writeBestFrame(kept.stored, added.best);
     }
-    const repointed = await this.videoFaceRepository.moveSightings({
+    const repointed = await this.moveSightings({
       faces: [{ faceId: kept.id, sightings: added.sightings, best: added.best && toBestView(added.best) }],
       faceId: kept.id,
       deleteFaceIds: merged.map(({ id }) => id),
@@ -362,6 +363,12 @@ export class VideoFaceService extends BaseService {
     await this.refreshThumbnails(added.best ? [kept.id] : [], repointed);
 
     return { faceId: kept.id, sightings: playerSightings(kept.stored, added) };
+  }
+
+  private moveSightings(move: Parameters<VideoFaceRepository['moveSightings']>[0]) {
+    return recountSpacePeopleAfter(this.sharedSpaceRepository, move.deleteFaceIds, () =>
+      this.videoFaceRepository.moveSightings(move),
+    );
   }
 
   /** What deleting a face leaves outside the database: its identity links, as upstream's face delete does, and its frame. */

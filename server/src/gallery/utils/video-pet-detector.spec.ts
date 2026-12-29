@@ -95,6 +95,8 @@ describe('VideoPetDetector', () => {
     vi.restoreAllMocks();
     clearConfigCache();
     ({ sut, mocks } = newTestService(PetDetectionService));
+    mocks.sharedSpace.getPersonIdsHoldingFaces.mockResolvedValue([]);
+    mocks.sharedSpace.recountPersons.mockResolvedValue();
     ids = 0;
     mocks.config.getWorker.mockReturnValue(ImmichWorker.Microservices);
     mocks.crypto.randomUUID.mockImplementation(() => `new-pet-${++ids}`);
@@ -321,6 +323,7 @@ describe('VideoPetDetector', () => {
       }) as any,
     );
     framesAt({ 1.5: [bird(100)] });
+    mocks.sharedSpace.getPersonIdsHoldingFaces.mockResolvedValue(['space-birds']);
 
     await sut.handlePetDetection({ id: 'asset-id' });
 
@@ -328,6 +331,8 @@ describe('VideoPetDetector', () => {
     expect(changes.update).toEqual([expect.objectContaining({ id: 'poster-bird' })]);
     expect(changes.insert).toEqual([]);
     expect(changes.deleteIds).toEqual(['other-bird']);
+    expect(mocks.sharedSpace.getPersonIdsHoldingFaces).toHaveBeenCalledWith(['other-bird']);
+    expect(mocks.sharedSpace.recountPersons).toHaveBeenCalledWith(['space-birds']);
     expect(mocks.person.createWithGroup).not.toHaveBeenCalled();
   });
 

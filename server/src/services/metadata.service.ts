@@ -23,6 +23,7 @@ import {
 import { withoutClearedLocation } from 'src/gallery/utils/cleared-location.js';
 import { resolveAssumedUtcVideoZone, resolveDatelessFileDates } from 'src/gallery/utils/metadata-time-zone.js';
 import { isExtractedMotionPath } from 'src/gallery/utils/motion-path.js';
+import { recountSpacePeopleAfter } from 'src/gallery/utils/space-person-recount.js';
 import { getMotionVideoPath } from 'src/gallery/utils/storage-keys.js';
 import type { ArgOf } from 'src/repositories/event.repository.js';
 import { ReverseGeocodeResult } from 'src/repositories/map.repository.js';
@@ -1043,7 +1044,9 @@ export class MetadataService extends BaseService {
     }
 
     if (facesToRemove.length > 0 || facesToAdd.length > 0) {
-      await this.personRepository.refreshFaces(facesToAdd, facesToRemove);
+      await recountSpacePeopleAfter(this.sharedSpaceRepository, facesToRemove, () =>
+        this.personRepository.refreshFaces(facesToAdd, facesToRemove),
+      );
     }
 
     if (missingWithFaceAsset.length > 0) {

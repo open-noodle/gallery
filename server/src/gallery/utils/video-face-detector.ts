@@ -9,6 +9,7 @@ import type { SystemConfig } from 'src/dtos/config.dto.js';
 import { AssetType, JobName, JobStatus, LogLevel, SourceType, StorageFolder } from 'src/enum.js';
 import type { VideoFaceChanges, VideoFaceRepository } from 'src/gallery/repositories/video-face.repository.js';
 import type { BackendMediaServer } from 'src/gallery/utils/backend-media-server.js';
+import { recountSpacePeopleAfter } from 'src/gallery/utils/space-person-recount.js';
 import { getRelativeNestedPath } from 'src/gallery/utils/storage-keys.js';
 import {
   FaceTracker,
@@ -45,6 +46,7 @@ import type { JobRepository } from 'src/repositories/job.repository.js';
 import type { LoggingRepository } from 'src/repositories/logging.repository.js';
 import type { BoundingBox, MachineLearningRepository } from 'src/repositories/machine-learning.repository.js';
 import type { MediaRepository } from 'src/repositories/media.repository.js';
+import type { SharedSpaceRepository } from 'src/repositories/shared-space.repository.js';
 import type { JobItem } from 'src/types.js';
 
 type VideoFaceDetectorDependencies = {
@@ -54,6 +56,7 @@ type VideoFaceDetectorDependencies = {
   jobRepository: JobRepository;
   machineLearningRepository: MachineLearningRepository;
   mediaRepository: MediaRepository;
+  sharedSpaceRepository: SharedSpaceRepository;
   videoFaceRepository: VideoFaceRepository;
   backendMedia: BackendMediaServer;
   logger: LoggingRepository;
@@ -542,7 +545,9 @@ export class VideoFaceDetector {
     );
     changes.deleteIds = removed.map((face) => face.id);
 
-    await this.deps.videoFaceRepository.apply(changes);
+    await recountSpacePeopleAfter(this.deps.sharedSpaceRepository, changes.deleteIds, () =>
+      this.deps.videoFaceRepository.apply(changes),
+    );
     if (changes.deleteIds.length > 0) {
       await this.deps.faceIdentityRepository.unlinkFaces(changes.deleteIds);
     }
