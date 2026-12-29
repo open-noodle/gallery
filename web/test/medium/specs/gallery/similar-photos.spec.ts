@@ -1,6 +1,13 @@
 import { Route } from '#lib/route.ts';
 import { factory } from '#test/common/factories.ts';
 import { expect, test } from '#test/medium/fixtures.ts';
+import { restoreViewport } from '#test/medium/gallery/viewport.ts';
+
+// Other specs change the window, and the factory's own sizes depend on the photos made before: what is on screen must
+// not depend on either.
+test.beforeEach(({ page }) => page.setViewportSize({ width: 1280, height: 720 }));
+test.afterEach(restoreViewport);
+const photo = () => factory.asset({ width: 3000, height: 2000 });
 
 const facets = {
   cameraMakes: [],
@@ -21,7 +28,7 @@ const facets = {
 test('similar photos open in the Photos timeline, with its filters', async ({ page, data, api, app }) => {
   data.userConfig.machineLearning.enabled = true;
   data.setPreferences(factory.preferences({ ratings: { enabled: true } }));
-  const [source, other, ...rest] = Array.from({ length: 24 }, () => factory.asset());
+  const [source, other, ...rest] = Array.from({ length: 6 }, photo);
   data.addAssets([source, other, ...rest]);
   api.on({ searchSmartFacets: () => ({ json: facets }) });
 
@@ -53,7 +60,7 @@ test('similar photos open in the Photos timeline, with its filters', async ({ pa
 test('the photos in search results change size as in Photos', async ({ page, data, api }) => {
   api.on({ searchSmartFacets: () => ({ json: facets }) });
   data.userConfig.machineLearning.enabled = true;
-  data.addAssets(Array.from({ length: 90 }, () => factory.asset({ width: 3000, height: 2000 })));
+  data.addAssets(Array.from({ length: 90 }, photo));
   await page.goto('/photos?q=beach');
 
   const scroller = page.getByTestId('search-results-scroller');
@@ -79,18 +86,18 @@ test('the photos in search results change size as in Photos', async ({ page, dat
       return anchor?.dataset.testid;
     }, at);
   await expect.poll(pinched).toBeTruthy();
-  const photo = page.getByTestId((await pinched())!);
-  const before = (await photo.boundingBox())!;
+  const kept = page.getByTestId((await pinched())!);
+  const before = (await kept.boundingBox())!;
   await page.mouse.move(at.x, at.y);
   await page.keyboard.down('Control');
   await page.mouse.wheel(0, 40);
   await page.keyboard.up('Control');
   await expect
     .poll(async () => {
-      const box = await photo.boundingBox();
+      const box = await kept.boundingBox();
       return box?.height;
     })
     .toBeLessThan(before.height * 0.9);
-  const after = (await photo.boundingBox())!;
+  const after = (await kept.boundingBox())!;
   expect(Math.abs(after.y + after.height / 2 - before.y - before.height / 2)).toBeLessThan(3);
 });
