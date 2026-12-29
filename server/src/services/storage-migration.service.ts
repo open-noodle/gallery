@@ -341,7 +341,7 @@ export class StorageMigrationService extends BaseService {
       const ownFolder = library && direction === 'toS3' ? storageFolderOfKey(targetPath) : undefined;
       if (ownFolder) {
         this.logger.error(
-          `Not migrating ${sourcePath} to S3: its key ${targetPath} would be inside ${ownFolder}/, where Gallery keeps its own files. Mount the library under another path to move it.`,
+          `Not migrating ${sourcePath} to S3: its key ${targetPath} would be inside ${ownFolder}/, where Gallery keeps its own files. The file stays in its folder.`,
         );
         return JobStatus.Failed;
       }
