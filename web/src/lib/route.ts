@@ -199,8 +199,6 @@ export const Route = {
   workflows: () => '/workflows',
   viewWorkflow: ({ id }: { id: string }) => `/workflows/${id}`,
 
-  // backups
-
   // face cleanup
   faceCleanup: () => '/admin/face-cleanup',
   faceCleanupScan: () => '/admin/face-cleanup/scan',

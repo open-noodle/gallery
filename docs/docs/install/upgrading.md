@@ -35,14 +35,22 @@ what a reverse proxy now has to forward.
 
 ## FUTO Backups is no longer included
 
-Gallery v5.11.0 to v6.0.1 contained FUTO Backups, the backup service built into Immich, although Gallery never offered it.
-Later releases do not contain it. If you had turned it on, your scheduled FUTO backups **stop when you upgrade**, so before you
-upgrade:
+Gallery v5.11.0 to v6.0.1 contained FUTO Backups, the backup service built into Immich. Releases after v6.0.1 do not.
+If you never set it up, there is nothing to do. If you did, your scheduled FUTO backups **stop when you upgrade**, so
+before you upgrade:
 
-1. Make sure you have your recovery key. Without it nobody can open your existing backups.
+1. Save your recovery key. Without it nobody can open your existing backups. Gallery v6 has no page that shows it: sign
+   in as an administrator and open `/api/futo-backups/onboarding/recovery-key` on your Gallery address, for example
+   `https://gallery.example.com/api/futo-backups/onboarding/recovery-key`.
 2. Set up another backup of your files and database, as described in [Backup and restore](/administration/backup-and-restore).
    To keep using FUTO Backups, run FUTO's own [standalone container](https://docs.futo.cloud/getting-started/standalone)
    beside Gallery.
+
+If you have already upgraded, the key is still in the database:
+
+```sql
+SELECT "value" FROM "futo_backups_config" WHERE "key" = 'encryption-key';
+```
 
 Upgrading does not delete anything: the backups in your FUTO account, the `futo_backups_*` database tables and the
 `backups/yucca` folder all stay.
