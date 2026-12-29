@@ -37,7 +37,8 @@ gone, and so are the albums' and spaces' own wording.
 The two album pages (album, space album) are the exception: the album's title, dates and description are the
 `<Timeline>`'s leading content and must stay on screen. They pass `emptyInTimeline` (the space album page lays out its
 own page and just does it), keep the `<Timeline>` visible and render `FilteredEmptyState` in its `empty` snippet, which
-sits right under that content. The timeline stays mounted, so there is no loop. While the add-photos picker is open
+sits right under that content. The timeline stays mounted, so there is no loop. The two person pages (person, Space
+person) do the same, so the person's photo and name stay on screen. While the add-photos picker is open
 the album's header is not shown, and the picker keeps the hidden-timeline version above.
 
 The space album page lays out its own page, so it does the same twice, once for the album and once for the add-photos

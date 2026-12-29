@@ -37,10 +37,10 @@
 
   $effect(() => {
     const nextTimelineManager = {
-      months: [{ yearMonth: { year: 2015, month: 8 }, assetsCount: 1 }],
+      months: timelineStub.assetCount === 0 ? [] : [{ yearMonth: { year: 2015, month: 8 }, assetsCount: 1 }],
       timelineBuckets: [{ grouping, date: { year: 2015, month: 8 }, count: 1, timeBucket: '2015-08-01' }],
       assetCount: timelineStub.assetCount,
-      isInitialized: false,
+      isInitialized: timelineStub.assetCount === 0,
       isEmptyForOptions: () => false,
       removeAssets: () => undefined,
       update: () => undefined,

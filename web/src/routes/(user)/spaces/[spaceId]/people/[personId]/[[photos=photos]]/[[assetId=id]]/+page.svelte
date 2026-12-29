@@ -8,6 +8,7 @@
   import SelectionToolbar from '#lib/components/timeline/SelectionToolbar.svelte';
   import Timeline from '#lib/components/timeline/Timeline.svelte';
   import { timeBeforeShowLoadingSpinner } from '#lib/constants.ts';
+  import FilteredEmptyState from '#lib/gallery/filtered-timeline/FilteredEmptyState.svelte';
   import FilteredTimeline from '#lib/gallery/filtered-timeline/FilteredTimeline.svelte';
   import { createSpacePersonTimeline } from '#lib/gallery/filtered-timeline/person-timeline.ts';
   import PersonSuggestionReviewModal from '#lib/gallery/people/PersonSuggestionReviewModal.svelte';
@@ -624,6 +625,7 @@
       searchResults={{ isShared: true }}
       searchButton={false}
       implicitFilter
+      emptyInTimeline
       surface
     >
       <!-- On a phone, back over the gutter of FilteredTimeline: the page has its own. -->
@@ -789,11 +791,19 @@
             {/if}
 
             {#snippet empty()}
-              <div class="mx-auto max-w-md py-16 text-center">
-                <p class="text-gray-500 dark:text-gray-400">
-                  {filtered.hasActiveFilters ? $t('spaces_no_filtered_assets') : $t('spaces_no_person_assets')}
-                </p>
-              </div>
+              <!-- Here, not in FilteredTimeline, so the person's name and photo stay above it. -->
+              {#if filtered.activeFilterCount > 0}
+                <FilteredEmptyState
+                  message={$t('space_album_no_photos_match_filters')}
+                  description={$t('filtered_empty_clear_hint')}
+                  clearLabel={$t('timeline_empty_clear_filters')}
+                  onClear={filtered.onClearAll}
+                />
+              {:else}
+                <div class="mx-auto max-w-md py-16 text-center">
+                  <p class="text-gray-500 dark:text-gray-400">{$t('spaces_no_person_assets')}</p>
+                </div>
+              {/if}
             {/snippet}
           </Timeline>
         {/key}
