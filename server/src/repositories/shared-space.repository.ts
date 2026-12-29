@@ -193,7 +193,7 @@ type SpacePersonMatch = {
   type?: string;
 };
 
-type SpacePersonWithEmbedding = {
+export type SpacePersonWithEmbedding = {
   id: string;
   name: string;
   type: string;

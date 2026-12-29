@@ -15,6 +15,16 @@ Three duplicate scenarios:
 > the second kind undid the owner's own corrections for every member. This is the "same-owner personal profile conflicts"
 > rule of `2026-05-05-accessible-identity-merge-cases-design.md`. The owner's own merge still joins the space people.
 > Scenarios (a) and (c) are unchanged, and so is a space person without an identity.
+>
+> **Changed 2026-12-29 (#1682): dedup joins the face identities of the people it joins.** It used to ask for that while
+> both people were still in the space, which `mergeIdentities` refuses, so the next match of their photos split them
+> again. An identity reaches other spaces and accounts, so before two people with different identities are joined, the
+> strict policy of `2026-05-05-accessible-identity-merge-cases-design.md` applies: each must be the only look-alike of
+> the other in every space that shows both, nobody on either identity is hidden, and the faces of both identities look
+> alike as a whole. Two different names typed by editors also keep them apart. So does a person whose owner deleted theirs:
+> that one waits for recognition to group its faces again. The other spaces that show both people
+> join them too. Identity reconciliation asks the same about type, hidden people, a deleted person, typed names and
+> the look of the faces as a whole, before it folds two space people into one.
 
 ## Solution Overview
 
