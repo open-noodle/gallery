@@ -159,6 +159,21 @@ Expected behavior:
 
 The current "skip identity-backed space people" behavior is too conservative for this policy.
 
+### Recognition Regroups A Deleted Person
+
+Added 2026-12-29 (#1683). An owner deletes a person, recognition groups the faces again, and the new person gets a new
+identity. The old identity then has space people and nobody else.
+
+Expected behavior:
+
+- The space people of the old identity move to the new one as they are, with the name, aliases, birth date, cover and
+  hidden state editors gave them.
+- This is not a look-alike merge: it follows the faces themselves, and only when they leave no doubt. The conditions are
+  listed at `isRegroupedPerson` (`server/src/gallery/utils/space-person-succession.ts`).
+- In doubt, for example when the faces became two people, the new space person starts without a name. A wrong name on
+  somebody is worse than a missing one.
+- A forced recognition reset still deletes the space people, by design.
+
 ### Asset Or Face Removal
 
 A shared-space asset can be removed from a space, deleted, hidden, or lose face evidence after a recognition reset.

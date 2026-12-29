@@ -78,6 +78,8 @@ export class FaceAssignmentService {
 
     const { personGroupId, from, strength } = input;
     let faceIds = input.faceIds;
+    // Before the faces move: a merge locks identities first and faces after, and the other order deadlocks with it (#1691).
+    const identity = await this.deps.faceIdentityRepository.ensurePersonIdentity(personGroupId, trx);
     if (from === undefined) {
       await this.deps.personRepository.reassignFaces({ faceIds, newPersonGroupId: personGroupId }, trx);
     } else if (from !== personGroupId || input.movableOnly) {
@@ -89,7 +91,6 @@ export class FaceAssignmentService {
       }
     }
 
-    const identity = await this.deps.faceIdentityRepository.ensurePersonIdentity(personGroupId, trx);
     // `requirePersonId` re-checks placement inside this transaction, so only a face actually on the person is
     // re-linked, drained and cleared (H5). It is the only guard for the in-place case.
     faceIds = await this.deps.faceIdentityRepository.replaceFaceIdentities(
