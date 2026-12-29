@@ -53,7 +53,7 @@ export function handleRemoveFilter(filters: FilterState, type: string, id?: stri
     }
     case 'favorites':
     case 'isFavorite': {
-      return { ...filters, isFavorite: undefined };
+      return { ...filters, isFavorite: undefined, sharedFavorites: undefined };
     }
     case 'albums': {
       return { ...filters, isNotInAlbum: undefined, isInAlbum: undefined };

@@ -70,8 +70,6 @@ public final class SpacePageModel: Identifiable {
   /// The photos the cover counts: the list's number while the page's own are still loading, so that the cover shows at
   /// once and where it will stay.
   public var shownCount: Int { count > 0 || content != .loading ? count : shownSpace?.photos ?? 0 }
-  /// What the viewer chose for their timeline, shown at once and put back when the server refuses.
-  public private(set) var showsInTimeline: Bool?
   /// The viewer left it or deleted it here: its page closes without asking anything again.
   public private(set) var isLeft = false
 
@@ -158,7 +156,7 @@ public final class SpacePageModel: Identifiable {
   /// Its photos may only not have arrived yet.
   public var isFirstLoad: Bool { status.isFirstLoad && content != .photos }
 
-  public var isShownInTimeline: Bool { showsInTimeline ?? space?.showsInTimeline ?? true }
+  public var isShownInTimeline: Bool { space?.showsInTimeline ?? true }
 
   // MARK: What the user does. Each returns whether the server did it.
 
@@ -174,17 +172,6 @@ public final class SpacePageModel: Identifiable {
       isLeft = true
       recount()
     }
-    return error
-  }
-
-  /// Turned over at once, and back when the server refuses.
-  public func toggleTimeline() async -> AppError? {
-    let next = !isShownInTimeline
-    showsInTimeline = next
-    let error = await start(.showInTimeline(id, next))
-    showsInTimeline = nil
-    // What was synced says it from now on; until then the choice stays.
-    if error == nil, space?.showsInTimeline != next { showsInTimeline = next }
     return error
   }
 

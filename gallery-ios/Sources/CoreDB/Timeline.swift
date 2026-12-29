@@ -180,7 +180,8 @@ public struct MainTimeline: DatabaseTimeline {
   /// it (#1455).
   static let copies = """
     SELECT d.row_key, r.row_key, r.owner_id = ?1 OR r.owner_id IN \(owners) OR EXISTS (
-      SELECT 1 FROM device_asset e WHERE e.checksum = d.checksum AND e.row_key < d.row_key AND \(isSelectedForBackup("e"))
+      SELECT 1 FROM device_asset e WHERE e.checksum = d.checksum AND e.row_key < d.row_key AND \(isShownByPhotos("e"))
+        AND \(isSelectedForBackup("e"))
     ),
     CASE WHEN r.owner_id <> ?1 AND r.owner_id NOT IN \(owners) AND r.deleted_at IS NULL AND r.visibility = 'timeline'
       AND \(coverOrFlat) THEN r.row_key END
@@ -192,9 +193,14 @@ public struct MainTimeline: DatabaseTimeline {
 
   static let device = """
     SELECT (d.row_key << 1) | d.is_shared, d.tile, d.created_at, d.shape FROM device_asset d
+    WHERE \(isShownByPhotos("d"))
     ORDER BY d.group_day DESC, d.created_at DESC, d.row_key DESC
     """
 }
+
+/// Not a frame of a burst that Photos shows only inside of it. In the words of the index `device_asset_timeline`, which has no
+/// others.
+func isShownByPhotos(_ row: String) -> String { "\(row).burst_role <> 2" }
 
 /// Whether a device photo is listed in an album the account (?2) chose so. Recents lists nothing.
 func isIn(_ row: String, _ selection: String) -> String {

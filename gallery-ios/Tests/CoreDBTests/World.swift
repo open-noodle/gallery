@@ -164,10 +164,13 @@ final class World: Sendable {
   @discardableResult
   func photo(
     _ name: String, in albums: String..., at: String = noon, checksum: String?? = nil, type: DeviceAssetType = .image,
-    style: PlaybackStyle = .image, shared: Bool = false, extension: String = ".jpg", paired: String? = nil, inCloud: Bool = false
+    style: PlaybackStyle = .image, shared: Bool = false, extension: String = ".jpg", paired: String? = nil, inCloud: Bool = false,
+    burst: BurstPlace? = nil
   ) async throws -> Int64 {
     names.withLock { $0.photos[name] = name }
-    let asset = photoRow(name, at: at, type: type, style: style, shared: shared, extension: `extension`)
+    var photo = photoRow(name, at: at, type: type, style: style, shared: shared, extension: `extension`)
+    photo.burst = burst
+    let asset = photo
     let bytes = checksum ?? "bytes of \(name)"
     return try await db.write { [self] transaction in
       let row = try transaction.putDeviceAsset(asset, zone: zone)

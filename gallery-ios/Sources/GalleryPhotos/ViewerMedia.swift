@@ -74,7 +74,7 @@ public struct ViewerMedia: Sendable {
   private static func asset(_ key: DeviceKey) throws -> PHAsset {
     let status = PHPhotoLibrary.authorizationStatus(for: .readWrite)
     guard status == .authorized || status == .limited else { throw PhotoReadError.noAccess }
-    guard let asset = PHAsset.fetchAssets(withLocalIdentifiers: [key.localIdentifier], options: nil).firstObject else {
+    guard let asset = PHAsset.named(key) else {
       throw PhotoReadError.gone
     }
     return asset

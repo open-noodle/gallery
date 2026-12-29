@@ -67,6 +67,23 @@ struct ScannerTests {
     }
   }
 
+  /// Also of a photo an app from before indexed, which did not know of bursts.
+  @Test func aFullPassReadsAPhotoWhosePlaceInItsBurstIsAnother() async throws {
+    try await rig { r in
+      let ids = r.phone.burst("1.jpg", "2.jpg")
+      try await r.scanned()
+      func roles() async throws -> [Int64] {
+        try await r.db.read { try $0.query("SELECT burst_role FROM device_asset ORDER BY name") { $0.long(0) } }
+      }
+      #expect(try await roles() == [0, 2])
+      r.phone.cover(ids[1])
+      _ = r.phone.asked()
+      try await r.scanned(full: true)
+      #expect(r.phone.asked().filter { $0.hasPrefix("photos") } == ["photos 2"])
+      #expect(try await roles() == [2, 0])
+    }
+  }
+
   @Test func aFullPassReadsOnlyPhotosThatLookDifferent() async throws {
     try await rig { r in
       let ids = (1...5).map { r.phone.add("\($0).jpg") }

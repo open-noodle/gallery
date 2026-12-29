@@ -23,6 +23,7 @@ struct SpacePolicyTests {
     .viewPeople: ("aaa-", .look),
     .viewAlbums: ("aaa-", .look),
     .showInTimeline: ("aaa-", .act),
+    .setPreferences: ("aaa-", .act),
     .leave: ("-aa-", .act),
     .edit: ("aa--", .act),
     .setCover: ("aa--", .act),
