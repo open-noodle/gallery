@@ -197,9 +197,20 @@ describe('album detail filter panel route', () => {
     // rounded-lg is 16px in this theme — the same radius UserPageLayout gives every other page.
     expect(clip.className).toContain('rounded-lg');
     expect(clip.className).toContain('overflow-hidden');
-    // py-4: inset equally from the app bar above and the window edge below, so the card doesn't
-    // sit flush against either.
-    expect(clip.parentElement?.className).toContain('py-4');
+    // pt-2: the card's top lines up with the Years / Months / All pill (the toolbar's own py-2),
+    // pb-4: it is lifted off the window edge below.
+    expect(clip.parentElement?.className).toContain('pt-2');
+    expect(clip.parentElement?.className).toContain('pb-4');
+    // Below 768 px the toolbar has max-md:pt-4 under the floating top bar: the panel follows it.
+    expect(clip.parentElement?.className).toContain('max-md:pt-4');
+    expect(clip.parentElement?.className).not.toContain('py-4');
+  });
+
+  it('adds room under the top bar below 768 px, above the filter toolbar', async () => {
+    await renderPage();
+
+    const toolbar = page.getByTestId('filter-toolbar-root').element();
+    expect(toolbar.className).toContain('max-md:pt-4');
   });
 
   it('registers cmdk selection context for album view mode only', async () => {
