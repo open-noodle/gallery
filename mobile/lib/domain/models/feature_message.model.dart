@@ -17,6 +17,7 @@ enum FeatureHighlight {
   personPicture(image: 'assets/feature_message/person_picture.webp'),
   personSearch(image: 'assets/feature_message/person_search.webp'),
   placeSearch(image: 'assets/feature_message/place_search.webp'),
+  samePerson(image: 'assets/feature_message/same_person.webp'),
   backupPictures(image: 'assets/feature_message/backup_pictures.webp'),
   largeDuplicates(image: 'assets/feature_message/large_duplicates.webp'),
   androidFixes(image: 'assets/feature_message/android_fixes.webp');
@@ -40,6 +41,7 @@ enum FeatureHighlight {
     FeatureHighlight.personPicture => t.person_picture_title,
     FeatureHighlight.personSearch => t.person_search_title,
     FeatureHighlight.placeSearch => t.place_search_title,
+    FeatureHighlight.samePerson => t.same_person_title,
     FeatureHighlight.backupPictures => t.backup_pictures_title,
     FeatureHighlight.largeDuplicates => t.large_duplicates_title,
     FeatureHighlight.androidFixes => t.android_fixes_title,
@@ -56,6 +58,7 @@ enum FeatureHighlight {
     FeatureHighlight.personPicture => t.person_picture_body,
     FeatureHighlight.personSearch => t.person_search_body,
     FeatureHighlight.placeSearch => t.place_search_body,
+    FeatureHighlight.samePerson => t.same_person_body,
     FeatureHighlight.backupPictures => t.backup_pictures_body,
     FeatureHighlight.largeDuplicates => t.large_duplicates_body,
     FeatureHighlight.androidFixes => t.android_fixes_body,
