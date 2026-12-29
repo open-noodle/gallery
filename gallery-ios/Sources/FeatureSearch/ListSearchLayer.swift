@@ -21,7 +21,6 @@ public struct ListSearchLayer: View {
   private let model: ListSearchModel
   @Environment(\.strings) private var tr
   @Environment(\.motionPolicy) private var policy
-  @Environment(\.accent) private var accent
   @Environment(ShellContext.self) private var shell
 
   public init(_ model: ListSearchModel) { self.model = model }
@@ -58,8 +57,6 @@ public struct ListSearchLayer: View {
       tokens: model.tokens.map { token in
         FieldTokenShown(key: token.id, text: model.words(token, tr), symbol: "person.crop.circle", token: nil)
       },
-      prefixes: model.hasPeople ? [(Character("@"), tr(S.people))] : [],
-      accent: UIColor(accent.color),
       removeLabel: { tr(S.filter_remove_chip, ["label": .text($0)]) },
       submit: { model.submit() },
       removed: { shown in model.remove(shown.key) },

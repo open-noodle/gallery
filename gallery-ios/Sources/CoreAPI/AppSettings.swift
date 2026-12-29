@@ -75,6 +75,8 @@ public struct AppSettings: Hashable, Sendable {
   public var liveText = true
   /// HDR photos at their full brightness (not in Flutter). Off: their highlights went far brighter than the rest of the screen.
   public var viewsHDR = false
+  /// Where the button under a photo's place leads. Apple Maps, as in the Flutter app, until chosen.
+  public var mapsApp = MapsApp.apple
 
   // The slideshow, with the Flutter app's defaults.
   public var slideshowRepeat = true
@@ -116,7 +118,7 @@ extension AppSettings: Codable {
     case memoryLane, rememberPlaces
     case storageIndicator, spaceBadges, thumbnailLimit, previewLimit, albumSort, albumSortReverse, albumGrid, spaceSort, spaceSortReverse
     case spaceAlbumSort, spaceAlbumSortReverse, cleanupPrefs
-    case loadOriginal, tapToNavigate, autoplay, loopVideos, originalVideo, dataSaver, videosStartMuted, liveText, viewsHDR
+    case loadOriginal, tapToNavigate, autoplay, loopVideos, originalVideo, dataSaver, videosStartMuted, liveText, viewsHDR, mapsApp
     case slideshowRepeat, slideshowSeconds, slideshowLook, slideshowDirection
     case troubleshooting, whatsNewSeen, libraryPins, libraryPinsOf, searchLayout, searchPeopleSort, searchPlacesSort, searchPeopleType
     case signInAddress, freeUp
@@ -160,6 +162,7 @@ extension AppSettings: Codable {
     videosStartMuted = read(.videosStartMuted, standard.videosStartMuted)
     liveText = read(.liveText, standard.liveText)
     viewsHDR = read(.viewsHDR, standard.viewsHDR)
+    mapsApp = MapsApp(rawValue: read(.mapsApp, "")) ?? standard.mapsApp
     slideshowRepeat = read(.slideshowRepeat, standard.slideshowRepeat)
     slideshowSeconds = SlideshowSettings.offered(read(.slideshowSeconds, standard.slideshowSeconds))
     slideshowLook = SlideshowLook(rawValue: read(.slideshowLook, "")) ?? standard.slideshowLook
@@ -213,6 +216,7 @@ extension AppSettings: Codable {
     try box.encode(videosStartMuted, forKey: .videosStartMuted)
     try box.encode(liveText, forKey: .liveText)
     try box.encode(viewsHDR, forKey: .viewsHDR)
+    try box.encode(mapsApp.rawValue, forKey: .mapsApp)
     try box.encode(slideshowRepeat, forKey: .slideshowRepeat)
     try box.encode(slideshowSeconds, forKey: .slideshowSeconds)
     try box.encode(slideshowLook.rawValue, forKey: .slideshowLook)

@@ -187,7 +187,7 @@ internal class UploadQueue(
         sha1 in busy.values || ready.any { it.sha1 == sha1 } || batch.any { it.sha1.contentEquals(item.sha1) } -> again = true
         attempt != null && attempt.ignored && attempt.isOf(item.version) -> Unit
         item.device in held -> Unit
-        attempt != null && waits(attempt, item.version, now) -> retryAt(attempt.nextAt)
+        attempt != null && attempt.waits(item.version, now) -> retryAt(attempt.nextAt)
         attempt != null && attempt.cuts >= CUTS && attempt.isOf(item.version) && onlyJobs() -> Unit
         gate(UploadKind.Automatic, item.type) != null -> Unit
         !hasRoom(item.size) -> noRoom = true
@@ -197,10 +197,6 @@ internal class UploadQueue(
     }
     return null
   }
-
-  /** A file that keeps changing has to be left alone as whole files that fail do, at whatever version it is. */
-  private fun waits(attempt: Attempt, version: FileVersion, now: Long) =
-    (attempt.isOf(version) || attempt.error == AttemptError.Changed) && !Backoff.isDue(now, attempt.failedAt, attempt.nextAt)
 
   private suspend fun stillWanted(job: UploadJob): Boolean = when {
     gate(job.kind, job.type) != null -> false

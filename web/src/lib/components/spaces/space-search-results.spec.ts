@@ -1,5 +1,6 @@
 import SpaceSearchResults from '#lib/components/spaces/space-search-results.svelte';
 import { getViewerSpace, type ViewerSpace } from '#lib/gallery/viewer-space.ts';
+import { assetViewerManager } from '#lib/managers/asset-viewer-manager.svelte.ts';
 import type { AssetResponseDto } from '@immich/sdk';
 import { init, register, waitLocale } from 'svelte-i18n';
 import { render } from 'vitest-browser-svelte';
@@ -415,6 +416,105 @@ describe('SpaceSearchResults', () => {
       }
       // Also assert via not.objectContaining as a secondary guardrail.
       expect(getAssetInfoMock).toHaveBeenCalledWith(expect.not.objectContaining({ spaceId: expect.anything() }));
+    });
+  });
+
+  describe('asset viewer manager', () => {
+    const props = {
+      results: mockAssets,
+      isLoading: false,
+      hasMore: false,
+      totalLoaded: 3,
+      onLoadMore: vi.fn(),
+      sortMode: 'relevance' as const,
+      isShared: false,
+    };
+
+    beforeEach(() => assetViewerManager.showAssetViewer(false));
+
+    it('should tell the manager a photo is open, and that it closed', async () => {
+      await render(SpaceSearchResults, { props });
+      await userEvent.click(page.getByTestId('gallery-asset-asset-1'));
+      await vi.waitFor(() => expect(assetViewerManager.isViewing).toBe(true));
+
+      (assetViewerPropsCalls.at(-1)!.onClose as () => void)();
+      await vi.waitFor(() => expect(assetViewerManager.isViewing).toBe(false));
+    });
+
+    it('should not mark the viewer open when the answer arrives after the photo was closed', async () => {
+      const answers: Array<() => void> = [];
+      getAssetInfoMock.mockReset();
+      getAssetInfoMock.mockResolvedValueOnce(mockAssets[0]); // asset-1 (opened first)
+      getAssetInfoMock.mockResolvedValueOnce(mockAssets[1]);
+      await render(SpaceSearchResults, { props });
+      await userEvent.click(page.getByTestId('gallery-asset-asset-1'));
+      await vi.waitFor(() => expect(assetViewerManager.isViewing).toBe(true));
+      const onClose = assetViewerPropsCalls.at(-1)!.onClose as () => void;
+
+      // Open asset-2, whose answer is held back, then close before it arrives.
+      getAssetInfoMock.mockReset();
+      getAssetInfoMock.mockImplementation(
+        () =>
+          new Promise<AssetResponseDto>((resolve) => {
+            answers.push(() => resolve(mockAssets[1]));
+          }),
+      );
+      await userEvent.click(page.getByTestId('gallery-asset-asset-2'));
+      onClose();
+      await vi.waitFor(() => expect(assetViewerManager.isViewing).toBe(false));
+      expect(answers.length).toBeGreaterThan(0);
+      for (const answer of answers) answer();
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(assetViewerManager.isViewing).toBe(false);
+    });
+
+    it('should drop an answer that was overtaken by a newer one', async () => {
+      const resolvers: Array<(asset: AssetResponseDto) => void> = [];
+      getAssetInfoMock.mockReset();
+      getAssetInfoMock.mockImplementation(
+        (args: { id: string }) =>
+          new Promise<AssetResponseDto>((resolve) => {
+            resolvers.push(() => resolve(mockAssets.find((a) => a.id === args.id)!));
+          }),
+      );
+      await render(SpaceSearchResults, { props });
+      await userEvent.click(page.getByTestId('gallery-asset-asset-1'));
+      await userEvent.click(page.getByTestId('gallery-asset-asset-3'));
+      await vi.waitFor(() => expect(resolvers.length).toBeGreaterThanOrEqual(4));
+      // The later request (asset-3: itself and one neighbour) answers first, the older one last.
+      const older = resolvers.slice(0, 2);
+      const newer = resolvers.slice(2);
+      for (const r of newer) r(mockAssets[2]);
+      await vi.waitFor(() => expect(assetViewerManager.asset?.id).toBe('asset-3'));
+      for (const r of older) r(mockAssets[0]);
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(assetViewerManager.asset?.id).toBe('asset-3');
+    });
+
+    it('should not leave the page hidden when the grid is destroyed with a photo open or loading', async () => {
+      const { unmount } = await render(SpaceSearchResults, { props });
+      await userEvent.click(page.getByTestId('gallery-asset-asset-1'));
+      await vi.waitFor(() => expect(assetViewerManager.isViewing).toBe(true));
+      await unmount();
+      expect(assetViewerManager.isViewing).toBe(false);
+    });
+
+    it('should not mark the viewer open when the answer arrives after the grid was destroyed', async () => {
+      const answers: Array<() => void> = [];
+      getAssetInfoMock.mockReset();
+      getAssetInfoMock.mockImplementation(
+        () =>
+          new Promise<AssetResponseDto>((resolve) => {
+            answers.push(() => resolve(mockAssets[0]));
+          }),
+      );
+      const { unmount } = await render(SpaceSearchResults, { props });
+      await userEvent.click(page.getByTestId('gallery-asset-asset-1'));
+      await vi.waitFor(() => expect(answers.length).toBeGreaterThan(0));
+      await unmount();
+      for (const answer of answers) answer();
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(assetViewerManager.isViewing).toBe(false);
     });
   });
 });

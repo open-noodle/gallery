@@ -1788,6 +1788,53 @@
         ]
       }
     },
+    "/admin/futo-backups/status": {
+      "get": {
+        "description": "Returns whether FUTO Backups, which Gallery no longer includes, was used on this server.",
+        "operationId": "getFutoBackupsStatus",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FutoBackupsStatusResponseDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Get FUTO Backups status",
+        "tags": [
+          "Maintenance (admin)"
+        ],
+        "x-immich-admin-only": true,
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v1"
+          },
+          {
+            "state": "Beta",
+            "version": "v1"
+          }
+        ],
+        "x-immich-permission": "systemConfig.read",
+        "x-immich-state": "Beta"
+      }
+    },
     "/admin/integrity/report": {
       "get": {
         "description": "Get all flagged items by integrity report type",
@@ -17815,6 +17862,15 @@
             }
           },
           {
+            "description": "With isFavorite=true: also the photos favorited by members who share their favorites with a space the caller belongs to (that space only, with spaceId)",
+            "in": "query",
+            "name": "withSharedFavorites",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
             "description": "Include shared spaces the user is a member of",
             "in": "query",
             "name": "withSharedSpaces",
@@ -18898,6 +18954,15 @@
               "format": "date-time",
               "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
               "type": "string"
+            }
+          },
+          {
+            "description": "With isFavorite=true: also the photos favorited by members who share their favorites with a space the caller belongs to (that space only, with spaceId)",
+            "in": "query",
+            "name": "withSharedFavorites",
+            "required": false,
+            "schema": {
+              "type": "boolean"
             }
           },
           {
@@ -27430,6 +27495,15 @@
             }
           },
           {
+            "description": "With isFavorite=true: also the photos favorited by members who share their favorites with a space the caller belongs to (that space only, with spaceId)",
+            "in": "query",
+            "name": "withSharedFavorites",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
             "description": "Include assets from shared spaces where the user has timeline enabled",
             "in": "query",
             "name": "withSharedSpaces",
@@ -27912,6 +27986,15 @@
             "description": "Include assets shared by partners",
             "in": "query",
             "name": "withPartners",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "With isFavorite=true: also the photos favorited by members who share their favorites with a space the caller belongs to (that space only, with spaceId)",
+            "in": "query",
+            "name": "withSharedFavorites",
             "required": false,
             "schema": {
               "type": "boolean"
@@ -28430,6 +28513,15 @@
             }
           },
           {
+            "description": "With isFavorite=true: also the photos favorited by members who share their favorites with a space the caller belongs to (that space only, with spaceId)",
+            "in": "query",
+            "name": "withSharedFavorites",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
             "description": "Include assets from shared spaces where the user has timeline enabled",
             "in": "query",
             "name": "withSharedSpaces",
@@ -28903,6 +28995,15 @@
             "description": "Include assets shared by partners",
             "in": "query",
             "name": "withPartners",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "With isFavorite=true: also the photos favorited by members who share their favorites with a space the caller belongs to (that space only, with spaceId)",
+            "in": "query",
+            "name": "withSharedFavorites",
             "required": false,
             "schema": {
               "type": "boolean"
@@ -39352,6 +39453,10 @@
             "description": "Whether any favourite exists in the filtered set, ignoring isFavorite",
             "type": "boolean"
           },
+          "hasSharedFavorites": {
+            "description": "Whether any favourite a member shares with a space the caller belongs to exists in the filtered set, ignoring isFavorite",
+            "type": "boolean"
+          },
           "hasUnidentifiedPeople": {
             "description": "Whether any filtered asset has a face the viewer has no name for, ignoring hasUnidentifiedPeople",
             "type": "boolean"
@@ -39471,6 +39576,18 @@
             "type": "boolean"
           }
         },
+        "type": "object"
+      },
+      "FutoBackupsStatusResponseDto": {
+        "properties": {
+          "wasUsed": {
+            "description": "Whether a FUTO Backups backup was set up on this server by an earlier release",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "wasUsed"
+        ],
         "type": "object"
       },
       "HlsVideoResolution": {
@@ -41700,6 +41817,10 @@
           },
           "withPeople": {
             "description": "Include people data in response",
+            "type": "boolean"
+          },
+          "withSharedFavorites": {
+            "description": "With isFavorite=true: also the photos favorited by members who share their favorites with a space the caller belongs to (that space only, with spaceId)",
             "type": "boolean"
           },
           "withSharedSpaces": {
@@ -45112,6 +45233,10 @@
             "description": "Include people data in response",
             "type": "boolean"
           },
+          "withSharedFavorites": {
+            "description": "With isFavorite=true: also the photos favorited by members who share their favorites with a space the caller belongs to (that space only, with spaceId)",
+            "type": "boolean"
+          },
           "withSharedSpaces": {
             "description": "Include shared spaces the user is a member of",
             "type": "boolean"
@@ -45787,6 +45912,10 @@
             "description": "Whether any rated asset matches, ignoring the rating filter",
             "type": "boolean"
           },
+          "hasSharedFavorites": {
+            "description": "Whether any favourite a member shares with a space the caller belongs to matches, ignoring isFavorite. Absent on older servers",
+            "type": "boolean"
+          },
           "hasTags": {
             "description": "Whether the tag list would have a tag",
             "type": "boolean"
@@ -46174,6 +46303,10 @@
           },
           "withPartners": {
             "description": "Browse mode: include the partners shown in the timeline, as on /timeline/buckets",
+            "type": "boolean"
+          },
+          "withSharedFavorites": {
+            "description": "With isFavorite=true: also the photos favorited by members who share their favorites with a space the caller belongs to (that space only, with spaceId)",
             "type": "boolean"
           },
           "withSharedSpaces": {
@@ -48033,6 +48166,10 @@
       },
       "SharedSpaceMemberPreferencesDto": {
         "properties": {
+          "shareFavorites": {
+            "description": "Show my favorites on the space's photos to the other members",
+            "type": "boolean"
+          },
           "sharePersonMetadata": {
             "description": "Share person names and birth dates with this space",
             "type": "boolean"
@@ -48093,6 +48230,10 @@
           "role": {
             "$ref": "#/components/schemas/SharedSpaceRole",
             "description": "Member role"
+          },
+          "shareFavorites": {
+            "description": "Show this member's favorites on the space's photos to the other members",
+            "type": "boolean"
           },
           "sharePersonMetadata": {
             "description": "Share person names and birth dates with this space",
@@ -49399,6 +49540,10 @@
           },
           "withExif": {
             "description": "Include EXIF data in response",
+            "type": "boolean"
+          },
+          "withSharedFavorites": {
+            "description": "With isFavorite=true: also the photos favorited by members who share their favorites with a space the caller belongs to (that space only, with spaceId)",
             "type": "boolean"
           },
           "withSharedSpaces": {
@@ -50822,6 +50967,10 @@
               }
             ],
             "x-immich-state": "Deprecated"
+          },
+          "withSharedFavorites": {
+            "description": "With isFavorite=true: also the photos favorited by members who share their favorites with a space the caller belongs to (that space only, with spaceId)",
+            "type": "boolean"
           },
           "withSharedSpaces": {
             "description": "Include shared spaces the user is a member of",

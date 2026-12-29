@@ -279,6 +279,15 @@ class ManualTest : BackupTest() {
   }
 
   @Test
+  fun `a shared file that is empty cannot be read and is not sent`() = app {
+    signIn(me)
+    engine.requestShared(listOf(shared("empty.jpg", "")))
+    run()
+    assertEquals(AttemptError.Unreadable, journal.manual(account).single().error)
+    assertEquals(emptyList<Any>(), cloud.events.filterIsInstance<Cloud.Event.Rejected>())
+  }
+
+  @Test
   fun `the requests of one account are not another's`() = app {
     phone.add("a.jpg")
     signIn(me)

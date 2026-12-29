@@ -158,6 +158,7 @@ export class FaceSuggestionService extends BaseService {
     if (claimed === 0) {
       return false;
     }
+    await this.faceAssignmentService.queueSpaceFaceMatches([face.id]);
 
     // Feature-photo refresh is display-only (a job enqueue + a non-identity person column), so it stays
     // OUTSIDE the transaction, as in reassignFacesById.

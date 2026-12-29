@@ -5,8 +5,8 @@ name: Release Gallery Native Mobile
 # is the native app. Nothing goes to the App Store or a public Play track; promoting a build stays a manual step.
 #
 # Version: supplied by hand (vX.Y.Z), at least the version of the last Flutter build in the same store, or the store
-# refuses it. Build numbers are minutes since the Unix epoch, as gallery-build-mobile.yml numbers Android, so a native and
-# a Flutter build in either order always go up. Like Release Mobile it creates no tag and no GitHub Release; the run
+# refuses it. Build numbers are minutes since the Unix epoch, as the Flutter release numbered Android, so a native and
+# a Flutter build in either order always go up. It creates no tag and no GitHub Release; the run
 # summary records the commit it built.
 #
 # Runs from main or a feat/native-* branch, while the native apps are not on main yet.
@@ -164,6 +164,12 @@ jobs:
           built=$(plutil -extract CFBundleIdentifier raw "$RUNNER_TEMP"/Gallery.xcarchive/Products/Applications/*.app/Info.plist)
           if [ "$built" != "$APP_ID" ]; then
             echo "::error::The archive is $built, not $APP_ID"
+            exit 1
+          fi
+          # Also what the app compares with the server's version.
+          speaks=$(plutil -extract CFBundleShortVersionString raw "$RUNNER_TEMP"/Gallery.xcarchive/Products/Applications/*.app/Info.plist)
+          if [ "$speaks" != "$VERSION" ]; then
+            echo "::error::The app is $speaks, not $VERSION"
             exit 1
           fi
 

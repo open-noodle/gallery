@@ -1,6 +1,7 @@
 import { buildFilterContext, type FilterState } from '#lib/components/filter-panel/filter-panel.ts';
 import { applyAspectClasses } from '#lib/gallery/filter-panel/aspect-class.ts';
 import { applyUnidentifiedPeople } from '#lib/gallery/filter-panel/unidentified-people.ts';
+import { isSharedFavoritesFilter } from '#lib/gallery/shared-favorites.ts';
 import { getPhotosPersonFilterId, getPhotosPersonFilterThumbnailUrl } from '#lib/utils/photos-filter-options.ts';
 import {
   AssetOrder,
@@ -14,6 +15,8 @@ export const SEARCH_FILTER_DEBOUNCE_MS = 250;
 
 type SmartSearchParamsArgs = {
   query: string;
+  /** Search by resemblance to this photo, when there is no `query`. */
+  queryAssetId?: string;
   filters: FilterState;
   spaceId?: string;
   withSharedSpaces?: boolean;
@@ -57,6 +60,7 @@ export const QUERY_MODE_FILTER_HANDLING = {
   rating: 'sent',
   mediaType: 'sent',
   isFavorite: 'sent',
+  sharedFavorites: 'sent',
   isNotInAlbum: 'sent',
   isInAlbum: 'sent',
   aspectClasses: 'sent',
@@ -74,8 +78,8 @@ export const QUERY_MODE_FILTER_HANDLING = {
 } satisfies Record<keyof FilterState, 'sent' | 'derived' | 'unsupported'>;
 
 export function buildSmartSearchParams(args: SmartSearchParamsArgs): SmartSearchDto {
-  const { query, filters, spaceId, withSharedSpaces, language, albumIds: scopeAlbumIds } = args;
-  const params: SmartSearchDto = { query };
+  const { query, queryAssetId, filters, spaceId, withSharedSpaces, language, albumIds: scopeAlbumIds } = args;
+  const params: SmartSearchDto = !query && queryAssetId ? { queryAssetId } : { query };
   if (language) {
     params.language = language;
   }
@@ -160,6 +164,9 @@ export function buildSmartSearchParams(args: SmartSearchParamsArgs): SmartSearch
 
   if (filters.isFavorite !== undefined) {
     params.isFavorite = filters.isFavorite;
+  }
+  if (isSharedFavoritesFilter(filters)) {
+    params.withSharedFavorites = true;
   }
 
   return params;

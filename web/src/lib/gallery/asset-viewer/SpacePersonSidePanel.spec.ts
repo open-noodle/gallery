@@ -11,6 +11,7 @@ const {
   createSpacePersonMock,
   detachSpacePersonFaceMock,
   deleteSpaceAssetFaceMock,
+  deleteSpacePersonMock,
   zoomImageToBase64Mock,
 } = vi.hoisted(() => ({
   getSpaceAssetFacesMock: vi.fn(),
@@ -19,6 +20,7 @@ const {
   createSpacePersonMock: vi.fn(),
   detachSpacePersonFaceMock: vi.fn(),
   deleteSpaceAssetFaceMock: vi.fn(),
+  deleteSpacePersonMock: vi.fn(),
   zoomImageToBase64Mock: vi.fn(),
 }));
 
@@ -32,6 +34,8 @@ vi.mock('@immich/sdk', async (importOriginal) => {
     createSpacePerson: (...args: unknown[]) => createSpacePersonMock(...args),
     detachSpacePersonFace: (...args: unknown[]) => detachSpacePersonFaceMock(...args),
     deleteSpaceAssetFace: (...args: unknown[]) => deleteSpaceAssetFaceMock(...args),
+    deleteSpacePerson: (...args: unknown[]) => deleteSpacePersonMock(...args),
+    isHttpError: (error: unknown) => typeof (error as { status?: unknown }).status === 'number',
   };
 });
 
@@ -65,6 +69,8 @@ const face = (overrides: Partial<SpaceAssetFaceResponseDto> = {}): SpaceAssetFac
   ...overrides,
 });
 
+const httpError = (status: number) => Object.assign(new Error(`HTTP ${status}`), { status });
+
 const spacePerson = (overrides: Partial<SharedSpacePersonResponseDto> = {}): SharedSpacePersonResponseDto =>
   ({
     id: 'sp-1',
@@ -97,6 +103,7 @@ describe('SpacePersonSidePanel', () => {
     createSpacePersonMock.mockReset();
     detachSpacePersonFaceMock.mockReset();
     deleteSpaceAssetFaceMock.mockReset();
+    deleteSpacePersonMock.mockReset();
     zoomImageToBase64Mock.mockReset();
     zoomImageToBase64Mock.mockResolvedValue(null);
 
@@ -346,6 +353,87 @@ describe('SpacePersonSidePanel', () => {
     );
     expect(onRefresh).toHaveBeenCalled();
     await expect.element(page.getByText('Carol')).toBeInTheDocument();
+  });
+
+  // From a face of somebody with a name, the server answers with that somebody.
+  describe('a new person for a face that belongs to somebody with a name', () => {
+    const bob = { id: 'sp-1', name: 'Bob' };
+
+    beforeEach(() => {
+      getSpaceAssetFacesMock.mockResolvedValue([face({ id: 'face-1', spacePersonId: 'sp-1', spacePersonName: 'Bob' })]);
+      createSpacePersonMock.mockImplementation(({ sharedSpacePersonCreateDto: { name, assetFaceId } }) =>
+        Promise.resolve(spacePerson(assetFaceId ? bob : { id: 'sp-new', name })),
+      );
+      deleteSpacePersonMock.mockResolvedValue(undefined);
+    });
+
+    const create = async (name: string) => {
+      const onRefresh = vi.fn();
+      await renderPanel({ onRefresh });
+      await page.getByRole('button', { name: 'select_new_face' }).click();
+      await userEvent.fill(page.getByRole('textbox'), name);
+      await page.getByRole('button', { name: 'create_person' }).click();
+      return onRefresh;
+    };
+
+    it('creates the person without the face, then gives it to them', async () => {
+      attachSpacePersonFaceMock.mockResolvedValue({ acted: true });
+
+      const onRefresh = await create('Carol');
+
+      await vi.waitFor(() => expect(onRefresh).toHaveBeenCalled());
+      expect(createSpacePersonMock).toHaveBeenLastCalledWith({
+        id: 'space-1',
+        sharedSpacePersonCreateDto: { name: 'Carol' },
+      });
+      expect(attachSpacePersonFaceMock).toHaveBeenCalledWith({
+        id: 'space-1',
+        personId: 'sp-new',
+        assetFaceId: 'face-1',
+      });
+      await expect.element(page.getByText('Carol')).toBeInTheDocument();
+    });
+
+    it('does not make a second person with the name of the first', async () => {
+      const onRefresh = await create('bob');
+
+      await vi.waitFor(() => expect(onRefresh).toHaveBeenCalled());
+      expect(createSpacePersonMock).toHaveBeenCalledTimes(1);
+      expect(attachSpacePersonFaceMock).not.toHaveBeenCalled();
+    });
+
+    it('leaves a pet as it is, as a person created without the face would be a human', async () => {
+      createSpacePersonMock.mockResolvedValue(spacePerson({ ...bob, type: 'pet' }));
+
+      const onRefresh = await create('Carol');
+
+      await vi.waitFor(() => expect(onRefresh).toHaveBeenCalled());
+      expect(createSpacePersonMock).toHaveBeenCalledTimes(1);
+      expect(attachSpacePersonFaceMock).not.toHaveBeenCalled();
+    });
+
+    it('takes the new person away again when the server refuses to give them the face', async () => {
+      attachSpacePersonFaceMock.mockRejectedValue(httpError(400));
+
+      const onRefresh = await create('Carol');
+
+      await vi.waitFor(() => expect(deleteSpacePersonMock).toHaveBeenCalledWith({ id: 'space-1', personId: 'sp-new' }));
+      expect(onRefresh).not.toHaveBeenCalled();
+      await expect.element(page.getByText('Bob')).toBeInTheDocument();
+    });
+
+    it.each([
+      { name: 'the answer is lost', error: new TypeError('Failed to fetch') },
+      { name: 'the server breaks', error: httpError(502) },
+    ])('keeps the new person when $name, as they may have the face', async ({ error }) => {
+      attachSpacePersonFaceMock.mockRejectedValue(error);
+
+      await create('Carol');
+
+      await vi.waitFor(() => expect(attachSpacePersonFaceMock).toHaveBeenCalled());
+      await expect.element(page.getByRole('button', { name: 'create_person' })).toBeInTheDocument();
+      expect(deleteSpacePersonMock).not.toHaveBeenCalled();
+    });
   });
 
   it('detaches a face from its space person', async () => {

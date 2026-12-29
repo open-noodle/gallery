@@ -109,6 +109,9 @@ interface BackupFacts {
 
   suspend fun work(session: Session, after: BackupCursor?, limit: Int): BackupWork
 
+  /** [work] with the files that are not hashed yet among it: all the server lacks. */
+  suspend fun left(session: Session, after: BackupCursor?, limit: Int): BackupWork
+
   suspend fun summary(session: Session): BackupSummary
 
   /** [summary] together with how many of those waiting the journal knows more about, as of one moment. Null while checking. */

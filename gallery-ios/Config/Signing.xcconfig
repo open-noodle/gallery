@@ -1,7 +1,7 @@
 // Which app this builds. `preview` (the default) installs beside the Flutter app for development. `gallery` is
 // the real app, the next build of the Flutter app's TestFlight and App Store record: build it with
 // `xcodebuild … GALLERY_IDENTITY=gallery`. MARKETING_VERSION and CURRENT_PROJECT_VERSION may be given the same way, and must
-// be above the last Flutter build's (5.11.1, 319) for an upload. Signing.local.xcconfig, which is not in git, may override
+// be above the last upload's. Signing.local.xcconfig, which is not in git, may override
 // any of these.
 GALLERY_IDENTITY = preview
 
@@ -29,9 +29,8 @@ URL_SCHEME_UPSTREAM = $(URL_SCHEME_UPSTREAM_$(GALLERY_IDENTITY))
 URL_SCHEME_UPSTREAM_preview = noodle-gallery-preview
 URL_SCHEME_UPSTREAM_gallery = immich
 
-MARKETING_VERSION = $(MARKETING_VERSION_$(GALLERY_IDENTITY))
-MARKETING_VERSION_preview = 0.1
-MARKETING_VERSION_gallery = 5.12.0
+// MARKETING_VERSION, the newest Gallery release: xcodegen writes it (project.yml). Also what the app compares with its server's.
+#include "Version.xcconfig"
 CURRENT_PROJECT_VERSION = $(CURRENT_PROJECT_VERSION_$(GALLERY_IDENTITY))
 CURRENT_PROJECT_VERSION_preview = 1
 CURRENT_PROJECT_VERSION_gallery = 320

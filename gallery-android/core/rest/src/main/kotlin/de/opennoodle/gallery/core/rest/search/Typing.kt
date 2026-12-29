@@ -279,7 +279,7 @@ class TypingSource(
   enum class Shows { Empty, Typed }
 }
 
-/** A prefix chip at the bottom of the panel: `{char, label, sources}`. [label] is a string key. */
+/** A prefix the field takes: `{char, label, sources}`. [label] is a string key. */
 data class TypingPrefix(val char: Char, val label: String, val sources: List<String>)
 
 /** An action typing offers: it runs through its effect, which App answers. */

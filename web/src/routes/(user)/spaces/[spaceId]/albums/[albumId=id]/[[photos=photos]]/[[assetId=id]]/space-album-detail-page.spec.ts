@@ -418,6 +418,51 @@ describe('Space album detail page', () => {
       .toHaveAttribute('data-space', JSON.stringify({ id: 'space-1', canWrite: true }));
   });
 
+  // #996: the viewer shows comments and likes when the timeline hands it a shared album. The server lets only the
+  // people added to the album comment (ActivityAccess.checkCreateAccess); a Space member who is not one of them gets the
+  // album with its owner as the only user (getAlbumResponseOverlay), whatever `shared` says.
+  describe('comments and likes in the photo viewer (#996)', () => {
+    const albumUser = (id: string, role: AlbumUserRole) => ({ user: factory.user({ id }), role });
+    const owner = albumUser('album-owner', AlbumUserRole.Owner);
+
+    it.each([
+      {
+        viewer: 'the album owner',
+        albumUsers: [
+          albumUser('current-user-id', AlbumUserRole.Owner),
+          albumUser('someone-else', AlbumUserRole.Viewer),
+        ],
+        shown: true,
+      },
+      {
+        viewer: 'an album editor',
+        albumUsers: [owner, albumUser('current-user-id', AlbumUserRole.Editor)],
+        shown: true,
+      },
+      {
+        viewer: 'an album viewer',
+        albumUsers: [owner, albumUser('current-user-id', AlbumUserRole.Viewer)],
+        shown: true,
+      },
+      { viewer: 'a Space member who is not in the album', albumUsers: [owner], shown: false },
+      // The same answer as on the album's own page, which offers no comments until the album has a second user.
+      {
+        viewer: 'the owner of an album nobody was added to',
+        albumUsers: [albumUser('current-user-id', AlbumUserRole.Owner)],
+        shown: false,
+      },
+    ])('$viewer: $shown', async ({ albumUsers, shown }) => {
+      await renderPage({
+        members: [makeMember(SharedSpaceRole.Viewer)],
+        album: makeAlbum({ shared: true, albumUsers }),
+      });
+
+      const timeline = page.getByTestId('space-album-timeline');
+      await expect.element(timeline).toHaveAttribute('data-is-shared', String(shown));
+      await expect.element(timeline).toHaveAttribute('data-album', shown ? 'album-1' : '');
+    });
+  });
+
   it('browse timeline carries the space capability as read-only for a viewer', async () => {
     await renderPage({ members: [makeMember(SharedSpaceRole.Viewer)] });
     await expect

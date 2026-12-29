@@ -4,10 +4,54 @@ import UIKit
 import UIMotion
 import UITimeline
 
+/// The photos' own scrolling. A row in the details that scrolls sideways as well, such as that of the people, has the finger while it goes on
+/// that way; at its end the swipe is the photos'.
+final class PagerScroll: UIScrollView, UIGestureRecognizerDelegate {
+  func gestureRecognizer(_ g: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool {
+    guard g === panGestureRecognizer, let row = other.view as? UIScrollView, other === row.panGestureRecognizer, isRow(row) else { return false }
+    return isAtItsEnd(row, going: 1) || isAtItsEnd(row, going: -1)
+  }
+
+  override func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
+    if g === panGestureRecognizer, let row = row(at: g.location(in: self)), !isAtItsEnd(row, going: -g.speed(in: row)) { return false }
+    return super.gestureRecognizerShouldBegin(g)
+  }
+
+  /// `way` above 0: to what lies on its right.
+  func isAtItsEnd(_ row: UIScrollView, going way: CGFloat) -> Bool {
+    let inset = row.adjustedContentInset, x = row.contentOffset.x
+    return way > 0 ? x >= row.contentSize.width + inset.right - row.bounds.width - 1 : x <= 1 - inset.left
+  }
+
+  private func row(at point: CGPoint) -> UIScrollView? {
+    var v = hitTest(point, with: nil)
+    while let x = v, x !== self {
+      if let row = x as? UIScrollView, isRow(row) { return row }
+      v = x.superview
+    }
+    return nil
+  }
+
+  /// In the details, and longer than it is wide. A zoomed photo is none.
+  private func isRow(_ v: UIScrollView) -> Bool {
+    guard v !== self, v.isScrollEnabled, v.contentSize.width > v.bounds.width + 1 else { return false }
+    var up = v.superview
+    while let x = up, x !== self {
+      if x is PageDetails { return true }
+      up = x.superview
+    }
+    return false
+  }
+}
+
+extension UIGestureRecognizer {
+  fileprivate func speed(in v: UIView) -> CGFloat { (self as? UIPanGestureRecognizer)?.velocity(in: v).x ?? 0 }
+}
+
 /// Photos side by side. The one in front is known by its key: whatever the list becomes, it stays where it is, also under a
 /// finger. The page changes when the scroll has come to rest, so a video plays on while the next photo is dragged in.
 final class Pager: UIView, UIScrollViewDelegate {
-  let scroll = UIScrollView()
+  let scroll = PagerScroll()
   private(set) var pages: [RowKey: PhotoPage] = [:]
   private(set) var key: RowKey
   private(set) var index: TimelineIndex
@@ -17,6 +61,10 @@ final class Pager: UIView, UIScrollViewDelegate {
   var make: (RowKey) -> PhotoPage
   /// Another photo came to rest in front, by a finger.
   var onTurn: (PhotoPage) -> Void = { _ in }
+  /// This one is on the screen, if only in part.
+  var onSeen: (PhotoPage) -> Void = { _ in }
+  /// This one is let go.
+  var onGone: (PhotoPage) -> Void = { _ in }
 
   init(_ index: TimelineIndex, at key: RowKey, rtl: Bool, make: @escaping (RowKey) -> PhotoPage) {
     self.index = index
@@ -33,8 +81,6 @@ final class Pager: UIView, UIScrollViewDelegate {
     scroll.scrollsToTop = false
     scroll.semanticContentAttribute = .forceLeftToRight
     scroll.delegate = self
-    // Shrunk beside the details, it shows one photo and not those beside it.
-    clipsToBounds = true
     addSubview(scroll)
   }
 
@@ -118,6 +164,7 @@ final class Pager: UIView, UIScrollViewDelegate {
     if let i = index.find(key) { wanted[key] = i }
     for (k, p) in pages where wanted[k] == nil {
       p.rest()
+      onGone(p)
       p.removeFromSuperview()
       pages[k] = nil
     }
@@ -132,6 +179,7 @@ final class Pager: UIView, UIScrollViewDelegate {
         }()
       let frame = CGRect(x: part.x(of: i, pitch: pitch), y: 0, width: bounds.width, height: bounds.height)
       if p.frame != frame { p.frame = frame }
+      if abs(frame.minX - scroll.contentOffset.x) < bounds.width { onSeen(p) }
     }
   }
 

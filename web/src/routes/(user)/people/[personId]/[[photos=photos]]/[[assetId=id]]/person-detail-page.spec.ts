@@ -20,6 +20,7 @@ import { addMessages } from 'svelte-i18n';
 import { expect } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import { page, userEvent } from 'vitest/browser';
+import { timelineStub } from '../../../../spaces/[spaceId]/people/[personId]/[[photos=photos]]/[[assetId=id]]/timeline-stub.test-helpers';
 import PersonDetailPage from './+page.svelte';
 
 const { afterNavigateMock, featureFlagsMock, gotoMock, invalidateAllMock, mockAssetMultiSelectManager, mockPage } =
@@ -32,6 +33,7 @@ const { afterNavigateMock, featureFlagsMock, gotoMock, invalidateAllMock, mockAs
       mockAssetMultiSelectManager: {
         selectionActive: false,
         assets: [],
+        ownedAssets: [],
         clear: vi.fn(),
         isAllUserOwned: true,
         isAllFavorite: false,
@@ -217,6 +219,21 @@ describe('Person detail page', () => {
     sdkMock.getPerson.mockResolvedValue(makePerson());
     sdkMock.getPersonFaceSuggestions.mockResolvedValue({ total: 0, items: [] });
     featureFlagsMock.value.peopleStatistics = true;
+    sdkMock.getFilterSuggestions.mockResolvedValue({
+      countries: [],
+      cameraMakes: [],
+      tags: [],
+      people: [],
+      ratings: [4],
+      mediaTypes: [],
+      hasUnnamedPeople: false,
+      hasFavorites: false,
+      hasAssetsInAlbum: false,
+      hasAssetsNotInAlbum: false,
+    });
+    sdkMock.getSearchOptions.mockResolvedValue({ people: [] } as never);
+    sdkMock.getSearchSuggestions.mockResolvedValue([] as never);
+    timelineStub.assetCount = 1;
   });
 
   it.each([
@@ -459,10 +476,35 @@ describe('Person detail page', () => {
   });
 
   it('hides the add-all-to-collection button when empty', async () => {
+    timelineStub.assetCount = 0;
     await renderPage({ statistics: { assets: 0, faces: 6 } });
 
     await expect.element(page.getByTestId('timeline-stub')).toBeInTheDocument();
     await expect.element(page.getByTestId('add-all-to-collection')).not.toBeInTheDocument();
+  });
+
+  it('filters the photos of the person while the header keeps their total', async () => {
+    await renderPage({ statistics: { assets: 5, faces: 6 } });
+    await expect.element(page.getByTestId('active-filters-bar')).not.toBeInTheDocument();
+
+    await userEvent.click(page.getByTestId('rating-star-4'));
+
+    await expect.element(page.getByTestId('timeline-options')).toMatchTextContent('"rating":4');
+    await expect.element(page.getByTestId('timeline-options')).toMatchTextContent('"personIds":["person-1"]');
+    await expect.element(page.getByTestId('active-filters-bar')).toBeInTheDocument();
+    await expect.element(page.getByTestId('person-timeline-header')).toMatchTextContent('5 assets');
+  });
+
+  it('leaves no empty row above the person on a phone', async () => {
+    await renderPage();
+    const toolbar = page.getByTestId('filter-toolbar-root');
+    // Nothing but what a phone hides (the pill, "Add all"): the row goes with it.
+    await expect.element(toolbar).toHaveClass('hidden', 'md:flex');
+
+    await userEvent.click(page.getByTestId('rating-star-4'));
+
+    await expect.element(toolbar).toHaveClass('flex');
+    await expect.element(toolbar).not.toHaveClass('hidden');
   });
 
   it('keeps the grouping control outside the scrolling timeline so it stays visible while scrolling', async () => {

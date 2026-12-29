@@ -12,22 +12,23 @@ export type SearchablePageSortOrder = 'relevance' | 'asc' | 'desc';
 // the photos/spaces pages, rather than surviving only as an untyped runtime pass-through.
 export type SearchablePageFilterState = DecodedFilterState;
 
+const SIMILAR_PARAM = 'similar';
+
 type SearchablePageState = {
   basePath: string | null;
   isSearchable: boolean;
   query: string;
+  /** "View similar photos": the photo the results resemble. A typed search replaces it. */
+  similarTo?: string;
   hasExplicitSort: boolean;
   sortOrder: SearchablePageSortOrder;
 };
 
-function getSortOrder(query: string, rawSort: string | null): SearchablePageSortOrder {
+function getSortOrder(isSearch: boolean, rawSort: string | null): SearchablePageSortOrder {
   if (rawSort === 'asc' || rawSort === 'desc') {
     return rawSort;
   }
-  if (query.length === 0) {
-    return 'desc';
-  }
-  return 'relevance';
+  return isSearch ? 'relevance' : 'desc';
 }
 
 export function getSearchablePageBasePath(pathname: string): string | null {
@@ -103,13 +104,15 @@ export function getSearchablePageState(url: URL): SearchablePageState {
   }
 
   const query = (url.searchParams.get('q') ?? '').trim();
+  const similarTo = query ? undefined : url.searchParams.get(SIMILAR_PARAM) || undefined;
   const rawSort = url.searchParams.get('sort');
   return {
     basePath,
     isSearchable: true,
     query,
+    similarTo,
     hasExplicitSort: rawSort === 'asc' || rawSort === 'desc',
-    sortOrder: getSortOrder(query, rawSort),
+    sortOrder: getSortOrder(!!(query || similarTo), rawSort),
   };
 }
 
@@ -137,6 +140,7 @@ export function buildSearchablePageUrl(
 
   if (trimmedQuery) {
     params.set('q', trimmedQuery);
+    params.delete(SIMILAR_PARAM);
     if (sortOrder === 'relevance') {
       params.delete('sort');
     } else {
@@ -158,6 +162,13 @@ export function buildSearchablePageUrl(
 
   const search = params.toString();
   return basePath + (search ? `?${search}` : '');
+}
+
+/** The page without its search, typed or by photo; the filters stay. */
+export function clearSearchablePageSearch(url: URL, sortOrder: SearchablePageSortOrder, filters: FilterState) {
+  const next = new URL(url);
+  next.searchParams.delete(SIMILAR_PARAM);
+  return buildSearchablePageUrl(next, '', sortOrder, filters);
 }
 
 export function clearSearchablePageFilterParams(params: URLSearchParams) {

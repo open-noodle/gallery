@@ -44,7 +44,8 @@ Needs JDK 21, Node, Python 3.11 and `jq` on the PATH (mise provides the first tw
 A release build is signed with `GALLERY_PREVIEW_KEYSTORE`, `GALLERY_PREVIEW_KEYSTORE_PASSWORD`, `GALLERY_PREVIEW_KEY_ALIAS`
 and `GALLERY_PREVIEW_KEY_PASSWORD`, or with the debug key when the first is unset. `GALLERY_ANDROID_APPLICATION_ID`,
 `GALLERY_ANDROID_VERSION_NAME` and `GALLERY_ANDROID_VERSION_CODE` set the id and version; a build under another id than the
-preview's is refused without its key.
+preview's is refused without its key. Without a version name a build gets the newest Gallery release's, from its tag
+(`branding/scripts/latest-version.sh`). The app compares its version with its server's.
 
 ## Performance gate
 
@@ -373,7 +374,14 @@ The server takes any number of wrong PINs, and the app adds no limit of its own.
   A new cache joins `Images.forget`. Names go through `nameForOthers` where a notification or a list of tasks has them.
 - **Shares** of them go through `LockedShareProvider`, which shows the system's list of apps nothing, and are gone after ten minutes.
 - **The page**: `LockedScreen` is `FLAG_SECURE` until something else has been drawn, and has keys of its own. `LockedGrid` is where the grid
-  comes in. A viewer over it is opened with `ViewerOrigin.Locked` from `PlainLockedGrid`'s `onOpen` and has to be `isInLocked` for `Navigation`.
+  comes in.
+- **The viewer over it** opens from `PlainLockedGrid`'s `onOpen` with `TimelineScope.Locked`. `ViewerStage` opens and restores nothing of that
+  scope while the folder is closed, closes it with its slideshow when the folder does (its list only goes back to loading), and gives a
+  television none of it. `LockedGuard` keeps what is over the folder as secret as the page and counts touches there as use of it. Its menu is
+  a list of its own (`lockedMenu`), and `LockedViewerActions` sends each entry the folder's own way; what is in neither does nothing.
+  Its details are read through `LockedDetails`, which opens no page, no other app and no map: a page would stay when the folder locks, and the
+  map keeps what it drew on the disk. What is written or selected in them is kept there by `TextStays`, in their sheets too: a new window with a field
+  in it, other than a `Sheet`, has to ask `LocalTextStays` itself.
 - **Locking from elsewhere**: `rememberLockPhotos(mutations, messages).start(eligible)` asks what has to be asked (`Locking`).
 
 ## Links, shares, open with

@@ -77,10 +77,12 @@ import {
 import { frameTimeForPlayer } from 'src/gallery/utils/video-faces.js';
 import { AlbumAssetCount } from 'src/repositories/album.repository.js';
 import type { ArgOf } from 'src/repositories/event.repository.js';
+import { SpaceMergeConflictPair } from 'src/repositories/face-identity.repository.js';
 import {
   SHARED_SPACE_ALBUM_FOLDER_MAX_DEPTH,
   visibleSpaceAssetVisibilities,
   type SpaceFaceAssignment,
+  type SpacePersonWithEmbedding,
 } from 'src/repositories/shared-space.repository.js';
 import { DB } from 'src/schema/index.js';
 import {
@@ -137,6 +139,12 @@ const isSamePersonName = (ownerPersonName: string | null | undefined, spacePerso
   const owner = ownerPersonName?.trim().toLocaleLowerCase();
   return !!owner && owner === spacePersonName.trim().toLocaleLowerCase();
 };
+
+/** Editors typed two different names for the two people of a space, which says that they are two. */
+const isNamedApart = (pair: SpaceMergeConflictPair) =>
+  pair.sourceNameSource === 'manual' &&
+  pair.targetNameSource === 'manual' &&
+  !isSamePersonName(pair.sourceName, pair.targetName);
 
 /**
 Upper bound on chained {@link SharedSpaceService.handleSharedSpacePersonDedup} passes for one
@@ -734,17 +742,24 @@ export class SharedSpaceService extends BaseService {
   ): Promise<SharedSpaceMemberResponseDto> {
     await this.requireMembership(auth, spaceId);
 
-    const updates: { showInTimeline?: boolean; sharePersonMetadata?: boolean } = {};
+    const updates: { showInTimeline?: boolean; sharePersonMetadata?: boolean; shareFavorites?: boolean } = {};
     if (dto.showInTimeline !== undefined) {
       updates.showInTimeline = dto.showInTimeline;
     }
     if (dto.sharePersonMetadata !== undefined) {
       updates.sharePersonMetadata = dto.sharePersonMetadata;
     }
+    // Shared favorites: the caller's own row only, any role (specs/2026-12-05-shared-favorites-design.md).
+    if (dto.shareFavorites !== undefined) {
+      updates.shareFavorites = dto.shareFavorites;
+    }
 
     if (Object.keys(updates).length > 0) {
       await this.sharedSpaceRepository.updateMember(spaceId, auth.user.id, updates);
-      await this.queueSpacePersonMetadataBackfill();
+      // Sharing favorites touches no person metadata: only the two person-facing settings need the backfill.
+      if (updates.showInTimeline !== undefined || updates.sharePersonMetadata !== undefined) {
+        await this.queueSpacePersonMetadataBackfill();
+      }
     }
 
     const member = await this.sharedSpaceRepository.getMember(spaceId, auth.user.id);
@@ -1156,8 +1171,9 @@ export class SharedSpaceService extends BaseService {
     }
 
     const album = await this.albumRepository.getById(albumId);
-    const orphanedAssetIds = await this.sharedSpaceRepository.getAlbumAssetIdsWithoutOtherSpacePath(spaceId, albumId);
     await this.sharedSpaceRepository.removeAlbum(spaceId, albumId);
+    // After the link is gone: checked before, this and a library unlinked at the same moment each see the other's route.
+    const orphanedAssetIds = await this.sharedSpaceRepository.getAlbumAssetIdsWithoutOtherSpacePath(spaceId, albumId);
     await this.sharedSpaceRepository.logActivity({
       spaceId,
       userId: auth.user.id,
@@ -2006,6 +2022,7 @@ export class SharedSpaceService extends BaseService {
     // every cleanup scan, with no repair path (processSpaceFaceMatch early-returns on `!face.personId`). One
     // transaction makes the whole confirm all-or-nothing, mirroring the personal confirm path. Every call
     // below threads `trx` — never `this.db` inside this callback (issue #595).
+    let ownerChanged = false;
     const claimed = await this.databaseRepository.runInTransaction(async (trx) => {
       // Ensured up front, before the claim, so claimPendingForSpacePerson's own negative-verdict
       // exclusion (matched by identityId as well as spacePersonId) has a non-null identityId to join
@@ -2029,9 +2046,12 @@ export class SharedSpaceService extends BaseService {
       // first place), so it always writes the identity — see linkFaceToSpacePerson's doc comment for the one
       // caller that passes false. ensureSpacePersonIdentity above already created it; this re-fetches the
       // same row (idempotent) so linkFaceToSpacePerson stays the single implementation of the write.
-      await this.linkFaceToSpacePerson(trx, person, assetFaceId, { writeIdentity: true });
+      ownerChanged = await this.linkFaceToSpacePerson(trx, person, assetFaceId, { writeIdentity: true });
       return claimed;
     });
+    if (ownerChanged) {
+      await this.faceAssignmentService.queueSpaceFaceMatches([assetFaceId], { editedIn: spaceId });
+    }
     return claimed > 0;
   }
 
@@ -2044,13 +2064,16 @@ export class SharedSpaceService extends BaseService {
   of names and ages through exactly that identity. Space-person reads go through
   `shared_space_person_face`, not the identity layer, so the projection alone is enough for
   the space to show the new name while the owner's library stays untouched.
+
+  Returns whether the owner's side changed, which the other spaces of the photo are matched by: the caller queues that
+  once its transaction has committed.
   */
   private async linkFaceToSpacePerson(
     trx: Transaction<DB>,
     person: SharedSpacePerson,
     assetFaceId: string,
     { writeIdentity }: { writeIdentity: boolean },
-  ): Promise<void> {
+  ): Promise<boolean> {
     // §3: read first -- whether the owner is a space member, and which of the owner's people already
     // holds this face, decide both the identity below and the owner-layer write at the end.
     const ownerLink = await this.facePersonVerdictRepository.getFaceOwnerLink(person.spaceId, assetFaceId, trx);
@@ -2103,7 +2126,7 @@ export class SharedSpaceService extends BaseService {
     // never joined it, so the space has no say over their library and the edit stays in the
     // projection above -- the insulated model, which `writeIdentity: false` completes for row 3.
     if (!ownerLink?.ownerIsSpaceMember) {
-      return;
+      return false;
     }
     const ownerPerson = await this.galleryPersonRepository.getOrCreateOwnerPersonForIdentity(
       {
@@ -2118,6 +2141,7 @@ export class SharedSpaceService extends BaseService {
       { assetFaceId, personGroupId: ownerPerson.personGroupId },
       trx,
     );
+    return true;
   }
 
   /**
@@ -2145,7 +2169,7 @@ export class SharedSpaceService extends BaseService {
       throw new BadRequestException('Face not found');
     }
 
-    return this.databaseRepository.runInTransaction(async (trx) => {
+    const ownerChanged = await this.databaseRepository.runInTransaction(async (trx) => {
       // F-37: lock first, before any read below, so a second concurrent attach on this SAME face
       // waits for this transaction to commit rather than racing its own read of who holds the
       // face right now.
@@ -2203,7 +2227,7 @@ export class SharedSpaceService extends BaseService {
         }
       }
 
-      await this.linkFaceToSpacePerson(trx, person, assetFaceId, { writeIdentity });
+      const ownerChanged = await this.linkFaceToSpacePerson(trx, person, assetFaceId, { writeIdentity });
 
       // §6.7 (F-24/F-26): attribute the attach in the space's activity feed, unless the actor
       // owns the asset -- an owner naming their own photos should not flood their own feed,
@@ -2222,8 +2246,12 @@ export class SharedSpaceService extends BaseService {
         );
       }
 
-      return true;
+      return ownerChanged;
     });
+    if (ownerChanged) {
+      await this.faceAssignmentService.queueSpaceFaceMatches([assetFaceId], { editedIn: spaceId });
+    }
+    return true;
   }
 
   /**
@@ -2251,7 +2279,7 @@ export class SharedSpaceService extends BaseService {
       throw new BadRequestException('Face not found');
     }
 
-    return this.databaseRepository.runInTransaction(async (trx) => {
+    const unlinked = await this.databaseRepository.runInTransaction(async (trx) => {
       // §6.7: read before the face's projection row is removed below, for the asset owner id it
       // carries. Since §6.3.1 was revised the personGroupId/identityId half is used too -- see the
       // owner-layer clear at the end of this transaction.
@@ -2315,8 +2343,12 @@ export class SharedSpaceService extends BaseService {
         );
       }
 
-      return true;
+      return unlinkIdentity;
     });
+    if (unlinked) {
+      await this.faceAssignmentService.queueSpaceFaceMatches([assetFaceId], { editedIn: spaceId });
+    }
+    return true;
   }
 
   /**
@@ -2537,6 +2569,7 @@ export class SharedSpaceService extends BaseService {
       await this.linkFaceToSpacePerson(trx, person, faceId, { writeIdentity: true });
       return faceId;
     });
+    await this.faceAssignmentService.queueSpaceFaceMatches([faceId], { editedIn: spaceId });
 
     return {
       id: faceId,
@@ -3433,16 +3466,29 @@ export class SharedSpaceService extends BaseService {
       return;
     }
 
-    const conflicts = await this.faceIdentityRepository.getMergeConflicts({
-      targetIdentityId: claim.targetIdentityId,
-      sourceIdentityIds: [claim.sourceIdentityId],
-    });
+    const identities = { targetIdentityId: claim.targetIdentityId, sourceIdentityIds: [claim.sourceIdentityId] };
+    const conflicts = await this.faceIdentityRepository.getMergeConflicts(identities);
 
     // A personal-profile conflict means a single owner has two local people on the two identities.
     // Auto-collapsing a user's own people could be wrong, so we still refuse to merge here.
     if (conflicts.personalProfileConflictCount > 0) {
       this.logger.warn(
         `Skipping shared-space identity reconciliation for space person ${claim.spacePersonId}: personal-profile conflict`,
+      );
+      return;
+    }
+
+    // The same as in dedup, or this would join what dedup just kept apart. Before the collapse, which cannot be undone.
+    const spacePairs =
+      conflicts.spaceProfileConflictCount > 0
+        ? await this.faceIdentityRepository.getSpaceMergeConflictPairs(identities)
+        : [];
+    if (
+      spacePairs.some((pair) => isNamedApart(pair)) ||
+      (await this.faceIdentityRepository.isAutomaticMergeRefused(identities))
+    ) {
+      this.logger.debug(
+        `Skipping shared-space identity reconciliation for space person ${claim.spacePersonId}: refused`,
       );
       return;
     }
@@ -3456,11 +3502,7 @@ export class SharedSpaceService extends BaseService {
       await this.collapseSameSpaceReconciliationConflicts(claim);
     }
 
-    await this.faceIdentityRepository.mergeIdentities({
-      targetIdentityId: claim.targetIdentityId,
-      sourceIdentityIds: [claim.sourceIdentityId],
-      source: 'shared-space-evidence',
-    });
+    await this.faceIdentityRepository.mergeIdentities({ ...identities, source: 'shared-space-evidence' });
     await this.queueSpacePersonMetadataBackfill(claim.targetIdentityId);
   }
 
@@ -3472,7 +3514,9 @@ export class SharedSpaceService extends BaseService {
   has at least the loser's nameSource precedence). The subsequent mergeIdentities then sets the
   survivor onto the canonical target identity without colliding.
   */
-  private async collapseSameSpaceReconciliationConflicts(claim: SharedSpaceIdentityReconciliationClaim): Promise<void> {
+  private async collapseSameSpaceReconciliationConflicts(
+    claim: Pick<SharedSpaceIdentityReconciliationClaim, 'targetIdentityId' | 'sourceIdentityId'>,
+  ): Promise<void> {
     const pairs = await this.faceIdentityRepository.getSpaceMergeConflictPairs({
       targetIdentityId: claim.targetIdentityId,
       sourceIdentityIds: [claim.sourceIdentityId],
@@ -3888,6 +3932,16 @@ export class SharedSpaceService extends BaseService {
 
       const { person: matchPerson, distance } = compatibleMatches[0];
 
+      if (
+        person.identityId &&
+        matchPerson.identityId &&
+        person.identityId !== matchPerson.identityId &&
+        !(await this.mayJoinSpacePeopleIdentities(person, matchPerson, { maxDistance, deletedIds: [...deletedIds] }))
+      ) {
+        this.logger.debug(`Dedup: keeping ${person.id} and ${matchPerson.id} apart`);
+        continue;
+      }
+
       // Determine target (more faces) and source
       const [target, source] =
         person.faceCount >= matchPerson.faceCount ? [person, matchPerson] : [matchPerson, person];
@@ -3901,19 +3955,6 @@ export class SharedSpaceService extends BaseService {
       await this.sharedSpaceRepository.reassignPersonFacesSafe(source.id, target.id);
       await this.facePersonVerdictRepository.drainPendingForFaces(movedFaceIds.map(({ assetFaceId }) => assetFaceId));
       await this.sharedSpaceRepository.migrateAliases(source.id, target.id);
-
-      const candidateIdentityIds = [target.identityId, source.identityId].filter(
-        (identityId): identityId is string => !!identityId,
-      );
-      if (candidateIdentityIds.length > 0) {
-        const mergedIdentityId = await this.mergeIdentitiesForSpacePersonEvidence({
-          spaceId: job.spaceId,
-          targetSpacePersonId: target.id,
-          candidateIdentityIds,
-        });
-        await this.inheritSpacePersonMetadata(job.spaceId, target.id, mergedIdentityId);
-        affectedIdentityIds.add(mergedIdentityId);
-      }
 
       // Refresh representativeFaceId to a face with a valid embedding from the merged pool
       if (target.representativeFaceSource !== 'manual') {
@@ -3959,6 +4000,27 @@ export class SharedSpaceService extends BaseService {
         this.logger.warn(`Dedup: deletePerson failed for source ${source.id}: ${error}`);
       }
 
+      // Only now that the source is gone: while both are in the space, mergeIdentities refuses the pair, and the next
+      // match of their photos would split the two people again (#1682).
+      const identityId = target.identityId ?? source.identityId;
+      if (identityId) {
+        if (!target.identityId) {
+          await this.sharedSpaceRepository.updatePerson(target.id, { identityId });
+        } else if (source.identityId && source.identityId !== identityId) {
+          await this.collapseSameSpaceReconciliationConflicts({
+            targetIdentityId: identityId,
+            sourceIdentityId: source.identityId,
+          });
+          await this.faceIdentityRepository.mergeIdentities({
+            targetIdentityId: identityId,
+            sourceIdentityIds: [source.identityId],
+            source: 'shared-space-evidence',
+          });
+        }
+        await this.inheritSpacePersonMetadata(job.spaceId, target.id, identityId);
+        affectedIdentityIds.add(identityId);
+      }
+
       deletedIds.add(source.id);
       targetIds.add(target.id);
       passMerges++;
@@ -3996,6 +4058,44 @@ export class SharedSpaceService extends BaseService {
     }
 
     return JobStatus.Success;
+  }
+
+  /**
+  Whether dedup may join the identities of two look-alike people of a space, and so the people themselves: joined
+  without their identities, they would come apart at the next match. An identity reaches every account and space it is
+  on, so this asks the rules for automatic merges (specs/2026-05-05-accessible-identity-merge-cases-design.md).
+  */
+  private async mayJoinSpacePeopleIdentities(
+    person: SpacePersonWithEmbedding,
+    match: SpacePersonWithEmbedding,
+    options: { maxDistance: number; deletedIds: string[] },
+  ): Promise<boolean> {
+    const identities = { targetIdentityId: person.identityId!, sourceIdentityIds: [match.identityId!] };
+    // One owner with a person on each identity keeps the two apart (#1227).
+    const { personalProfileConflictCount } = await this.faceIdentityRepository.getMergeConflicts(identities);
+    if (personalProfileConflictCount > 0 || (await this.faceIdentityRepository.isAutomaticMergeRefused(identities))) {
+      return false;
+    }
+
+    for (const pair of await this.faceIdentityRepository.getSpaceMergeConflictPairs(identities)) {
+      if (isNamedApart(pair)) {
+        return false;
+      }
+
+      // Each must look like nobody but the other, in every space that shows both, or it could be somebody else.
+      for (const { embedding, type } of [person, match]) {
+        const rivals = await this.sharedSpaceRepository.findClosestSpacePerson(pair.spaceId, embedding, {
+          maxDistance: options.maxDistance,
+          numResults: 1,
+          excludePersonIds: [pair.sourceId, pair.targetId, ...options.deletedIds],
+          type,
+        });
+        if (rivals.length > 0) {
+          return false;
+        }
+      }
+    }
+    return true;
   }
 
   @OnJob({ name: JobName.SharedSpacePersonMetadataBackfill, queue: QueueName.PeopleBackfill })
@@ -4094,16 +4194,24 @@ export class SharedSpaceService extends BaseService {
 
     const faces = await this.sharedSpaceRepository.getAssetFacesForMatching(assetId);
     for (const face of faces) {
-      const selectedSpaceAssignments = await this.sharedSpaceRepository.getPersonFaceAssignmentsForSpace(
-        face.id,
-        spaceId,
-      );
+      const selectedSpaceAssignments = await this.getSpaceFaceAssignments(spaceId, face);
 
       // Strict gate: only faces native recognition has already assigned to a global
       // person are eligible to join a space-person. This guarantees every face in a
       // space-person belongs to a density-validated native cluster and eliminates the
       // single-face chaining bug reported in #272.
       if (!face.personId) {
+        // Somebody took it off this person, here or in another space (#1227). Old rows without such a verdict stay
+        // (specs/2026-04-08-space-face-clustering-design.md), and so does the face of a person its owner deleted.
+        if (!face.identityId && (await this.isTakenOff(face.id, selectedSpaceAssignments))) {
+          for (const personId of await this.sharedSpaceRepository.removePersonFaceAssignmentsForSpaceFace(
+            spaceId,
+            face.id,
+          )) {
+            recountPersonIds.add(personId);
+            stalePersonIds.add(personId);
+          }
+        }
         continue;
       }
 
@@ -4198,10 +4306,7 @@ export class SharedSpaceService extends BaseService {
     // Process pet faces (detected by pet detection, no embeddings)
     const petFaces = await this.sharedSpaceRepository.getPetFacesForAsset(assetId);
     for (const petFace of petFaces) {
-      const selectedSpaceAssignments = await this.sharedSpaceRepository.getPersonFaceAssignmentsForSpace(
-        petFace.id,
-        spaceId,
-      );
+      const selectedSpaceAssignments = await this.getSpaceFaceAssignments(spaceId, petFace);
 
       if (!petFace.personId) {
         continue;
@@ -4289,6 +4394,28 @@ export class SharedSpaceService extends BaseService {
     return [...affectedPersonIds];
   }
 
+  /**
+  The space people holding a face. When recognition made a new person of an old one's faces, the old one's space person
+  is handed over first, so the face is already where it belongs (#1683).
+  */
+  private async getSpaceFaceAssignments(
+    spaceId: string,
+    face: { id: string; personId: string | null; identityId?: string | null },
+  ): Promise<SpaceFaceAssignment[]> {
+    const assignments = await this.sharedSpaceRepository.getPersonFaceAssignmentsForSpace(face.id, spaceId);
+    for (const { identityId } of face.personId && face.identityId ? assignments : []) {
+      if (
+        identityId &&
+        identityId !== face.identityId &&
+        (await this.faceIdentityRepository.carryOverRegroupedPerson(identityId, face.identityId!))
+      ) {
+        await this.queueSpacePersonMetadataBackfill(face.identityId);
+        return this.sharedSpaceRepository.getPersonFaceAssignmentsForSpace(face.id, spaceId);
+      }
+    }
+    return assignments;
+  }
+
   private async findOrCreateCompatibleSpacePersonForIdentity(input: {
     spaceId: string;
     faceId: string;
@@ -4329,6 +4456,17 @@ export class SharedSpaceService extends BaseService {
       return undefined;
     }
     return spacePerson;
+  }
+
+  /** Whether a human said the face is not the person holding it. */
+  private async isTakenOff(assetFaceId: string, assignments: SpaceFaceAssignment[]): Promise<boolean> {
+    for (const { personId: spacePersonId, identityId } of assignments) {
+      const settled = await this.faceAssignmentService.getSettledFaceIds([assetFaceId], { spacePersonId, identityId });
+      if (settled.size > 0) {
+        return true;
+      }
+    }
+    return false;
   }
 
   private isExactSelectedSpaceAssignment(
@@ -4724,6 +4862,7 @@ export class SharedSpaceService extends BaseService {
     avatarColor: string | null;
     showInTimeline: boolean;
     sharePersonMetadata: boolean;
+    shareFavorites: boolean;
   }): SharedSpaceMemberResponseDto {
     return {
       userId: member.userId,
@@ -4736,6 +4875,7 @@ export class SharedSpaceService extends BaseService {
       avatarColor: member.avatarColor ?? undefined,
       showInTimeline: member.showInTimeline,
       sharePersonMetadata: member.sharePersonMetadata,
+      shareFavorites: member.shareFavorites,
     };
   }
 

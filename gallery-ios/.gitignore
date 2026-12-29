@@ -7,3 +7,4 @@ Generated/
 Info.plist
 *.entitlements
 Config/Signing.local.xcconfig
+Config/Version.xcconfig

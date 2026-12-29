@@ -39,6 +39,7 @@
       "hasAssetsInAlbum": true,
       "hasAssetsNotInAlbum": true,
       "hasFavorites": true,
+      "hasSharedFavorites": false,
       "hasUnidentifiedPeople": false,
       "hasUnnamedPeople": false,
       "mediaTypes": [

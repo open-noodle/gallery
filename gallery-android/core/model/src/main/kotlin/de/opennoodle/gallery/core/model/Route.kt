@@ -93,7 +93,10 @@ sealed interface Route {
   @Serializable
   data class DeviceAlbum(val volume: String, val bucketId: String) : Route
 
-  /** [album] carries the likes and comments of an album link; [space]: opened from that space's page, among its photos. */
+  /**
+   * [album] carries the likes and comments of an album link; [space]: opened from that space's page, among its photos;
+   * both: from the page of that album in the space, among the album's.
+   */
   @Serializable
   data class Asset(val id: RemoteId, val album: RemoteId? = null, val space: RemoteId? = null) : Route
 
@@ -110,6 +113,10 @@ sealed interface Route {
   /** Who is in it, and what each may do. */
   @Serializable
   data class SpaceMembers(val space: RemoteId) : Route
+
+  /** What the viewer chooses for themselves in it. */
+  @Serializable
+  data class SpacePreferences(val space: RemoteId) : Route
 
   /** Its albums and folders, at the top or in [folder]: a folder opens a page like this one. */
   @Serializable

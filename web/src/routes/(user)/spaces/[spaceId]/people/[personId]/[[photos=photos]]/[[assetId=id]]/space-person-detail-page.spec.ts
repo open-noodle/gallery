@@ -11,6 +11,7 @@ import {
   type SharedSpaceMemberResponseDto,
   type SharedSpacePersonResponseDto,
   type SharedSpaceResponseDto,
+  type SpaceAssetFaceResponseDto,
 } from '@immich/sdk';
 import { modalManager, toastManager } from '@immich/ui';
 import type { Component } from 'svelte';
@@ -21,6 +22,7 @@ import { page, userEvent } from 'vitest/browser';
 import { fireEvent } from '../../../../../fire-event.test-helpers';
 import { load } from './+page';
 import SpacePersonDetailPage from './+page.svelte';
+import { timelineStub } from './timeline-stub.test-helpers';
 
 const { gotoMock, invalidateAllMock, authenticateMock, featureFlagsMock, mockAssetMultiSelectManager } = vi.hoisted(
   () => {
@@ -33,6 +35,7 @@ const { gotoMock, invalidateAllMock, authenticateMock, featureFlagsMock, mockAss
         selectionActive: false,
         assets: [] as { id: string }[],
         clear: vi.fn(),
+        removeAssetFromMultiselectGroup: vi.fn(),
         isAllUserOwned: true,
         isAllFavorite: false,
         isAllArchived: false,
@@ -67,7 +70,7 @@ vi.mock('@immich/ui', async (importOriginal) => {
     ...original,
     ContextMenuButton: MockContextMenuButton,
     modalManager: { show: vi.fn(), showDialog: vi.fn() },
-    toastManager: { primary: vi.fn(), success: vi.fn(), danger: vi.fn() },
+    toastManager: { primary: vi.fn(), success: vi.fn(), warning: vi.fn(), danger: vi.fn() },
   };
 });
 
@@ -187,6 +190,8 @@ beforeAll(() => {
   addMessages('dev', {
     assets_count: '{count, plural, one {# asset} other {# assets}}',
     faces_count: '{count, plural, one {# face} other {# faces}}',
+    fix_incorrect_match_partial: '{moved} of {total} moved',
+    fix_incorrect_match_not_found: '{moved} of {total} found',
   });
 });
 
@@ -199,6 +204,21 @@ describe('Spaces person detail page', () => {
     mockAssetMultiSelectManager.selectionActive = false;
     mockAssetMultiSelectManager.assets = [];
     featureFlagsMock.value.peopleStatistics = true;
+    sdkMock.getFilterSuggestions.mockResolvedValue({
+      countries: [],
+      cameraMakes: [],
+      tags: [],
+      people: [],
+      ratings: [4],
+      mediaTypes: [],
+      hasUnnamedPeople: false,
+      hasFavorites: false,
+      hasAssetsInAlbum: false,
+      hasAssetsNotInAlbum: false,
+    });
+    sdkMock.getSearchOptions.mockResolvedValue({ people: [] } as never);
+    sdkMock.getSearchSuggestions.mockResolvedValue([] as never);
+    timelineStub.assetCount = 1;
   });
 
   it('loads person metadata without fetching a separate asset id grid', async () => {
@@ -268,7 +288,7 @@ describe('Spaces person detail page', () => {
     expect(JSON.parse(page.getByTestId('timeline-options').element().textContent ?? '{}')).toEqual(
       expect.objectContaining({
         spaceId: 'space-1',
-        spacePersonId: 'person-1',
+        spacePersonIds: ['person-1'],
         withStacked: true,
         grouping: 'day',
       }),
@@ -303,6 +323,17 @@ describe('Spaces person detail page', () => {
       .toHaveTextContent(JSON.stringify({ grouping: 'day', hasHandler: true }));
   });
 
+  it('filters the photos of the space person inside the space', async () => {
+    await renderPage();
+
+    await userEvent.click(page.getByTestId('rating-star-4'));
+
+    await expect.element(page.getByTestId('timeline-options')).toMatchTextContent('"rating":4');
+    await expect.element(page.getByTestId('timeline-options')).toMatchTextContent('"spacePersonIds":["person-1"]');
+    await expect.element(page.getByTestId('active-filters-bar')).toBeInTheDocument();
+    await expect.element(page.getByTestId('person-timeline-header')).toMatchTextContent('5 assets');
+  });
+
   it('keeps the grouping control outside the scrolling timeline so it stays visible while scrolling', async () => {
     const { container } = await renderPage();
 
@@ -328,7 +359,7 @@ describe('Spaces person detail page', () => {
 
     await expect.element(page.getByTestId('timeline-options')).toMatchTextContent('"grouping":"year"');
     await expect.element(page.getByTestId('timeline-options')).toMatchTextContent('"spaceId":"space-1"');
-    await expect.element(page.getByTestId('timeline-options')).toMatchTextContent('"spacePersonId":"person-1"');
+    await expect.element(page.getByTestId('timeline-options')).toMatchTextContent('"spacePersonIds":["person-1"]');
     await expect.element(page.getByTestId('timeline-options')).toMatchTextContent('"withStacked":true');
     await expect.element(page.getByTestId('active-filters-bar')).not.toBeInTheDocument();
     await expect.element(page.getByTestId('timeline-anchor')).toHaveTextContent('null');
@@ -340,7 +371,7 @@ describe('Spaces person detail page', () => {
     await userEvent.click(page.getByTestId('activate-year-bucket'));
     await expect.element(page.getByTestId('timeline-options')).toMatchTextContent('"grouping":"month"');
     await expect.element(page.getByTestId('timeline-options')).toMatchTextContent('"spaceId":"space-1"');
-    await expect.element(page.getByTestId('timeline-options')).toMatchTextContent('"spacePersonId":"person-1"');
+    await expect.element(page.getByTestId('timeline-options')).toMatchTextContent('"spacePersonIds":["person-1"]');
     await expect.element(page.getByTestId('timeline-options')).toMatchTextContent('"withStacked":true');
     await expect.element(page.getByTestId('timeline-options')).not.toMatchTextContent('"takenAfter"');
     await expect.element(page.getByTestId('timeline-options')).not.toMatchTextContent('"takenBefore"');
@@ -350,7 +381,7 @@ describe('Spaces person detail page', () => {
     await userEvent.click(page.getByTestId('activate-month-bucket'));
     await expect.element(page.getByTestId('timeline-options')).toMatchTextContent('"grouping":"day"');
     await expect.element(page.getByTestId('timeline-options')).toMatchTextContent('"spaceId":"space-1"');
-    await expect.element(page.getByTestId('timeline-options')).toMatchTextContent('"spacePersonId":"person-1"');
+    await expect.element(page.getByTestId('timeline-options')).toMatchTextContent('"spacePersonIds":["person-1"]');
     await expect.element(page.getByTestId('timeline-options')).toMatchTextContent('"withStacked":true');
     await expect.element(page.getByTestId('timeline-options')).not.toMatchTextContent('"takenAfter"');
     await expect.element(page.getByTestId('timeline-options')).not.toMatchTextContent('"takenBefore"');
@@ -365,7 +396,7 @@ describe('Spaces person detail page', () => {
 
     await expect.element(page.getByTestId('timeline-options')).toMatchTextContent('"grouping":"month"');
     await expect.element(page.getByTestId('timeline-options')).toMatchTextContent('"spaceId":"space-1"');
-    await expect.element(page.getByTestId('timeline-options')).toMatchTextContent('"spacePersonId":"person-1"');
+    await expect.element(page.getByTestId('timeline-options')).toMatchTextContent('"spacePersonIds":["person-1"]');
     await expect.element(page.getByTestId('timeline-options')).toMatchTextContent('"withStacked":true');
     await expect.element(page.getByTestId('active-filters-bar')).not.toBeInTheDocument();
     await expect.element(page.getByTestId('timeline-anchor')).toHaveTextContent('{"year":2015}');
@@ -951,6 +982,102 @@ describe('Spaces person detail page', () => {
     });
     expect(gotoMock).toHaveBeenCalledWith('/spaces/space-2/people/space-person-candidate', { replaceState: true });
     expect(invalidateAllMock).not.toHaveBeenCalled();
+  });
+
+  describe('fix incorrect match for several photos (#1221)', () => {
+    const openMenu = () => page.getByRole('button', { name: 'menu', exact: true }).click();
+    const entry = page.getByText('fix_incorrect_match', { exact: true });
+    const confirm = vi.mocked(modalManager.showDialog as (...args: unknown[]) => Promise<boolean>);
+
+    /** Two selected photos; `facesByAsset` is whose faces the space sees on each. */
+    const setup = (facesByAsset: Record<string, string[]>, role = SharedSpaceRole.Editor) => {
+      mockAssetMultiSelectManager.selectionActive = true;
+      mockAssetMultiSelectManager.assets = [{ id: 'asset-1' }, { id: 'asset-2' }];
+      sdkMock.getSpacePeople.mockResolvedValue([makePerson(), makePerson({ id: 'person-2', name: 'Bob' })]);
+      sdkMock.getSpaceAssetFaces.mockImplementation(({ assetId }) =>
+        Promise.resolve(
+          facesByAsset[assetId].map(
+            (spacePersonId, index) => ({ id: `${assetId}-face-${index}`, spacePersonId }) as SpaceAssetFaceResponseDto,
+          ),
+        ),
+      );
+      confirm.mockResolvedValue(true);
+      return renderPage({ members: [makeMember({ role })] });
+    };
+    const pickBob = async () => {
+      await openMenu();
+      await entry.click();
+      await page.getByRole('button', { name: 'Bob' }).click();
+    };
+
+    it('is not offered to a viewer', async () => {
+      await setup({}, SharedSpaceRole.Viewer);
+
+      await openMenu();
+
+      await expect.element(page.getByText('download', { exact: true })).toBeInTheDocument();
+      await expect.element(entry).not.toBeInTheDocument();
+    });
+
+    it('moves the person on every selected photo to the picked one', async () => {
+      await setup({ 'asset-1': ['person-1', 'person-3'], 'asset-2': ['person-1'] });
+
+      await pickBob();
+
+      await vi.waitFor(() => expect(toastManager.success).toHaveBeenCalledWith('reassigned_assets_to_existing_person'));
+      expect(sdkMock.attachSpacePersonFace.mock.calls).toEqual([
+        [{ id: 'space-1', personId: 'person-2', assetFaceId: 'asset-1-face-0' }],
+        [{ id: 'space-1', personId: 'person-2', assetFaceId: 'asset-2-face-0' }],
+      ]);
+      await expect
+        .element(page.getByTestId('space-person-timeline'))
+        .toHaveAttribute('data-removed', 'asset-1 asset-2');
+      expect(invalidateAllMock).toHaveBeenCalled();
+      await expect.element(page.getByTestId('person-picker-panel')).not.toBeInTheDocument();
+    });
+
+    it('does not list the person being corrected', async () => {
+      await setup({});
+
+      await openMenu();
+      await entry.click();
+
+      await expect.element(page.getByRole('button', { name: 'Bob' })).toBeInTheDocument();
+      await expect
+        .element(page.getByTestId('person-picker-grid').getByRole('button', { name: 'Alice' }))
+        .not.toBeInTheDocument();
+    });
+
+    it('changes nothing when the question is declined', async () => {
+      await setup({ 'asset-1': ['person-1'], 'asset-2': ['person-1'] });
+      confirm.mockResolvedValue(false);
+
+      await pickBob();
+
+      await vi.waitFor(() => expect(confirm).toHaveBeenCalled());
+      expect(sdkMock.getSpaceAssetFaces).not.toHaveBeenCalled();
+      await expect.element(page.getByTestId('person-picker-panel')).toBeInTheDocument();
+    });
+
+    it('says how many moved when one fails, and keeps that one selected', async () => {
+      await setup({ 'asset-1': ['person-1'], 'asset-2': ['person-1'] });
+      sdkMock.attachSpacePersonFace.mockResolvedValueOnce({ acted: true }).mockRejectedValueOnce(new Error('gone'));
+
+      await pickBob();
+
+      await vi.waitFor(() => expect(toastManager.danger).toHaveBeenCalledWith('1 of 2 moved'));
+      expect(mockAssetMultiSelectManager.removeAssetFromMultiselectGroup.mock.calls).toEqual([['asset-1']]);
+      await expect.element(page.getByTestId('space-person-timeline')).toHaveAttribute('data-removed', 'asset-1');
+    });
+
+    it('says so when the person has no face on a photo', async () => {
+      await setup({ 'asset-1': ['person-1'], 'asset-2': ['person-3'] });
+
+      await pickBob();
+
+      await vi.waitFor(() => expect(toastManager.warning).toHaveBeenCalledWith('1 of 2 found'));
+      expect(mockAssetMultiSelectManager.removeAssetFromMultiselectGroup.mock.calls).toEqual([['asset-1']]);
+    });
   });
 
   describe('face suggestions', () => {
