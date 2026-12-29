@@ -461,7 +461,7 @@ public enum TimelineMode: Int, CaseIterable, Codable, Sendable { case years, mon
 
 /// Where a page draws search's header.
 public enum SearchHeaderSpot: Equatable, Sendable {
-  /// In place of the Photos tab's title row.
+  /// In place of the title on a tab's first page, 64 high as it is; the account's picture beside it stays.
   case title
   /// As a navigation bar's principal item, under the page's name when it has one.
   case bar(String?)

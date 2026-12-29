@@ -18,18 +18,16 @@ struct SearchCount: View {
   var body: some View {
     switch spot {
     case .title:
-      HStack {
-        menu {
-          label.font(.headline)
-            .padding(.horizontal, 18).frame(minHeight: 44)
-            .glassEffect(.regular.interactive(), in: .capsule)
-        }
-        Spacer(minLength: 0)
+      menu {
+        label.font(.headline)
+          .padding(.horizontal, 18).frame(minHeight: 44)
+          .glassEffect(.regular.interactive(), in: .capsule)
       }
       .dynamicTypeSize(...DynamicTypeSize.accessibility2)
-      .padding(.horizontal, 16)
-      .padding(.top, 4 - titleLift)
-      .containerCornerOffset(.horizontal, sizeToFit: true)
+      // Its glass a little out of the title's edge and under its top.
+      .padding(.leading, -2)
+      .padding(.top, 2)
+      .frame(height: 64, alignment: .top)
     case let .bar(name):
       VStack(spacing: 0) {
         if let name, !name.isEmpty { Text(name).font(.headline).lineLimit(1) }
