@@ -427,9 +427,6 @@ const pickDimension = (result: SearchOptionsResult, dimension: SearchOptionsDime
     case 'mediaTypes': {
       return { mediaTypes: result.mediaTypes };
     }
-    case 'aspectClasses': {
-      return { aspectClasses: result.aspectClasses };
-    }
   }
 };
 
@@ -440,7 +437,6 @@ const ownFilterKeys: Partial<Record<SearchOptionsDimension, (keyof SearchOptions
   cameras: ['make', 'model'],
   ratings: ['rating'],
   mediaTypes: ['type'],
-  aspectClasses: ['aspectClasses'],
   tags: ['tagIds'],
 };
 

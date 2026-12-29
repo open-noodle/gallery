@@ -98,12 +98,7 @@
     onRemove: () => void;
     testId: string;
     closeTestId: string;
-    removeLabel?: string;
-    thumbnail?: { url: string; label: string; onOpen: () => void };
   }
-
-  // Pictures that did not load: the chip shows its icon instead.
-  let failedThumbnails = $state<string[]>([]);
 
   function formatDateOnly(value: string): string {
     return DATE_FORMATTER.format(new Date(`${value}T00:00:00.000Z`));
@@ -258,53 +253,24 @@
     return result;
   });
 
-  // A mouse wheel turns one way only: over a row that is cut off, it scrolls the row.
-  function scrollSideways(event: WheelEvent & { currentTarget: HTMLElement }) {
-    const row = event.currentTarget;
-    if (row.scrollWidth <= row.clientWidth || Math.abs(event.deltaY) <= Math.abs(event.deltaX)) {
-      return;
-    }
-    event.preventDefault();
-    row.scrollLeft += getComputedStyle(row).direction === 'rtl' ? -event.deltaY : event.deltaY;
-  }
-
   let hasActiveFilters = $derived(chips.length > 0 || searchQuery.trim().length > 0);
   let showAddAll = $derived(!!onAddAllToCollection && hasActiveFilters && resultCount !== undefined && resultCount > 0);
   let showCountSeparator = $derived(resultCount !== undefined && (pinned.length > 0 || hasActiveFilters));
 </script>
 
-{#snippet chipPill({ label, icon, title, onRemove, testId, closeTestId, removeLabel, thumbnail }: ChipPill)}
+{#snippet chipPill({ label, icon, title, onRemove, testId, closeTestId }: ChipPill)}
   <span
     class="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-gray-200/70 bg-gray-100 py-1 pr-1 pl-2.5 text-xs font-medium text-gray-700 transition-colors hover:bg-gray-200 dark:border-white/10 dark:bg-white/6 dark:text-gray-200 dark:hover:bg-white/10"
     {title}
     data-testid={testId}
   >
-    {#if thumbnail && !failedThumbnails.includes(thumbnail.url)}
-      <button
-        type="button"
-        class="size-[18px] shrink-0 overflow-hidden rounded-full bg-gray-300 outline-offset-2 outline-immich-primary focus-visible:outline-2 dark:bg-white/10 dark:outline-immich-dark-primary"
-        aria-label={thumbnail.label}
-        title={thumbnail.label}
-        onclick={thumbnail.onOpen}
-        data-testid="pinned-chip-thumbnail"
-      >
-        <img
-          src={thumbnail.url}
-          alt=""
-          class="size-full object-cover"
-          draggable="false"
-          onerror={() => (failedThumbnails = [...failedThumbnails, thumbnail.url])}
-        />
-      </button>
-    {:else}
-      <Icon {icon} size="14" class="text-gray-500 dark:text-gray-400" />
-    {/if}
+    <Icon {icon} size="14" class="text-gray-500 dark:text-gray-400" />
     <span>{label}</span>
     <button
       type="button"
       class="flex size-[18px] items-center justify-center rounded-full text-gray-400 transition-colors hover:bg-gray-300/70 hover:text-gray-700 dark:text-gray-500 dark:hover:bg-white/10 dark:hover:text-gray-200"
       onclick={onRemove}
-      aria-label={removeLabel ?? $t('filter_remove_chip', { values: { label } })}
+      aria-label={$t('filter_remove_chip', { values: { label } })}
       data-testid={closeTestId}
     >
       <Icon icon={mdiClose} size="12" />
@@ -313,7 +279,7 @@
 {/snippet}
 
 <div
-  class="@container/filters flex flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-2 {embedded
+  class="flex flex-col gap-1.5 sm:flex-row sm:flex-wrap sm:items-center sm:gap-2 {embedded
     ? ''
     : 'border-b border-gray-200/60 px-4 py-2.5 dark:border-white/10'}"
   data-testid="active-filters-bar"
@@ -324,29 +290,18 @@
     on a phone that ate the screen the search results were supposed to be using (#1028): four rows
     for a single search chip, six once a few filters were added.
 
-    From `sm` up the actions stand at the end of that same row, which never wraps: a second row was
-    out of line with the Years / Months / All pill and moved the photos down.
+    `sm:contents` dissolves this wrapper from `sm` up, leaving every desktop viewport with exactly
+    the single wrapping row it has always had.
   -->
-  <div
-    class="flex min-w-0 scrollbar-hidden items-center gap-2 overflow-x-auto pe-1 sm:-my-1 sm:flex-1 sm:py-1"
-    data-testid="active-filters-chips"
-    onwheel={scrollSideways}
-  >
+  <div class="flex scrollbar-hidden items-center gap-2 overflow-x-auto pe-1 sm:contents">
     {#if resultCount !== undefined}
-      <!-- Where there is no room for the count and a chip, the chip wins. -->
-      <span
-        class="shrink-0 text-xs font-medium text-gray-500 sm:@max-xs/filters:sr-only dark:text-gray-400"
-        data-testid="result-count"
-      >
+      <span class="shrink-0 text-xs font-medium text-gray-500 dark:text-gray-400" data-testid="result-count">
         {$t('filter_result_count', { values: { count: resultCount } })}
       </span>
     {/if}
 
     {#if showCountSeparator}
-      <span
-        class="size-1 shrink-0 rounded-full bg-gray-400/60 sm:@max-xs/filters:hidden dark:bg-gray-500/60"
-        aria-hidden="true"
-      ></span>
+      <span class="size-1 shrink-0 rounded-full bg-gray-400/60 dark:bg-gray-500/60" aria-hidden="true"></span>
     {/if}
 
     {#if searchQuery.trim()}
@@ -372,11 +327,7 @@
       {@render chipPill({
         label: $t(chip.labelKey),
         icon: chip.icon,
-        title: chip.titleKey ? $t(chip.titleKey) : undefined,
-        removeLabel: chip.removeLabelKey ? $t(chip.removeLabelKey) : undefined,
-        thumbnail: chip.thumbnail
-          ? { url: chip.thumbnail.url, label: $t(chip.thumbnail.labelKey), onOpen: chip.thumbnail.onOpen }
-          : undefined,
+        title: $t(chip.titleKey),
         onRemove: chip.onRemove,
         testId: 'pinned-chip',
         closeTestId: 'pinned-chip-close',
@@ -395,24 +346,22 @@
   </div>
 
   {#if showAddAll || hasActiveFilters}
-    <!-- Always in view: the chips scroll beside them. -->
-    <div class="flex items-center gap-2 sm:shrink-0">
+    <!-- `sm:ms-auto` reproduces the `ml-auto` these two buttons used to carry individually: from
+         `sm` up the chips are siblings again, so pushing the group right right-aligns the actions
+         exactly as before. -->
+    <div class="flex items-center gap-2 sm:ms-auto">
       {#if showAddAll}
         <button
           type="button"
-          class="inline-flex min-w-0 items-center gap-1.5 rounded-full bg-immich-primary/10 py-1 ps-2.5 pe-3.5 text-xs font-semibold text-immich-primary transition-colors hover:bg-immich-primary/16 sm:@max-3xl/filters:pe-2.5 dark:bg-immich-dark-primary/10 dark:text-immich-dark-primary dark:hover:bg-immich-dark-primary/20"
+          class="inline-flex min-w-0 items-center gap-1.5 rounded-full bg-immich-primary/10 py-1 ps-2.5 pe-3.5 text-xs font-semibold text-immich-primary transition-colors hover:bg-immich-primary/16 dark:bg-immich-dark-primary/10 dark:text-immich-dark-primary dark:hover:bg-immich-dark-primary/20"
           onclick={() => onAddAllToCollection?.()}
-          title={$t('add_all_search_results', { values: { count: resultCount ?? 0 } })}
           data-testid="add-all-to-collection"
         >
           <Icon icon={mdiPlus} size="15" class="shrink-0" />
           <!-- Truncated rather than swapped for a shorter string: the accessible name then stays
                the full label at every width, so what a screen reader announces still matches what
-               is on screen (WCAG 2.5.3). Beside the chips in a narrow bar only the plus shows, and
-               the label stays for screen readers. -->
-          <span class="truncate sm:@max-3xl/filters:sr-only">
-            {$t('add_all_search_results', { values: { count: resultCount ?? 0 } })}
-          </span>
+               is on screen (WCAG 2.5.3). -->
+          <span class="truncate">{$t('add_all_search_results', { values: { count: resultCount ?? 0 } })}</span>
         </button>
       {/if}
 

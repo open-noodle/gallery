@@ -110,8 +110,6 @@ export type FilteredTimelineConfig = {
   collectTerms?: (filters: FilterState, query: string) => SearchTerms;
   /** Panel temporal-picker buckets in browse mode; defaults to the timeline's own buckets. */
   browseTimeBuckets?: () => TimeBucket[];
-  /** Assets matching the filters, for a route whose browse results are not a timeline. */
-  totalCount?: () => number;
   /** False while the route shows something other than its browse timeline: grouping goes inert. */
   isBrowse?: () => boolean;
   /** Whether a bucket click may zoom; defaults to `isBrowse`. */
@@ -193,7 +191,7 @@ export class FilteredTimelineController {
   /** The browse timeline's options: the grouping must live here, it is what re-buckets. */
   readonly options = $derived(this.isBrowse ? { ...this.timelineQuery, grouping: this.grouping } : this.timelineQuery);
   readonly smartFacetTotal = $derived(this.showSearchResults ? this.smartFacets?.total : undefined);
-  readonly totalAssetCount = $derived(this.#totalAssetCount());
+  readonly totalAssetCount = $derived(this.#timeline()?.assetCount ?? 0);
   readonly resultCount = $derived(this.showSearchResults ? this.smartFacetTotal : this.#settledAssetCount());
   /** The browse timeline is rebuilding: its month list, or the photos of the months in view. */
   readonly isTimelineLoading = $derived.by(() => {
@@ -475,10 +473,6 @@ export class FilteredTimelineController {
     return this.config.timelineOptions(this.filters);
   }
 
-  #totalAssetCount() {
-    return this.config.totalCount?.() ?? this.#timeline()?.assetCount ?? 0;
-  }
-
   #browseTimeBuckets() {
     return this.config.browseTimeBuckets?.() ?? this.loadedTimeBuckets();
   }
@@ -711,11 +705,10 @@ export class FilteredTimelineController {
 
   #addAllToCollection = () => {
     const query = this.query.trim();
-    const terms = this.config.collectTerms!(this.filters, query);
     void modalManager.show(SearchAddAllToCollectionModal, {
-      terms,
+      terms: this.config.collectTerms!(this.filters, query),
       total: this.showSearchResults ? (this.smartFacetTotal ?? 0) : this.totalAssetCount,
-      smartSearchEnabled: !!query || !!terms.queryAssetId,
+      smartSearchEnabled: !!query,
       language: get(lang),
     });
   };

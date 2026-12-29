@@ -93,8 +93,6 @@ class GallerySearchRepository {
 
   static SearchOptionsRequestDto _optionsBody(SearchParams p, Set<SearchDimension> dimensions) {
     final dto = SearchOptionsRequestDto(
-      // See the SmartSearchDto below.
-      aspectClasses: const Optional.absent(),
       albumIds: _list(p.albumId == null ? null : [p.albumId!]),
       personIds: _list(p.personIds),
       spacePersonIds: _list(p.spacePersonIds),

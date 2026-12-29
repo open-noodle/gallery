@@ -17966,7 +17966,7 @@
     },
     "/search/options": {
       "post": {
-        "description": "Returns the filter options (people, tags, places, cameras, ratings, media types, aspect classes, months) with the number of matching assets each would leave, for the same filters and scope the results call takes. Single-choice options ignore their own filter; people and tags keep it. Send `query` or `queryAssetId` to count over smart-search results.",
+        "description": "Returns the filter options (people, tags, places, cameras, ratings, media types, months) with the number of matching assets each would leave, for the same filters and scope the results call takes. Single-choice options ignore their own filter; people and tags keep it. Send `query` or `queryAssetId` to count over smart-search results.",
         "operationId": "getSearchOptions",
         "parameters": [],
         "requestBody": {
@@ -45739,24 +45739,6 @@
         },
         "type": "object"
       },
-      "SearchOptionsAspectClassDto": {
-        "properties": {
-          "aspectClass": {
-            "$ref": "#/components/schemas/AssetAspectClass"
-          },
-          "count": {
-            "description": "Matching assets of this aspect class",
-            "maximum": 9007199254740991,
-            "minimum": 0,
-            "type": "integer"
-          }
-        },
-        "required": [
-          "aspectClass",
-          "count"
-        ],
-        "type": "object"
-      },
       "SearchOptionsAvailabilityDto": {
         "properties": {
           "hasAssets": {
@@ -45879,8 +45861,7 @@
           "places",
           "cameras",
           "ratings",
-          "mediaTypes",
-          "aspectClasses"
+          "mediaTypes"
         ],
         "type": "string"
       },
@@ -46019,13 +46000,6 @@
               "format": "uuid",
               "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
               "type": "string"
-            },
-            "type": "array"
-          },
-          "aspectClasses": {
-            "description": "Filter by aspect class: an asset matches when it is in any of them",
-            "items": {
-              "$ref": "#/components/schemas/AssetAspectClass"
             },
             "type": "array"
           },
@@ -46213,13 +46187,6 @@
       },
       "SearchOptionsResponseDto": {
         "properties": {
-          "aspectClasses": {
-            "description": "Aspect classes present, ignoring the aspect class filter",
-            "items": {
-              "$ref": "#/components/schemas/SearchOptionsAspectClassDto"
-            },
-            "type": "array"
-          },
           "availability": {
             "$ref": "#/components/schemas/SearchOptionsAvailabilityDto",
             "description": "The chip row: whether each list has any option (as the list itself, ignoring its own filter) and the #910 flags"
@@ -48827,26 +48794,6 @@
               }
             ]
           },
-          "description": {
-            "deprecated": true,
-            "description": "Filter by description text",
-            "type": "string",
-            "x-immich-history": [
-              {
-                "state": "Added",
-                "version": "v1"
-              },
-              {
-                "state": "Stable",
-                "version": "v2"
-              },
-              {
-                "state": "Deprecated",
-                "version": "v3.2.0"
-              }
-            ],
-            "x-immich-state": "Deprecated"
-          },
           "filter": {
             "$ref": "#/components/schemas/SearchFilter",
             "x-immich-history": [
@@ -49088,26 +49035,6 @@
           "order": {
             "$ref": "#/components/schemas/AssetOrder",
             "description": "Sort order (omit for relevance)"
-          },
-          "originalFileName": {
-            "deprecated": true,
-            "description": "Filter by original file name",
-            "type": "string",
-            "x-immich-history": [
-              {
-                "state": "Added",
-                "version": "v1"
-              },
-              {
-                "state": "Stable",
-                "version": "v2"
-              },
-              {
-                "state": "Deprecated",
-                "version": "v3.2.0"
-              }
-            ],
-            "x-immich-state": "Deprecated"
           },
           "ownerId": {
             "description": "Filter by asset owner (contributor). Narrows within the current scope; never widens it.",
