@@ -8,7 +8,8 @@ The app sees a failure and keeps the groups, while the server finishes them.
 
 On the next Apply the app sends the same groups again. A resolved group no longer has assets with its duplicate id, so the
 access check for the whole request fails with `400 Not found or no duplicate.delete access`. Nothing in the request is
-resolved, also not the new groups. This repeats until the app loads its list again.
+resolved, also not the new groups. This repeats until the app loads its list again, which it does when the Duplicates page
+is closed and opened.
 
 ## Change
 
@@ -23,13 +24,14 @@ already gives for a group that disappears between the access check and its turn.
 
 ## Which client sees what
 
-| Client | Before | After |
-| --- | --- | --- |
-| Released Android app | every Apply fails until the app restarts | the new groups are resolved; the old ones still show as failed until the list loads again |
-| Any client, all groups valid | 200 | the same |
-| New client, older server | 400 for the whole request | not changed |
+| Client                                       | Before                                           | After                                                                                                  |
+| -------------------------------------------- | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------ |
+| Released apps, fewer than 50 finished groups | every Apply fails until the page is opened again | the new groups in the same request are resolved; the old ones still show until the list loads again    |
+| Released apps, 50 or more finished groups    | the same                                         | not changed: the apps stop at the first request with a finished group, so they never get to the others |
+| Any client, all groups valid                 | 200                                              | the same                                                                                               |
+| New client, older server                     | 400 for the whole request                        | not changed                                                                                            |
 
 ## Not in this change
 
-The native apps should drop groups answered with `not_found`, load the list again after a failed Apply, and wait longer for
-this request or send smaller batches.
+The native apps still have to drop finished groups from their list and wait longer for the answer. That is a separate
+change to both apps: `specs/2026-12-29-large-duplicate-cleanups-design.md` (#1712).

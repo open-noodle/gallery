@@ -158,17 +158,18 @@ describe(DuplicateService.name, () => {
   });
 
   describe('resolve', () => {
-    it('should throw when the duplicate group does not exist', async () => {
+    it('should answer not_found when the duplicate group does not exist', async () => {
       const { sut, ctx } = setup();
       const { user } = await ctx.newUser();
       const auth = factory.auth({ user: { id: user.id } });
+      const duplicateId = factory.uuid();
 
       await expect(
-        sut.resolve(auth, { groups: [{ duplicateId: factory.uuid(), keepAssetIds: [], trashAssetIds: [] }] }),
-      ).rejects.toThrow('Not found or no duplicate.delete access');
+        sut.resolve(auth, { groups: [{ duplicateId, keepAssetIds: [], trashAssetIds: [] }] }),
+      ).resolves.toEqual([{ id: duplicateId, success: false, error: BulkIdErrorReason.NOT_FOUND }]);
     });
 
-    it('should throw when the duplicate group belongs to another user', async () => {
+    it('should answer not_found and change nothing when the duplicate group belongs to another user', async () => {
       const { sut, ctx } = setup();
       const { user: owner } = await ctx.newUser();
       const { user: other } = await ctx.newUser();
@@ -180,7 +181,12 @@ describe(DuplicateService.name, () => {
       const auth = factory.auth({ user: { id: other.id } });
       await expect(
         sut.resolve(auth, { groups: [{ duplicateId, keepAssetIds: [asset1.id], trashAssetIds: [asset2.id] }] }),
-      ).rejects.toThrow('Not found or no duplicate.delete access');
+      ).resolves.toEqual([{ id: duplicateId, success: false, error: BulkIdErrorReason.NOT_FOUND }]);
+
+      const assetRepo = ctx.get(AssetRepository);
+      for (const { id } of [asset1, asset2]) {
+        await expect(assetRepo.getById(id)).resolves.toMatchObject({ duplicateId, deletedAt: null });
+      }
     });
 
     it('should clear the duplicateId of the keeper and trash the rest', async () => {
