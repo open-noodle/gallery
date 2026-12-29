@@ -401,8 +401,9 @@ class LiveSearchServer(private val transport: HttpTransport) : SearchServer {
       null
     }
 
-    /** `H:MM:SS.ffffff`. */
+    /** Milliseconds, and before Immich 3 `H:MM:SS.ffffff`. */
     internal fun duration(text: String): Long? {
+      text.toLongOrNull()?.let { ms -> return ms.takeIf { it > 0 } }
       val parts = text.split(':')
       if (parts.size != 3) return null
       val hours = parts[0].toLongOrNull() ?: return null

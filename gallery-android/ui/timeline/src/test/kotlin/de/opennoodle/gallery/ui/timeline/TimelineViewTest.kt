@@ -1090,11 +1090,42 @@ class TimelineViewTest {
     assertTrue(provider.performAction(0, AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD, null))
   }
 
+  /** Each photo with its own day, in no order of days. */
+  private fun ranked(of: IndexSnapshot): IndexSnapshot {
+    val days = IntArray(of.size) { of.days[(it * 7L % of.size).toInt()] }
+    val sections = days.indices.filter { it == 0 || days[it] != days[it - 1] }.toIntArray()
+    return IndexSnapshot(1, of.size, null, LongArray(of.size) { it + 1L }, days, IntArray(of.size), IntArray(of.size) { TileFlags.ON_SERVER }, sections, TimelineOrder.Ranked)
+  }
+
+  @Test fun `each photo of a list ranked by relevance says its day, and no day, month or year is announced`() {
+    val list = ranked(photos(2_000))
+    show(list)
+    view.setStyle(GridStyle(dayHeadings = true))
+    frames(2)
+    for (at in 0..3) assertEquals("Image, ${java.time.LocalDate.ofEpochDay(list.days[at].toLong())}", node(idAt(at)).contentDescription.toString())
+    for (level in 0..Levels.last) {
+      view.snapTo(level)
+      frames(2)
+      assertEquals("level $level", Arrangement.Flow, view.model.layout().arrangement)
+      assertEquals("level $level", 0, view.model.layout().marks.size)
+      assertTrue("level $level", children().none { node(it).isHeading })
+    }
+  }
+
+  @Test fun `a list ranked by relevance that has none of the photos on screen starts at its top`() {
+    val list = photos(20_000)
+    show(list)
+    view.jumpTo(10_000)
+    frames(2)
+    val ranked = ranked(photos(2_000)).let { of -> IndexSnapshot(2, of.size, LongArray(of.size) { 7 }, LongArray(of.size) { it + 1L }, of.days, of.colors, of.flags, of.sectionStarts, of.order) }
+    view.submit(ranked)
+    frames(2)
+    assertTrue("not at ${view.model.topPosition()}", view.model.topShows())
+  }
+
   @Test fun `a list ranked by relevance has a scrubber that says where in it it is, not when`() {
     val dated = photos(2_000)
-    // Ranked: one group, no days.
-    val ranked = IndexSnapshot(1, dated.size, null, LongArray(dated.size) { it + 1L }, IntArray(dated.size), IntArray(dated.size), IntArray(dated.size), intArrayOf(0), TimelineOrder.Ranked)
-    show(ranked)
+    show(ranked(dated))
     assertTrue("a ranked list is scrubbed too", view.scrubber.isUseful)
     assertEquals("1 / 2000", node(0).stateDescription.toString())
     assertTrue(provider.performAction(0, AccessibilityNodeInfo.ACTION_SCROLL_FORWARD, null))
