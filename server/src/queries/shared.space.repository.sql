@@ -2716,6 +2716,39 @@ where
       inner join "asset" on "asset"."id" = "asset_face"."assetId"
     where
       "asset"."libraryId" = $1
+      and not exists (
+        select
+        from
+          "shared_space_asset"
+        where
+          "shared_space_asset"."assetId" = "asset"."id"
+          and "shared_space_asset"."spaceId" = $2
+      )
+      and not exists (
+        select
+          1 as "exists"
+        from
+          "shared_space_album"
+          inner join "album_asset" on "album_asset"."albumId" = "shared_space_album"."albumId"
+          inner join "album" as "linked_album" on "linked_album"."id" = "shared_space_album"."albumId"
+          and "linked_album"."deletedAt" is null
+        where
+          "album_asset"."assetId" = "asset"."id"
+          and "shared_space_album"."spaceId" = $3::uuid
+      )
+      and not exists (
+        select
+          1 as "exists"
+        from
+          "shared_space_album"
+          inner join "album_space_asset" on "album_space_asset"."albumId" = "shared_space_album"."albumId"
+          and "album_space_asset"."spaceId" = "shared_space_album"."spaceId"
+          inner join "album" as "linked_album" on "linked_album"."id" = "shared_space_album"."albumId"
+          and "linked_album"."deletedAt" is null
+        where
+          "album_space_asset"."assetId" = "asset"."id"
+          and "shared_space_album"."spaceId" = $4::uuid
+      )
   )
   and "personId" in (
     select
@@ -2723,7 +2756,7 @@ where
     from
       "shared_space_person"
     where
-      "shared_space_person"."spaceId" = $2
+      "shared_space_person"."spaceId" = $5
   )
 delete from "shared_space_person_face"
 where
@@ -2735,6 +2768,39 @@ where
       inner join "asset" on "asset"."id" = "asset_face"."assetId"
     where
       "asset"."libraryId" = $1
+      and not exists (
+        select
+        from
+          "shared_space_asset"
+        where
+          "shared_space_asset"."assetId" = "asset"."id"
+          and "shared_space_asset"."spaceId" = $2
+      )
+      and not exists (
+        select
+          1 as "exists"
+        from
+          "shared_space_album"
+          inner join "album_asset" on "album_asset"."albumId" = "shared_space_album"."albumId"
+          inner join "album" as "linked_album" on "linked_album"."id" = "shared_space_album"."albumId"
+          and "linked_album"."deletedAt" is null
+        where
+          "album_asset"."assetId" = "asset"."id"
+          and "shared_space_album"."spaceId" = $3::uuid
+      )
+      and not exists (
+        select
+          1 as "exists"
+        from
+          "shared_space_album"
+          inner join "album_space_asset" on "album_space_asset"."albumId" = "shared_space_album"."albumId"
+          and "album_space_asset"."spaceId" = "shared_space_album"."spaceId"
+          inner join "album" as "linked_album" on "linked_album"."id" = "shared_space_album"."albumId"
+          and "linked_album"."deletedAt" is null
+        where
+          "album_space_asset"."assetId" = "asset"."id"
+          and "shared_space_album"."spaceId" = $4::uuid
+      )
   )
   and "personId" in (
     select
@@ -2742,7 +2808,7 @@ where
     from
       "shared_space_person"
     where
-      "shared_space_person"."spaceId" = $2
+      "shared_space_person"."spaceId" = $5
   )
 
 -- SharedSpaceRepository.getAlbumAssetIdsWithoutOtherSpacePath
