@@ -484,6 +484,39 @@ else
   fails=$((fails + lower_leaks))
 fi
 
+# Hungarian has two forms of "the", chosen by the next sound ("az Immich", but "a Noodle Gallery"), and endings that
+# depend on the word they follow ("Immich-et", but "Noodle Galleryt"). Swapping the name alone gets both wrong.
+echo "Hungarian grammar follows the new name:"
+hungarian() { # <translation with the new name put in> <expected>
+  local file got
+  file="$TMP/hungarian.json"
+  jq -n --arg text "$1" '{ nested: { text: $text } }' > "$file"
+  fix_hungarian_grammar "$file"
+  got=$(jq -r '.nested.text' "$file")
+  if [[ "$got" == "$2" ]]; then
+    echo "  ok:   $got"
+  else
+    echo "  FAIL: '$1' became '$got' (expected '$2')"
+    fails=$((fails + 1))
+  fi
+}
+hungarian "Az $NAME új, az $NAME régi" "A $NAME új, a $NAME régi"
+hungarian "Indítsd újra az $NAME-et az $NAME-ben" "Indítsd újra a ${NAME}t a ${NAME}ben"
+hungarian "már az $NAME-en kívül, az $NAME-csel" "már a ${NAME}n kívül, a ${NAME}vel"
+hungarian "Az $NAME-ről, $NAME-nek, $NAME-be" "A ${NAME}ről, ${NAME}nek, ${NAME}be"
+# A compound keeps its hyphen, and an "az" that belongs to another word stays.
+hungarian "az $NAME-szerveren, $NAME-beállítások" "a $NAME-szerveren, $NAME-beállítások"
+hungarian "az új $NAME, igaz $NAME" "az új $NAME, igaz $NAME"
+eq hu about "A ${NAME}ről" 'hu about page is titled with the right article and ending'
+wrong_hungarian=$(jq -r --arg name "$NAME" '.. | strings | select(test("(?<![[:alpha:]])[Aa]z \\Q\($name)\\E|\\Q\($name)\\E-(et|en|csel|be|ben|ből|re|ről|nek)(?![[:alpha:]])"))' "$TMP/i18n/hu.json")
+if [[ -z "$wrong_hungarian" ]]; then
+  echo "  ok:   no Hungarian string has the old name's article or ending"
+else
+  echo "  FAIL: Hungarian strings with the old name's article or ending:"
+  sed 's/^/        /' <<<"$wrong_hungarian"
+  fails=$((fails + 1))
+fi
+
 echo "Unrelated localized strings are preserved (no collateral damage):"
 # 'albums' is a generic key the fork does not rebrand; it must keep its German value.
 de_albums=$(jq -r '.albums // " ABSENT"' "$TMP/i18n/de.json")
