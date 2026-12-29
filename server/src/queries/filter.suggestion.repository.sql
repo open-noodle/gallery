@@ -1848,6 +1848,8 @@ begin
 begin
 begin
 begin
+begin
+commit
 commit
 commit
 commit
@@ -1962,6 +1964,8 @@ select
       "shared_space_member"."shareFavorites" = $2
       and "shared_space_member"."userId" != $3::uuid
   ) as "shares"
+SET
+  LOCAL max_parallel_workers_per_gather = 0
 SET
   LOCAL max_parallel_workers_per_gather = 0
 SET
