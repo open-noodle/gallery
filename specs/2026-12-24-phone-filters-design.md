@@ -7,7 +7,8 @@ On a phone (below 640 px) the filter panel is a 256 px column beside the page. I
 ## Decisions
 
 - Phone only (below 640 px). From 640 px up nothing changes. Between 640 and 768 px the page keeps what it has today: the filter button in the toolbar (when the panel is collapsed), the Years / Months / All pill and the size buttons at the bottom.
-- The floating bar at the bottom is, from left to right: filters button, Years / Months / All, the two size buttons. The filters button and the pill are 44 px high, and the button keeps its dot while a filter is on. There is no filter button at the top.
+- The floating bar at the bottom is, from left to right: filters button, Years / Months / All. Both are 44 px high, and the button keeps its dot while a filter is on. There is no filter button at the top.
+- The two size buttons beside the pill (#1633, #1638) are left out below 640 px on every page. With them, the three labels are cut on a 360 px phone. Pinch does the same there, and they were already hidden while filters are on.
 - There is one search, the bar at the top, which already searches the page you are on. This adds no search of its own.
 - The panel opens from the side over the whole page, its top bar too, and is the same component on every page and on the map (#964). It first stopped under the top bar, which cut the bar's rounded lower edge. The button is the one in the bottom bar.
 - The chosen filters are one row at the top that scrolls sideways (count, chips, Clear all, Add all). It leaves a 16 px gap under an album's app bar (8 px under the header of a space or of its album) and scrolls from edge to edge, as wide as the bar above it. On the pages with a title (album, space, space album) its place is kept while nothing is chosen, so the title and the photos do not move when a filter is.

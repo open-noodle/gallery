@@ -8,14 +8,14 @@
 
   /**
   The floating bar at the bottom of a phone, the same on every page that has one. Years / Months / All in the
-  middle (when the page groups), with the size buttons beside it, and the page's filter button on its left (when
-  it offers it, see `PhoneBar`). Below 640 px only for the filter button: from there up it lives in the toolbar
-  at the top, as it always did.
+  middle (when the page groups), and the page's filter button on its left (when it offers it, see `PhoneBar`),
+  below 640 px only: from there up it lives in the toolbar at the top, and the pill has only the size buttons
+  beside it.
   */
   interface Props {
     grouping?: TimelineGrouping;
     onGroupingChange?: (grouping: TimelineGrouping) => void;
-    /** The page's cards and photos have a size: show its two buttons. */
+    /** The page's cards and photos have a size: show its two buttons from 640 px up. A narrower bar has no room, pinch does it. */
     sizeControl?: boolean;
   }
 
@@ -38,7 +38,7 @@
       {/if}
       {#if hasPill && grouping && onGroupingChange}
         <TimelineGroupingControl class="pointer-events-auto" variant="floating" {grouping} {onGroupingChange} />
-        {#if sizeControl}
+        {#if sizeControl && !phone.current}
           <div class="pointer-events-auto"><OverviewSizeControl variant="floating" {grouping} /></div>
         {/if}
       {/if}

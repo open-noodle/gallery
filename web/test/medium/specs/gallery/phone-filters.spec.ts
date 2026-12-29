@@ -117,7 +117,7 @@ test.describe('phone', () => {
         expect(await page.evaluate(() => localStorage.getItem('gallery-filter-collapsed'))).toBe('false');
       });
 
-      test('the bottom bar holds the filters button, Years / Months / All and the size buttons, and the top holds none', async ({
+      test('the bottom bar holds the filters button and Years / Months / All, and the top holds no button', async ({
         page,
         data,
       }) => {
@@ -125,16 +125,16 @@ test.describe('phone', () => {
         const shell = page.getByTestId('timeline-mobile-grouping-control-shell');
         const filters = shell.getByTestId('filter-toggle-btn');
         const pill = shell.getByTestId('timeline-grouping-control');
-        const size = shell.getByTestId('overview-size-control');
-        const [f, p, z] = await Promise.all([filters.boundingBox(), pill.boundingBox(), size.boundingBox()]);
+        const [f, p] = await Promise.all([filters.boundingBox(), pill.boundingBox()]);
         expect(f!.x + f!.width).toBeLessThanOrEqual(p!.x);
-        expect(p!.x + p!.width).toBeLessThanOrEqual(z!.x);
         // 44 px, a comfortable touch.
         expect(Math.round(p!.height)).toBe(44);
         expect(Math.round(f!.height)).toBe(44);
-        // The three fit in the window.
+        // Both fit in the window.
         expect(f!.x).toBeGreaterThanOrEqual(0);
-        expect(z!.x + z!.width).toBeLessThanOrEqual(390);
+        expect(p!.x + p!.width).toBeLessThanOrEqual(390);
+        // No room left for the size buttons: pinch does it.
+        await expect(page.getByTestId('overview-size-control')).toBeHidden();
         // Nowhere else on the page, and no search of its own: the bar at the top is the only one.
         await expect(page.getByTestId('filter-toggle-btn')).toHaveCount(1);
         await expect(shell.getByTestId('scoped-search-button')).toHaveCount(0);

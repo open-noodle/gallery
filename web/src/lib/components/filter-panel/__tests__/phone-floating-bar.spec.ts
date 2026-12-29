@@ -44,11 +44,12 @@ describe('PhoneFloatingBar', () => {
     await expect.element(page.getByTestId('filter-toggle-btn')).toBeVisible();
   });
 
-  it('keeps the size buttons beside the pill on a phone', async () => {
+  it('leaves out the size buttons on a phone, where pinch does it', async () => {
     setWidth(390);
     const bar = new PhoneBar(() => ({ filters: { active: false, onOpen: vi.fn() } }));
     await render(PhoneFloatingBarHost, { bar, grouping: 'day', sizeControl: true });
-    await expect.element(page.getByTestId('overview-size-control')).toBeVisible();
+    await expect.element(page.getByTestId('timeline-grouping-control')).toBeVisible();
+    expect(page.getByTestId('overview-size-control').query()).toBeNull();
   });
 
   it('leaves out the filters button from 640 px up', async () => {
