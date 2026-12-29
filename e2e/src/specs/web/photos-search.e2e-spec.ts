@@ -192,7 +192,9 @@ test.describe('Photos Search', () => {
 
   test('mobile viewport keeps the compact search entrypoint visible', async ({ context, page }) => {
     await page.setViewportSize({ width: 500, height: 900 });
-    await gotoPhotos(context, page);
+    // On a phone the filter panel is a drawer: nothing of it is on the page until it is opened.
+    await utils.setAuthCookies(context, admin.accessToken);
+    await page.goto('/photos');
     await expect(page.locator('#search-button')).toBeVisible();
   });
 
