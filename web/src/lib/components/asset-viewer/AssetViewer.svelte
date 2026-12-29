@@ -142,7 +142,7 @@
   const assetFaces = $derived(queries.faces.data ?? []);
   const nextAsset = $derived(cursor.nextAsset);
   const previousAsset = $derived(cursor.previousAsset);
-  const { spaceId } = $derived.by(getViewerSpace());
+  const { spaceId, space } = $derived.by(getViewerSpace());
   let fullscreenElement = $state<Element>();
 
   let isPlayingOriginalVideo = $state($alwaysLoadOriginalVideo);
@@ -504,7 +504,7 @@
     <div class="pointer-events-none col-span-4 col-start-1 row-span-1 row-start-1 transition-transform">
       <AssetViewerNavBar
         {asset}
-        {album}
+        album={space ? undefined : album}
         {person}
         {stack}
         onClose={onClose ? () => onClose(stack?.primaryAssetId ?? asset.id) : undefined}

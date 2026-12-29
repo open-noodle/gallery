@@ -130,7 +130,6 @@
     class="px-2 py-1 md:flex"
     {...timelineGrouping.barProps}
     {filters}
-    resultCount={assetCount}
     onClearTemporalFilter={clearTemporalFilter}
   />
 

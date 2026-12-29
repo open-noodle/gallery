@@ -115,7 +115,7 @@
     transition: none !important;
   }
   /* A slow load says so, as the filter panel does. */
-  :global(.gallery-held-view > *) {
+  :global(.gallery-held-view:not(.gallery-zooming-view) > *) {
     animation: gallery-held-dim 200ms ease 500ms forwards !important;
   }
   @keyframes -global-gallery-held-dim {

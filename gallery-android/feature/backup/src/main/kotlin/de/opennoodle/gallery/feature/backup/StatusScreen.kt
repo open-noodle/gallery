@@ -270,6 +270,14 @@ private fun Hero(state: StatusState, said: Said, celebrated: Int, ring: Dp, acti
         style = speedStyle(MaterialTheme.typography.bodyMedium),
       )
     }
+    reach(said, state.situation.status)?.let { reach ->
+      // As many lines for every month, or the page would move from one to the next.
+      val lines = if (LocalDensity.current.fontScale > 1.3f) 2 else 1
+      Text(
+        strings.reach(reach, moments), Modifier.fillMaxWidth().padding(top = 4.dp).testTag("reach"), color = MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = TextAlign.Center, minLines = lines, maxLines = lines, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium,
+      )
+    }
     val remedy = said.remedy?.takeIf { it != Remedy.BackUpNow || state.canBackUpNow }
     AnimatedVisibility(
       remedy != null, enter = fadeIn(policy.fade(Duration.Base)) + expandVertically(policy.movement(Spring.ChromeOut)),
@@ -366,44 +374,60 @@ private val Problem.sign: ImageVector
     Problem.Notifications -> StatusIcons.NotificationsOff
   }
 
-/** The photos on their way. A photo keeps its place until it is through. */
+/** The photos on their way, and when they were taken. A photo keeps its place until it is through. */
 @Composable
 private fun Sending(files: List<UploadingFile>, situation: Situation, modifier: Modifier, onMore: () -> Unit) {
   val colors = MaterialTheme.colorScheme
   val policy = LocalMotionPolicy.current
+  val moments = rememberMoments()
   val places = remember { arrayOfNulls<Source>(PLACES) }
   for (k in places.indices) if (files.none { it.source == places[k] }) places[k] = null
   for (file in files) if (file.source !in places) places.indexOf(null).let { if (it >= 0) places[it] = file.source }
   Column(modifier.padding(bottom = 14.dp).testTag("sending")) {
     GroupHeading(tr(S.backup_on_their_way), Modifier.padding(start = 4.dp))
-    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp)) {
-      for (k in places.indices) Box(Modifier.weight(1f).widthIn(max = 120.dp).aspectRatio(1f).clip(MaterialTheme.shapes.medium).background(colors.surfaceContainerHigh)) {
-        AnimatedContent(places[k], transitionSpec = { fadeIn(policy.fade(Duration.Base)) togetherWith fadeOut(policy.fade(Duration.Base)) }, label = "place") { source ->
-          if (source == null) return@AnimatedContent Spacer(Modifier.fillMaxSize())
-          val file = files.firstOrNull { it.source == source }
-          val label = tr(S.backup_sending_file, "file" to (file?.name ?: ""), "percent" to ((file?.part ?: 1f) * 100).toInt())
-          val part by animateFloatAsState(file?.part ?: 1f, policy.movement(Spring.Gentle), label = "part")
-          Box(Modifier.fillMaxSize().clearAndSetSemantics { contentDescription = label }) {
-            Thumb((source as? Source.Device)?.let { Picture(it.key, file?.isVideo == true) }, Modifier.fillMaxSize())
-            SendingRing({ part }, 17.dp, Modifier.fillMaxSize())
-          }
-        }
-      }
-      val rest = ((situation.status?.totals?.pending ?: 0) - files.size).coerceAtLeast(0)
-      val label = tr(S.backup_more_waiting, "count" to rest)
-      Column(
-        Modifier.weight(1f).widthIn(max = 120.dp).aspectRatio(1f).clip(MaterialTheme.shapes.medium).background(colors.surfaceContainerHigh).testTag("more-waiting")
-          .clickable(role = Role.Button, onClick = onMore).clearAndSetSemantics {
-            contentDescription = label
-            role = Role.Button
-            onClick {
-              onMore()
-              true
+    BoxWithConstraints {
+      // As many lines for every date, or the page would move from one photo to the next.
+      val place = ((maxWidth - 10.dp * PLACES) / (PLACES + 1)).coerceAtMost(120.dp)
+      val lines = if (place < 84.dp * LocalDensity.current.fontScale) 2 else 1
+      Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp)) {
+        for (k in places.indices) Column(Modifier.weight(1f).widthIn(max = 120.dp)) {
+          val taken = files.firstOrNull { it.source == places[k] }?.createdAt?.takeIf { it != 0L }
+          val day = remember(taken, moments) { taken?.let(moments::shortDay) }
+          Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(MaterialTheme.shapes.medium).background(colors.surfaceContainerHigh)) {
+            AnimatedContent(places[k], transitionSpec = { fadeIn(policy.fade(Duration.Base)) togetherWith fadeOut(policy.fade(Duration.Base)) }, label = "place") { source ->
+              if (source == null) return@AnimatedContent Spacer(Modifier.fillMaxSize())
+              val file = files.firstOrNull { it.source == source }
+              val sent = tr(S.backup_sending_file, "file" to (file?.name ?: ""), "percent" to ((file?.part ?: 1f) * 100).toInt())
+              val label = listOfNotNull(sent, day).joinToString(", ")
+              val part by animateFloatAsState(file?.part ?: 1f, policy.movement(Spring.Gentle), label = "part")
+              Box(Modifier.fillMaxSize().clearAndSetSemantics { contentDescription = label }) {
+                Thumb((source as? Source.Device)?.let { Picture(it.key, file?.isVideo == true) }, Modifier.fillMaxSize())
+                SendingRing({ part }, 17.dp, Modifier.fillMaxSize())
+              }
             }
-          },
-        Arrangement.Center, Alignment.CenterHorizontally,
-      ) {
-        Rolling("+" + amount(rest), MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold), colors.onSurface)
+          }
+          // The picture says it too.
+          Text(
+            day ?: " ", Modifier.fillMaxWidth().padding(top = 4.dp).testTag("taken").clearAndSetSemantics { }, color = colors.onSurfaceVariant, textAlign = TextAlign.Center,
+            minLines = lines, maxLines = lines, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelSmall,
+          )
+        }
+        val rest = ((situation.status?.totals?.pending ?: 0) - files.size).coerceAtLeast(0)
+        val label = tr(S.backup_more_waiting, "count" to rest)
+        Column(
+          Modifier.weight(1f).widthIn(max = 120.dp).aspectRatio(1f).clip(MaterialTheme.shapes.medium).background(colors.surfaceContainerHigh).testTag("more-waiting")
+            .clickable(role = Role.Button, onClick = onMore).clearAndSetSemantics {
+              contentDescription = label
+              role = Role.Button
+              onClick {
+                onMore()
+                true
+              }
+            },
+          Arrangement.Center, Alignment.CenterHorizontally,
+        ) {
+          Rolling("+" + amount(rest), MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold), colors.onSurface)
+        }
       }
     }
   }

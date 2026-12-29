@@ -2,6 +2,7 @@ package de.opennoodle.gallery.core.rest.collections
 
 import de.opennoodle.gallery.core.api.AlbumLink
 import de.opennoodle.gallery.core.api.ServerManagement
+import de.opennoodle.gallery.core.api.MemberPreference
 import de.opennoodle.gallery.core.api.ServerMember
 import de.opennoodle.gallery.core.api.ServerPerson
 import de.opennoodle.gallery.core.api.ServerSpace
@@ -43,6 +44,7 @@ internal fun member(json: JsonObject): ServerMember? {
     json.id("userId") ?: return null, json.text("name").orEmpty(), json.text("email").orEmpty(), json.text("role"), json.time("joinedAt") ?: 0,
     json.bool("showInTimeline") ?: true, !json.text("profileImagePath").isNullOrEmpty(), json.time("profileChangedAt") ?: 0, json.text("avatarColor"),
     json.int("contributionCount"), json.time("lastActiveAt"),
+    MemberPreference.entries.mapNotNull { choice -> json.bool(choice.wire)?.let { choice.wire to it } }.toMap(),
   )
 }
 

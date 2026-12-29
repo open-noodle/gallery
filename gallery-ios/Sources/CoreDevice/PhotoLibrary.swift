@@ -52,7 +52,8 @@ public struct LibraryUnavailable: Error, CustomStringConvertible {
   public init(_ description: String) { self.description = description }
 }
 
-/// The photo library: photos and videos without hidden ones and without the recovered album. Everything but `access` may throw.
+/// The photo library: photos and videos without hidden ones and without the recovered album. Every frame of a burst is a photo
+/// here, also those Photos shows only inside of it; they are in the albums their cover is in. Everything but `access` may throw.
 /// Nothing here changes the library.
 public protocol PhotoLibrary: Sendable {
   func access() -> PhotoAccess
@@ -88,6 +89,9 @@ public protocol PhotoLibrary: Sendable {
   func members(of album: String, among keys: [DeviceKey]) async throws -> [DeviceKey]
 
   func cloudIds(_ keys: [DeviceKey]) async throws -> [DeviceKey: CloudId]
+
+  /// Every frame of the burst, the cover too.
+  func frames(ofBurst id: String) async throws -> [DeviceKey]
 }
 
 public enum PhotoPart: String, CaseIterable, Sendable {

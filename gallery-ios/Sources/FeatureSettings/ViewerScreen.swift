@@ -1,4 +1,5 @@
 import CoreAPI
+import CoreModel
 import GalleryStrings
 import SwiftUI
 import UIDesign
@@ -34,6 +35,16 @@ struct ViewerScreen: View {
         toggle(
           \.tapToNavigate, S.setting_image_navigation_enable_title, S.setting_image_navigation_enable_subtitle, "tap-to-navigate"
         )
+      }
+      // Not in Flutter: the one button under a photo's place, named as it is there.
+      Section(tr(S.location)) {
+        Picker(tr(S.location), selection: form.binding(\.mapsApp)) {
+          Text(tr(S.open_in_apple_maps)).tag(MapsApp.apple)
+          Text(tr(S.open_in_google_maps)).tag(MapsApp.google)
+        }
+        .pickerStyle(.inline)
+        .labelsHidden()
+        .accessibilityIdentifier("maps-app")
       }
       Section(tr(S.videos)) {
         toggle(\.autoplay, S.setting_video_viewer_auto_play_title, S.setting_video_viewer_auto_play_subtitle, "autoplay")

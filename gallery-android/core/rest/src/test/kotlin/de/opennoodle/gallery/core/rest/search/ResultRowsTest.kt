@@ -60,6 +60,17 @@ class ResultRowsTest {
     assertEquals(ms("2024-01-01T23:30:00Z"), hit.takenAt)
   }
 
+  /** Milliseconds, a number, from Gallery 5 on; a text before. */
+  @Test
+  fun `a video's length is read from a month and from a page, as a number and as the text of older servers`() {
+    val columns = """{"id":["$a","$b","$a","$b"],"isImage":[false,false,true,true],"duration":[22616,"0:01:02.500000",null,0]}"""
+    val month = answering(columns) { it.timeBucket(SearchParams(), "2024-01-01", SearchOrder.Newest) }
+    assertEquals(listOf(22_616L, 62_500L, null, null), month.map { it.durationMs })
+    val items = listOf("22616", "\"0:01:02.500000\"", "null", "0").joinToString { """{"id":"$a","type":"VIDEO","visibility":"timeline","duration":$it}""" }
+    val page = answering("""{"assets":{"items":[$items],"nextPage":null}}""") { it.smart(SearchParams(), 1, SearchOrder.Relevance).hits }
+    assertEquals(listOf(22_616L, 62_500L, null, null), page.map { it.durationMs })
+  }
+
   @Test
   fun `a page's photo has its local date time as its wall clock, and its instant and upload apart`() {
     val item = """{"id":"$a","type":"IMAGE","visibility":"timeline","localDateTime":"2024-01-02T01:30:00.000Z","fileCreatedAt":"2024-01-01T23:30:00.000Z",

@@ -4,6 +4,7 @@ import de.opennoodle.gallery.core.api.AlbumOrder
 import de.opennoodle.gallery.core.api.CollectionChange
 import de.opennoodle.gallery.core.api.CollectionResult
 import de.opennoodle.gallery.core.api.CollectionTarget
+import de.opennoodle.gallery.core.api.MemberPreference
 import de.opennoodle.gallery.core.api.SessionSecret
 import de.opennoodle.gallery.core.api.SignedInUser
 import de.opennoodle.gallery.core.model.AccountKey
@@ -221,6 +222,8 @@ class CollectionEndToEndTest(private val variant: String, port: Int) {
       does(CollectionChange.EditSpace(space, "The family", "", "green"))
       does(CollectionChange.ShowSpaceInTimeline(space, false))
       does(CollectionChange.ShowSpaceInTimeline(space, true))
+      // An older Gallery takes it and leaves out what it does not know.
+      if (variant == "gallery") for (choice in MemberPreference.entries) does(CollectionChange.SetMemberPreference(space, choice, true))
       does(CollectionChange.AddSpaceMembers(space, listOf(id(ben.userId)))) { assertEquals(2, rows("shared_space_member").size) }
       does(CollectionChange.SetSpaceRole(space, id(ben.userId), SpaceRole.Editor))
       does(CollectionChange.SpaceViewed(space))

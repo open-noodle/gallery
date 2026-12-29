@@ -362,4 +362,11 @@ struct ClearImagesTests {
     form.binding(\.liveText).wrappedValue = false
     #expect(!settings.value.liveText && !settings.value.viewer.liveText)
   }
+
+  @Test func theChosenMapsAppCountsAtOnce() {
+    let settings = AppSettingsPort(Store()), form = SettingsForm(settings)
+    #expect(form.binding(\.mapsApp).wrappedValue == .apple)
+    form.binding(\.mapsApp).wrappedValue = .google
+    #expect(settings.value.mapsApp == .google)
+  }
 }

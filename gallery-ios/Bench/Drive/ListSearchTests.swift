@@ -81,11 +81,13 @@ final class ListSearchTests: XCTestCase {
     XCTAssertTrue(app.tabBars.firstMatch.waitToExist(timeout: 5), "the tab bar back")
   }
 
-  /// "@" offers the owners; Anna's token keeps her albums (Family is hers); taking the token out brings the rest back.
+  /// "@" typed offers the owners, with no row of it over the keyboard; Anna's token keeps her albums (Family is hers); taking the token out brings the rest back.
   func testAlbumsOwnerToken() {
     launch([])
     tap("Albums")
     openSearch("Search albums")
+    let row = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'search-prefix-'")).firstMatch
+    XCTAssertFalse(row.exists, "no @ People over the keyboard")
     field.typeText("@an")
     let anna = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'typing-list-person-'")).firstMatch
     XCTAssertTrue(anna.waitToExist(timeout: 5), "Anna offered")

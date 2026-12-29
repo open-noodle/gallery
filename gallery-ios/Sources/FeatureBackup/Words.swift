@@ -35,6 +35,9 @@ struct Moments {
 
   func dayAndTime(_ at: Int64) -> String { date(at).formatted(style.day().month(.abbreviated).year().hour().minute()) }
 
+  /// "November 2026".
+  func month(_ at: Int64) -> String { date(at).formatted(style.month(.wide).year()) }
+
   /// "Tuesday" within the last days, else the date.
   func weekday(_ at: Int64, _ now: Int64) -> String {
     now - at < 6 * GallerySeconds.day ? date(at).formatted(style.weekday(.wide)) : day(at, now)
@@ -88,6 +91,15 @@ extension Strings {
     case .some: return count(S.backup_say_some, said.count)
     case .kept: return count(S.backup_say_kept, said.count)
     case .done: return count(S.backup_say_done, said.count)
+    }
+  }
+
+  /// How far back the backup is.
+  func reach(_ reach: Reach) -> String {
+    let moments = Moments(tr: self)
+    return switch reach {
+    case let .working(at): self(S.backup_reach_now, ["month": .text(moments.month(at))])
+    case let .next(at): self(S.backup_reach_next, ["month": .text(moments.month(at))])
     }
   }
 

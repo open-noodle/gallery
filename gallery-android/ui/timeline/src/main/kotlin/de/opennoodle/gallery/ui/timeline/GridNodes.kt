@@ -132,6 +132,8 @@ internal class GridNodes(private val view: TimelineView) : ExploreByTouchHelper(
     val position = layout.at(x, model.scroll + y, true)
     if (position < 0) return INVALID_ID
     if (hasTiles) return idOf(snapshot, position)
+    // Ranked by relevance: no months or years. The grid itself is found, and it offers to zoom in.
+    if (layout.isFlow && layout.marks.isEmpty()) return INVALID_ID
     val start = if (layout.isFlow) layout.marks[layout.markOf(position)] else layout.starts[layout.sectionOf(position)]
     return periodId(layout, snapshot.days[start])
   }

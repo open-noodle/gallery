@@ -5,8 +5,10 @@ import { FaceIdentityRepository } from 'src/repositories/face-identity.repositor
 import { FacePersonVerdictRepository } from 'src/repositories/face-person-verdict.repository.js';
 import { FaceRepairDeclineRepository } from 'src/repositories/face-repair-decline.repository.js';
 import { FaceRepairRepository } from 'src/repositories/face-repair.repository.js';
+import { JobRepository } from 'src/repositories/job.repository.js';
 import { LoggingRepository } from 'src/repositories/logging.repository.js';
 import { PersonRepository } from 'src/repositories/person.repository.js';
+import { SharedSpaceRepository } from 'src/repositories/shared-space.repository.js';
 import { DB } from 'src/schema/index.js';
 import { BaseService } from 'src/services/base.service.js';
 import { FaceAssignmentService } from 'src/services/face-assignment.service.js';
@@ -27,8 +29,9 @@ const setup = () => {
       FaceRepairDeclineRepository,
       FaceRepairRepository,
       PersonRepository,
+      SharedSpaceRepository,
     ],
-    mock: [LoggingRepository],
+    mock: [JobRepository, LoggingRepository],
   });
   const sut = new FaceAssignmentService({
     databaseRepository: ctx.get(DatabaseRepository),
@@ -36,7 +39,10 @@ const setup = () => {
     facePersonVerdictRepository: ctx.get(FacePersonVerdictRepository),
     faceRepairDeclineRepository: ctx.get(FaceRepairDeclineRepository),
     faceRepairRepository: ctx.get(FaceRepairRepository),
+    jobRepository: ctx.getMock(JobRepository),
+    logger: ctx.getMock(LoggingRepository),
     personRepository: ctx.get(PersonRepository),
+    sharedSpaceRepository: ctx.get(SharedSpaceRepository),
   });
   return { ctx, sut, verdicts: ctx.get(FacePersonVerdictRepository), identities: ctx.get(FaceIdentityRepository) };
 };

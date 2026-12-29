@@ -1,6 +1,7 @@
 package de.opennoodle.gallery.feature.search
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.fadeIn
@@ -35,7 +36,6 @@ import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.InputChip
 import androidx.compose.material3.InputChipDefaults
@@ -121,7 +121,7 @@ import de.opennoodle.gallery.ui.motion.LocalMotionPolicy
 import de.opennoodle.gallery.ui.motion.Spring
 
 // Typing in the field (iOS `TypingPanel.swift`, `SearchViews.swift`): the field's tokens and text, the
-// panel standing on the field over the keyboard, and its prefix chips. The panel names no source: it draws the sections the
+// panel standing on the field over the keyboard. The panel names no source: it draws the sections the
 // registry gives, each by its style and each row by its icon.
 
 /** The name of an album's or a space's page, lent by App for the scope pill; null while it is not known. */
@@ -159,13 +159,6 @@ internal class TypingUi(val model: TypingModel) {
   /** The model's text in the field: a row emptied it, More actions typed `>`. What the user types went the other way at once. */
   fun show(text: String) {
     if (field.text.toString() != "$MARK$text") field.setTextAndPlaceCursorAtEnd("$MARK$text")
-  }
-
-  /** A prefix in front of what is typed, in place of one already there. */
-  fun prefix(char: Char) {
-    val now = model.text.value
-    val rest = if (now.firstOrNull()?.let { c -> model.registry.prefixes.any { it.char == c } } == true) now.substring(1) else now
-    model.type("$char$rest")
   }
 
   companion object {
@@ -397,8 +390,8 @@ internal fun TokenChip(token: ShownToken, chosen: Boolean, words: Words, onTap: 
 
 /**
  * The typing panel: a `surfaceContainerHigh` card standing on the field, with no scrim, drawing the sections the
- * registry gives, and the prefix chips at its foot. While it shows, typing follows the albums and spaces it moves to; when it
- * goes, they are let go (`TypingModel.open`, `close`).
+ * registry gives; with none to draw there is no card. While typing is open it follows the albums and spaces it moves to; when it
+ * closes, they are let go (`TypingModel.open`, `close`).
  */
 @Composable
 internal fun TypingPanel(model: SearchModel, ui: TypingUi, selected: Int, modifier: Modifier = Modifier) {
@@ -423,22 +416,23 @@ internal fun TypingPanel(model: SearchModel, ui: TypingUi, selected: Int, modifi
     if (from != null && (effect is TypingEffect.AddFilter || effect is TypingEffect.Recall)) ui.flight = Flight(words.typing(item.title), item.icon, from)
     typing.perform(effect, context)
   }
-  Surface(
-    modifier.padding(horizontal = 12.dp).fillMaxWidth().testTag("search-typing"), MaterialTheme.shapes.large, colors.surfaceContainerHigh,
-    shadowElevation = 9.dp, border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = .35f)),
-  ) {
-    Column {
-      AnimatedContent(
-        sections, Modifier.weight(1f, fill = false), contentKey = { shown -> shown.map { it.id } },
-        transitionSpec = { fadeIn(policy.fade(Duration.Quick)) togetherWith fadeOut(policy.fade(Duration.Quick)) using SizeTransform(clip = false) },
-        label = "sections",
-      ) { shown ->
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 8.dp, end = 8.dp, top = 4.dp, bottom = 8.dp)) {
-          for (section in shown) Section(section, words, context, typing, acting, ::perform)
+  val quick = policy.fade<Float>(Duration.Quick)
+  AnimatedVisibility(sections.isNotEmpty(), enter = fadeIn(quick), exit = fadeOut(quick)) {
+    Surface(
+      modifier.padding(horizontal = 12.dp).fillMaxWidth().testTag("search-typing"), MaterialTheme.shapes.large, colors.surfaceContainerHigh,
+      shadowElevation = 9.dp, border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = .35f)),
+    ) {
+      Column {
+        AnimatedContent(
+          sections, Modifier.weight(1f, fill = false), contentKey = { shown -> shown.map { it.id } },
+          transitionSpec = { fadeIn(policy.fade(Duration.Quick)) togetherWith fadeOut(policy.fade(Duration.Quick)) using SizeTransform(clip = false) },
+          label = "sections",
+        ) { shown ->
+          Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 8.dp, end = 8.dp, top = 4.dp, bottom = 8.dp)) {
+            for (section in shown) Section(section, words, context, typing, acting, ::perform)
+          }
         }
       }
-      HorizontalDivider(color = colors.outlineVariant)
-      PrefixChips(ui, words)
     }
   }
 }
@@ -582,34 +576,6 @@ private fun Cover(cover: String?, color: Long, isSpace: Boolean, side: Dp) {
 }
 
 private const val OPAQUE = 0xFF000000L
-
-/**
- * The prefix chips at the foot of the panel: "@ People · # Tags · / Albums · > Actions", spread across; a tap puts the
- * prefix in front of what is typed. At large text only the characters show; TalkBack reads the names.
- */
-@Composable
-private fun PrefixChips(ui: TypingUi, words: Words) {
-  val colors = MaterialTheme.colorScheme
-  val haptics = LocalHaptics.current
-  val large = LocalDensity.current.fontScale >= 1.5f
-  Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 12.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-    for (prefix in ui.model.registry.prefixes) {
-      val label = words.typingKey(prefix.label)
-      Row(
-        Modifier.height(32.dp).clip(MaterialTheme.shapes.small).border(1.dp, colors.outlineVariant, MaterialTheme.shapes.small)
-          .clickable(role = Role.Button) {
-            haptics.play(Haptic.Tick)
-            ui.prefix(prefix.char)
-          }
-          .padding(horizontal = 8.dp).testTag("search-prefix-${prefix.char}").semantics(mergeDescendants = true) { contentDescription = "${prefix.char} $label" },
-        Arrangement.spacedBy(2.dp), Alignment.CenterVertically,
-      ) {
-        Text("${prefix.char}", color = colors.primary, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
-        if (!large) Text(label, color = colors.onSurfaceVariant, style = MaterialTheme.typography.labelLarge, maxLines = 1)
-      }
-    }
-  }
-}
 
 /** A picked suggestion flying from its row into the field, as a token would stand there, on `Spring.ChromeIn`. */
 @Composable

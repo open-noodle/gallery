@@ -199,11 +199,11 @@ Photos from a space you belong to are merged into your main Photos timeline alon
 
 | Switch                                      | Who can change it          | Controls                                                        |
 | ------------------------------------------- | -------------------------- | --------------------------------------------------------------- |
-| **Hide all space photos from my timeline**  | Any member (yourself only) | Everything in this space, in **your own** timeline              |
+| **Show all space photos in my timeline**    | Any member (yourself only) | Everything in this space, in **your own** timeline              |
 | **Hide this album from my timeline**        | Any member (yourself only) | This one album, in **your own** timeline                        |
 | **Hide this album from the space's photos** | Owners and Editors         | Whether the album appears in the space itself, for **everyone** |
 
-The first two are personal viewing preferences. Open the space's or the album's **three-dot menu** (⋮) to toggle them. Nobody else can change what appears in your own timeline, and toggling them changes nothing for other members. The third is a shared setting, on the album's kebab menu in the Albums tab. It changes what the whole space shows, so only Owners and Editors can flip it, and it never touches anyone's personal timeline.
+The first two are personal viewing preferences. The first is a switch in the space's **Settings** tab, under [Your preferences](#space-settings); the second is on the album's **three-dot menu** (⋮). Nobody else can change what appears in your own timeline, and toggling them changes nothing for other members. The third is a shared setting, on the album's kebab menu in the Albums tab. It changes what the whole space shows, so only Owners and Editors can flip it, and it never touches anyone's personal timeline.
 
 A photo disappears from your timeline only when you have hidden **every** way it reaches you through a space. A photo in two albums where you hid only one still shows. So does a photo added to the space directly as well as through a hidden album.
 
@@ -251,7 +251,7 @@ By default only Owners manage membership. Two opt-in permissions let Editors hel
 - **Editors can add members.** An Editor can add people to the space. They are added as **Viewers**.
 - **Editors can switch members between viewer and editor.** An Editor can promote a Viewer to Editor or set an Editor back to Viewer. Adding someone directly as an Editor needs this permission as well as the first one.
 
-A server administrator sets the default for every space under **Administration → Settings → Server** (_Let space editors add members_ and _Let space editors change member roles_). Each space's Owner can override the default for that space on the **Members** page, with a choice of **Server default**, **On** or **Off** for each permission. The page shows what the server default currently is.
+A server administrator sets the default for every space under **Administration → Settings → Server** (_Let space editors add members_ and _Let space editors change member roles_). Each space's Owner can override the default for that space in its **Settings** tab, under **Permissions**, with a choice of **Server default**, **On** or **Off** for each permission. Each choice shows what the server default currently is.
 
 An Editor can never:
 
@@ -286,14 +286,28 @@ The badges are on by default. If you prefer thumbnails without them, turn off **
 
 The setting is remembered on each device: turning it off in one browser or app leaves the badges on your other devices. It changes only what you see; your photos stay in their spaces.
 
+## Space Settings
+
+The **Settings** tab, after **Activity**, holds what can be changed in a space. Each member sees the sections that apply to them:
+
+| Section              | Who sees it        | What it holds                                                                   |
+| -------------------- | ------------------ | ------------------------------------------------------------------------------- |
+| **Details**          | Owners and Editors | Name, description and color. See [below](#renaming-and-editing-space-details).  |
+| **People**           | Owner              | **Show pets**, when face recognition is on and the space has pets.              |
+| **Permissions**      | Owner              | What Editors can do. See [Editors Managing Members](#editors-managing-members). |
+| **Your preferences** | Every member       | Three switches that every member sets for themselves.                           |
+
+The three switches under **Your preferences**:
+
+- **Show all space photos in my timeline.** See [Timeline Integration](#timeline-integration). On the web, turning it off asks for confirmation first, with the number of photos that leave your timeline.
+- **Share person names.** Names and birthdays you gave to people in your library can name the same people in this space. See [Linking your people to space people](#linking-your-people-to-space-people).
+- **Share my favorites.** Off by default. While it is on, the other members can see which of this space's photos you marked as favorite: on the Photos timeline and in the space, the **Favorites** filter offers **Shared favorites**, which shows your favorites and those of the members who share theirs. Your favorites stay yours: nobody else can add or remove them, and turning the switch off hides them again.
+
+In the mobile app, the same three switches are in the space's **⋮** menu, under **Your preferences**. In search, the **Favorites** filter then offers **Mine** and **Shared** on Photos and in a space, once a member shares their favorites with you.
+
 ## Renaming and Editing Space Details
 
-Owners and Editors can rename a space or update its description and color at any time. There are two entry points:
-
-- **Overflow menu.** Open the space and click the **three-dot menu** (⋮) in the header, then select **Edit Space**.
-- **Cover ✎ button.** Click the **✎** (edit) button on the space cover, then choose **Edit Space** from the menu.
-
-Both open the same modal, where you can update the name, description, and color, then click **Save**. Renames and other detail changes are recorded in the space's [activity log](#activity-log).
+Owners and Editors can rename a space or update its description and color at any time, in the space's **Settings** tab, under **Details**: change the name, description, or color, then click **Save**. **Edit Space**, in the menu of the **✎** (edit) button on the space cover, opens that tab. Renames and other detail changes are recorded in the space's [activity log](#activity-log).
 
 ## Space Covers
 
@@ -462,7 +476,7 @@ When face recognition is enabled and new photos are added, a background job auto
 
 ### Why space people counts may differ from Explore
 
-The number of people in a shared space is often smaller than the number on your personal **Explore** page, even though every photo in the space contributes its faces. That is expected. Space clustering is more aggressive than personal clustering, by design.
+The number of people in a shared space is often smaller than the number on your personal **Explore** page, even though every photo in the space contributes its faces. That is expected. A space joins the same person across its contributors, which your personal library does not do.
 
 **How personal face recognition works (Explore):**
 
@@ -475,20 +489,22 @@ Shared spaces have to handle two things the personal pipeline doesn't:
 1. **Multiple contributors.** If Alice and Bob are both members of a space, Alice's personal "Dad" and Bob's personal "Dad" are two different people in the personal system (they belong to two different user libraries). In the space, they should appear as one person.
 2. **Per-space naming.** Naming, hiding, and merging in a space must not affect anyone's personal library.
 
-To make that work, the space runs an extra **space-person deduplication pass** after face matching. It compares every pair of space people and merges any two whose representative faces are within the similarity threshold. This pass runs repeatedly until no more merges happen.
+To make that work, the space runs an extra **space-person deduplication pass** after face matching. It looks for space people whose faces are within the similarity threshold and merges them. This pass runs repeatedly until no more merges happen.
 
-The pass is what lets cross-contributor bridging work (one "Dad" instead of two). As a side effect it also merges look-alikes from a single contributor that the personal clustering had kept apart, so a space holding one member's photos usually shows slightly fewer people than that member's Explore page.
+The pass is what lets cross-contributor bridging work (one "Dad" instead of two). It does not merge two people that one contributor has as two separate people in their own library, however alike they look: they may be two different people, such as siblings. It also leaves people apart when a third person looks like both of them, when someone hid one of them, or when editors gave them two different names. You can still merge those by hand.
+
+If face recognition split one person in two in your library, the space shows two as well. Merge them in your own library and the space follows. Spaces where an earlier version had joined such a pair can show them separately again after their photos are matched again.
 
 **Summary:**
 
-|                         | Personal (Explore)                          | Shared Space                                        |
-| ----------------------- | ------------------------------------------- | --------------------------------------------------- |
-| Clustering threshold    | Same                                        | Same                                                |
-| Scope                   | Per user                                    | Per space                                           |
-| Post-pass consolidation | No                                          | Yes (merges similar people across all contributors) |
-| Result                  | More separate entries, even for look-alikes | Fewer, more consolidated entries                    |
+|                         | Personal (Explore)                   | Shared Space                                          |
+| ----------------------- | ------------------------------------ | ----------------------------------------------------- |
+| Clustering threshold    | Same                                 | Same                                                  |
+| Scope                   | Per user                             | Per space                                             |
+| Post-pass consolidation | No                                   | Yes (merges similar people of different contributors) |
+| Result                  | One entry per person in your library | One entry for a person several contributors have      |
 
-**Personal clustering is cautious and keeps entries apart. Space clustering consolidates, to keep the member-facing people list tidy.** They optimize for different goals.
+**Your library decides who is a separate person among your own photos. The space joins people across contributors.**
 
 ## Space Colors
 

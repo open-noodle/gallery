@@ -16,9 +16,7 @@ const testState = vi.hoisted(() => ({
     top: 0,
     height: 296,
     isLoaded: true,
-    representativeAssetId: null,
-    representativeThumbhash: null,
-    representativeRatio: null,
+    places: [],
   } as {
     grouping: 'year' | 'month' | 'day';
     timeBucket: string;
@@ -28,9 +26,7 @@ const testState = vi.hoisted(() => ({
     top: number;
     height: number;
     isLoaded: boolean;
-    representativeAssetId: string | null;
-    representativeThumbhash: string | null;
-    representativeRatio: number | null;
+    places: string[];
   },
   grouping: 'day' as 'year' | 'month' | 'day',
   maxMd: false,
@@ -181,7 +177,18 @@ vi.mock('#lib/managers/timeline-manager/timeline-manager.svelte.js', () => ({
         testState.scrollTop = top;
       }
     });
-    bucketLayout = { loadCovers: vi.fn(() => Promise.resolve()) };
+    bucketLayout = {
+      overview: {
+        columns: 1,
+        rows: false,
+        places: [{ left: 8, top: 0, width: 300, height: 208 }],
+        headings: [],
+        height: 220,
+      },
+      isLoading: false,
+      loadHighlights: vi.fn(() => Promise.resolve()),
+    };
+    logicalScrollMax = 0;
     loadTimelineMonth = vi.fn();
     getTimelineMonthByAssetId = vi.fn();
     findTimelineMonthForAsset = vi.fn();
@@ -249,9 +256,7 @@ describe('Timeline representative grouping integration', () => {
       top: 0,
       height: 296,
       isLoaded: true,
-      representativeAssetId: null,
-      representativeThumbhash: null,
-      representativeRatio: null,
+      places: [],
     };
   });
 
@@ -315,9 +320,7 @@ describe('Timeline representative grouping integration', () => {
       top: 240,
       height: 296,
       isLoaded: true,
-      representativeAssetId: null,
-      representativeThumbhash: null,
-      representativeRatio: null,
+      places: [],
     };
 
     await renderTimeline({

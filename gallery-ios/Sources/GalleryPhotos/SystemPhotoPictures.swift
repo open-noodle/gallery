@@ -60,7 +60,7 @@ public final class SystemPhotoPictures: Sendable {
   private func asset(_ key: DeviceKey, _ version: Int64?) -> PHAsset? {
     let name = "\(key.localIdentifier) \(version ?? 0)"
     if let asset = known.withLock({ $0.assets[name] }) { return asset }
-    guard let asset = PHAsset.fetchAssets(withLocalIdentifiers: [key.localIdentifier], options: nil).firstObject else { return nil }
+    guard let asset = PHAsset.named(key) else { return nil }
     known.withLock { known in
       if known.assets.updateValue(asset, forKey: name) == nil { known.order.append(name) }
       if known.order.count > Self.most {

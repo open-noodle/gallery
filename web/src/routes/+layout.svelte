@@ -3,6 +3,7 @@
   import OnEvents from '#lib/components/OnEvents.svelte';
   import GlobalSearch from '#lib/components/global-search/global-search.svelte';
   import OpenInAppBanner from '#lib/components/shared-components/open-in-app-banner.svelte';
+  import FutoBackupsNotice from '#lib/gallery/futo-backups/FutoBackupsNotice.svelte';
   import TakeoutImportPanel from '#lib/gallery/import/TakeoutImportPanel.svelte';
   import { setupMotion } from '#lib/gallery/motion/index.ts';
   import { nextSearchMode } from '#lib/gallery/search/full-path-search.ts';
@@ -229,6 +230,7 @@
 <OnEvents {onWebsocketConnect} />
 
 <VersionAnnouncement />
+<FutoBackupsNotice />
 
 <svelte:head>
   <title>{page.data.meta?.title || 'Web'} - Immich</title>

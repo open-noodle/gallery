@@ -62,6 +62,24 @@ struct DeletedOnServerCopiesTests {
     #expect(done.kept == [DeviceKey(inherited): .inCloud, DeviceKey(edited): .inCloud])
   }
 
+  @Test func theCoverOfABurstGoesOnlyWhenTheServerDeletedEveryFrame() async throws {
+    let ids = phone.burst("cover", "b", "c")
+    let cover = try await offer(ids[0], had: "bytes of cover"), b = try await offer(ids[1], had: "bytes of b")
+    let some = await DeletedOnServerCopies(phone, phone, remover: system).remove([cover, b])
+    #expect(some.deleted == [DeviceKey(ids[1])] && some.kept == [DeviceKey(ids[0]): .notOnServer])
+    let all = await DeletedOnServerCopies(phone, phone, remover: system).remove([cover, b, try await offer(ids[2], had: "bytes of c")])
+    #expect(all.deleted == Set(ids.map { DeviceKey($0) }) && all.kept.isEmpty)
+  }
+
+  @Test func underLimitedAccessTheCoverOfABurstStays() async throws {
+    let ids = phone.burst("cover", "b")
+    phone.change { state in state.photos[ids[1]]?.isPicked = false }
+    let cover = try await offer(ids[0], had: "bytes of cover")
+    phone.access(.limited)
+    let done = await DeletedOnServerCopies(phone, phone, remover: system).remove([cover])
+    #expect(done.deleted.isEmpty && done.kept == [DeviceKey(ids[0]): .unreadable])
+  }
+
   @Test func aDeclinedQuestionDeletesNothingAndOneThatIsGoneIsNotAsked() async throws {
     let a = phone.add("a")
     let offers = [try await offer(a, had: "bytes of a")]
