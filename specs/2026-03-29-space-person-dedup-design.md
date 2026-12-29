@@ -21,7 +21,7 @@ Three duplicate scenarios:
 Two layers of automatic deduplication plus a manual trigger for existing duplicates:
 
 1. **Layer 1**: `personId` fallback during face sync -- prevents scenario (a)
-2. **Layer 2**: Post-sync merge pass using the vector index -- catches scenarios (b) and (c)
+2. **Layer 2**: Post-sync merge pass using the vector index -- catches scenario (c); it caught (b) too until 2026-12-29, see the note above
 3. **Manual trigger**: "Deduplicate people" action in space settings for cleaning up existing duplicates
 
 ## Layer 1: `personId` Fallback During Sync

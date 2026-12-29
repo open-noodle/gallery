@@ -462,7 +462,7 @@ When face recognition is enabled and new photos are added, a background job auto
 
 ### Why space people counts may differ from Explore
 
-The number of people in a shared space is often smaller than the number on your personal **Explore** page, even though every photo in the space contributes its faces. That is expected. Space clustering is more aggressive than personal clustering, by design.
+The number of people in a shared space is often smaller than the number on your personal **Explore** page, even though every photo in the space contributes its faces. That is expected. A space joins the same person across its contributors, which your personal library does not do.
 
 **How personal face recognition works (Explore):**
 
@@ -475,20 +475,22 @@ Shared spaces have to handle two things the personal pipeline doesn't:
 1. **Multiple contributors.** If Alice and Bob are both members of a space, Alice's personal "Dad" and Bob's personal "Dad" are two different people in the personal system (they belong to two different user libraries). In the space, they should appear as one person.
 2. **Per-space naming.** Naming, hiding, and merging in a space must not affect anyone's personal library.
 
-To make that work, the space runs an extra **space-person deduplication pass** after face matching. It compares every pair of space people and merges any two whose representative faces are within the similarity threshold. This pass runs repeatedly until no more merges happen.
+To make that work, the space runs an extra **space-person deduplication pass** after face matching. It looks for space people whose faces are within the similarity threshold and merges them. This pass runs repeatedly until no more merges happen.
 
-The pass is what lets cross-contributor bridging work (one "Dad" instead of two). As a side effect it also merges look-alikes from a single contributor that the personal clustering had kept apart, so a space holding one member's photos usually shows slightly fewer people than that member's Explore page.
+The pass is what lets cross-contributor bridging work (one "Dad" instead of two). It does not merge two people that one contributor has as two separate people in their own library, however alike they look: they may be two different people, such as siblings.
+
+If face recognition split one person in two in your library, the space shows two as well. Merge them in your own library and the space follows. Spaces where an earlier version had joined such a pair can show them separately again after their photos are matched again.
 
 **Summary:**
 
-|                         | Personal (Explore)                          | Shared Space                                        |
-| ----------------------- | ------------------------------------------- | --------------------------------------------------- |
-| Clustering threshold    | Same                                        | Same                                                |
-| Scope                   | Per user                                    | Per space                                           |
-| Post-pass consolidation | No                                          | Yes (merges similar people across all contributors) |
-| Result                  | More separate entries, even for look-alikes | Fewer, more consolidated entries                    |
+|                         | Personal (Explore)                   | Shared Space                                          |
+| ----------------------- | ------------------------------------ | ----------------------------------------------------- |
+| Clustering threshold    | Same                                 | Same                                                  |
+| Scope                   | Per user                             | Per space                                             |
+| Post-pass consolidation | No                                   | Yes (merges similar people of different contributors) |
+| Result                  | One entry per person in your library | One entry for a person several contributors have      |
 
-**Personal clustering is cautious and keeps entries apart. Space clustering consolidates, to keep the member-facing people list tidy.** They optimize for different goals.
+**Your library decides who is a separate person among your own photos. The space joins people across contributors.**
 
 ## Space Colors
 
