@@ -1,4 +1,4 @@
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
@@ -39,6 +39,7 @@ describe(StorageMigrationService.name, () => {
 
   beforeEach(() => {
     ({ sut, mocks } = newTestService(StorageMigrationService));
+    mocks.storageMigration.getExternalLibrary.mockResolvedValue(undefined);
 
     mockDiskBackend = {
       exists: vi.fn(),
@@ -102,8 +103,8 @@ describe(StorageMigrationService.name, () => {
         },
         estimatedSizeBytes: 1_000_000,
       });
-      expect(mocks.storageMigration.getFileCounts).toHaveBeenCalledWith('toS3');
-      expect(mocks.storageMigration.getOriginalsSizeEstimate).toHaveBeenCalledWith('toS3');
+      expect(mocks.storageMigration.getFileCounts).toHaveBeenCalledWith('toS3', false);
+      expect(mocks.storageMigration.getOriginalsSizeEstimate).toHaveBeenCalledWith('toS3', false);
     });
   });
 
@@ -134,10 +135,11 @@ describe(StorageMigrationService.name, () => {
       personThumbnails: 0,
       profileImages: 0,
     };
+    const idleQueue = { active: 0, completed: 0, failed: 0, delayed: 0, waiting: 0 };
 
-    it('should validate backend config, check no active migration, queue orchestrator, and return batchId', async () => {
+    it('should validate backend config, check no migration in progress, queue orchestrator, and return batchId', async () => {
       mocks.config.getEnv.mockReturnValue(mockEnvData({ storage: { backend: 's3' } }));
-      mocks.job.isActive.mockResolvedValue(false);
+      mocks.job.getJobCounts.mockResolvedValue(idleQueue);
       mockS3Backend.exists.mockResolvedValue(true);
       mocks.storageMigration.getFileCounts.mockResolvedValue(nonZeroFileCounts);
 
@@ -145,7 +147,7 @@ describe(StorageMigrationService.name, () => {
 
       expect(result).toHaveProperty('batchId');
       expect(typeof result.batchId).toBe('string');
-      expect(mocks.job.isActive).toHaveBeenCalledWith(QueueName.StorageBackendMigration);
+      expect(mocks.job.getJobCounts).toHaveBeenCalledWith(QueueName.StorageBackendMigration);
       expect(mocks.job.queue).toHaveBeenCalledWith(
         expect.objectContaining({
           name: JobName.StorageBackendMigrationQueueAll,
@@ -176,7 +178,7 @@ describe(StorageMigrationService.name, () => {
 
     it('should throw if migration already active', async () => {
       mocks.config.getEnv.mockReturnValue(mockEnvData({ storage: { backend: 's3' } }));
-      mocks.job.isActive.mockResolvedValue(true);
+      mocks.job.getJobCounts.mockResolvedValue({ ...idleQueue, active: 1 });
       mockS3Backend.exists.mockResolvedValue(true);
       mocks.storageMigration.getFileCounts.mockResolvedValue(nonZeroFileCounts);
 
@@ -346,7 +348,7 @@ describe(StorageMigrationService.name, () => {
       const result = await sut.handleQueueAll({ ...baseJob, fileTypes });
 
       expect(result).toBe(JobStatus.Success);
-      expect(mocks.storageMigration.streamOriginals).toHaveBeenCalledWith('toS3');
+      expect(mocks.storageMigration.streamOriginals).toHaveBeenCalledWith('toS3', undefined);
       expect(mocks.storageMigration.streamAssetFiles).not.toHaveBeenCalled();
       expect(mocks.storageMigration.streamDepthMaps).not.toHaveBeenCalled();
       expect(mocks.storageMigration.streamEncodedVideos).not.toHaveBeenCalled();
@@ -379,10 +381,11 @@ describe(StorageMigrationService.name, () => {
       await sut.handleQueueAll({ ...baseJob, fileTypes });
 
       expect(mocks.storageMigration.streamOriginals).not.toHaveBeenCalled();
-      expect(mocks.storageMigration.streamAssetFiles).toHaveBeenCalledWith('toS3', [
-        AssetFileType.Thumbnail,
-        AssetFileType.Preview,
-      ]);
+      expect(mocks.storageMigration.streamAssetFiles).toHaveBeenCalledWith(
+        'toS3',
+        [AssetFileType.Thumbnail, AssetFileType.Preview],
+        undefined,
+      );
       expect(mocks.storageMigration.streamDepthMaps).toHaveBeenCalledWith('toS3');
     });
   });
@@ -432,7 +435,7 @@ describe(StorageMigrationService.name, () => {
     });
 
     it.each([
-      { label: 'an external library path', sourcePath: '/mnt/photos/2024/IMG_1.jpg' },
+      { label: 'a path on another mount', sourcePath: '/mnt/photos/2024/IMG_1.jpg' },
       { label: 'a sibling of the media location', sourcePath: '/usr/src/app/upload2/library/user/file.jpg' },
     ])(
       'should key $label outside the media location by its whole path without the leading /',
@@ -444,6 +447,7 @@ describe(StorageMigrationService.name, () => {
         mockDiskBackend.get.mockResolvedValue({ stream: mockStream });
         mockS3Backend.put.mockResolvedValue(void 0);
         mocks.storageMigration.updateAssetOriginalPath.mockResolvedValue(true);
+        mocks.storageMigration.getExternalLibrary.mockResolvedValue(undefined);
         mocks.storageMigration.createLogEntry.mockResolvedValue({} as any);
 
         const result = await sut.handleMigration({ ...baseJob, sourcePath });
@@ -958,5 +962,349 @@ describe(StorageMigrationService.name, () => {
       expect(result).toEqual({ rolledBack: 0, failed: 1, total: 1 });
       expect(mocks.storageMigration.deleteLogEntriesByBatch).not.toHaveBeenCalled();
     });
+  });
+});
+
+describe(`${StorageMigrationService.name} external libraries`, () => {
+  let sut: StorageMigrationService;
+  let mocks: ServiceMocks;
+  let mediaLocation: string;
+  let externalFolder: string;
+  let bucket: Map<string, Buffer>;
+
+  beforeEach(async () => {
+    ({ sut, mocks } = newTestService(StorageMigrationService));
+    mocks.storageMigration.getExternalLibrary.mockResolvedValue(undefined);
+    mediaLocation = await mkdtemp(join(tmpdir(), 'gallery-migration-media-'));
+    externalFolder = await mkdtemp(join(tmpdir(), 'gallery-migration-external-'));
+    bucket = new Map();
+    vi.spyOn(StorageCore, 'getMediaLocation').mockReturnValue(mediaLocation);
+    vi.spyOn(StorageService, 'getDiskBackend').mockReturnValue(
+      new DiskStorageBackend(
+        mediaLocation,
+        // eslint-disable-next-line no-sparse-arrays
+        new StorageRepository(automock(LoggingRepository, { args: [, { getEnv: () => ({}) }], strict: false })),
+      ),
+    );
+    // an in-memory bucket
+    const s3 = {
+      exists: (key: string) => Promise.resolve(bucket.has(key)),
+      get: (key: string) => Promise.resolve({ stream: Readable.from([bucket.get(key)!]) }),
+      stat: (key: string) => Promise.resolve({ size: bucket.get(key)!.length }),
+      put: async (key: string, stream: Readable) => {
+        bucket.set(key, Buffer.concat(await stream.toArray()));
+      },
+      delete: (key: string) => {
+        bucket.delete(key);
+        return Promise.resolve();
+      },
+    };
+    vi.spyOn(StorageService, 'getS3Backend').mockReturnValue(
+      s3 as unknown as ReturnType<typeof StorageService.getS3Backend>,
+    );
+  });
+
+  afterEach(async () => {
+    vi.restoreAllMocks();
+    await rm(mediaLocation, { recursive: true, force: true });
+    await rm(externalFolder, { recursive: true, force: true });
+  });
+
+  it('should never copy, re-point or delete an external library original, even with deleteSource', async () => {
+    // the user's own photo, in a folder the library scan watches and Gallery does not own
+    const externalPath = join(externalFolder, 'IMG_1.jpg');
+    await writeFile(externalPath, 'the user own photo');
+    // what the row holds: the asset row of an external library asset (isExternal) carries an absolute path
+    let row = externalPath;
+    mocks.storageMigration.updateAssetOriginalPath.mockImplementation((_id, oldPath, newPath) => {
+      if (row !== oldPath) {
+        return Promise.resolve(false);
+      }
+      row = newPath;
+      return Promise.resolve(true);
+    });
+    mocks.storageMigration.createLogEntry.mockResolvedValue({} as any);
+    mocks.storageMigration.getExternalLibrary.mockResolvedValue({ importPaths: [externalFolder] });
+
+    await sut.handleMigration({
+      entityType: 'asset',
+      entityId: 'external-asset',
+      fileType: 'original',
+      sourcePath: externalPath,
+      batchId: 'batch-1',
+      direction: 'toS3',
+      deleteSource: true,
+    });
+
+    // external libraries stay on disk
+    expect.soft(bucket.size).toBe(0);
+    expect.soft(row).toBe(externalPath);
+    await expect.soft(readFile(externalPath, 'utf8')).resolves.toBe('the user own photo');
+  });
+
+  it.each([
+    {
+      name: 'original',
+      entityType: 'asset' as const,
+      fileType: 'original',
+      update: 'updateAssetOriginalPath' as const,
+    },
+    {
+      name: 'sidecar',
+      entityType: 'assetFile' as const,
+      fileType: AssetFileType.Sidecar,
+      update: 'updateAssetFilePath' as const,
+    },
+  ])('should move an external $name to S3 when asked, and back to its own folder', async (file) => {
+    const externalPath = join(externalFolder, 'IMG_1.jpg');
+    await writeFile(externalPath, 'the user own photo');
+    let row = externalPath;
+    mocks.storageMigration[file.update].mockImplementation((_id, oldPath, newPath) => {
+      if (row !== oldPath) {
+        return Promise.resolve(false);
+      }
+      row = newPath;
+      return Promise.resolve(true);
+    });
+    mocks.storageMigration.createLogEntry.mockResolvedValue({} as any);
+    mocks.storageMigration.getExternalLibrary.mockResolvedValue({ importPaths: [externalFolder] });
+    mocks.storageMigration.isLibraryFileInUse.mockResolvedValue(false);
+    const job = {
+      entityType: file.entityType,
+      entityId: 'id',
+      fileType: file.fileType,
+      batchId: 'b',
+      deleteSource: true,
+    };
+
+    await expect(
+      sut.handleMigration({ ...job, sourcePath: row, direction: 'toS3', includeExternalLibraries: true }),
+    ).resolves.toBe(JobStatus.Success);
+    expect(row).toBe(externalPath.slice(1));
+    expect(bucket.keys().toArray()).toEqual([row]);
+    await expect(readFile(externalPath)).rejects.toMatchObject({ code: 'ENOENT' });
+
+    // the way back needs no option
+    await expect(sut.handleMigration({ ...job, sourcePath: row, direction: 'toDisk' })).resolves.toBe(
+      JobStatus.Success,
+    );
+    expect(row).toBe(externalPath);
+    expect(bucket.size).toBe(0);
+    await expect(readFile(externalPath, 'utf8')).resolves.toBe('the user own photo');
+  });
+
+  it('should keep the source when it cannot tell whether another photo uses it', async () => {
+    const externalPath = join(externalFolder, 'IMG_1.jpg');
+    await writeFile(externalPath, 'the user own photo');
+    mocks.storageMigration.updateAssetOriginalPath.mockResolvedValue(true);
+    mocks.storageMigration.createLogEntry.mockResolvedValue({} as any);
+    mocks.storageMigration.getExternalLibrary.mockResolvedValue({ importPaths: [externalFolder] });
+    mocks.storageMigration.isLibraryFileInUse.mockRejectedValue(new Error('connection lost'));
+
+    await expect(
+      sut.handleMigration({
+        entityType: 'asset',
+        entityId: 'id',
+        fileType: 'original',
+        sourcePath: externalPath,
+        batchId: 'b',
+        direction: 'toS3',
+        deleteSource: true,
+        includeExternalLibraries: true,
+      }),
+    ).resolves.toBe(JobStatus.Success);
+    await expect(readFile(externalPath, 'utf8')).resolves.toBe('the user own photo');
+  });
+
+  it('should keep a thumbnail of an external asset under the media location on the way to disk', async () => {
+    bucket.set('thumbs/user/ab/cd/t.webp', Buffer.from('thumbnail'));
+    mocks.storageMigration.getExternalLibrary.mockResolvedValue({ importPaths: [externalFolder] });
+    mocks.storageMigration.updateAssetFilePath.mockResolvedValue(true);
+    mocks.storageMigration.createLogEntry.mockResolvedValue({} as any);
+
+    await sut.handleMigration({
+      entityType: 'assetFile',
+      entityId: 'id',
+      fileType: AssetFileType.Thumbnail,
+      sourcePath: 'thumbs/user/ab/cd/t.webp',
+      batchId: 'b',
+      direction: 'toDisk',
+      deleteSource: false,
+    });
+
+    await expect(readFile(join(mediaLocation, 'thumbs/user/ab/cd/t.webp'), 'utf8')).resolves.toBe('thumbnail');
+  });
+});
+
+describe(`${StorageMigrationService.name} start while jobs wait`, () => {
+  let sut: StorageMigrationService;
+  let mocks: ServiceMocks;
+
+  const options = {
+    direction: 'toS3' as const,
+    deleteSource: false,
+    fileTypes: {
+      originals: true,
+      thumbnails: true,
+      previews: true,
+      fullsize: true,
+      encodedVideos: true,
+      sidecars: true,
+      personThumbnails: true,
+      profileImages: true,
+    },
+    concurrency: 4,
+  };
+  const idle = { active: 0, completed: 0, failed: 0, delayed: 0, waiting: 0 };
+
+  beforeEach(() => {
+    ({ sut, mocks } = newTestService(StorageMigrationService));
+    mocks.storageMigration.getExternalLibrary.mockResolvedValue(undefined);
+    vi.spyOn(StorageService, 'getS3Backend').mockReturnValue({
+      exists: vi.fn().mockResolvedValue(true),
+    } as unknown as ReturnType<typeof StorageService.getS3Backend>);
+    mocks.config.getEnv.mockReturnValue(mockEnvData({ storage: { backend: 's3' } }));
+    mocks.storageMigration.getFileCounts.mockResolvedValue({
+      originals: 10,
+      thumbnails: 0,
+      previews: 0,
+      fullsize: 0,
+      sidecars: 0,
+      encodedVideos: 0,
+      personThumbnails: 0,
+      profileImages: 0,
+    });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it.each([
+    // between two jobs, behind a busy worker and on a paused queue (BullMQ counts its jobs as waiting) no job is active
+    { state: 'waiting jobs', counts: { ...idle, waiting: 500 } },
+    { state: 'delayed jobs, as with a retry delay', counts: { ...idle, delayed: 3 } },
+    { state: 'the queued QueueAll job itself, not yet picked up', counts: { ...idle, waiting: 1 } },
+    { state: 'an active job', counts: { ...idle, active: 1 } },
+  ])('should refuse a second start with $state', async ({ counts }) => {
+    mocks.job.getJobCounts.mockResolvedValue(counts);
+
+    await expect(sut.start(options)).rejects.toThrow('A storage migration is already in progress');
+    expect(mocks.job.queue).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [{ active: 1 }, true],
+    [{ waiting: 1 }, true],
+    [{ delayed: 1 }, true],
+    [{ completed: 3, failed: 2 }, false],
+  ])('should report %j as isActive %s, the rule start uses', async (counts, isActive) => {
+    const idle = { active: 0, completed: 0, failed: 0, delayed: 0, waiting: 0 };
+    mocks.job.getJobCounts.mockResolvedValue({ ...idle, ...counts });
+
+    await expect(sut.getStatus()).resolves.toMatchObject({ isActive, ...counts });
+  });
+
+  it('should accept a start on a queue that only holds finished jobs', async () => {
+    mocks.job.getJobCounts.mockResolvedValue({ ...idle, completed: 12, failed: 3 });
+
+    await expect(sut.start(options)).resolves.toHaveProperty('batchId');
+  });
+});
+
+describe(`${StorageMigrationService.name} upload lock`, () => {
+  let sut: StorageMigrationService;
+  let mocks: ServiceMocks;
+  let order: string[];
+  let source: { exists: Mock<(path: string) => Promise<boolean>> };
+  let target: { exists: Mock<(path: string) => Promise<boolean>> };
+  let dispose: Mock<() => Promise<void>>;
+
+  const job = {
+    entityType: 'asset' as 'asset' | 'assetFile' | 'person',
+    entityId: 'asset-1',
+    fileType: 'original' as string | null,
+    sourcePath: '/usr/src/app/upload/upload/user-1/as/se/asset-1.jpg',
+    batchId: 'batch-1',
+    direction: 'toS3' as 'toS3' | 'toDisk',
+    deleteSource: true,
+  };
+
+  beforeEach(() => {
+    ({ sut, mocks } = newTestService(StorageMigrationService));
+    mocks.storageMigration.getExternalLibrary.mockResolvedValue(undefined);
+    order = [];
+    // the source is gone, so a job ends right after its first check
+    source = {
+      exists: vi.fn(() => {
+        order.push('exists');
+        return Promise.resolve(false);
+      }),
+    };
+    target = { exists: vi.fn() };
+    dispose = vi.fn(() => {
+      order.push('dispose');
+      return Promise.resolve();
+    });
+    mocks.lock.lock.mockImplementation(() => {
+      order.push('lock');
+      return Promise.resolve({ [Symbol.asyncDispose]: dispose });
+    });
+    vi.spyOn(StorageCore, 'getMediaLocation').mockReturnValue('/usr/src/app/upload');
+    vi.spyOn(StorageService, 'getDiskBackend').mockImplementation(
+      () => (job.direction === 'toS3' ? source : target) as unknown as ReturnType<typeof StorageService.getDiskBackend>,
+    );
+    vi.spyOn(StorageService, 'getS3Backend').mockImplementation(
+      () => (job.direction === 'toS3' ? target : source) as unknown as ReturnType<typeof StorageService.getS3Backend>,
+    );
+  });
+
+  afterEach(() => {
+    job.direction = 'toS3';
+    vi.restoreAllMocks();
+  });
+
+  it.each(['toS3', 'toDisk'] as const)(
+    'takes the asset lock for an original before its first check and releases it at the end (%s)',
+    async (direction) => {
+      job.direction = direction;
+      const sourcePath = direction === 'toS3' ? job.sourcePath : 'upload/user-1/as/se/asset-1.jpg';
+
+      await expect(sut.handleMigration({ ...job, direction, sourcePath })).resolves.toBe(JobStatus.Skipped);
+
+      expect(mocks.lock.lock).toHaveBeenCalledWith('asset-1');
+      expect(order).toEqual(['lock', 'exists', 'dispose']);
+    },
+  );
+
+  it('releases the lock when the file fails', async () => {
+    source.exists.mockImplementation(() => {
+      order.push('exists');
+      return Promise.reject(new Error('disk unavailable'));
+    });
+
+    await expect(sut.handleMigration(job)).resolves.toBe(JobStatus.Failed);
+
+    expect(order).toEqual(['lock', 'exists', 'dispose']);
+  });
+
+  it('fails the file without checking it when the lock cannot be taken', async () => {
+    mocks.lock.lock.mockRejectedValue(new Error('redis unavailable'));
+
+    await expect(sut.handleMigration(job)).resolves.toBe(JobStatus.Failed);
+
+    expect(source.exists).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { entityType: 'asset' as const, fileType: 'encodedVideo' },
+    { entityType: 'asset' as const, fileType: 'depthMap' },
+    { entityType: 'assetFile' as const, fileType: AssetFileType.Sidecar },
+    { entityType: 'person' as const, fileType: null },
+  ])('takes no lock for any other file ($entityType $fileType)', async ({ entityType, fileType }) => {
+    await expect(sut.handleMigration({ ...job, entityType, fileType })).resolves.toBe(JobStatus.Skipped);
+
+    expect(mocks.lock.lock).not.toHaveBeenCalled();
+    expect(order).toEqual(['exists']);
   });
 });

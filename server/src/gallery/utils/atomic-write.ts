@@ -1,6 +1,5 @@
-import { randomUUID } from 'node:crypto';
 import { rename, rm } from 'node:fs/promises';
-import { extname } from 'node:path';
+import { atomicWorkPath } from 'src/gallery/utils/work-files.js';
 
 /**
 Writes `output` by having `write` produce a file beside it, then renaming that over `output`. A file rewritten in
@@ -12,7 +11,7 @@ The temporary file is in the same folder, so the rename stays on one filesystem,
 encoder may take the format from. A failed write removes it.
 */
 export const writeAtomically = async (output: string, write: (path: string) => Promise<unknown>): Promise<void> => {
-  const temporary = `${output}.${randomUUID()}.tmp${extname(output)}`;
+  const temporary = atomicWorkPath(output);
   try {
     await write(temporary);
     await rename(temporary, output);

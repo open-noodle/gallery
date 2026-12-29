@@ -12,6 +12,8 @@ import {
 } from 'src/enum.js';
 import { aspectClassesBody, aspectClassesQuery } from 'src/gallery/dtos/aspect-class.dto.js';
 import { ScopedPrimaryProfileSchema } from 'src/gallery/dtos/person.dto.js';
+import { withSharedFavoritesBody, withSharedFavoritesQuery } from 'src/gallery/dtos/shared-favorites.dto.js';
+import { hasUnidentifiedPeopleBody, hasUnidentifiedPeopleQuery } from 'src/gallery/dtos/unidentified-people.dto.js';
 import { IsNotSiblingOf, boundedTextFilter, isoDatetimeToDate, stringToBool } from 'src/validation.js';
 
 // Fork search request fields, merged into upstream's schemas in src/dtos/search.dto.ts with one `.extend(...)` each
@@ -53,6 +55,7 @@ export const GallerySearchFilterExtension = {
   spaceId: z.uuidv4().optional().describe('Shared space ID to filter by'),
   spacePersonIds: z.array(z.uuidv4()).optional().describe('Shared space person IDs to filter by'),
   withSharedSpaces: z.boolean().optional().describe('Include shared spaces the user is a member of'),
+  withSharedFavorites: withSharedFavoritesBody,
   libraryView: LibraryViewSchema.optional(),
 };
 
@@ -66,6 +69,7 @@ export const GallerySearchPeopleExtension = {
 export const GallerySearchSuggestionExtension = {
   albumId: z.uuidv4().optional().describe('Scope suggestions to a specific album'),
   aspectClasses: aspectClassesQuery,
+  hasUnidentifiedPeople: hasUnidentifiedPeopleQuery,
   city: z.string().optional().describe('Filter by city'),
   personIds: z
     .preprocess((v) => (v === undefined ? undefined : Array.isArray(v) ? v : [v]), z.array(ScopedPersonTokenSchema))
@@ -102,6 +106,7 @@ const descriptionFilter = boundedTextFilter(z.string().trim())
 /** MetadataSearchSchema */
 export const GalleryMetadataSearchExtension = {
   aspectClasses: aspectClassesBody,
+  hasUnidentifiedPeople: hasUnidentifiedPeopleBody,
   description: descriptionFilter,
   originalFileName: boundedTextFilter(z.string().trim())
     .optional()
@@ -118,6 +123,7 @@ neither field has one (`order` here means relevance-vs-date on smart search).
 */
 export const GallerySmartSearchExtension = {
   aspectClasses: aspectClassesBody,
+  hasUnidentifiedPeople: hasUnidentifiedPeopleBody,
   order: AssetOrderSchema.optional().describe('Sort order (omit for relevance)'),
   // POST body, so a real boolean — stringToBool is for the query-string suggestion DTOs.
   withSharedSpaces: z.boolean().optional().describe('Include shared spaces the user is a member of'),
@@ -190,12 +196,22 @@ const FilterSuggestionsResponseSchema = z
     mediaTypes: z.array(z.string()).describe('Available media types'),
     hasUnnamedPeople: z.boolean().describe('Whether unnamed people exist in the filtered set'),
     hasFavorites: z.boolean().describe('Whether any favourite exists in the filtered set, ignoring isFavorite'),
+    hasSharedFavorites: z
+      .boolean()
+      .optional()
+      .describe(
+        'Whether any favourite a member shares with a space the caller belongs to exists in the filtered set, ignoring isFavorite',
+      ),
     hasAssetsInAlbum: z.boolean().describe('Whether any filtered asset belongs to an album'),
     hasAssetsNotInAlbum: z.boolean().describe('Whether any filtered asset belongs to no album'),
     aspectClasses: z
       .array(AssetAspectClassSchema)
       .optional()
       .describe('Aspect classes present in the filtered set, ignoring aspectClasses'),
+    hasUnidentifiedPeople: z
+      .boolean()
+      .optional()
+      .describe('Whether any filtered asset has a face the viewer has no name for, ignoring hasUnidentifiedPeople'),
   })
   .meta({ id: 'FilterSuggestionsResponseDto' });
 
@@ -221,11 +237,16 @@ const SmartSearchFacetsResponseSchema = z
       .array(AssetAspectClassSchema)
       .optional()
       .describe('Aspect classes present in the filtered set, ignoring aspectClasses'),
+    hasUnidentifiedPeople: z
+      .boolean()
+      .optional()
+      .describe('Whether any filtered asset has a face the viewer has no name for, ignoring hasUnidentifiedPeople'),
   })
   .meta({ id: 'SmartSearchFacetsResponseDto' });
 
 const FilterSuggestionsRequestBaseSchema = z.object({
   aspectClasses: aspectClassesQuery,
+  hasUnidentifiedPeople: hasUnidentifiedPeopleQuery,
   personIds: z
     .preprocess((v) => (v === undefined ? undefined : Array.isArray(v) ? v : [v]), z.array(ScopedPersonTokenSchema))
     .optional()
@@ -245,6 +266,7 @@ const FilterSuggestionsRequestBaseSchema = z.object({
   rating: z.coerce.number().int().min(1).max(5).optional().describe('Filter by rating (1-5)'),
   mediaType: AssetTypeSchema.optional().describe('Filter by asset type'),
   isFavorite: stringToBool.optional().describe('Filter by favorites'),
+  withSharedFavorites: withSharedFavoritesQuery,
   isNotInAlbum: stringToBool.optional().describe('Filter assets not in any album'),
   isInAlbum: stringToBool.optional().describe('Filter assets in at least one album'),
   takenAfter: isoDatetimeToDate
@@ -314,6 +336,7 @@ const SearchOptionsRequestSchema = z
     rating: z.int().min(1).max(5).nullish().describe('Minimum star rating (>=), both modes; null for unrated'),
     type: AssetTypeSchema.optional().describe('Filter by asset type'),
     isFavorite: z.boolean().optional().describe("Filter by the caller's favorites"),
+    withSharedFavorites: withSharedFavoritesBody,
     isInAlbum: z.boolean().optional().describe('Filter assets in at least one album'),
     isNotInAlbum: z.boolean().optional().describe('Filter assets not in any album'),
     visibility: AssetVisibilitySchema.optional().describe(
@@ -445,6 +468,12 @@ const SearchOptionsAvailabilitySchema = z
     hasImages: z.boolean().describe('Whether any image matches, ignoring the type filter'),
     hasVideos: z.boolean().describe('Whether any video matches, ignoring the type filter'),
     hasFavorites: z.boolean().describe("Whether any of the caller's favourites match, ignoring isFavorite"),
+    hasSharedFavorites: z
+      .boolean()
+      .optional()
+      .describe(
+        'Whether any favourite a member shares with a space the caller belongs to matches, ignoring isFavorite. Absent on older servers',
+      ),
     hasAssetsInAlbum: z
       .boolean()
       .describe('Whether any matching asset belongs to an album, ignoring the album filters'),

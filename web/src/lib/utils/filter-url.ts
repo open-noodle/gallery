@@ -1,5 +1,10 @@
 import type { FilterState } from '#lib/components/filter-panel/filter-panel.ts';
 import { decodeAspectParam, encodeAspectParam } from '#lib/gallery/filter-panel/aspect-class.ts';
+import {
+  decodeUnidentifiedPeopleParam,
+  encodeUnidentifiedPeopleParam,
+} from '#lib/gallery/filter-panel/unidentified-people.ts';
+import { isSharedFavoritesFilter } from '#lib/gallery/shared-favorites.ts';
 
 /**
 Bounds the URL length when a long free-text value is used as a filter (E13).
@@ -46,6 +51,7 @@ export const FILTER_URL_PARAMS = [
   'albumId',
   'owner',
   'aspect',
+  'unidentified',
   'rating',
   'from',
   'to',
@@ -71,9 +77,11 @@ export type DecodedFilterState = Partial<
     | 'ocr'
     | 'mediaType'
     | 'isFavorite'
+    | 'sharedFavorites'
     | 'isNotInAlbum'
     | 'isInAlbum'
     | 'aspectClasses'
+    | 'hasUnidentifiedPeople'
     | 'rating'
     | 'dateAfter'
     | 'dateBefore'
@@ -117,7 +125,7 @@ export function encodeFilterParams(params: URLSearchParams, filters: FilterState
     params.set('type', filters.mediaType);
   }
   if (filters.isFavorite !== undefined) {
-    params.set('favorite', String(filters.isFavorite));
+    params.set('favorite', isSharedFavoritesFilter(filters) ? 'shared' : String(filters.isFavorite));
   }
 
   // albumId takes precedence over the has/none album filter, mirroring the server
@@ -133,6 +141,7 @@ export function encodeFilterParams(params: URLSearchParams, filters: FilterState
   }
 
   encodeAspectParam(params, filters.aspectClasses);
+  encodeUnidentifiedPeopleParam(params, filters.hasUnidentifiedPeople);
 
   if (filters.rating !== undefined) {
     params.set('rating', String(filters.rating));
@@ -189,9 +198,13 @@ export function decodeFilterParams(url: URL): DecodedFilterState {
   if (mediaType) {
     result.mediaType = mediaType;
   }
-  const favorite = parseFavorite(url.searchParams.get('favorite'));
+  const favoriteParam = url.searchParams.get('favorite');
+  const favorite = parseFavorite(favoriteParam);
   if (favorite !== undefined) {
     result.isFavorite = favorite;
+  }
+  if (favoriteParam === 'shared') {
+    result.sharedFavorites = true;
   }
 
   // Mirror the encoder + the server: albumId wins, so never surface a has/none flag beside it.
@@ -205,6 +218,7 @@ export function decodeFilterParams(url: URL): DecodedFilterState {
   }
 
   result.aspectClasses = decodeAspectParam(url.searchParams.get('aspect'));
+  result.hasUnidentifiedPeople = decodeUnidentifiedPeopleParam(url);
 
   const rating = parseRating(url.searchParams.get('rating'));
   if (rating !== undefined) {
@@ -292,7 +306,8 @@ function parseMediaType(value: string | null): 'image' | 'video' | undefined {
 }
 
 function parseFavorite(value: string | null): boolean | undefined {
-  if (value === 'true') {
+  // `shared` is the Favorites filter's third value: my favorites plus the ones members share with a space.
+  if (value === 'true' || value === 'shared') {
     return true;
   }
   if (value === 'false') {

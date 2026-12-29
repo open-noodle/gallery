@@ -15,6 +15,7 @@ import de.opennoodle.gallery.core.api.Place
 import de.opennoodle.gallery.core.api.ThemeChoice
 import de.opennoodle.gallery.core.api.TimelinePort
 import de.opennoodle.gallery.core.api.TimelineScope
+import de.opennoodle.gallery.core.api.TimelineSource
 import de.opennoodle.gallery.core.api.TimelineState
 import de.opennoodle.gallery.core.model.GeoBounds
 import de.opennoodle.gallery.core.model.GeoPoint
@@ -98,9 +99,10 @@ sealed interface PhotosState {
   data class Shown(val photos: ShownPhotos) : PhotosState
 }
 
-/** Opens [scope] for as long as it is collected. */
-internal fun TimelinePort.photos(scope: TimelineScope): Flow<PhotosState> = flow {
+/** Opens [scope] for as long as it is collected. [onOpen] is told the timeline before its first photos. */
+internal fun TimelinePort.photos(scope: TimelineScope, onOpen: (TimelineSource) -> Unit = {}): Flow<PhotosState> = flow {
   val source = open(scope) ?: return@flow emit(PhotosState.Failed())
+  onOpen(source)
   source.use {
     source.state.collect { state ->
       emit(
@@ -118,13 +120,17 @@ internal fun TimelinePort.photos(scope: TimelineScope): Flow<PhotosState> = flow
 class PlaceState(val city: String, val photos: PhotosState = PhotosState.Loading, val at: GeoPoint? = null, val server: MapServer = MapServer())
 
 /** One place: its photos, whoever took them. */
-class PlaceModel(scope: CoroutineScope, private val collections: CollectionsPort, timelines: TimelinePort, server: Flow<MapServer>, city: String) {
+class PlaceModel(scope: CoroutineScope, collections: CollectionsPort, timelines: TimelinePort, server: Flow<MapServer>, city: String) {
   private val at = collections.places.list.map { list -> list.firstOrNull { it.city == city }?.at }.onStart { emit(null) }
 
-  val state: StateFlow<PlaceState> = combine(timelines.photos(TimelineScope.Place(city)), at, server) { photos, at, server -> PlaceState(city, photos, at, server) }
+  /** The timeline whose photos [state] has. */
+  @Volatile private var source: TimelineSource? = null
+
+  val state: StateFlow<PlaceState> = combine(timelines.photos(TimelineScope.Place(city)) { source = it }, at, server) { photos, at, server -> PlaceState(city, photos, at, server) }
     .stateIn(scope, SharingStarted.WhileSubscribed(KEPT_MS), PlaceState(city))
 
-  suspend fun details(rows: List<RowKey>): List<AssetDetails> = collections.places.details(rows)
+  /** From the timeline itself, not the phone's list: a search shown on the page has rows of its own. */
+  suspend fun details(rows: List<RowKey>): List<AssetDetails> = source?.details(rows).orEmpty()
 }
 
 @Immutable

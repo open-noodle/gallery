@@ -148,6 +148,7 @@
       filters.rating,
       filters.mediaType,
       filters.aspectClasses,
+      filters.hasUnidentifiedPeople,
       filters.dateAfter,
       filters.dateBefore,
       filters.selectedYear,

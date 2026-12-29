@@ -22,8 +22,8 @@ export class StorageMigrationController {
     description: 'Estimate the number of files and approximate size that would be migrated for the given direction.',
     history: new HistoryBuilder().added('v2.5.0').alpha('v2.5.0'),
   })
-  getEstimate(@Query() { direction }: StorageMigrationEstimateQueryDto) {
-    return this.service.getEstimate(direction);
+  getEstimate(@Query() { direction, includeExternalLibraries }: StorageMigrationEstimateQueryDto) {
+    return this.service.getEstimate(direction, includeExternalLibraries);
   }
 
   @Post('start')

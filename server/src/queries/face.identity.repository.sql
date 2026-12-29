@@ -1216,19 +1216,7 @@ where
       inner join "asset" on "asset"."id" = "asset_face"."assetId"
       inner join "shared_space_person" on "shared_space_person"."identityId" = "person_identity"."identityId"
     where
-      (
-        "asset_face"."personGroupId" = "person_identity"."personGroupId"
-        or exists (
-          select
-            1 as "one"
-          from
-            "face_identity_face"
-          where
-            "face_identity_face"."assetFaceId" = "asset_face"."id"
-            and "face_identity_face"."identityId" = "person_identity"."identityId"
-        )
-      )
-      and "asset"."ownerId" = "person_identity"."ownerId"
+      "asset"."ownerId" = "person_identity"."ownerId"
       and "asset_face"."deletedAt" is null
       and "asset"."deletedAt" is null
       and "asset"."visibility" in ($1, $2)
@@ -1279,12 +1267,75 @@ where
           )
         )
       )
+      and "asset_face"."personGroupId" = "person_identity"."personGroupId"
   )
-  and "person_identity"."personGroupId" > $3
+  and not exists (
+    select
+      1 as "one"
+    from
+      "asset_face"
+      inner join "asset" on "asset"."id" = "asset_face"."assetId"
+      inner join "shared_space_person" on "shared_space_person"."identityId" = "person_identity"."identityId"
+      inner join "face_identity_face" on "face_identity_face"."assetFaceId" = "asset_face"."id"
+    where
+      "asset"."ownerId" = "person_identity"."ownerId"
+      and "asset_face"."deletedAt" is null
+      and "asset"."deletedAt" is null
+      and "asset"."visibility" in ($3, $4)
+      and (
+        exists (
+          select
+            1 as "exists"
+          from
+            "shared_space_asset"
+          where
+            "shared_space_asset"."assetId" = "asset"."id"
+            and "shared_space_asset"."spaceId" = "shared_space_person"."spaceId"
+        )
+        or exists (
+          select
+            1 as "exists"
+          from
+            "shared_space_library"
+          where
+            "shared_space_library"."libraryId" = "asset"."libraryId"
+            and "shared_space_library"."spaceId" = "shared_space_person"."spaceId"
+        )
+        or (
+          exists (
+            select
+              1 as "exists"
+            from
+              "shared_space_album"
+              inner join "album_asset" on "album_asset"."albumId" = "shared_space_album"."albumId"
+              inner join "album" as "linked_album" on "linked_album"."id" = "shared_space_album"."albumId"
+              and "linked_album"."deletedAt" is null
+            where
+              "album_asset"."assetId" = "asset"."id"
+              and "shared_space_album"."spaceId" = "shared_space_person"."spaceId"
+          )
+          or exists (
+            select
+              1 as "exists"
+            from
+              "shared_space_album"
+              inner join "album_space_asset" on "album_space_asset"."albumId" = "shared_space_album"."albumId"
+              and "album_space_asset"."spaceId" = "shared_space_album"."spaceId"
+              inner join "album" as "linked_album" on "linked_album"."id" = "shared_space_album"."albumId"
+              and "linked_album"."deletedAt" is null
+            where
+              "album_space_asset"."assetId" = "asset"."id"
+              and "shared_space_album"."spaceId" = "shared_space_person"."spaceId"
+          )
+        )
+      )
+      and "face_identity_face"."identityId" = "person_identity"."identityId"
+  )
+  and "person_identity"."personGroupId" > $5
 order by
   "person_identity"."personGroupId"
 limit
-  $4
+  $6
 
 -- FaceIdentityRepository.detachCrossOwnerCandidate
 begin
@@ -1323,19 +1374,7 @@ where
       inner join "asset" on "asset"."id" = "asset_face"."assetId"
       inner join "shared_space_person" on "shared_space_person"."identityId" = "person_identity"."identityId"
     where
-      (
-        "asset_face"."personGroupId" = "person_identity"."personGroupId"
-        or exists (
-          select
-            1 as "one"
-          from
-            "face_identity_face"
-          where
-            "face_identity_face"."assetFaceId" = "asset_face"."id"
-            and "face_identity_face"."identityId" = "person_identity"."identityId"
-        )
-      )
-      and "asset"."ownerId" = "person_identity"."ownerId"
+      "asset"."ownerId" = "person_identity"."ownerId"
       and "asset_face"."deletedAt" is null
       and "asset"."deletedAt" is null
       and "asset"."visibility" in ($1, $2)
@@ -1386,8 +1425,71 @@ where
           )
         )
       )
+      and "asset_face"."personGroupId" = "person_identity"."personGroupId"
   )
-  and "person_identity"."personGroupId" = $3
+  and not exists (
+    select
+      1 as "one"
+    from
+      "asset_face"
+      inner join "asset" on "asset"."id" = "asset_face"."assetId"
+      inner join "shared_space_person" on "shared_space_person"."identityId" = "person_identity"."identityId"
+      inner join "face_identity_face" on "face_identity_face"."assetFaceId" = "asset_face"."id"
+    where
+      "asset"."ownerId" = "person_identity"."ownerId"
+      and "asset_face"."deletedAt" is null
+      and "asset"."deletedAt" is null
+      and "asset"."visibility" in ($3, $4)
+      and (
+        exists (
+          select
+            1 as "exists"
+          from
+            "shared_space_asset"
+          where
+            "shared_space_asset"."assetId" = "asset"."id"
+            and "shared_space_asset"."spaceId" = "shared_space_person"."spaceId"
+        )
+        or exists (
+          select
+            1 as "exists"
+          from
+            "shared_space_library"
+          where
+            "shared_space_library"."libraryId" = "asset"."libraryId"
+            and "shared_space_library"."spaceId" = "shared_space_person"."spaceId"
+        )
+        or (
+          exists (
+            select
+              1 as "exists"
+            from
+              "shared_space_album"
+              inner join "album_asset" on "album_asset"."albumId" = "shared_space_album"."albumId"
+              inner join "album" as "linked_album" on "linked_album"."id" = "shared_space_album"."albumId"
+              and "linked_album"."deletedAt" is null
+            where
+              "album_asset"."assetId" = "asset"."id"
+              and "shared_space_album"."spaceId" = "shared_space_person"."spaceId"
+          )
+          or exists (
+            select
+              1 as "exists"
+            from
+              "shared_space_album"
+              inner join "album_space_asset" on "album_space_asset"."albumId" = "shared_space_album"."albumId"
+              and "album_space_asset"."spaceId" = "shared_space_album"."spaceId"
+              inner join "album" as "linked_album" on "linked_album"."id" = "shared_space_album"."albumId"
+              and "linked_album"."deletedAt" is null
+            where
+              "album_space_asset"."assetId" = "asset"."id"
+              and "shared_space_album"."spaceId" = "shared_space_person"."spaceId"
+          )
+        )
+      )
+      and "face_identity_face"."identityId" = "person_identity"."identityId"
+  )
+  and "person_identity"."personGroupId" = $5
 commit
 
 -- FaceIdentityRepository.hasCrossOwnerRepairWork
@@ -1424,19 +1526,7 @@ where
       inner join "asset" on "asset"."id" = "asset_face"."assetId"
       inner join "shared_space_person" on "shared_space_person"."identityId" = "person_identity"."identityId"
     where
-      (
-        "asset_face"."personGroupId" = "person_identity"."personGroupId"
-        or exists (
-          select
-            1 as "one"
-          from
-            "face_identity_face"
-          where
-            "face_identity_face"."assetFaceId" = "asset_face"."id"
-            and "face_identity_face"."identityId" = "person_identity"."identityId"
-        )
-      )
-      and "asset"."ownerId" = "person_identity"."ownerId"
+      "asset"."ownerId" = "person_identity"."ownerId"
       and "asset_face"."deletedAt" is null
       and "asset"."deletedAt" is null
       and "asset"."visibility" in ($1, $2)
@@ -1487,9 +1577,72 @@ where
           )
         )
       )
+      and "asset_face"."personGroupId" = "person_identity"."personGroupId"
+  )
+  and not exists (
+    select
+      1 as "one"
+    from
+      "asset_face"
+      inner join "asset" on "asset"."id" = "asset_face"."assetId"
+      inner join "shared_space_person" on "shared_space_person"."identityId" = "person_identity"."identityId"
+      inner join "face_identity_face" on "face_identity_face"."assetFaceId" = "asset_face"."id"
+    where
+      "asset"."ownerId" = "person_identity"."ownerId"
+      and "asset_face"."deletedAt" is null
+      and "asset"."deletedAt" is null
+      and "asset"."visibility" in ($3, $4)
+      and (
+        exists (
+          select
+            1 as "exists"
+          from
+            "shared_space_asset"
+          where
+            "shared_space_asset"."assetId" = "asset"."id"
+            and "shared_space_asset"."spaceId" = "shared_space_person"."spaceId"
+        )
+        or exists (
+          select
+            1 as "exists"
+          from
+            "shared_space_library"
+          where
+            "shared_space_library"."libraryId" = "asset"."libraryId"
+            and "shared_space_library"."spaceId" = "shared_space_person"."spaceId"
+        )
+        or (
+          exists (
+            select
+              1 as "exists"
+            from
+              "shared_space_album"
+              inner join "album_asset" on "album_asset"."albumId" = "shared_space_album"."albumId"
+              inner join "album" as "linked_album" on "linked_album"."id" = "shared_space_album"."albumId"
+              and "linked_album"."deletedAt" is null
+            where
+              "album_asset"."assetId" = "asset"."id"
+              and "shared_space_album"."spaceId" = "shared_space_person"."spaceId"
+          )
+          or exists (
+            select
+              1 as "exists"
+            from
+              "shared_space_album"
+              inner join "album_space_asset" on "album_space_asset"."albumId" = "shared_space_album"."albumId"
+              and "album_space_asset"."spaceId" = "shared_space_album"."spaceId"
+              inner join "album" as "linked_album" on "linked_album"."id" = "shared_space_album"."albumId"
+              and "linked_album"."deletedAt" is null
+            where
+              "album_space_asset"."assetId" = "asset"."id"
+              and "shared_space_album"."spaceId" = "shared_space_person"."spaceId"
+          )
+        )
+      )
+      and "face_identity_face"."identityId" = "person_identity"."identityId"
   )
 limit
-  $3
+  $5
 
 -- FaceIdentityRepository.getAccessiblePeopleIdentityPage
 WITH
@@ -1518,52 +1671,47 @@ WITH
       AND asset.visibility = $2
       AND (
         asset."ownerId" = $3
-        OR EXISTS (
+        OR asset.id IN (
           SELECT
-            1
-          FROM
-            shared_space_asset
-            INNER JOIN timeline_spaces ON timeline_spaces."spaceId" = shared_space_asset."spaceId"
-          WHERE
-            shared_space_asset."assetId" = asset.id
-        )
-        OR EXISTS (
-          SELECT
-            1
-          FROM
-            shared_space_library
-            INNER JOIN timeline_spaces ON timeline_spaces."spaceId" = shared_space_library."spaceId"
-          WHERE
-            shared_space_library."libraryId" = asset."libraryId"
-        )
-        OR (
-          EXISTS (
-            SELECT
-              1
-            FROM
-              shared_space_album
-              INNER JOIN timeline_spaces ON timeline_spaces."spaceId" = shared_space_album."spaceId"
-              INNER JOIN album ON album.id = shared_space_album."albumId"
-              AND album."deletedAt" IS NULL
-              INNER JOIN album_asset ON album_asset."albumId" = shared_space_album."albumId"
-            WHERE
-              album_asset."assetId" = asset.id
-              AND "shared_space_album"."showInTimeline" = true
-          )
-          OR EXISTS (
-            SELECT
-              1
-            FROM
-              shared_space_album
-              INNER JOIN timeline_spaces ON timeline_spaces."spaceId" = shared_space_album."spaceId"
-              INNER JOIN album ON album.id = shared_space_album."albumId"
-              AND album."deletedAt" IS NULL
-              INNER JOIN album_space_asset ON album_space_asset."albumId" = shared_space_album."albumId"
-              AND album_space_asset."spaceId" = shared_space_album."spaceId"
-            WHERE
-              album_space_asset."assetId" = asset.id
-              AND "shared_space_album"."showInTimeline" = true
-          )
+            unnest(
+              ARRAY(
+                SELECT
+                  shared_space_asset."assetId"
+                FROM
+                  shared_space_asset
+                  INNER JOIN timeline_spaces ON timeline_spaces."spaceId" = shared_space_asset."spaceId"
+                UNION
+                SELECT
+                  library_asset.id
+                FROM
+                  shared_space_library
+                  INNER JOIN timeline_spaces ON timeline_spaces."spaceId" = shared_space_library."spaceId"
+                  INNER JOIN asset AS library_asset ON library_asset."libraryId" = shared_space_library."libraryId"
+                UNION
+                SELECT
+                  album_asset."assetId"
+                FROM
+                  shared_space_album
+                  INNER JOIN timeline_spaces ON timeline_spaces."spaceId" = shared_space_album."spaceId"
+                  INNER JOIN album ON album.id = shared_space_album."albumId"
+                  AND album."deletedAt" IS NULL
+                  INNER JOIN album_asset ON album_asset."albumId" = shared_space_album."albumId"
+                WHERE
+                  shared_space_album."showInTimeline" = true
+                UNION
+                SELECT
+                  album_space_asset."assetId"
+                FROM
+                  shared_space_album
+                  INNER JOIN timeline_spaces ON timeline_spaces."spaceId" = shared_space_album."spaceId"
+                  INNER JOIN album ON album.id = shared_space_album."albumId"
+                  AND album."deletedAt" IS NULL
+                  INNER JOIN album_space_asset ON album_space_asset."albumId" = shared_space_album."albumId"
+                  AND album_space_asset."spaceId" = shared_space_album."spaceId"
+                WHERE
+                  shared_space_album."showInTimeline" = true
+              )
+            )
         )
       )
   ),
@@ -1909,52 +2057,47 @@ WITH
       AND asset.visibility = $2
       AND (
         asset."ownerId" = $3
-        OR EXISTS (
+        OR asset.id IN (
           SELECT
-            1
-          FROM
-            shared_space_asset
-            INNER JOIN timeline_spaces ON timeline_spaces."spaceId" = shared_space_asset."spaceId"
-          WHERE
-            shared_space_asset."assetId" = asset.id
-        )
-        OR EXISTS (
-          SELECT
-            1
-          FROM
-            shared_space_library
-            INNER JOIN timeline_spaces ON timeline_spaces."spaceId" = shared_space_library."spaceId"
-          WHERE
-            shared_space_library."libraryId" = asset."libraryId"
-        )
-        OR (
-          EXISTS (
-            SELECT
-              1
-            FROM
-              shared_space_album
-              INNER JOIN timeline_spaces ON timeline_spaces."spaceId" = shared_space_album."spaceId"
-              INNER JOIN album ON album.id = shared_space_album."albumId"
-              AND album."deletedAt" IS NULL
-              INNER JOIN album_asset ON album_asset."albumId" = shared_space_album."albumId"
-            WHERE
-              album_asset."assetId" = asset.id
-              AND "shared_space_album"."showInTimeline" = true
-          )
-          OR EXISTS (
-            SELECT
-              1
-            FROM
-              shared_space_album
-              INNER JOIN timeline_spaces ON timeline_spaces."spaceId" = shared_space_album."spaceId"
-              INNER JOIN album ON album.id = shared_space_album."albumId"
-              AND album."deletedAt" IS NULL
-              INNER JOIN album_space_asset ON album_space_asset."albumId" = shared_space_album."albumId"
-              AND album_space_asset."spaceId" = shared_space_album."spaceId"
-            WHERE
-              album_space_asset."assetId" = asset.id
-              AND "shared_space_album"."showInTimeline" = true
-          )
+            unnest(
+              ARRAY(
+                SELECT
+                  shared_space_asset."assetId"
+                FROM
+                  shared_space_asset
+                  INNER JOIN timeline_spaces ON timeline_spaces."spaceId" = shared_space_asset."spaceId"
+                UNION
+                SELECT
+                  library_asset.id
+                FROM
+                  shared_space_library
+                  INNER JOIN timeline_spaces ON timeline_spaces."spaceId" = shared_space_library."spaceId"
+                  INNER JOIN asset AS library_asset ON library_asset."libraryId" = shared_space_library."libraryId"
+                UNION
+                SELECT
+                  album_asset."assetId"
+                FROM
+                  shared_space_album
+                  INNER JOIN timeline_spaces ON timeline_spaces."spaceId" = shared_space_album."spaceId"
+                  INNER JOIN album ON album.id = shared_space_album."albumId"
+                  AND album."deletedAt" IS NULL
+                  INNER JOIN album_asset ON album_asset."albumId" = shared_space_album."albumId"
+                WHERE
+                  shared_space_album."showInTimeline" = true
+                UNION
+                SELECT
+                  album_space_asset."assetId"
+                FROM
+                  shared_space_album
+                  INNER JOIN timeline_spaces ON timeline_spaces."spaceId" = shared_space_album."spaceId"
+                  INNER JOIN album ON album.id = shared_space_album."albumId"
+                  AND album."deletedAt" IS NULL
+                  INNER JOIN album_space_asset ON album_space_asset."albumId" = shared_space_album."albumId"
+                  AND album_space_asset."spaceId" = shared_space_album."spaceId"
+                WHERE
+                  shared_space_album."showInTimeline" = true
+              )
+            )
         )
       )
   ),
@@ -2454,14 +2597,8 @@ WITH
       0 AS "profileRank"
     FROM
       person
-      INNER JOIN requested_identities ON requested_identities."identityId" = (
-        SELECT
-          "person_identity"."identityId"
-        FROM
-          "person_identity"
-        WHERE
-          "person_identity"."personGroupId" = "person"."personGroupId"
-      )
+      INNER JOIN person_identity ON person_identity."personGroupId" = person."personGroupId"
+      INNER JOIN requested_identities ON requested_identities."identityId" = person_identity."identityId"
     WHERE
       person."ownerId" = $5
       AND (

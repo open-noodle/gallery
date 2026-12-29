@@ -315,6 +315,7 @@ public final class Journal: Sendable {
         case let .remember(key): ("remember", key.localIdentifier, Data())
         case let .stack(previous): ("stack", "", previous)
         case let .albums(key): ("albums", key.localIdentifier, Data())
+        case let .burst(key): ("burst", key.localIdentifier, Data())
         }
         // Decided in the write that accepts it: one that is turned off in between finds nothing to drop.
         if kind == "albums", !syncsAlbums { continue }
@@ -622,6 +623,7 @@ private func followup(_ kind: String, device: DeviceKey, target: Data) -> Follow
   switch kind {
   case "remember": .remember(device)
   case "albums": .albums(device)
+  case "burst": .burst(device)
   default: .stack(previous: target)
   }
 }

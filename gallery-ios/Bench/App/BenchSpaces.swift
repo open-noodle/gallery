@@ -247,6 +247,7 @@ final class BenchSpaceLibrary: SpacesPort, SpaceAlbumsPort, TimelinePort, Collec
           }
         case let .delete(id), let .leave(id): all.removeAll { $0.id == id }
         case let .showInTimeline(id, show): edit(id) { $0.showsInTimeline = show }
+        case let .prefer(id, preference, on): edit(id) { $0.preferences[preference] = on }
         case let .viewed(id): edit(id) { $0.newPhotos = 0 }
         case let .addMembers(id, users):
           done = users

@@ -265,6 +265,7 @@ final class LateFacts: BackupFacts {
   }
   func hasSelection(_ account: AccountKey) async throws -> Bool { try await facts.hasSelection(account) }
   func albums(_ account: AccountKey, of keys: [DeviceKey]) async throws -> [[String]] { try await facts.albums(account, of: keys) }
+  func burst(_ session: Session, of key: DeviceKey) async throws -> [BurstFrame]? { try await facts.burst(session, of: key) }
   func linkedAlbums(_ session: Session, of keys: [DeviceKey]) async throws -> [[RemoteId]]? {
     try await facts.linkedAlbums(session, of: keys)
   }

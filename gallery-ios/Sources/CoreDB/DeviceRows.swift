@@ -21,6 +21,7 @@ extension DevicePhoto {
     latitude = row.realOrNil(15)
     longitude = row.realOrNil(16)
     otherParts = OtherParts(rawValue: row.int(17))
+    burst = burstPlace(row, 18)
   }
 
   /// In the order of `deviceColumns`.
@@ -28,7 +29,7 @@ extension DevicePhoto {
     [
       key.localIdentifier, name, self.extension, type.rawValue, playbackStyle.rawValue, isShared, version.adjustedAt,
       version.createdAt, version.width, version.height, version.resourceName, modifiedAt, durationMs, isFavorite, latitude,
-      longitude, otherParts.rawValue,
+      longitude, otherParts.rawValue, burst?.id, burst?.role.rawValue ?? 0,
     ]
   }
 }
@@ -36,7 +37,13 @@ extension DevicePhoto {
 private let deviceColumns = [
   "id", "name", "extension", "type", "playback_style", "is_shared", "adjusted_at", "created_at", "width", "height",
   "resource_name", "modified_at", "duration_ms", "is_favorite", "latitude", "longitude", "other_parts",
+  "burst_id", "burst_role",
 ]
+
+/// From the columns `burst_id` and `burst_role`, which follow each other.
+func burstPlace(_ row: Row, _ column: Int32) -> BurstPlace? {
+  row.textOrNil(column).map { BurstPlace(id: $0, role: BurstPlace.Role(rawValue: row.int(column + 1)) ?? .cover) }
+}
 
 private let storedDevice =
   "SELECT row_key, \(deviceColumns.joined(separator: ", ")), group_day, available FROM device_asset WHERE id = ?1"
@@ -137,7 +144,7 @@ extension Transaction {
   public func putDeviceAsset(_ asset: DevicePhoto, zone: TimeZone) throws -> Int64 {
     let day = localDay(asset.version.createdAt, zone)
     let stored = try single(storedDevice, asset.key.localIdentifier) {
-      (row: $0.long(0), asset: DevicePhoto($0), day: $0.long(18), available: $0.bool(19))
+      (row: $0.long(0), asset: DevicePhoto($0), day: $0.long(20), available: $0.bool(21))
     }
     guard let stored else {
       let row = try reserveRowKeys(1)
@@ -148,7 +155,7 @@ extension Transaction {
     let row = stored.asset.version == asset.version ? stored.row : try newBytes(stored.row)
     try run(updateDevice, asset.bound + [day, row])
     let inPlace = stored.asset.version.createdAt == asset.version.createdAt && stored.day == day
-      && stored.asset.isShared == asset.isShared && stored.available
+      && stored.asset.isShared == asset.isShared && stored.asset.burst?.role == asset.burst?.role && stored.available
     if inPlace { retile(row) } else { rearranged() }
     return row
   }

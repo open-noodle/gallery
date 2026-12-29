@@ -188,6 +188,22 @@ struct CollectionTimelineTests {
     }
   }
 
+  @Test func aDeviceAlbumShowsAndCountsABurstAsPhotosDoes() async throws {
+    try await world { w in
+      try await w.album("Recents", kind: .library)
+      try await w.album("Trip")
+      try await w.photo("cover", in: "Trip", at: "2024-01-01T00:00:00Z", burst: BurstPlace(id: "b", role: .cover))
+      try await w.photo("frame", in: "Trip", at: "2024-01-02T00:00:00Z", burst: BurstPlace(id: "b", role: .rest))
+      for id in ["Trip", "Recents"] {
+        #expect(try await w.photos(DeviceAlbumTimeline(viewer: w.id("viewer"), album: id)) == ["cover"])
+      }
+      for try await albums in DeviceStore(w.db).albums(nil) {
+        #expect(albums.map(\.count) == [1, 1] && albums.map(\.newest) == [DeviceKey("cover"), DeviceKey("cover")])
+        break
+      }
+    }
+  }
+
   @Test func inADeviceAlbumAPhotoTheServerHasIsThatRowAndTheSameBytesAreOnePhoto() async throws {
     try await world { w in
       try await w.album("Trip")

@@ -126,10 +126,16 @@ public protocol DeviceDeletion: Sendable {
 public struct CheckedCopies: Sendable {
   public var sure: [DeviceKey: DeviceVersion]
   public var kept: [DeviceKey: CopyRefusal]
+  /// The other frames of each burst whose cover is among `sure`: they go with it, and are as safe as it is.
+  public var frames: [DeviceKey: [DeviceKey: DeviceVersion]]
 
-  public init(sure: [DeviceKey: DeviceVersion] = [:], kept: [DeviceKey: CopyRefusal] = [:]) {
+  public init(
+    sure: [DeviceKey: DeviceVersion] = [:], kept: [DeviceKey: CopyRefusal] = [:],
+    frames: [DeviceKey: [DeviceKey: DeviceVersion]] = [:]
+  ) {
     self.sure = sure
     self.kept = kept
+    self.frames = frames
   }
 }
 

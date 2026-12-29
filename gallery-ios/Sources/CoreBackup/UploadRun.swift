@@ -831,7 +831,7 @@ extension BackupItem {
     BackupItem(
       row: row, device: device, task: task, name: name, sha1: sha1, pairedSha1: pairedSha1, previousSha1: previousSha1,
       version: version,
-      isLivePhoto: isLivePhoto, inCloud: inCloud, type: type, isInherited: isInherited
+      isLivePhoto: isLivePhoto, inCloud: inCloud, type: type, isInherited: isInherited, isInBurst: isInBurst
     )
   }
 }

@@ -1,5 +1,7 @@
 import { buildFilterContext, type FilterState } from '#lib/components/filter-panel/filter-panel.ts';
 import { applyAspectClasses } from '#lib/gallery/filter-panel/aspect-class.ts';
+import { applyUnidentifiedPeople } from '#lib/gallery/filter-panel/unidentified-people.ts';
+import { isSharedFavoritesFilter } from '#lib/gallery/shared-favorites.ts';
 import { getPhotosPersonFilterId, getPhotosPersonFilterThumbnailUrl } from '#lib/utils/photos-filter-options.ts';
 import {
   AssetOrder,
@@ -56,9 +58,11 @@ export const QUERY_MODE_FILTER_HANDLING = {
   rating: 'sent',
   mediaType: 'sent',
   isFavorite: 'sent',
+  sharedFavorites: 'sent',
   isNotInAlbum: 'sent',
   isInAlbum: 'sent',
   aspectClasses: 'sent',
+  hasUnidentifiedPeople: 'sent',
   sortOrder: 'sent',
   // SmartSearchDto exposes neither field. Both are unindexed leading-wildcard `ilike` scans that
   // upstream only put on MetadataSearchDto; adding them to smart search is a perf decision, not
@@ -141,6 +145,7 @@ export function buildSmartSearchParams(args: SmartSearchParamsArgs): SmartSearch
     params.isInAlbum = true;
   }
   applyAspectClasses(params, filters.aspectClasses);
+  applyUnidentifiedPeople(params, filters.hasUnidentifiedPeople);
   const context = buildFilterContext(filters);
   if (context?.takenAfter) {
     params.takenAfter = context.takenAfter;
@@ -157,6 +162,9 @@ export function buildSmartSearchParams(args: SmartSearchParamsArgs): SmartSearch
 
   if (filters.isFavorite !== undefined) {
     params.isFavorite = filters.isFavorite;
+  }
+  if (isSharedFavoritesFilter(filters)) {
+    params.withSharedFavorites = true;
   }
 
   return params;
@@ -209,5 +217,6 @@ export function mapSmartSearchFacetsToFilterSuggestions(
     hasAssetsInAlbum: facets.hasAssetsInAlbum,
     hasAssetsNotInAlbum: facets.hasAssetsNotInAlbum,
     aspectClasses: facets.aspectClasses,
+    hasUnidentifiedPeople: facets.hasUnidentifiedPeople,
   };
 }

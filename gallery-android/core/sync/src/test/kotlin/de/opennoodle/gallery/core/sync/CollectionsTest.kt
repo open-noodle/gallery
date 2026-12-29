@@ -5,6 +5,7 @@ import de.opennoodle.gallery.core.api.CollectionChange
 import de.opennoodle.gallery.core.api.CollectionTarget
 import de.opennoodle.gallery.core.api.CollectionUploads
 import de.opennoodle.gallery.core.api.MemberPermission
+import de.opennoodle.gallery.core.api.MemberPreference
 import de.opennoodle.gallery.core.api.PendingUpload
 import de.opennoodle.gallery.core.api.ServerListState
 import de.opennoodle.gallery.core.api.ServerManagement
@@ -166,6 +167,16 @@ class CollectionsTest {
     assertNotSame("once it is done it can be done again", first, collections.start(hide))
   }
 
+  /** The path says the sender's own, and only what was chosen is sent: the server leaves the other choices as they are. */
+  @Test
+  fun `a choice for oneself is sent alone, and nothing here changes`() = world {
+    for (choice in MemberPreference.entries) for (on in listOf(true, false)) {
+      assertTrue(start(CollectionChange.SetMemberPreference(id("space"), choice, on)).isSuccess)
+      assertEquals("PATCH /shared-spaces/${id("space")}/members/me/preferences {\"${choice.wire}\":$on}", calls.last { "preferences" in it })
+    }
+    assertEquals(true, collections.spaces.first().single().showsInTimeline)
+  }
+
   @Test
   fun `it goes on when whoever asked is gone`() = world {
     val gate = CountDownLatch(1)
@@ -192,6 +203,7 @@ class CollectionsTest {
       for (change in listOf(
         CollectionChange.EditAlbum(id("album"), name = "x"), CollectionChange.CreateAlbum("x"), CollectionChange.AddAlbumUsers(id("album"), listOf(id("ben"))),
         CollectionChange.EditSpace(id("space"), name = "x"), CollectionChange.CreateSpace("x"), CollectionChange.ShowSpaceInTimeline(id("space"), false),
+        CollectionChange.SetMemberPreference(id("space"), MemberPreference.ShareFavorites, true),
         CollectionChange.AddSpaceMembers(id("space"), listOf(id("ben"))), CollectionChange.SetSpaceRole(id("space"), id("viewer"), SpaceRole.Viewer),
         CollectionChange.LinkAlbums(id("space"), listOf(id("album"))), CollectionChange.CreateFolder(id("space"), "x"),
         CollectionChange.SetMemberPermission(id("space"), MemberPermission.EditorsAddMembers, true),

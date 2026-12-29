@@ -446,6 +446,13 @@ describe('structuredSearchViewerRequest', () => {
     );
   });
 
+  it('rejects hasUnidentifiedPeople next to a structured filter for the same reason', () => {
+    expect(() => structuredSearchViewerRequest({ filter: {}, hasUnidentifiedPeople: true }, [])).toThrow(
+      'need the flat search fields',
+    );
+    expect(() => structuredSearchViewerRequest({ filter: {}, hasUnidentifiedPeople: false }, [])).not.toThrow();
+  });
+
   it('treats an empty aspectClasses list as no filter', () => {
     expect(() => structuredSearchViewerRequest({ filter: {}, aspectClasses: [] }, [])).not.toThrow();
   });
