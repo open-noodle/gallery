@@ -28,8 +28,11 @@ import kotlinx.coroutines.withContext
  * Tracking a finger is not an animation and always stays.
  */
 class MotionPolicy(val reduced: Boolean) {
-  /** Position, size, rotation, and anything else that travels. */
-  fun <T> movement(spring: Spring): FiniteAnimationSpec<T> = if (reduced) snap() else spring.spec()
+  /**
+   * Position, size, rotation, and anything else that travels. [visible] is the smallest difference that is seen, such as a pixel: that near
+   * to its goal the movement is over. Without it, a spring goes on for hundredths of one.
+   */
+  fun <T> movement(spring: Spring, visible: T? = null): FiniteAnimationSpec<T> = if (reduced) snap() else spring.spec(visible)
 
   fun <T> movement(duration: Duration): FiniteAnimationSpec<T> = if (reduced) snap() else duration.spec()
 

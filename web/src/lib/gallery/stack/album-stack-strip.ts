@@ -5,8 +5,9 @@ import { queryOptions } from '@tanstack/svelte-query';
 import { page } from '$app/state';
 
 /**
-The album the asset viewer is open in. The album page hands the viewer its album; the space album page does not
-(that would turn on album activity and cover actions there), so its route's `albumId` stands in.
+The album the asset viewer is open in. The album page hands the viewer its album. The space album page does so only
+for the comments of people who are in the album (#996), and the viewer keeps it from its menu, whose album actions are
+not gated by role; there the route's `albumId` stands in.
 */
 export const viewerAlbumId = (album?: { id: string }): string | undefined => album?.id ?? page.params.albumId;
 

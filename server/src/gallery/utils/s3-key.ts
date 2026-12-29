@@ -19,6 +19,13 @@ export const toS3Key = (path: string, mediaLocation: string): string | null => {
   return key && key !== '..' && !key.startsWith('../') ? key : null;
 };
 
+/**
+The storage folder whose name `key` begins with (`library/…`, `upload/…`), if any. Gallery keeps its own files in the
+bucket under these names, so a key there can be one of them: an uploaded photo, a thumbnail, a database backup.
+*/
+export const storageFolderOfKey = (key: string): StorageFolder | undefined =>
+  Object.values(StorageFolder).find((folder) => key.startsWith(`${folder}/`));
+
 /** Whether `path` is under storage folder `folder`: `<mediaLocation>/<folder>/…` on disk, `<folder>/…` as an S3 key */
 export const isInStorageFolder = (path: string, folder: StorageFolder, mediaLocation: string): boolean =>
   toS3Key(path, mediaLocation)?.startsWith(`${folder}/`) ?? false;

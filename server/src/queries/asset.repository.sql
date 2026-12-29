@@ -1146,6 +1146,7 @@ set
 where
   "id" = any ($3::uuid[])
   and "createdAt" < $4
+  and "originalPath" like $5
 
 -- AssetRepository.setOnline
 update "asset"

@@ -43,13 +43,16 @@ By default, a migration to S3 leaves [external libraries](/features/libraries) a
 
 To move them too, turn on **Include external libraries**. If you also delete source files, the photos are deleted **from your own folders**, and S3 holds the only copy.
 
+A library stays on disk when its folder is `/library`, `/upload`, `/thumbs`, `/encoded-video`, `/profile` or `/backups`, or lies inside one of them. Gallery's own folders have these names, so the library's files would get the same names in the bucket as Gallery's own files, such as uploaded photos. Those files fail and stay in your folder. Mounting the folder under another path would let them move, but at a cost: Gallery knows a library photo by its path, so the next scan imports every file as a new photo and moves the old photos to the trash, with their albums, favorites, edits and faces.
+
 Once an external photo is on S3:
 
 - Library scans leave it alone. Changing, moving or deleting the file in your folder no longer changes the photo in Gallery.
 - If the file is still in your folder and you delete the photo in Gallery for good, the next scan imports it again.
-- Deleting the library removes its photos from Gallery but leaves their files in the bucket.
+- Deleting the library removes its photos from Gallery but leaves their files in the bucket. Files that a running migration has not moved yet stay in your folder. So does a file it is moving at that moment, and a copy of that file is left in the bucket.
 - A migration back to disk puts the file back at its original path. The folder must be mounted, writable and still one of the library's import paths. Otherwise those files fail and stay on S3; fix the folder or the import path and run the migration again.
 - If several photos use the same file, such as two libraries on one folder or a RAW and a JPEG with one sidecar, the source file is deleted only after all of them have moved.
+- A library with one of the folder names above can be on S3 from an earlier release. A migration back to disk puts its files back in your folder and keeps their copies in the bucket, even if you delete source files, because an uploaded photo can have the same name there. A rollback does not point such a photo back at the bucket: it stays on disk and counts as failed.
 - Before [going back to an earlier release](/install/upgrading#rolling-back-to-an-earlier-release) up to v6.0.1, move external libraries back to disk. Library scans in those releases move external photos on S3 to the trash.
 
 :::warning
@@ -201,4 +204,4 @@ Each per-file job uses **optimistic concurrency** when updating the database: th
 
 ### Rollback
 
-Rollback reads every log entry for a given `batchId` and reverses each path update with the same optimistic concurrency pattern (UPDATE WHERE path = newPath, SET path = oldPath). If all reversals succeed, the log entries for that batch are deleted. If any fail, the log is kept for debugging. A file the [storage template](/features/s3-storage#storage-template-on-s3) moved after the migration no longer has the migrated path, so rollback skips it. Rollback never moves files. It only reverts database paths, so if source files were deleted during the migration you need a migration in the opposite direction to bring the files back.
+Rollback reads every log entry for a given `batchId` and reverses each path update with the same optimistic concurrency pattern (UPDATE WHERE path = newPath, SET path = oldPath). If all reversals succeed, the log entries for that batch are deleted. If any fail, the log is kept for debugging. A file the [storage template](/features/s3-storage#storage-template-on-s3) moved after the migration no longer has the migrated path, so rollback skips it. An original or a sidecar of an external library whose old key is inside one of Gallery's own folders (`library/`, `upload/` and so on) is not reversed either: it counts as failed and stays on disk, because an uploaded photo can have that key by now. Rollback never moves files. It only reverts database paths, so if source files were deleted during the migration you need a migration in the opposite direction to bring the files back.

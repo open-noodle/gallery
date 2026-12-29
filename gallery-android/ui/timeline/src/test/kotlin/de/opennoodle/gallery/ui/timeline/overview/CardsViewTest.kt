@@ -15,6 +15,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.opennoodle.gallery.core.api.IndexSnapshot
 import de.opennoodle.gallery.ui.motion.Haptic
 import de.opennoodle.gallery.ui.motion.MotionPolicy
+import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -436,6 +437,22 @@ class CardsViewTest {
     view.covers = other.tiles
     view.draw(canvas)
     assertFalse("asked for in the first frame", other.requested.isEmpty() && other.asked == 0)
+  }
+
+  @Test fun `a cover that comes when nothing moves any more is drawn without a touch, and then nothing is drawn again`() {
+    val held = CompletableDeferred<Unit>().also { fake.held = it }
+    make(index = OverviewIndex.of(listOf(IntArray(1) { day(2025, 3) })))
+    frames(60)
+    assertFalse("at rest", view.painter.isAnimating || view.isComplete)
+    held.complete(Unit)
+    var frames = 0
+    // Only those frames the view itself wants.
+    do {
+      frame()
+      frames++
+    } while (view.painter.isAnimating && frames < 200)
+    assertTrue(view.isComplete)
+    assertTrue("$frames frames", frames < 40)
   }
 
   @Test fun `covered, no covers are asked for`() {

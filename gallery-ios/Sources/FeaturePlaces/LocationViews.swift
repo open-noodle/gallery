@@ -26,8 +26,8 @@ extension LocationEdits {
 }
 
 extension LocationEdits {
-  /// The viewer's place section (`location_details.widget.dart`): where the photo was taken, the way to the map and to Apple
-  /// Maps, and for its owner the pencil, or "Add a location" where it has none. The host registers it as the viewer's section
+  /// The viewer's place section (`location_details.widget.dart`): where the photo was taken, the way to the map and to the
+  /// chosen maps app, and for its owner the pencil, or "Add a location" where it has none. The host registers it as the viewer's section
   /// `place`, order 100. No map is drawn here, so opening a photo's details fetches no tiles.
   public func section(_ row: ViewerRow, _ facts: PhotoDetails?) -> AnyView {
     AnyView(LocationSection(edits: self, row: row, facts: facts).environment(\.strings, services.strings))
@@ -39,7 +39,6 @@ struct LocationSection: View {
   let row: ViewerRow
   let facts: PhotoDetails?
   @Environment(\.strings) private var strings
-  @Environment(\.openURL) private var openURL
 
   var body: some View {
     let at = facts.flatMap { f in f.latitude.flatMap { lat in f.longitude.map { Coordinate(latitude: lat, longitude: $0) } } }
@@ -50,9 +49,7 @@ struct LocationSection: View {
           if let open = edits.hooks.openMap, !edits.services.styles().isOff {
             Button(strings(S.view_in_map), systemImage: "map") { open(at) }
           }
-          if let link = appleMapsLink(at) {
-            Button(strings(S.open_in_apple_maps), systemImage: "arrow.up.forward.app") { openURL(link) }
-          }
+          MapsAppButton(app: edits.services.mapsApp(), at: at)
         }
         if mine {
           Button(strings(at == nil ? S.add_a_location : S.edit_location), systemImage: at == nil ? "mappin.and.ellipse" : "pencil") {
@@ -63,6 +60,21 @@ struct LocationSection: View {
           if offline { Text(strings(S.offline)).font(.footnote).foregroundStyle(.secondary) }
         }
       }
+    }
+  }
+}
+
+/// The way out to the maps app the user chose. It names the app, as the place goes to its maker, and only on the user's word.
+private struct MapsAppButton: View {
+  let app: MapsApp
+  let at: Coordinate
+  @Environment(\.strings) private var strings
+  @Environment(\.openURL) private var openURL
+
+  var body: some View {
+    if let link = app.link(at) {
+      Button(strings(app == .google ? S.open_in_google_maps : S.open_in_apple_maps), systemImage: "arrow.up.forward.app") { openURL(link) }
+        .accessibilityIdentifier("open-in-maps-app")
     }
   }
 }
@@ -78,7 +90,6 @@ struct LocationSheet: View {
   @State private var choosing = false
   @FocusState private var focus: CoordinateField.Axis?
   @Environment(\.strings) private var strings
-  @Environment(\.openURL) private var openURL
 
   init(edits: LocationEdits, assets: [RemoteId], start: Coordinate?, close: @escaping () -> Void) {
     self.edits = edits
@@ -99,12 +110,9 @@ struct LocationSheet: View {
           field($latitude, S.latitude, S.location_picker_latitude_hint, S.location_picker_latitude_error)
           field($longitude, S.longitude, S.location_picker_longitude_hint, S.location_picker_longitude_error)
         }
-        if latitude.parse(latitude.text) != nil, longitude.parse(longitude.text) != nil,
-          let link = appleMapsLink(Coordinate(latitude: latitude.value, longitude: longitude.value))
-        {
+        if latitude.parse(latitude.text) != nil, longitude.parse(longitude.text) != nil {
           Section {
-            // Only on the user's word: the place then goes to Apple.
-            Button(strings(S.open_in_apple_maps), systemImage: "arrow.up.forward.app") { openURL(link) }
+            MapsAppButton(app: edits.services.mapsApp(), at: Coordinate(latitude: latitude.value, longitude: longitude.value))
           }
         }
       }

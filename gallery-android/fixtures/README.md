@@ -13,6 +13,7 @@ gallery-android/fixtures/
   sync/canonical-schema.json             table names, columns, primary keys of the canonical export
   backup/flutter_queries.json            the SQL of BackupRepository as it reaches SQLite, with its tables
   actions/appendix-b.json                the action matrix
+  details_page/details_page.json         where the viewer's page of a picture and its details stops, from the Flutter app's numbers (below)
   search_layout/search_layout.json       search's widget layout and catalogue, from the iOS build's tests (below)
   search_fuzzy/search_fuzzy.json         fuzzy matching and list search, from the iOS build's tests (below)
   search_typing/search_typing.json       the typing panel's list, Return and the widgets' suggestions, from the iOS build's tests
@@ -136,6 +137,18 @@ combination whose mixed-radix digits over `inputs` (first input most significant
   exporter checks that no two orders are equal, so a comparator reading the wrong field is caught.
 - **Actions**: see above. Fixture-only cases have ids starting `[fixture-only]`; they have no Dart test behind them.
 
+## The viewer's details page (`details_page`, shared with iOS)
+
+No exporter: the expected values were worked out from the formulas in `asset_page.widget.dart` and `scroll_extensions.dart`, apart from the
+native code. A picture and its details are one page (`specs/2026-12-24-native-details-page-design.md`). Lengths are dp or pt, speeds a second,
+above 0 further into the details. Every answer is a whole number.
+
+| `fn` | input | expected |
+| --- | --- | --- |
+| `page` | `window`, `picture`: heights | `{begin, stop, least}`: where the details begin, how far the page scrolls to its stop, the least height of the details |
+| `rest` | `window`, `picture`, `at`, `speed`, `end` (where a list's own fling would end) | `{rest}`: 0 the picture, or the stop; null: on like any list |
+| `rise` | `window`, `picture`, `at` | `{lag, shown}`: so far below the picture's edge the details still are, and how much they have faded in, in percent. Not in the Flutter app |
+
 ## Search layout (`search_layout`, shared with iOS)
 
 Unlike the Dart suites, this file has no exporter:
@@ -253,9 +266,9 @@ it back: `{same, trail}`.
 
 - `Fixtures.load` reads every `*.json` under this folder, resolves `{"dataset": name}` and rejects a format other than 1, an unknown
   dataset and a repeated case id.
-- A `SuiteRunner` per suite (`CollectionSortRunner`, `ScrollDrainRunner`) maps a step's `fn` and `input` onto the Kotlin code and returns JSON;
+- A `SuiteRunner` per suite (`CollectionSortRunner`, `DetailsPageRunner`, `ScrollDrainRunner`) maps a step's `fn` and `input` onto the Kotlin code and returns JSON;
   `check` compares it with `expected` (object key order ignored) and names the case, step, function and both values on a difference.
-  `CollectionSortFixtureTest` and `ScrollDrainFixtureTest` run one JUnit test per case, named by the case id.
+  `CollectionSortFixtureTest`, `DetailsPageFixtureTest` and `ScrollDrainFixtureTest` run one JUnit test per case, named by the case id.
 - `FixtureCoverageTest` fails when a file has a suite no runner consumes and `Suites.pending` does not list, a step whose `fn` the runner lacks,
   a tag the runner does not handle (a tag is never skipped silently), or a `pending` entry that has a runner or no file by now.
   Adding a runner removes its `pending` line; a suite that a module runs itself is listed in `elsewhere`.

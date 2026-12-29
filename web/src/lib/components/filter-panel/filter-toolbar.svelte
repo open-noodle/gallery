@@ -27,6 +27,8 @@
     // icon that silently searched the whole library from inside them would be a lie.
     showSearchButton?: boolean;
     onSearch?: () => void;
+    /** The size of the photos where there is no grouping, as in search results. */
+    showPhotoSize?: boolean;
   }
 
   let {
@@ -43,6 +45,7 @@
     onExpandFilters,
     showSearchButton = false,
     onSearch,
+    showPhotoSize = false,
   }: Props = $props();
 
   $effect(() => {
@@ -122,9 +125,13 @@
       </div>
     {/if}
 
-    {#if showGrouping}
+    {#if showGrouping || showPhotoSize}
       <!-- Last in the row, so nothing moves when it comes and goes. It fits itself to the toolbar, not the window. -->
-      <OverviewSizeControl {grouping} crowded={showFilters} disabled={groupingDisabled} />
+      <OverviewSizeControl
+        grouping={showGrouping ? grouping : 'day'}
+        crowded={showFilters}
+        disabled={groupingDisabled}
+      />
     {/if}
   </div>
 {/if}

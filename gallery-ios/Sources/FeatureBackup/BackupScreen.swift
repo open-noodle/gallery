@@ -1,4 +1,5 @@
 import CoreAPI
+import CoreGraphics
 import CoreModel
 import GalleryStrings
 import SwiftUI
@@ -136,7 +137,7 @@ struct StatusView: View {
       }
       if !(model.situation.status?.running ?? []).isEmpty {
         Section(tr(S.backup_on_their_way)) {
-          SteadyUploads(running: model.situation.status?.running ?? [])
+          SteadyUploads(running: model.situation.status?.running ?? [], thumbnail: model.ports.thumbnail)
           Button(tr(S.upload_details)) { open(.uploads) }.accessibilityIdentifier("uploads")
         }
       }
@@ -264,6 +265,7 @@ private struct Hero: View {
   @State private var isBusy = false
   @Environment(\.strings) private var tr
   @Environment(\.accent) private var accent
+  @Environment(\.dynamicTypeSize) private var type
 
   var body: some View {
     let now = model.situation.now
@@ -291,6 +293,13 @@ private struct Hero: View {
       }
       if let progress = said.progress, said.kind.tone != .good {
         ProgressView(value: progress).accessibilityLabel(tr.sentence(said, now))
+      }
+      if let reach = reach(said, model.situation.status) {
+        // As many lines for every month, or the page would move from one to the next.
+        Text(tr.reach(reach))
+          .font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
+          .lineLimit(type.isAccessibilitySize ? 2 : 1, reservesSpace: true).minimumScaleFactor(0.7)
+          .accessibilityIdentifier("reach")
       }
       if let remedy = said.remedy {
         Button {
@@ -364,27 +373,50 @@ private struct ProblemCard: View {
 /// What is on its way, in rows that keep their places (`UploadSlots`): the list does not move while a backup runs.
 struct SteadyUploads: View {
   let running: [RunningUpload]
+  let thumbnail: @Sendable (RowKey, Int) async -> CGImage?
   @State private var slots = UploadSlots()
 
   var body: some View {
-    ForEach(slots.slots) { RunningRow(upload: $0.upload, isDone: $0.isDone) }
+    ForEach(slots.slots) { RunningRow(upload: $0.upload, isDone: $0.isDone, thumbnail: thumbnail) }
       .onChange(of: running, initial: true) { slots.show(running) }
   }
 }
 
-/// Always three lines, whatever the step, so that a row does not grow or shrink as its upload goes on.
+/// A photo's small picture beside what is said of it; above it where the text is so large that it needs the whole width.
+struct PictureRow<Lines: View>: View {
+  let row: RowKey?
+  let load: @Sendable (RowKey, Int) async -> CGImage?
+  @ViewBuilder let lines: Lines
+  @Environment(\.dynamicTypeSize) private var type
+
+  var body: some View {
+    let layout = type.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 12))
+    layout {
+      DeviceThumb(row: row, load: load)
+      lines
+    }
+  }
+}
+
+/// A picture and always four lines, whatever the step, so that a row does not grow or shrink as its upload goes on.
 struct RunningRow: View {
   let upload: RunningUpload
   var isDone = false
+  let thumbnail: @Sendable (RowKey, Int) async -> CGImage?
   @Environment(\.strings) private var tr
 
   var body: some View {
+    PictureRow(row: upload.row, load: thumbnail) { lines }.accessibilityElement(children: .combine)
+  }
+
+  private var lines: some View {
     VStack(alignment: .leading, spacing: 4) {
       HStack(spacing: 6) {
         Text(upload.name).lineLimit(1).truncationMode(.middle)
         Spacer(minLength: 0)
         if isDone { Image(systemName: "checkmark.circle.fill").foregroundStyle(.green).accessibilityHidden(true) }
       }
+      Text(taken).font(.footnote).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.7)
       Group {
         if isDone {
           ProgressView(value: 1.0)
@@ -399,8 +431,10 @@ struct RunningRow: View {
       .animation(nil, value: upload.sent)
       Text(status).font(.footnote.monospacedDigit()).foregroundStyle(.secondary).lineLimit(1)
     }
-    .accessibilityElement(children: .combine)
   }
+
+  /// When the photo was taken; blank where that is not known.
+  private var taken: String { upload.createdAt.flatMap { $0 == 0 ? nil : Moments(tr: tr).dayAndTime($0) } ?? " " }
 
   /// Blank rather than gone, for the row to keep its height.
   private var status: String {

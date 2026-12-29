@@ -134,12 +134,15 @@ public struct RollingTitle<Beside: View>: View {
   private let beside: Beside
   /// The app's own timeline: its top is the logo's.
   private let logo: Bool
+  /// Search's count, in place of the title alone: what stands beside it stays.
+  private let search: AnyView?
   @Environment(\.strings) private var tr
 
-  public init(_ grid: TimelineModel, name: String, logo: Bool = false, @ViewBuilder beside: () -> Beside) {
+  public init(_ grid: TimelineModel, name: String, logo: Bool = false, search: AnyView? = nil, @ViewBuilder beside: () -> Beside) {
     self.grid = grid
     self.name = name
     self.logo = logo
+    self.search = search
     self.beside = beside()
   }
 
@@ -152,45 +155,8 @@ public struct RollingTitle<Beside: View>: View {
   }
 
   public var body: some View {
-    let m = grid.titleMonth
-    // At the very top the logo stands for the dates: pulled past the top, the stretched grid showed fewer photos, and the
-    // dates changed with nothing on screen having moved. Scrolling down fades them in.
-    // From the first moment, while the photos load too: "Photos" first and the logo after was a jump of its own.
-    // Nearly at the top is at the top: waiting for the very top, the logo came when the scroll had all but stopped.
-    let showsLogo = logo && grid.mode == .all && grid.scrollY < 24
-    let hidesDates = grid.mode == .all && grid.datesOnPhotos
     HStack(alignment: .center, spacing: 10) {
-      // One value from logo (1) to dates (0): either way, and turned round halfway, from where it stands.
-      LogoOrDates(shown: logo ? max(0, reveal) : 0, name: name, reduced: MotionPolicy.grid.reduced) {
-        VStack(alignment: .leading, spacing: 0) {
-          if m >= 0, grid.mode == .all, let r = grid.titleRange {
-            line(r.main).contentTransition(roll(Double(r.day)))
-            if !r.under.isEmpty { under(r.under).contentTransition(roll(Double(r.day))) }
-          } else {
-            line(title(m)).contentTransition(roll(Double(m)))
-            if m >= 0 { under(text(m)).contentTransition(roll(Double(m))) }
-          }
-        }
-        .frame(maxHeight: .infinity, alignment: .topLeading)
-        // Zoomed out, the months and years on the photos say it: the title stays empty.
-        .opacity(hidesDates ? 0 : 1)
-        .accessibilityHidden(hidesDates)
-      }
-      .frame(height: 64, alignment: .topLeading)
-      .accessibilityElement(children: .combine)
-      .modifier(NamedWhenLogo(name: showsLogo ? name : nil))
-      .accessibilityAddTraits(.isHeader)
-      .accessibilityIdentifier("title")
-      .onChange(of: showsLogo, initial: true) { _, now in
-        // The first look: where it is, without playing.
-        if reveal < 0 {
-          reveal = now ? 1 : 0
-          return
-        }
-        withAnimation(MotionPolicy.grid.fade(now ? Motion.swirlIn : Motion.swirl)) {
-          reveal = now ? 1 : 0
-        }
-      }
+      if let search { search.transition(.opacity) } else { logoOrDates.transition(.opacity) }
       Spacer(minLength: 0)
       beside
     }
@@ -198,6 +164,47 @@ public struct RollingTitle<Beside: View>: View {
     .padding(.top, 2 - titleLift)
     // A window of its own on a tablet has its controls in the corner.
     .containerCornerOffset(.horizontal, sizeToFit: true)
+  }
+
+  @ViewBuilder private var logoOrDates: some View {
+    let m = grid.titleMonth
+    // At the very top the logo stands for the dates: pulled past the top, the stretched grid showed fewer photos, and the
+    // dates changed with nothing on screen having moved. Scrolling down fades them in.
+    // From the first moment, while the photos load too: "Photos" first and the logo after was a jump of its own.
+    // Nearly at the top is at the top: waiting for the very top, the logo came when the scroll had all but stopped.
+    let showsLogo = logo && grid.mode == .all && grid.scrollY < 24
+    let hidesDates = grid.mode == .all && grid.datesOnPhotos
+    // One value from logo (1) to dates (0): either way, and turned round halfway, from where it stands.
+    LogoOrDates(shown: logo ? max(0, reveal) : 0, name: name, reduced: MotionPolicy.grid.reduced) {
+      VStack(alignment: .leading, spacing: 0) {
+        if m >= 0, grid.mode == .all, let r = grid.titleRange {
+          line(r.main).contentTransition(roll(Double(r.day)))
+          if !r.under.isEmpty { under(r.under).contentTransition(roll(Double(r.day))) }
+        } else {
+          line(title(m)).contentTransition(roll(Double(m)))
+          if m >= 0 { under(text(m)).contentTransition(roll(Double(m))) }
+        }
+      }
+      .frame(maxHeight: .infinity, alignment: .topLeading)
+      // Zoomed out, the months and years on the photos say it: the title stays empty.
+      .opacity(hidesDates ? 0 : 1)
+      .accessibilityHidden(hidesDates)
+    }
+    .frame(height: 64, alignment: .topLeading)
+    .accessibilityElement(children: .combine)
+    .modifier(NamedWhenLogo(name: showsLogo ? name : nil))
+    .accessibilityAddTraits(.isHeader)
+    .accessibilityIdentifier("title")
+    .onChange(of: showsLogo, initial: true) { _, now in
+      // The first look: where it is, without playing.
+      if reveal < 0 {
+        reveal = now ? 1 : 0
+        return
+      }
+      withAnimation(MotionPolicy.grid.fade(now ? Motion.swirlIn : Motion.swirl)) {
+        reveal = now ? 1 : 0
+      }
+    }
   }
 
   private func line(_ text: String) -> some View {

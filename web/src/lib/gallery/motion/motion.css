@@ -185,7 +185,10 @@
  *
  * The raise outlives the hover: thumbnail-lift.ts keeps `data-motion-settling` on the photo while it
  * shrinks back (400ms, SETTLE_MS), so it settles into place smoothly instead of being clipped and buried
- * the moment the cursor leaves. */
+ * the moment the cursor leaves.
+ *
+ * Every hover rule in this file sits in `@media (hover: hover)`, as Tailwind's `hover:` classes do: on a touch
+ * screen, a finger sliding over a photo or a card counts as hovering it, and the effect stays on after. */
 [data-thumbnail-focus-container] > div {
   /* Each photo's layer is its own stacking context at rest, so its icons (z-2 inside it) stay with it. Without
    * this they compete with the lifted photo (z-index 2) directly, and a later neighbour's badge paints over it. */
@@ -197,47 +200,49 @@
     box-shadow 400ms var(--ease-settle);
 }
 
-[data-thumbnail-focus-container]:not([data-selected]):is(:hover, [data-motion-settling]) > div {
-  z-index: 1;
-}
+@media (hover: hover) {
+  [data-thumbnail-focus-container]:not([data-selected]):is(:hover, [data-motion-settling]) > div {
+    z-index: 1;
+  }
 
-/* The photo growing sits above one still shrinking back (z-index 1), whichever comes first in the page,
+  /* The photo growing sits above one still shrinking back (z-index 1), whichever comes first in the page,
  * so moving to the next photo never leaves the last one painted over it. Same at each raised ancestor. */
-[data-thumbnail-focus-container]:not([data-selected]):hover > div {
-  z-index: 2;
-  /* Less than 1.1 where thumbnail-lift.ts finds a date in the way. */
-  scale: var(--gallery-lift-scale, 1.1);
-  /* Three layers read as a raised card: a tight contact shadow at the edge, a mid shadow, and a wide soft
+  [data-thumbnail-focus-container]:not([data-selected]):hover > div {
+    z-index: 2;
+    /* Less than 1.1 where thumbnail-lift.ts finds a date in the way. */
+    scale: var(--gallery-lift-scale, 1.1);
+    /* Three layers read as a raised card: a tight contact shadow at the edge, a mid shadow, and a wide soft
    * one falling below. A hairline light edge keeps the outline in dark mode. */
-  box-shadow:
-    0 0 0 1px rgb(255 255 255 / 0.18),
-    0 3px 6px rgb(0 0 0 / 0.5),
-    0 12px 24px -2px rgb(0 0 0 / 0.55),
-    0 32px 64px -6px rgb(0 0 0 / 0.85);
-  transition:
-    scale 600ms var(--ease-settle),
-    box-shadow var(--motion-base) var(--ease-settle);
-}
+    box-shadow:
+      0 0 0 1px rgb(255 255 255 / 0.18),
+      0 3px 6px rgb(0 0 0 / 0.5),
+      0 12px 24px -2px rgb(0 0 0 / 0.55),
+      0 32px 64px -6px rgb(0 0 0 / 0.85);
+    transition:
+      scale 600ms var(--ease-settle),
+      box-shadow var(--motion-base) var(--ease-settle);
+  }
 
-[data-image-grid]:has([data-thumbnail-focus-container]:not([data-selected]):is(:hover, [data-motion-settling])) {
-  overflow: visible;
-}
+  [data-image-grid]:has([data-thumbnail-focus-container]:not([data-selected]):is(:hover, [data-motion-settling])) {
+    overflow: visible;
+  }
 
-section[data-testid='timeline-day']:has(
-    [data-thumbnail-focus-container]:not([data-selected]):is(:hover, [data-motion-settling])
-  ) {
-  contain: layout style;
-  z-index: 1;
-}
+  section[data-testid='timeline-day']:has(
+      [data-thumbnail-focus-container]:not([data-selected]):is(:hover, [data-motion-settling])
+    ) {
+    contain: layout style;
+    z-index: 1;
+  }
 
-.timeline-month:has([data-thumbnail-focus-container]:not([data-selected]):is(:hover, [data-motion-settling])) {
-  contain: layout size;
-  z-index: 1;
-}
+  .timeline-month:has([data-thumbnail-focus-container]:not([data-selected]):is(:hover, [data-motion-settling])) {
+    contain: layout size;
+    z-index: 1;
+  }
 
-section[data-testid='timeline-day']:has([data-thumbnail-focus-container]:not([data-selected]):hover),
-.timeline-month:has([data-thumbnail-focus-container]:not([data-selected]):hover) {
-  z-index: 2;
+  section[data-testid='timeline-day']:has([data-thumbnail-focus-container]:not([data-selected]):hover),
+  .timeline-month:has([data-thumbnail-focus-container]:not([data-selected]):hover) {
+    z-index: 2;
+  }
 }
 
 /* A photo in a day's first row grows up toward the day's date; the date moves up out of its way
@@ -247,10 +252,12 @@ section[data-testid='timeline-day'] > div:first-child {
   transition: translate 500ms var(--ease-settle);
 }
 
-.timeline-month:has([data-thumbnail-focus-container]:not([data-selected]):hover)
-  section[data-testid='timeline-day'][data-motion-title-lift]
-  > div:first-child {
-  translate: 0 calc(-1 * var(--gallery-title-lift));
+@media (hover: hover) {
+  .timeline-month:has([data-thumbnail-focus-container]:not([data-selected]):hover)
+    section[data-testid='timeline-day'][data-motion-title-lift]
+    > div:first-child {
+    translate: 0 calc(-1 * var(--gallery-title-lift));
+  }
 }
 
 /* The check pops when a press selects something. `data-just-pressed` is set by press.ts for a
@@ -281,24 +288,26 @@ section[data-testid='timeline-day'] > div:first-child {
     box-shadow var(--motion-base) var(--ease-settle);
 }
 
-:is([data-motion-lift-group], [data-testid='album-card']):hover {
-  /* The lift is a stacking context: raise the whole card so its own menus stay above the next card. */
-  z-index: 1;
-}
+@media (hover: hover) {
+  :is([data-motion-lift-group], [data-testid='album-card']):hover {
+    /* The lift is a stacking context: raise the whole card so its own menus stay above the next card. */
+    z-index: 1;
+  }
 
-:is([data-motion-lift-group], [data-testid='album-card']):hover :is([data-motion-lift], img.aspect-square) {
-  translate: 0 -8px;
-  scale: 1.04;
-  /* tilt.ts sets the angles from the mouse position. Only while hovered: a transform at rest would make
+  :is([data-motion-lift-group], [data-testid='album-card']):hover :is([data-motion-lift], img.aspect-square) {
+    translate: 0 -8px;
+    scale: 1.04;
+    /* tilt.ts sets the angles from the mouse position. Only while hovered: a transform at rest would make
    * every card a stacking context (rule 6 in the design doc). */
-  transform: perspective(700px) rotateX(var(--gallery-tilt-x, 0deg)) rotateY(var(--gallery-tilt-y, 0deg));
-  box-shadow: 0 20px 36px -12px rgb(0 0 0 / 0.45);
-}
+    transform: perspective(700px) rotateX(var(--gallery-tilt-x, 0deg)) rotateY(var(--gallery-tilt-y, 0deg));
+    box-shadow: 0 20px 36px -12px rgb(0 0 0 / 0.45);
+  }
 
-/* Round pictures (people) would show a square shadow: they lift and grow a hair instead. */
-[data-motion-lift-group]:hover [data-motion-lift='flat'][data-motion-lift] {
-  box-shadow: none;
-  scale: 1.07;
+  /* Round pictures (people) would show a square shadow: they lift and grow a hair instead. */
+  [data-motion-lift-group]:hover [data-motion-lift='flat'][data-motion-lift] {
+    box-shadow: none;
+    scale: 1.07;
+  }
 }
 
 [data-motion-lift='flat'] {
@@ -321,9 +330,11 @@ section[data-testid='timeline-day'] > div:first-child {
     rotate var(--spring-bouncy-duration) var(--spring-bouncy);
 }
 
-#sidebar a[class~='rounded-e-full']:hover svg {
-  scale: 1.25;
-  rotate: -8deg;
+@media (hover: hover) {
+  #sidebar a[class~='rounded-e-full']:hover svg {
+    scale: 1.25;
+    rotate: -8deg;
+  }
 }
 
 /* Explore: place photos drift closer inside their frames and brighten; people grow a hair. Matched
@@ -336,20 +347,24 @@ a[href*='city='] .brightness-75 {
   transition: filter var(--motion-base) var(--ease-standard);
 }
 
-a[href*='city=']:hover .overflow-hidden > img.object-cover {
-  scale: 1.12;
-}
+@media (hover: hover) {
+  a[href*='city=']:hover .overflow-hidden > img.object-cover {
+    scale: 1.12;
+  }
 
-a[href*='city=']:hover .brightness-75 {
-  filter: brightness(0.9);
+  a[href*='city=']:hover .brightness-75 {
+    filter: brightness(0.9);
+  }
 }
 
 a[href*='/people/']:not(:has([data-motion-lift])) img.rounded-full {
   transition: scale var(--spring-bouncy-duration) var(--spring-bouncy);
 }
 
-a[href*='/people/']:not(:has([data-motion-lift])):hover img.rounded-full {
-  scale: 1.08;
+@media (hover: hover) {
+  a[href*='/people/']:not(:has([data-motion-lift])):hover img.rounded-full {
+    scale: 1.08;
+  }
 }
 
 /* Memory cards (memory lane, Memories, Explore): the card grows toward you, tilts toward the mouse
@@ -394,27 +409,29 @@ a[href*='/people/']:not(:has([data-motion-lift])):hover img.rounded-full {
   transition: opacity var(--motion-base) var(--ease-standard);
 }
 
-[data-motion-memory]:hover {
-  z-index: 1;
-  scale: 1.04;
-  transform: perspective(800px) rotateX(var(--gallery-tilt-x, 0deg)) rotateY(var(--gallery-tilt-y, 0deg));
-  box-shadow: 0 32px 48px -16px rgb(0 0 0 / 0.6);
-}
+@media (hover: hover) {
+  [data-motion-memory]:hover {
+    z-index: 1;
+    scale: 1.04;
+    transform: perspective(800px) rotateX(var(--gallery-tilt-x, 0deg)) rotateY(var(--gallery-tilt-y, 0deg));
+    box-shadow: 0 32px 48px -16px rgb(0 0 0 / 0.6);
+  }
 
-[data-motion-memory]:hover::after {
-  opacity: 1;
-}
+  [data-motion-memory]:hover::after {
+    opacity: 1;
+  }
 
-[data-motion-memory]:hover > img {
-  filter: saturate(1.3) contrast(1.05);
-}
+  [data-motion-memory]:hover > img {
+    filter: saturate(1.3) contrast(1.05);
+  }
 
-[data-motion-memory]:hover > div.bottom-2 {
-  translate: 0 -6px;
-}
+  [data-motion-memory]:hover > div.bottom-2 {
+    translate: 0 -6px;
+  }
 
-[data-motion-memory]:active {
-  scale: 1.01;
+  [data-motion-memory]:active {
+    scale: 1.01;
+  }
 }
 
 /* The memory lane clips below too: room for the grown card and its shadow, given back with a negative
