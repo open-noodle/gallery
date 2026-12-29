@@ -1562,7 +1562,7 @@ test.describe('Spaces FilterPanel', () => {
   // Edge cases (9 tests)
   // ────────────────────────────────────────────────────────────────────────────
   test.describe('Edge cases', () => {
-    test('should show empty state with "Clear all filters" link when filters match zero photos', async ({
+    test('should show empty state with a "Clear filters" button when filters match zero photos', async ({
       context,
       page,
     }) => {
@@ -1578,7 +1578,7 @@ test.describe('Spaces FilterPanel', () => {
       // If it appears, verify the clear link exists
       if (await isVisibleOrFalse(emptyState, 3000)) {
         await expect(emptyState).toContainText('No photos match your filters');
-        await expect(emptyState.locator('button')).toContainText('Clear all filters');
+        await expect(emptyState.locator('button')).toContainText('Clear filters');
       }
     });
 
