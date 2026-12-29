@@ -112,6 +112,8 @@ class PeopleScreenTest {
   private val unnamed = person("unnamed", "", space = "space")
   private val mine = person("mine", " ")
 
+  private val rex = person("rex", "", pet = true)
+
   private fun show(list: PeopleList = people(ann, ben, unnamed, mine), role: SpaceRole? = SpaceRole.Editor, online: Boolean = true, ofSpace: Boolean = false, query: PeopleQuery = PeopleQuery()) {
     state = peopleState(list, query, online, spaces = listOf(space("space", role)), only = if (ofSpace) id("space") else null)
     compose.setContent { Window { PeopleScreen(state, faces, actions, ofSpace, searched = searched) } }
@@ -160,7 +162,7 @@ class PeopleScreenTest {
 
   @Test
   fun `whoever listens hears a name, or what stands for one, and what else can be done`() {
-    show(people(ann, unnamed, person("rex", "", pet = true)))
+    show(people(ann, unnamed, rex))
     face(ann).assertContentDescriptionEquals("Ann")
     face(unnamed).assertContentDescriptionEquals("Unnamed person")
     compose.onNodeWithTag("person:${id("rex")}").assertContentDescriptionEquals("Pet")
@@ -319,7 +321,7 @@ class PeopleScreenTest {
 
   @Test
   fun `while searching, people and pets have a row of their own where the server tells them apart, and the choice stays`() {
-    show()
+    show(people(ann, rex))
     compose.onAllNodesWithTag("people-filter-row").assertCountEquals(0)
     searched = ""
     compose.onNodeWithTag("people-filter-row:Pets").performClick()
@@ -330,7 +332,7 @@ class PeopleScreenTest {
 
   @Test
   fun `the order and the filter are chosen from sheets that say what they are`() {
-    show()
+    show(people(ann, rex))
     assertEquals("Most photos", compose.onNodeWithTag("people-sort").fetchSemanticsNode().config[SemanticsProperties.StateDescription])
     compose.onNodeWithTag("people-sort").performClick()
     compose.onNodeWithTag("choice:people-sort:PhotoCount").assertIsSelected()
@@ -346,9 +348,18 @@ class PeopleScreenTest {
   }
 
   @Test
-  fun `there is no filter where there are no pets`() {
-    show()
-    state = peopleState(people(ann), capabilities = Capabilities(emptySet(), loaded = true))
+  fun `there is no filter where there are no pets, until the server lists one`() {
+    show(people(ann))
+    compose.onAllNodesWithTag("people-filter").assertCountEquals(0)
+    searched = ""
+    compose.onAllNodesWithTag("people-filter-row").assertCountEquals(0)
+    searched = null
+    state = PeopleState(state.list, state.query, state.rules, otherPets = true)
+    compose.onNodeWithTag("people-filter").assertIsDisplayed()
+    // Nobody under Pets: the way back is there.
+    state = peopleState(people(), PeopleQuery(filter = PeopleFilter.Pets))
+    compose.onNodeWithTag("people-filter").assertIsDisplayed()
+    state = peopleState(people(ann, rex), capabilities = Capabilities(emptySet(), loaded = true))
     compose.waitForIdle()
     compose.onAllNodesWithTag("people-filter").assertCountEquals(0)
     compose.onNodeWithTag("people-sort").assertIsDisplayed()

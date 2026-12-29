@@ -84,7 +84,12 @@ internal class FileReader(private val originals: DeviceOriginals, io: CoroutineD
       progress.incrementAndGet()
     }
     val after = file.stat()
-    if (before != after || size != after.size) Reading.Failed(HashFailure.Changing) else Reading.Digest(digest.digest(), after)
+    when {
+      before != after || size != after.size -> Reading.Failed(HashFailure.Changing)
+      // No photo is that: the server refuses it, and its checksum would be that of every other empty file.
+      size == 0L -> Reading.Failed(HashFailure.Unreadable)
+      else -> Reading.Digest(digest.digest(), after)
+    }
   }
 
   companion object {

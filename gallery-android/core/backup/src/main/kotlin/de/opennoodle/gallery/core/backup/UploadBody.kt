@@ -85,6 +85,8 @@ internal class UploadBody(
   private fun send(file: UploadFile, sink: BufferedSink) {
     val before = local { file.stat() }
     if (before != null && before.size != size) throw UploadGaveUp(GaveUp.Changed)
+    // The server refuses an empty file, which would count as its trouble.
+    if (size == 0L) throw UploadGaveUp(GaveUp.Unreadable)
     val digest = Sha1.digest()
     val buffer = ByteArray(BUFFER)
     var sent = 0L

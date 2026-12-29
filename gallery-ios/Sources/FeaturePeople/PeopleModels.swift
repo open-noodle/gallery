@@ -23,7 +23,21 @@ import UITimeline
 
   /// What was chosen on another server must not reach one that has no pets.
   var asked: PeopleQuery { book.hasSpaces ? query : PeopleQuery(sort: query.sort, filter: .all) }
-  var canFilter: Bool { book.hasSpaces }
+  /// People and pets apart: only while there is a pet or a choice to undo, as in search.
+  var canFilter: Bool { book.hasSpaces && (asked.filter != .all || Self.hasPet(book.list(space, .pets).value) || hasPetInAll) }
+  private var hasPetInAll: Bool { Self.hasPet(book.list(space, .all).value) || Self.hasPet(own) }
+  /// They are looked at: an older server answers with everybody when asked for pets.
+  private static func hasPet(_ people: [Person]?) -> Bool { people?.contains(where: \.isPet) == true }
+
+  /// The list of everybody leaves out a pet without a name on few photos, which the pets' own list has. That one is asked for
+  /// only where the first, as the server said it, shows no pet: otherwise nothing would lead to them.
+  var looksForPets: Bool {
+    let said = book.list(space, .all)
+    return book.hasSpaces && asked.filter == .all && said.value != nil && (!said.isKept || said.error != nil) && !hasPetInAll
+  }
+
+  /// The page asks when `looksForPets` becomes true, a shelf never.
+  func lookForPets() { if looksForPets { book.refresh(space, .pets) } }
 
   var list: PeopleList {
     let server = book.list(space, asked.filter)
@@ -50,6 +64,7 @@ import UITimeline
 
   public func retry() {
     book.refresh(space, asked.filter)
+    lookForPets()
     readOwnIfNeeded()
   }
 
@@ -212,11 +227,13 @@ import UITimeline
 
   public func show(_ asset: RemoteId?, owner: RemoteId?) {
     let owned = owner != nil && owner == book.services.user()
-    guard asset != self.asset || owned != self.owned else { return }
-    self.asset = asset
-    self.owned = owned
-    people = []
-    failed = false
+    // Shown again, it is read again, and keeps what it has until then.
+    if asset != self.asset || owned != self.owned {
+      self.asset = asset
+      self.owned = owned
+      people = []
+      failed = false
+    }
     task?.cancel()
     guard let asset else { return }
     let services = book.services
@@ -228,8 +245,8 @@ import UITimeline
         read = try? await services.server.people(on: asset, ownedByViewer: owned)
       }
       guard let self, !Task.isCancelled, self.asset == asset else { return }
-      people = read ?? []
-      failed = read == nil && !owned && !services.isOffline()
+      people = read ?? people
+      failed = read == nil && people.isEmpty && !owned && !services.isOffline()
     }
   }
 

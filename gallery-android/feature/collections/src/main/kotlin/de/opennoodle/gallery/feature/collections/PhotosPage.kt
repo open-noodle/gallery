@@ -30,12 +30,16 @@ import androidx.compose.material3.ripple
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -101,7 +105,8 @@ internal fun PhotosPage(
   tapSelects: Boolean = false,
   onOpen: ((RemoteId) -> Unit)? = null,
   overview: OverviewState = rememberOverviewState(),
-  actions: @Composable RowScope.() -> Unit = {},
+  /** Told whether the page's header is on screen: once it is not, the bar says the name, which needs the room. */
+  actions: @Composable RowScope.(headerShown: Boolean) -> Unit = {},
   bar: SelectionBar? = null,
   empty: @Composable () -> Unit = {},
   cover: PageCover? = null,
@@ -156,6 +161,13 @@ internal fun PhotosPage(
   val underBar by remember(heroPx, headPx) { derivedStateOf { heroPx != null && heroPx - scrolled() > headPx } }
   val over by animateFloatAsState(if (underBar) 1f else 0f, LocalMotionPolicy.current.fade(Duration.Base), label = "over")
   LightBarIcons(underBar)
+  // The header is past at the same place, and back a little further: a finger resting there does not make what depends on it blink.
+  var past by remember(heroPx, headPx, overview) { mutableStateOf(heroPx != null && !underBar) }
+  val back = with(density) { BACK.toPx() }
+  LaunchedEffect(heroPx, headPx, overview, back) {
+    if (heroPx != null) snapshotFlow { heroPx - scrolled() - headPx }.collect { left -> past = left <= if (past) back else 0f }
+  }
+  val headerShown = !searched && !past
   val top: Dp = (hero ?: head) + if (hasGrouping) GROUPING else 0.dp
   val bottom: Dp = when {
     barShown -> system.calculateBottomPadding() + BAR
@@ -172,7 +184,7 @@ internal fun PhotosPage(
   val dates = scroll.time.takeIf { hero != null && count == 0 && !underBar && overview.current == Grouping.All }
   LargePage(
     named, onBack.takeIf { count == 0 }, modifier.testTag("photos-page"),
-    actions = { if (count > 0) RoundButton(Icons.Close, tr(S.close), "stop-selecting") { chosen?.clear() } else actions() },
+    actions = { if (count > 0) RoundButton(Icons.Close, tr(S.close), "stop-selecting") { chosen?.clear() } else actions(headerShown) },
     subtitle = dates, overCover = over,
   ) {
     Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))) {
@@ -256,3 +268,6 @@ internal fun BarIcon(icon: androidx.compose.ui.graphics.vector.ImageVector, labe
 private val Nothing = MutableStateFlow(SelectionState.Empty)
 private val BAR = 64.dp
 private val GROUPING = 52.dp
+
+/** How far the cover comes back before the bar counts it as shown again. */
+private val BACK = 24.dp

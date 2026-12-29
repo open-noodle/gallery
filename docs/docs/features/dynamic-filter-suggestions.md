@@ -1,6 +1,6 @@
 # Dynamic Filter Suggestions
 
-When you apply a filter on the Photos page or inside an album, the other filter panels update to show only values that exist in the current result set. Every option you can see will return something. A section that could never filter anything in this scope is hidden, and a section your current filters have emptied is greyed out.
+When you apply a filter on the Photos page, inside an album or on a person's page, the other filter panels update to show only values that exist in the current result set. Every option you can see will return something. A section that could never filter anything in this scope is hidden, and a section your current filters have emptied is greyed out.
 
 ## How it works
 
@@ -63,6 +63,8 @@ An in-flight request is cancelled as soon as a new filter change arrives.
 A single API endpoint (`GET /search/suggestions/filters`) returns all suggestion categories in one round trip. The server runs eight facet queries in parallel, one per category, including the favourites and album-membership presence checks. Each query applies all active filters **except its own category**. That exclusion is what makes it faceted: selecting Germany still shows every country that matches the other filters. Album membership is one of the eight, but it issues two SQL probes internally (one asking whether any matching asset is already filed, one asking whether any is unfiled), so nine queries reach the database.
 
 For album detail pages, the same endpoint is scoped with `albumId`. Album scoping cannot be combined with `spaceId` or `withSharedSpaces`, because an album and a space are separate collection boundaries.
+
+On a person's page, that person is part of every request. The People list comes from `POST /search/options` instead, so it only offers people who appear in a photo with them.
 
 ### Server flow
 

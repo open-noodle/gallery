@@ -12,6 +12,8 @@
     assetInteraction?: unknown;
     timelineManager?: Record<string, unknown>;
     space?: { id: string; canWrite: boolean };
+    album?: { id: string };
+    isShared?: boolean;
     grouping?: TimelineGrouping;
     onGroupingChange?: (grouping: TimelineGrouping) => void;
     onTimelineBucketActivate?: (bucket: ActivatableTimelineBucket) => void;
@@ -28,6 +30,8 @@
     assetInteraction,
     timelineManager = $bindable(),
     space,
+    album,
+    isShared = false,
     grouping = 'day',
     empty,
     // remaining props accepted but not used in mock rendering
@@ -63,6 +67,8 @@
   data-mode={derivedMode}
   data-grouping={grouping}
   data-space={JSON.stringify(space ?? null)}
+  data-album={album?.id ?? ''}
+  data-is-shared={String(isShared)}
 >
   <div data-testid="timeline-options">{serializedOptions}</div>
   {@render empty?.()}

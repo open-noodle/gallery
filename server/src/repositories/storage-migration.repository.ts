@@ -275,15 +275,21 @@ export class StorageMigrationRepository {
     };
   }
 
-  /** the library of an external asset, or of the external asset a file belongs to; none for any other entity */
-  async getExternalLibrary(entityType: string, entityId: string): Promise<{ importPaths: string[] } | undefined> {
+  /**
+  The library of an external asset, or of the external asset a file belongs to; none for any other entity. `deletedAt`
+  is set once the library was deleted: its photos then wait for their own deletion, which leaves their files in place.
+  */
+  async getExternalLibrary(
+    entityType: string,
+    entityId: string,
+  ): Promise<{ importPaths: string[]; deletedAt: Date | null } | undefined> {
     if (entityType !== 'asset' && entityType !== 'assetFile') {
       return;
     }
     const row = await this.db
       .selectFrom('asset')
       .leftJoin('library', 'library.id', 'asset.libraryId')
-      .select('library.importPaths')
+      .select(['library.importPaths', 'library.deletedAt'])
       .where('asset.isExternal', '=', true)
       .$if(entityType === 'asset', (qb) => qb.where('asset.id', '=', entityId))
       .$if(entityType === 'assetFile', (qb) =>
@@ -292,7 +298,7 @@ export class StorageMigrationRepository {
         ),
       )
       .executeTakeFirst();
-    return row && { importPaths: row.importPaths ?? [] };
+    return row && { importPaths: row.importPaths ?? [], deletedAt: row.deletedAt };
   }
 
   /**

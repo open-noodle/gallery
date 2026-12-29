@@ -11,13 +11,14 @@ enum FeatureHighlight {
   ocr(image: 'assets/feature_message/ocr.webp'),
   openInImmich(image: 'assets/feature_message/open_in_immich.webp', platform: [.android]),
   uploadToAlbum(),
-  // gallery-fork (#931): the Spaces-in-nav card. Upstream's members above are kept as the
+  // gallery-fork: Gallery's own cards. Upstream's members above are kept as the
   // catalogue/type; the BATCH that actually renders is galleryFeatureMessageHighlights.
   spacesInNav(image: 'assets/feature_message/spaces_in_nav.webp'),
   personPicture(image: 'assets/feature_message/person_picture.webp'),
   personSearch(image: 'assets/feature_message/person_search.webp'),
   placeSearch(image: 'assets/feature_message/place_search.webp'),
-  unidentifiedPeople(image: 'assets/feature_message/unidentified_people.webp');
+  unidentifiedPeople(image: 'assets/feature_message/unidentified_people.webp'),
+  backupPictures(image: 'assets/feature_message/backup_pictures.webp');
 
   /// Asset path of the feature screenshot, or null to show a placeholder.
   final String? image;
@@ -39,6 +40,7 @@ enum FeatureHighlight {
     FeatureHighlight.personSearch => t.person_search_title,
     FeatureHighlight.placeSearch => t.place_search_title,
     FeatureHighlight.unidentifiedPeople => t.unidentified_people_title,
+    FeatureHighlight.backupPictures => t.backup_pictures_title,
   };
 
   String body(Translations t) => switch (this) {
@@ -53,6 +55,7 @@ enum FeatureHighlight {
     FeatureHighlight.personSearch => t.person_search_body,
     FeatureHighlight.placeSearch => t.place_search_body,
     FeatureHighlight.unidentifiedPeople => t.unidentified_people_body,
+    FeatureHighlight.backupPictures => t.backup_pictures_body,
   };
 }
 

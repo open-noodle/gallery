@@ -74,6 +74,11 @@ class FakeDetails(
     opened += route
   }
   override fun canOpen(route: Route) = true
+  override var canSearchTags = false
+  val searched = ArrayList<Tag>()
+  override fun searchTag(tag: Tag) {
+    searched += tag
+  }
   override fun viewPlace(at: GeoPoint) {
     places += at
   }

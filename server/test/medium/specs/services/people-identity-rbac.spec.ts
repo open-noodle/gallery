@@ -1854,7 +1854,7 @@ describe('People identity RBAC projection', () => {
       }),
     ]);
 
-    expect(results.every((result) => result.status === 'fulfilled')).toBe(true);
+    expect(results.filter((result) => result.status === 'rejected')).toEqual([]);
 
     const people = await fixture.personService.getAll(fixture.memberAuth, {
       withHidden: false,

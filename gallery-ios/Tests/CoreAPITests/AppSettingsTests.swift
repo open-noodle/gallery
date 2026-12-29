@@ -49,6 +49,7 @@ struct AppSettingsTests {
       $0.videosStartMuted = true
       $0.liveText = false
       $0.viewsHDR = true
+      $0.mapsApp = .google
       $0.slideshowRepeat = false
       $0.slideshowSeconds = 20
       $0.slideshowLook = .cover
@@ -102,6 +103,14 @@ struct AppSettingsTests {
     #expect(kept.theme == .system && kept.accent == .pink && kept.haptics && kept.libraryView == .both && kept.density == 2)
     #expect(AppSettingsPort(Store("{")).value == AppSettings())
     #expect(AppSettingsPort(Store()).value == AppSettings())
+  }
+
+  /// Apple Maps for who never chose, and where a later version wrote an app this one does not know.
+  @Test func placesOpenInAppleMapsUntilChosenOtherwise() {
+    #expect(AppSettingsPort(Store(#"{"theme":"dark"}"#)).value.mapsApp == .apple)
+    #expect(AppSettingsPort(Store(#"{"mapsApp":"google"}"#)).value.mapsApp == .google)
+    let later = AppSettingsPort(Store(#"{"mapsApp":"another","theme":"dark"}"#)).value
+    #expect(later.mapsApp == .apple && later.theme == .dark)
   }
 
   /// Albums and spaces open at their top unless asked to remember where they were, also for settings

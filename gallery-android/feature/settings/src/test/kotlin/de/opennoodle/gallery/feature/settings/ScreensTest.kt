@@ -572,6 +572,9 @@ class ScreensTest {
     compose.onNodeWithTag("next").performClick()
     compose.waitForIdle()
     compose.onNodeWithText("Find people you have not named").assertIsDisplayed()
+    compose.onNodeWithTag("next").performClick()
+    compose.waitForIdle()
+    compose.onNodeWithText("See which photos are being backed up").assertIsDisplayed()
     assertGone("skip")
     compose.onNodeWithTag("next").performClick()
     assertGone("whats-new")
@@ -580,7 +583,7 @@ class ScreensTest {
   @Test
   fun `several are gone through, or skipped`() {
     var shown by mutableStateOf(true)
-    compose.setContent { Host { if (shown) WhatsNewDialog(List(3) { Highlight.SpacesInNav }) { shown = false } } }
+    compose.setContent { Host { if (shown) WhatsNewDialog(List(3) { Highlight.BackupPictures }) { shown = false } } }
     repeat(2) {
       compose.onNodeWithTag("skip").assertIsDisplayed()
       compose.onNodeWithTag("next").assert(hasText("Next")).performClick()

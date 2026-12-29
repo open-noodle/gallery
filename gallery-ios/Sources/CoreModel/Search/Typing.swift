@@ -256,7 +256,7 @@ public struct TypingSource: Sendable {
   }
 }
 
-/// A prefix of the row above the keyboard: `{char, label, sources}`.
+/// A prefix the field takes: `{char, label, sources}`.
 public struct TypingPrefix: Hashable, Sendable {
   public let char: Character
   /// A string key.
