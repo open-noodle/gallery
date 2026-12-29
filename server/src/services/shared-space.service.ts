@@ -2022,6 +2022,7 @@ export class SharedSpaceService extends BaseService {
     // every cleanup scan, with no repair path (processSpaceFaceMatch early-returns on `!face.personId`). One
     // transaction makes the whole confirm all-or-nothing, mirroring the personal confirm path. Every call
     // below threads `trx` — never `this.db` inside this callback (issue #595).
+    let ownerChanged = false;
     const claimed = await this.databaseRepository.runInTransaction(async (trx) => {
       // Ensured up front, before the claim, so claimPendingForSpacePerson's own negative-verdict
       // exclusion (matched by identityId as well as spacePersonId) has a non-null identityId to join
@@ -2045,9 +2046,12 @@ export class SharedSpaceService extends BaseService {
       // first place), so it always writes the identity — see linkFaceToSpacePerson's doc comment for the one
       // caller that passes false. ensureSpacePersonIdentity above already created it; this re-fetches the
       // same row (idempotent) so linkFaceToSpacePerson stays the single implementation of the write.
-      await this.linkFaceToSpacePerson(trx, person, assetFaceId, { writeIdentity: true });
+      ownerChanged = await this.linkFaceToSpacePerson(trx, person, assetFaceId, { writeIdentity: true });
       return claimed;
     });
+    if (ownerChanged) {
+      await this.faceAssignmentService.queueSpaceFaceMatches([assetFaceId], { editedIn: spaceId });
+    }
     return claimed > 0;
   }
 
@@ -2060,13 +2064,16 @@ export class SharedSpaceService extends BaseService {
   of names and ages through exactly that identity. Space-person reads go through
   `shared_space_person_face`, not the identity layer, so the projection alone is enough for
   the space to show the new name while the owner's library stays untouched.
+
+  Returns whether the owner's side changed, which the other spaces of the photo are matched by: the caller queues that
+  once its transaction has committed.
   */
   private async linkFaceToSpacePerson(
     trx: Transaction<DB>,
     person: SharedSpacePerson,
     assetFaceId: string,
     { writeIdentity }: { writeIdentity: boolean },
-  ): Promise<void> {
+  ): Promise<boolean> {
     // §3: read first -- whether the owner is a space member, and which of the owner's people already
     // holds this face, decide both the identity below and the owner-layer write at the end.
     const ownerLink = await this.facePersonVerdictRepository.getFaceOwnerLink(person.spaceId, assetFaceId, trx);
@@ -2119,7 +2126,7 @@ export class SharedSpaceService extends BaseService {
     // never joined it, so the space has no say over their library and the edit stays in the
     // projection above -- the insulated model, which `writeIdentity: false` completes for row 3.
     if (!ownerLink?.ownerIsSpaceMember) {
-      return;
+      return false;
     }
     const ownerPerson = await this.galleryPersonRepository.getOrCreateOwnerPersonForIdentity(
       {
@@ -2134,6 +2141,7 @@ export class SharedSpaceService extends BaseService {
       { assetFaceId, personGroupId: ownerPerson.personGroupId },
       trx,
     );
+    return true;
   }
 
   /**
@@ -2161,7 +2169,7 @@ export class SharedSpaceService extends BaseService {
       throw new BadRequestException('Face not found');
     }
 
-    return this.databaseRepository.runInTransaction(async (trx) => {
+    const ownerChanged = await this.databaseRepository.runInTransaction(async (trx) => {
       // F-37: lock first, before any read below, so a second concurrent attach on this SAME face
       // waits for this transaction to commit rather than racing its own read of who holds the
       // face right now.
@@ -2219,7 +2227,7 @@ export class SharedSpaceService extends BaseService {
         }
       }
 
-      await this.linkFaceToSpacePerson(trx, person, assetFaceId, { writeIdentity });
+      const ownerChanged = await this.linkFaceToSpacePerson(trx, person, assetFaceId, { writeIdentity });
 
       // §6.7 (F-24/F-26): attribute the attach in the space's activity feed, unless the actor
       // owns the asset -- an owner naming their own photos should not flood their own feed,
@@ -2238,8 +2246,12 @@ export class SharedSpaceService extends BaseService {
         );
       }
 
-      return true;
+      return ownerChanged;
     });
+    if (ownerChanged) {
+      await this.faceAssignmentService.queueSpaceFaceMatches([assetFaceId], { editedIn: spaceId });
+    }
+    return true;
   }
 
   /**
@@ -2267,7 +2279,7 @@ export class SharedSpaceService extends BaseService {
       throw new BadRequestException('Face not found');
     }
 
-    return this.databaseRepository.runInTransaction(async (trx) => {
+    const unlinked = await this.databaseRepository.runInTransaction(async (trx) => {
       // §6.7: read before the face's projection row is removed below, for the asset owner id it
       // carries. Since §6.3.1 was revised the personGroupId/identityId half is used too -- see the
       // owner-layer clear at the end of this transaction.
@@ -2331,8 +2343,12 @@ export class SharedSpaceService extends BaseService {
         );
       }
 
-      return true;
+      return unlinkIdentity;
     });
+    if (unlinked) {
+      await this.faceAssignmentService.queueSpaceFaceMatches([assetFaceId], { editedIn: spaceId });
+    }
+    return true;
   }
 
   /**
@@ -2553,6 +2569,7 @@ export class SharedSpaceService extends BaseService {
       await this.linkFaceToSpacePerson(trx, person, faceId, { writeIdentity: true });
       return faceId;
     });
+    await this.faceAssignmentService.queueSpaceFaceMatches([faceId], { editedIn: spaceId });
 
     return {
       id: faceId,
@@ -4187,6 +4204,17 @@ export class SharedSpaceService extends BaseService {
       // space-person belongs to a density-validated native cluster and eliminates the
       // single-face chaining bug reported in #272.
       if (!face.personId) {
+        // Somebody took it off this person, here or in another space (#1227). Old rows without such a verdict stay
+        // (specs/2026-04-08-space-face-clustering-design.md), and so does the face of a person its owner deleted.
+        if (!face.identityId && (await this.isTakenOff(face.id, selectedSpaceAssignments))) {
+          for (const personId of await this.sharedSpaceRepository.removePersonFaceAssignmentsForSpaceFace(
+            spaceId,
+            face.id,
+          )) {
+            recountPersonIds.add(personId);
+            stalePersonIds.add(personId);
+          }
+        }
         continue;
       }
 
@@ -4412,6 +4440,17 @@ export class SharedSpaceService extends BaseService {
       return undefined;
     }
     return spacePerson;
+  }
+
+  /** Whether a human said the face is not the person holding it. */
+  private async isTakenOff(assetFaceId: string, assignments: SpaceFaceAssignment[]): Promise<boolean> {
+    for (const { personId: spacePersonId, identityId } of assignments) {
+      const settled = await this.faceAssignmentService.getSettledFaceIds([assetFaceId], { spacePersonId, identityId });
+      if (settled.size > 0) {
+        return true;
+      }
+    }
+    return false;
   }
 
   private isExactSelectedSpaceAssignment(

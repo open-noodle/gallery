@@ -5204,6 +5204,7 @@ describe(SharedSpaceService.name, () => {
         { personId: staleSpacePersonId, identityId: null, type: 'person' },
       ]);
       mocks.sharedSpace.getPetFacesForAsset.mockResolvedValue([]);
+      mocks.facePersonVerdict.getNegativeVerdictTokens.mockResolvedValue(new Map());
 
       const result = await sut.handleSharedSpaceFaceMatch({ spaceId, assetId });
 
