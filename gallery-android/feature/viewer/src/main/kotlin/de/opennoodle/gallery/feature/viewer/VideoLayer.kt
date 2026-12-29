@@ -149,7 +149,7 @@ internal fun VideoLayer(
   val original = settings.originalVideo && isFilm
   // The clip the window before left for this one, which goes on where it is (#1480); else a new one.
   val given = remember(photo.ref, settings.originalVideo, attempt) { stage.kept?.take(photo.ref, original) }
-  val clip = remember(photo.ref, settings.originalVideo, attempt) { given?.clip ?: stage.clips.open(photo, original) }
+  val clip = remember(photo.ref, settings.originalVideo, attempt) { stage.clip(photo, original, given?.clip) }
   var failed by remember(clip) { mutableStateOf(false) }
   val isOnline by rememberUpdatedState(online)
   LaunchedEffect(clip, failed) {

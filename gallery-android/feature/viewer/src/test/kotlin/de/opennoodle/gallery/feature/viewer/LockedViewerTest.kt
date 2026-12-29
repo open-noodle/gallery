@@ -648,6 +648,58 @@ class LockedViewerTest {
     assertEquals(1, clip.released)
   }
 
+  /** Taking a video away takes the player a while, in which it would sound on. */
+  @Test
+  fun `the folder closing silences its video before it goes, and its slideshow's`() {
+    compose.mainClock.autoAdvance = false
+    window(secret(1, AssetKind.Video), secret(2)) { stage.open(TimelineScope.Locked, row(1)) }
+    repeat(60) { compose.mainClock.advanceTimeByFrame() }
+    compose.runOnUiThread { scene.stage.play(TimelineScope.Locked, row(1)) }
+    repeat(60) { compose.mainClock.advanceTimeByFrame() }
+    assertEquals(2, clips.made.size)
+    compose.runOnUiThread { clips.made.forEach { it.play(true) } }
+    compose.runOnUiThread { scene.locked.value = false }
+    repeat(5) { compose.mainClock.advanceTimeByFrame() }
+    assertEquals(listOf("pause", "pause"), clips.made.map { it.asked.last() })
+    assertEquals(listOf(1, 1), clips.made.map { it.released })
+  }
+
+  @Test
+  fun `also one that goes on in a turned window`() {
+    val given = FakeClip().apply { play(true) }
+    compose.setContent {
+      val scope = rememberCoroutineScope()
+      Window {
+        val made = remember {
+          val kept = KeptClip(scope).apply { put(KeptClip.Kept(given, secret(1, AssetKind.Video).ref, original = false, muted = false, waits = false)) }
+          Scene(scope, casting, clips, kept = kept).also {
+            scene = it
+            it.locked.value = true
+          }
+        }
+        ViewerOverlay(made.stage, { made.covers = it })
+      }
+    }
+    compose.runOnIdle {
+      scene.timelines.show(secret(1, AssetKind.Video))
+      scene.stage.open(TimelineScope.Locked, row(1))
+    }
+    compose.waitForIdle()
+    assertTrue(given.playing)
+    assertEquals("it is the one that was given", 0, clips.made.size)
+    close()
+    assertEquals("pause", given.asked.last())
+  }
+
+  @Test
+  fun `a video of another photo is left alone`() {
+    show(secret(1))
+    val other = FakeClip().apply { play(true) }
+    compose.runOnIdle { scene.stage.clip(photo(2, kind = AssetKind.Video), false, other) }
+    close()
+    assertTrue(other.playing)
+  }
+
   @Test
   fun `nor does one of its slideshow`() {
     compose.mainClock.autoAdvance = false

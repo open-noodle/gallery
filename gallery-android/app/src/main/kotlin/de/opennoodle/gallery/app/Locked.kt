@@ -4,7 +4,12 @@ import android.app.Application
 import android.content.Intent
 import android.graphics.Bitmap
 import android.os.SystemClock
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.AndroidUiDispatcher
 import de.opennoodle.gallery.app.platform.AndroidBiometrics
 import de.opennoodle.gallery.app.platform.shareIntent
 import de.opennoodle.gallery.core.api.AccountData
@@ -52,6 +57,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.delay
@@ -59,11 +65,15 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.plus
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import kotlin.time.Duration.Companion.minutes
 
@@ -103,6 +113,10 @@ class LockedVault(
   val leaves: Flow<Unit> = gone
   private var page: LockedModel? = null
 
+  /** What shows the folder is covered for the moment it takes to close. */
+  var isCovered by mutableStateOf(false)
+    private set
+
   /** Main thread. */
   fun page(timelines: TimelinePort, context: Flow<ActionContext>, mutations: AssetMutationsPort, transfers: LockedTransfers): LockedModel =
     page ?: LockedModel(main, folder, biometrics, online) {
@@ -113,10 +127,15 @@ class LockedVault(
   /** The page is not what is seen. Main thread. */
   fun left() = page?.leave() ?: folder.close()
 
-  /** [foreground] false: nothing of the app is seen. */
-  fun watch(foreground: Flow<Boolean>, screenOn: Flow<Boolean>) {
+  /** [foreground] false: nothing of the app is seen. [isScreenOn]: asked now, where [screenOn] hears of it. */
+  fun watch(foreground: Flow<Boolean>, screenOn: Flow<Boolean>, isScreenOn: () -> Boolean) {
     main.launch { closeOutOfSight(folder, foreground) { gone.tryEmit(Unit) } }
-    main.launch { screenOn.collect { if (!it) folder.close() } }
+    main.launch { closeWithTheScreen(folder, screenOn, isScreenOn, { isCovered = it }, ::frames) }
+  }
+
+  /** Something that has just changed is drawn. With the screen dark there may be no frames, and then nothing to see either. */
+  private suspend fun frames() {
+    withTimeoutOrNull(FRAMES_MS) { withContext(AndroidUiDispatcher.Main) { repeat(2) { withFrameNanos { } } } }
   }
 
   companion object {
@@ -137,6 +156,38 @@ internal suspend fun closeOutOfSight(folder: LockedFolder, foreground: Flow<Bool
   folder.close()
   if (wasOpen) onLeft()
 }
+
+/**
+ * Closes [folder] when the screen goes off. Android says so late, on a busy phone after the screen is on again, but knows it from the
+ * moment the key is pressed: so it is asked while the folder is open. Closing takes all of the folder off the screen, which one frame
+ * may need long for: what covers it comes in a frame before.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+internal suspend fun closeWithTheScreen(
+  folder: LockedFolder, screenOn: Flow<Boolean>, isScreenOn: () -> Boolean, cover: (Boolean) -> Unit, frames: suspend () -> Unit,
+) {
+  val asked = folder.isOpen.transformLatest { open ->
+    while (open) {
+      if (!isScreenOn()) emit(Unit)
+      delay(ASKED_MS)
+    }
+  }
+  merge(screenOn.filter { !it }.map { }, asked).collect {
+    // A PIN may be on its way, and would open it.
+    if (!folder.isOpen.value) return@collect folder.close()
+    try {
+      cover(true)
+      frames()
+      folder.close()
+      frames()
+    } finally {
+      cover(false)
+    }
+  }
+}
+
+private const val ASKED_MS = 100L
+private const val FRAMES_MS = 200L
 
 /** Whoever locked it: nothing of a locked photo stays in the caches. */
 fun CoroutineScope.forgetLocked(locked: DatabaseLockedPhotos, forget: suspend (List<AssetDetails>) -> Unit) = launch {
