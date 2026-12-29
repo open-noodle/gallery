@@ -1645,6 +1645,8 @@
   "ios_location_permission": "Affiche votre position sur la carte de vos photos et lit le nom de votre réseau Wi-Fi pour choisir l'adresse de votre serveur. Votre position reste sur cet appareil.",
   "ios_photos_add_permission": "Enregistre dans votre photothèque les photos et vidéos que vous téléchargez.",
   "ios_photos_permission": "Affiche les photos de cet appareil et sauvegarde les albums que vous choisissez.",
+  "large_duplicates_body": "Le nettoyage d'un grand nombre de doublons va maintenant jusqu'au bout. Si la connexion est coupée en route, ce qui est déjà fait quitte la liste et vous pouvez appliquer le reste à nouveau.",
+  "large_duplicates_title": "Nettoyez beaucoup de doublons à la fois",
   "last_activity": "Dernière activité",
   "library_archive_empty_text": "Les photos et vidéos que vous archivez arrivent ici, hors de votre vue chronologique. Archivez-en une depuis son menu, ou sélectionnez-en plusieurs et choisissez « Archiver ».",
   "library_archive_empty_title": "Rien n'est archivé",

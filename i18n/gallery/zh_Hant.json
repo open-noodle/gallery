@@ -1658,6 +1658,8 @@
   "ios_location_permission": "在您的相片地圖上顯示您所在的位置，並讀取您的 Wi-Fi 網路名稱以選擇伺服器位址。您的位置資訊只會保留在此裝置上。",
   "ios_photos_add_permission": "將您下載的相片和影片儲存到您的相片圖庫。",
   "ios_photos_permission": "顯示此裝置上的相片，並備份您選擇的相簿。",
+  "large_duplicates_body": "現在清理大量重複項目可以順利完成。如果中途斷線，已處理的會從清單中移除，其餘的可以再次套用。",
+  "large_duplicates_title": "一次清理大量重複項目",
   "last_activity": "最近活動",
   "library_archive_empty_text": "您封存的相片和影片會出現在這裡，不再顯示在時間軸中。可從相片的選單封存，或選取多個後選擇「封存」。",
   "library_archive_empty_title": "沒有已封存的項目",
