@@ -29,8 +29,8 @@ area you touch, and `AGENTS.md` at the repository root (its "Native apps" sectio
   `node --test gallery-android/parity/ledger.test.mjs`, and `python3 -m unittest discover -s tests` in `tools/` when touched. Add
   modules and edges in `ModuleGraph.kt` only as its rules allow: a feature never sees another, and only `app` sees implementations.
 - Release builds run R8: check that what you ship survives it (resources by name, reflection, Compose).
-- Benchmarks: a change to drawing, images, the database, motion or background work adds scenes and commits results
-  (`bench/README.md`); the phone binds, the tablet only warns on small slowdowns.
+- Benchmarks: a change to drawing, images, the database, motion or background work adds scenes and, when the devices are at
+  hand, commits results (`bench/README.md`). CI does not ask for them. The phone binds, the tablet only warns on small slowdowns.
 
 ## Devices and shared machines
 
