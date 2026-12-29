@@ -3129,6 +3129,203 @@ set
   )
 where
   "id" in ($1)
+select
+  "wrong"."id",
+  "wrong"."faceId"
+from
+  (
+    select
+      "shared_space_person"."id",
+      "shared_space_person"."representativeFaceSource",
+      exists (
+        select
+        from
+          "shared_space_person_face"
+        where
+          "shared_space_person_face"."personId" = "shared_space_person"."id"
+          and "shared_space_person_face"."assetFaceId" = "shared_space_person"."representativeFaceId"
+      ) as "isOwn",
+      (
+        select
+          "asset_face"."id"
+        from
+          "asset_face"
+          inner join "asset" on "asset"."id" = "asset_face"."assetId"
+          inner join "shared_space_person_face" on "shared_space_person_face"."assetFaceId" = "asset_face"."id"
+          left join "face_search" on "face_search"."faceId" = "asset_face"."id"
+        where
+          "asset_face"."deletedAt" is null
+          and "asset_face"."isVisible" = $1
+          and "asset"."deletedAt" is null
+          and "asset"."isOffline" = $2
+          and "asset"."visibility" in ($3, $4)
+          and (
+            exists (
+              select
+                1 as "exists"
+              from
+                "shared_space_asset"
+              where
+                "shared_space_asset"."assetId" = "asset"."id"
+                and "shared_space_asset"."spaceId" = "shared_space_person"."spaceId"
+            )
+            or exists (
+              select
+                1 as "exists"
+              from
+                "shared_space_library"
+              where
+                "shared_space_library"."libraryId" = "asset"."libraryId"
+                and "shared_space_library"."spaceId" = "shared_space_person"."spaceId"
+            )
+            or (
+              exists (
+                select
+                  1 as "exists"
+                from
+                  "shared_space_album"
+                  inner join "album_asset" on "album_asset"."albumId" = "shared_space_album"."albumId"
+                  inner join "album" as "linked_album" on "linked_album"."id" = "shared_space_album"."albumId"
+                  and "linked_album"."deletedAt" is null
+                where
+                  "album_asset"."assetId" = "asset"."id"
+                  and "shared_space_album"."spaceId" = "shared_space_person"."spaceId"
+              )
+              or exists (
+                select
+                  1 as "exists"
+                from
+                  "shared_space_album"
+                  inner join "album_space_asset" on "album_space_asset"."albumId" = "shared_space_album"."albumId"
+                  and "album_space_asset"."spaceId" = "shared_space_album"."spaceId"
+                  inner join "album" as "linked_album" on "linked_album"."id" = "shared_space_album"."albumId"
+                  and "linked_album"."deletedAt" is null
+                where
+                  "album_space_asset"."assetId" = "asset"."id"
+                  and "shared_space_album"."spaceId" = "shared_space_person"."spaceId"
+              )
+            )
+          )
+          and "shared_space_person_face"."personId" = "shared_space_person"."id"
+        order by
+          "face_search"."faceId" is null,
+          "asset"."fileCreatedAt" desc,
+          "asset_face"."id"
+        limit
+          $5
+      ) as "faceId"
+    from
+      "shared_space_person"
+    where
+      "shared_space_person"."id" = any ($6::uuid[])
+      and (
+        "shared_space_person"."representativeFaceSource" = $7
+        or "shared_space_person"."representativeFaceId" is not null
+      )
+      and (
+        select
+          "asset_face"."id"
+        from
+          "asset_face"
+          inner join "asset" on "asset"."id" = "asset_face"."assetId"
+        where
+          "asset_face"."deletedAt" is null
+          and "asset_face"."isVisible" = $8
+          and "asset"."deletedAt" is null
+          and "asset"."isOffline" = $9
+          and "asset"."visibility" in ($10, $11)
+          and (
+            exists (
+              select
+                1 as "exists"
+              from
+                "shared_space_asset"
+              where
+                "shared_space_asset"."assetId" = "asset"."id"
+                and "shared_space_asset"."spaceId" = "shared_space_person"."spaceId"
+            )
+            or exists (
+              select
+                1 as "exists"
+              from
+                "shared_space_library"
+              where
+                "shared_space_library"."libraryId" = "asset"."libraryId"
+                and "shared_space_library"."spaceId" = "shared_space_person"."spaceId"
+            )
+            or (
+              exists (
+                select
+                  1 as "exists"
+                from
+                  "shared_space_album"
+                  inner join "album_asset" on "album_asset"."albumId" = "shared_space_album"."albumId"
+                  inner join "album" as "linked_album" on "linked_album"."id" = "shared_space_album"."albumId"
+                  and "linked_album"."deletedAt" is null
+                where
+                  "album_asset"."assetId" = "asset"."id"
+                  and "shared_space_album"."spaceId" = "shared_space_person"."spaceId"
+              )
+              or exists (
+                select
+                  1 as "exists"
+                from
+                  "shared_space_album"
+                  inner join "album_space_asset" on "album_space_asset"."albumId" = "shared_space_album"."albumId"
+                  and "album_space_asset"."spaceId" = "shared_space_album"."spaceId"
+                  inner join "album" as "linked_album" on "linked_album"."id" = "shared_space_album"."albumId"
+                  and "linked_album"."deletedAt" is null
+                where
+                  "album_space_asset"."assetId" = "asset"."id"
+                  and "shared_space_album"."spaceId" = "shared_space_person"."spaceId"
+              )
+            )
+          )
+          and "asset_face"."id" = "shared_space_person"."representativeFaceId"
+          and (
+            exists (
+              select
+              from
+                "shared_space_person_face"
+              where
+                "shared_space_person_face"."personId" = "shared_space_person"."id"
+                and "shared_space_person_face"."assetFaceId" = "shared_space_person"."representativeFaceId"
+            )
+            or exists (
+              select
+              from
+                "face_identity_face"
+              where
+                "face_identity_face"."assetFaceId" = "shared_space_person"."representativeFaceId"
+                and "face_identity_face"."identityId" = "shared_space_person"."identityId"
+            )
+            and not exists (
+              select
+              from
+                "shared_space_person_face"
+                inner join "shared_space_person" as "holder" on "holder"."id" = "shared_space_person_face"."personId"
+              where
+                "shared_space_person_face"."assetFaceId" = "shared_space_person"."representativeFaceId"
+                and "holder"."spaceId" = "shared_space_person"."spaceId"
+            )
+            and not exists (
+              select
+              from
+                "face_person_verdict"
+              where
+                "face_person_verdict"."assetFaceId" = "shared_space_person"."representativeFaceId"
+                and "face_person_verdict"."spacePersonId" = "shared_space_person"."id"
+                and "face_person_verdict"."status" = 'rejected'
+            )
+          )
+      ) is null
+  ) as "wrong"
+where
+  (
+    "wrong"."faceId" is not null
+    or "wrong"."representativeFaceSource" = $12
+    or "wrong"."isOwn" = $13
+  )
 commit
 
 -- SharedSpaceRepository.getAlias
