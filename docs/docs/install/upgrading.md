@@ -46,6 +46,9 @@ before you upgrade:
    To keep using FUTO Backups, run FUTO's own [standalone container](https://docs.futo.cloud/getting-started/standalone)
    beside Gallery.
 
+To stop using FUTO Backups, manage or cancel your subscription at [backups.futo.cloud](https://backups.futo.cloud). FUTO
+deletes your backups within 90 days of the subscription ending, so have another backup working first.
+
 If you have already upgraded, the key is still in the database:
 
 ```sql
