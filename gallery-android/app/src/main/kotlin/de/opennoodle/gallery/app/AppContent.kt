@@ -404,7 +404,7 @@ private class AccountSheetModel(
 }
 
 internal val APP_VERSIONS =
-  AppVersions(checkNotNull(ServerVersion.parse(BuildConfig.GALLERY_VERSION)), checkNotNull(ServerVersion.parse(BuildConfig.IMMICH_VERSION)))
+  AppVersions(checkNotNull(ServerVersion.parse(BuildConfig.VERSION_NAME)), checkNotNull(ServerVersion.parse(BuildConfig.IMMICH_VERSION)))
 
 @Composable
 private fun Connect(main: MainState, connect: ConnectModel, model: MainViewModel, core: AppCore, activity: Activity) {

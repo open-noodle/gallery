@@ -5,7 +5,7 @@ device index and upload. Only the owner of the account runs it.
 
 ## Pinned build
 
-One build, made from one commit, for the whole two weeks: `GALLERY_ANDROID_VERSION_NAME=0.9.0-$(git rev-parse --short=11 HEAD)
+One build, made from one commit, for the whole two weeks: `GALLERY_ANDROID_VERSION_NAME=$(../branding/scripts/latest-version.sh)-$(git rev-parse --short=11 HEAD)
 ./gradlew :app:assembleRelease -Pgallery.control`. It is the release as it ships, plus a receiver that only adb can talk to
 (`ControlReceiver`), for `tools/soak-report`. **A change of behaviour in sync, device index or upload means another build, and the
 two weeks begin anew.** `tools/soak-report` sees the version change and counts from there.

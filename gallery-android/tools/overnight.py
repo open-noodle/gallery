@@ -81,7 +81,8 @@ def apk(rebuild=False):
     if subprocess.run(["git", "status", "--porcelain", "--", "."], cwd=ROOT, capture_output=True, text=True).stdout.strip():
         raise Failure("uncommitted changes: a pinned build has a commit")
     print("building the pinned release, some minutes …", flush=True)
-    env = dict(os.environ, GALLERY_ANDROID_VERSION_NAME=f"0.9.0-{commit}", GALLERY_ANDROID_VERSION_CODE=str(int(time.time() // 60)))
+    latest = subprocess.run([ROOT.parent / "branding/scripts/latest-version.sh"], capture_output=True, text=True, check=True).stdout.strip()
+    env = dict(os.environ, GALLERY_ANDROID_VERSION_NAME=f"{latest}-{commit}", GALLERY_ANDROID_VERSION_CODE=str(int(time.time() // 60)))
     subprocess.run(["./gradlew", "--no-daemon", "-q", ":app:assembleRelease", "-Pgallery.control"], cwd=ROOT, env=env, check=True)
     HOME.mkdir(parents=True, exist_ok=True)
     built = ROOT / "app/build/outputs/apk/release/app-release.apk"

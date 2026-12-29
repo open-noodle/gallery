@@ -215,8 +215,9 @@ enum class VersionNotice {
       val server = facts.version ?: return Unknown.takeIf { facts.features != null || facts.config != null }
       val latest = facts.latest
       return when {
-        // Only who can update the server is told, and only of a release there is.
-        server < app || (latest != null && server < latest) -> ServerOutOfDate.takeIf { isAdmin && latest != null }
+        // Only who can update the server is told, and only of a release there is. A server behind the app is not enough: the apps are
+        // released apart from it, so there may be nothing newer to install (changed from `server_info.provider.dart`).
+        latest != null && server < latest -> ServerOutOfDate.takeIf { isAdmin }
         // A server past the newest release runs a build of its own: no app has been released for it, so none is offered (changed from
         // `server_info.provider.dart`, which offers one).
         latest != null && latest < server -> null

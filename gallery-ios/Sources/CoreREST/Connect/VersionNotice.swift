@@ -26,9 +26,11 @@ public enum VersionNotice: Hashable, Sendable {
       self = .unknown
       return
     }
-    if server < app || newest.map({ server < $0 }) == true {
-      // Only who can update the server is told, and only of a release there is.
-      guard isAdmin, newest != nil else { return nil }
+    // Only of a release there is. A server behind the app is not enough: the apps are released apart from it, so there may be
+    // nothing newer to install.
+    if let newest, server < newest {
+      // Only who can update the server is told.
+      guard isAdmin else { return nil }
       self = .serverOutOfDate
     } else if app < server, app.difference(to: server) != .patch, let newestApp, app < newestApp {
       self = .appOutOfDate
