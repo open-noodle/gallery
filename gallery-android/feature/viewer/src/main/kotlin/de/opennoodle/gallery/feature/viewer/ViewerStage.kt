@@ -84,6 +84,7 @@ class ViewerStage(
 
   /** [person]: opened from somebody's page; a video then shows their moments in it at once. */
   fun open(scope: TimelineScope, row: RowKey, places: () -> PhotoPlaces? = { null }, origin: ViewerOrigin = originOf(scope), person: RemoteId? = null) {
+    showCell()
     this.places = places
     fromTile = places() != null
     isRestored = false
@@ -108,10 +109,16 @@ class ViewerStage(
   /** At once, without motion: the session ended, or the app shows something else. */
   fun close() {
     opened = null
+    showCell()
     places = { null }
     ready.clear()
     kept?.release()
     keptPicture?.release()
+  }
+
+  /** The cell left empty for the photo is drawn again: before [places] changes, as the viewer that emptied it leaves only after that. */
+  private fun showCell() {
+    places()?.hidden = null
   }
 
   internal fun closed(visit: Int) {
