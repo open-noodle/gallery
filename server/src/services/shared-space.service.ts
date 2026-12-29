@@ -2618,7 +2618,7 @@ export class SharedSpaceService extends BaseService {
     }
 
     await this.databaseRepository.runInTransaction(async (trx) => {
-      const personIds = await this.sharedSpaceRepository.getPersonIdsHoldingFace(assetFaceId, trx);
+      const personIds = await this.sharedSpaceRepository.getPersonIdsHoldingFaces([assetFaceId], trx);
       await this.personRepository.deleteAssetFace(assetFaceId, trx);
       if (personIds.length > 0) {
         await this.sharedSpaceRepository.recountPersons(personIds, trx);

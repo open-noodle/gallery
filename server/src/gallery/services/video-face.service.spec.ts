@@ -51,6 +51,8 @@ describe(VideoFaceService.name, () => {
   beforeEach(() => {
     vi.restoreAllMocks();
     ({ sut, mocks } = newTestService(VideoFaceService));
+    mocks.sharedSpace.getPersonIdsHoldingFaces.mockResolvedValue([]);
+    mocks.sharedSpace.recountPersons.mockResolvedValue();
   });
 
   describe('onAssetDelete', () => {
