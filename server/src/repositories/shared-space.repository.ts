@@ -2138,6 +2138,24 @@ export class SharedSpaceRepository {
               .where('asset.isOffline', '=', false)
               .where('asset.visibility', 'in', visibleSpaceAssetVisibilities),
           )
+          .union(
+            this.db
+              .selectFrom('asset')
+              .select('asset.id')
+              // Contributions (#764) go by upload time, not album_space_asset.addedAt: only a photo already in the
+              // space can be contributed, so contributing one does not make it new.
+              .where((eb) =>
+                spaceContributedAssetExists(eb, {
+                  correlateAssetId: 'asset.id',
+                  scope: { spaceId },
+                  albumTimelineGate: 'space-tab',
+                }),
+              )
+              .where('asset.createdAt', '>', since)
+              .where('asset.deletedAt', 'is', null)
+              .where('asset.isOffline', '=', false)
+              .where('asset.visibility', 'in', visibleSpaceAssetVisibilities),
+          )
           .as('combined'),
       )
       .select((eb) => eb.fn.countAll().as('count'))
@@ -2178,6 +2196,24 @@ export class SharedSpaceRepository {
           .select(['asset.ownerId as userId', 'asset.createdAt as ts'])
           .where('shared_space_album.spaceId', '=', spaceId)
           .where('shared_space_album.showInTimeline', '=', true)
+          .where('asset.createdAt', '>', since)
+          .where('asset.deletedAt', 'is', null)
+          .where('asset.isOffline', '=', false)
+          .where('asset.visibility', 'in', visibleSpaceAssetVisibilities),
+      )
+      .union(
+        this.db
+          .selectFrom('asset')
+          .select(['asset.ownerId as userId', 'asset.createdAt as ts'])
+          // Contributions (#764) go by upload time, not album_space_asset.addedAt: only a photo already in the
+          // space can be contributed, so contributing one does not make it new.
+          .where((eb) =>
+            spaceContributedAssetExists(eb, {
+              correlateAssetId: 'asset.id',
+              scope: { spaceId },
+              albumTimelineGate: 'space-tab',
+            }),
+          )
           .where('asset.createdAt', '>', since)
           .where('asset.deletedAt', 'is', null)
           .where('asset.isOffline', '=', false)

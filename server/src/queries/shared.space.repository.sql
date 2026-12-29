@@ -1053,6 +1053,30 @@ from
       and "asset"."deletedAt" is null
       and "asset"."isOffline" = $14
       and "asset"."visibility" in ($15, $16)
+    union
+    select
+      "asset"."id"
+    from
+      "asset"
+    where
+      exists (
+        select
+          1 as "exists"
+        from
+          "shared_space_album"
+          inner join "album_space_asset" on "album_space_asset"."albumId" = "shared_space_album"."albumId"
+          and "album_space_asset"."spaceId" = "shared_space_album"."spaceId"
+          inner join "album" as "linked_album" on "linked_album"."id" = "shared_space_album"."albumId"
+          and "linked_album"."deletedAt" is null
+        where
+          "album_space_asset"."assetId" = "asset"."id"
+          and "shared_space_album"."spaceId" = $17::uuid
+          and "shared_space_album"."showInTimeline" = $18
+      )
+      and "asset"."createdAt" > $19
+      and "asset"."deletedAt" is null
+      and "asset"."isOffline" = $20
+      and "asset"."visibility" in ($21, $22)
   ) as "combined"
 
 -- SharedSpaceRepository.getLastContributor
@@ -1103,13 +1127,38 @@ from
       and "asset"."deletedAt" is null
       and "asset"."isOffline" = $14
       and "asset"."visibility" in ($15, $16)
+    union
+    select
+      "asset"."ownerId" as "userId",
+      "asset"."createdAt" as "ts"
+    from
+      "asset"
+    where
+      exists (
+        select
+          1 as "exists"
+        from
+          "shared_space_album"
+          inner join "album_space_asset" on "album_space_asset"."albumId" = "shared_space_album"."albumId"
+          and "album_space_asset"."spaceId" = "shared_space_album"."spaceId"
+          inner join "album" as "linked_album" on "linked_album"."id" = "shared_space_album"."albumId"
+          and "linked_album"."deletedAt" is null
+        where
+          "album_space_asset"."assetId" = "asset"."id"
+          and "shared_space_album"."spaceId" = $17::uuid
+          and "shared_space_album"."showInTimeline" = $18
+      )
+      and "asset"."createdAt" > $19
+      and "asset"."deletedAt" is null
+      and "asset"."isOffline" = $20
+      and "asset"."visibility" in ($21, $22)
   ) as "contrib"
   inner join "user" on "user"."id" = "contrib"."userId"
   and "user"."deletedAt" is null
 order by
   "contrib"."ts" desc
 limit
-  $17
+  $23
 
 -- SharedSpaceRepository.updateMemberLastViewed
 update "shared_space_member"
