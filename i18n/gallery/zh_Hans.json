@@ -1502,6 +1502,8 @@
   "filter_no_matching_tags": "没有匹配的标签",
   "filter_no_tags_available": "没有可用的标签",
   "filter_not_favorite": "非收藏",
+  "filter_panel_starts_closed": "始终以收起筛选面板的状态打开",
+  "filter_panel_starts_closed_description": "每个带筛选功能的页面打开时，筛选面板均为收起状态。关闭此项后，面板保持您上次离开时的状态。",
   "filter_people_by": "筛选人物依据",
   "filter_remove_chip": "移除“{label}”筛选条件",
   "filter_result_count": "{count, plural, one {# 个结果} other {# 个结果}}",

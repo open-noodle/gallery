@@ -1487,6 +1487,8 @@
   "filter_no_matching_tags": "Aucun tag correspondant",
   "filter_no_tags_available": "Aucun tag disponible",
   "filter_not_favorite": "Non favori",
+  "filter_panel_starts_closed": "Toujours ouvrir les pages avec le panneau de filtres fermé",
+  "filter_panel_starts_closed_description": "Chaque page avec des filtres s’ouvre avec son panneau fermé. Désactivé, le panneau reste comme vous l’avez laissé.",
   "filter_people_by": "Filtrer les personnes par",
   "filter_remove_chip": "Supprimer le filtre {label}",
   "filter_result_count": "{count, plural, one {# résultat} other {# résultats}}",
