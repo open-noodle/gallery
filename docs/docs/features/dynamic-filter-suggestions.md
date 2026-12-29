@@ -102,13 +102,13 @@ All eight facet queries share a common `buildFilteredAssetIds` helper that appli
 
 ## Supported pages
 
-| Page         | Dynamic suggestions? | Notes                                           |
-| ------------ | -------------------- | ----------------------------------------------- |
-| Photos       | Yes                  | Full cross-filter scoping                       |
-| Album detail | Yes                  | Scoped to assets already in the current album   |
-| Album picker | Yes                  | Filters the assets available to add to an album |
-| Similar photos | Yes | Counted over the similar results (`POST /search/options`) |
-| Map          | Partial              | Uses individual providers plus active filters   |
-| Spaces       | Partial              | Uses individual providers plus active filters   |
+| Page           | Dynamic suggestions? | Notes                                                     |
+| -------------- | -------------------- | --------------------------------------------------------- |
+| Photos         | Yes                  | Full cross-filter scoping                                 |
+| Album detail   | Yes                  | Scoped to assets already in the current album             |
+| Album picker   | Yes                  | Filters the assets available to add to an album           |
+| Similar photos | Yes                  | Counted over the similar results (`POST /search/options`) |
+| Map            | Partial              | Uses individual providers plus active filters             |
+| Spaces         | Partial              | Uses individual providers plus active filters             |
 
 Map and Spaces can move to the unified endpoint later with small changes: the `suggestionsProvider` interface is generic, and the endpoint already supports `spaceId` scoping.
