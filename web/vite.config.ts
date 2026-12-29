@@ -194,11 +194,6 @@ export default defineConfig({
     env: {
       TZ: 'UTC',
     },
-    server: {
-      deps: {
-        inline: ['@futo-org/backups-orchestrator-ui', '@material-symbols/svg-400'],
-      },
-    },
     clearMocks: true,
     // Gallery: at most three test iframes at once. With one per core (17 on a large machine) the browser drops
     // Vitest's own connection partway through the suite. CI's 4-core runners get three anyway.
