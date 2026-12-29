@@ -1,4 +1,5 @@
 import { reactivePageMock as mockPage } from '#lib/gallery/__mocks__/reactive-page.mock.svelte.ts';
+import { privateMode } from '#lib/gallery/private-mode/private-mode.svelte.ts';
 import { SEARCH_FILTER_DEBOUNCE_MS } from '#lib/utils/space-search.ts';
 import { getFilteredMapMarkers, getTimeBuckets, type MapMarkerResponseDto } from '@immich/sdk';
 import { flushSync } from 'svelte';
@@ -91,5 +92,24 @@ describe('MapFilterController markers', () => {
 
     expect(vi.mocked(getFilteredMapMarkers)).toHaveBeenCalledTimes(2);
     expect(controller.mapMarkers).toBe(second);
+  });
+
+  // A lock takes the private photos off the map: nothing else refetches these, since the filters stay the same.
+  it('fetches the markers and the dates again when a lock or an unlock changes what the map may show', async () => {
+    vi.mocked(getFilteredMapMarkers)
+      .mockResolvedValueOnce([marker('private')])
+      .mockResolvedValueOnce([]);
+
+    const controller = createController();
+    await vi.advanceTimersByTimeAsync(SEARCH_FILTER_DEBOUNCE_MS);
+    expect(controller.mapMarkers).toEqual([marker('private')]);
+
+    privateMode.reloadViews();
+    flushSync();
+    await vi.advanceTimersByTimeAsync(SEARCH_FILTER_DEBOUNCE_MS);
+
+    expect(vi.mocked(getFilteredMapMarkers)).toHaveBeenCalledTimes(2);
+    expect(vi.mocked(getTimeBuckets)).toHaveBeenCalledTimes(2);
+    expect(controller.mapMarkers).toEqual([]);
   });
 });

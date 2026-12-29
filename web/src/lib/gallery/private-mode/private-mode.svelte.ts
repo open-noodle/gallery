@@ -59,6 +59,7 @@ class PrivateModeManager {
   #totalMs = 0;
   #unsubscribe: (() => void) | undefined;
   #listeners = new Set<() => void>();
+  #viewVersion = $state(0);
 
   /** Marks made in this tab since the views last loaded; the loaded assets carry the rest. */
   readonly overrides = new SvelteMap<string, boolean>();
@@ -157,6 +158,11 @@ class PrivateModeManager {
     this.#unsubscribe = new QueryObserver(queryClient, getPrivateModeQuery()).subscribe(noop);
   }
 
+  /** Goes up whenever what this session may see changes: a `{#key}` on it mounts a view again. */
+  get viewVersion() {
+    return this.#viewVersion;
+  }
+
   /** Runs `listener` whenever what this session may see changes. Returns the unsubscribe. */
   onViewChange(listener: () => void) {
     this.#listeners.add(listener);
@@ -188,6 +194,7 @@ class PrivateModeManager {
   /** Reloads every view without a change of lock, e.g. after an undo brought photos back. */
   reloadViews() {
     this.overrides.clear();
+    this.#viewVersion++;
     for (const listener of this.#listeners) {
       listener();
     }

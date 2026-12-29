@@ -17,6 +17,7 @@
   import { addAssetsToAlbumWithOutcome } from '#lib/gallery/album/album-add.ts';
   import { createAlbumPickerFilters, createAlbumTimeline } from '#lib/gallery/filtered-timeline/album-timeline.ts';
   import { HeldTimeBuckets } from '#lib/gallery/filtered-timeline/held-time-buckets.ts';
+  import { privateMode } from '#lib/gallery/private-mode/private-mode.svelte.ts';
   import AlbumStackEvents from '#lib/gallery/stack/AlbumStackEvents.svelte';
   import AlbumStackMenuOptions from '#lib/gallery/stack/AlbumStackMenuOptions.svelte';
   import { AssetMultiSelectManager, assetMultiSelectManager } from '#lib/managers/asset-multi-select-manager.svelte.ts';
@@ -300,21 +301,24 @@
   {#if mode === 'browse'}
     <div class="flex h-full">
       {#if !assetMultiSelectManager.selectionActive}
-        <!-- Keyed on the search too: switching between browse and query mode swaps the whole
-             suggestions provider, so the panel has to re-run it rather than keep browse facets. -->
-        {#key filtered.showSearchResults ? `${filtered.panelKey}:${$lang}` : filtered.panelKey}
-          <FilterPanel
-            config={filtered.panelConfig}
-            bind:filters={filtered.filters}
-            bind:collapsed={filtered.filterCollapsed}
-            externalToggle
-            timeBuckets={filtered.panelTimeBuckets}
-            storageKey={filtered.storageKey}
-            hidden={filtered.isTimelineEmpty}
-            personNames={filtered.personNames}
-            tagNames={filtered.tagNames}
-            onFiltersChange={filtered.onFiltersChange}
-          />
+        <!-- A lock or an unlock changes what the panel's lists may hold: remount it, so every list loads again. -->
+        {#key privateMode.viewVersion}
+          <!-- Keyed on the search too: switching between browse and query mode swaps the whole
+               suggestions provider, so the panel has to re-run it rather than keep browse facets. -->
+          {#key filtered.showSearchResults ? `${filtered.panelKey}:${$lang}` : filtered.panelKey}
+            <FilterPanel
+              config={filtered.panelConfig}
+              bind:filters={filtered.filters}
+              bind:collapsed={filtered.filterCollapsed}
+              externalToggle
+              timeBuckets={filtered.panelTimeBuckets}
+              storageKey={filtered.storageKey}
+              hidden={filtered.isTimelineEmpty}
+              personNames={filtered.personNames}
+              tagNames={filtered.tagNames}
+              onFiltersChange={filtered.onFiltersChange}
+            />
+          {/key}
         {/key}
       {/if}
 
@@ -490,14 +494,16 @@
     -->
     <main class="relative h-dvh overflow-hidden pt-(--control-bar-height)" data-testid="add-photos-timeline-main">
       <div class="flex h-full">
-        {#key `space-album-picker-${album.id}`}
-          <FilterPanel
-            config={picker.config}
-            bind:filters={picker.filters}
-            timeBuckets={pickerTimeBuckets}
-            storageKey="gallery-filter-visible-sections-space-album-picker"
-            hidden={isPickerEmpty}
-          />
+        {#key privateMode.viewVersion}
+          {#key `space-album-picker-${album.id}`}
+            <FilterPanel
+              config={picker.config}
+              bind:filters={picker.filters}
+              timeBuckets={pickerTimeBuckets}
+              storageKey="gallery-filter-visible-sections-space-album-picker"
+              hidden={isPickerEmpty}
+            />
+          {/key}
         {/key}
         <div class="flex flex-1 flex-col overflow-hidden px-2 md:px-6">
           {#if pickerCanUseSpace}

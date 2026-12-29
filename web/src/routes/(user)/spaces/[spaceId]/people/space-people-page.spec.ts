@@ -1,6 +1,7 @@
 import TestWrapper from '#lib/components/TestWrapper.svelte';
 import { clearPeopleFaceStatisticsInfoCache } from '#lib/components/people/people-face-statistics-info-cache.ts';
 import { sdkMock } from '#lib/gallery/__mocks__/sdk.mock.ts';
+import { privateMode } from '#lib/gallery/private-mode/private-mode.svelte.ts';
 import { PeopleSortBy, peopleViewSettings } from '#lib/gallery/stores/preferences.store.ts';
 import { authManager } from '#lib/managers/auth-manager.svelte.ts';
 import { factory } from '#test/unit/factories.ts';
@@ -234,6 +235,26 @@ describe('Space people page', () => {
         .elements()
         .map((input) => (input as HTMLInputElement).value),
     ).toEqual(['Alice', 'Zoe']);
+  });
+
+  // A lock reloads the route data, but the page takes it in only when the Space changes: Dora, seen only on a private
+  // photo, stayed on the page until a reload.
+  it('fetches the people again when a lock or an unlock changes who is in the list', async () => {
+    const alice = makeSpacePerson({ id: 'space-person-alice', name: 'Alice', assetCount: 4 });
+    await renderPage([makeSpacePerson({ id: 'space-person-dora', name: 'Dora', assetCount: 1 }), alice]);
+    sdkMock.getSpacePeople.mockResolvedValue([alice]);
+    sdkMock.getSpacePeopleStatistics.mockResolvedValue({ total: 1, hidden: 0, detectedFaceCount: 0 });
+
+    privateMode.reloadViews();
+
+    await expect
+      .poll(() =>
+        page
+          .getByPlaceholder('add_a_name')
+          .elements()
+          .map((input) => (input as HTMLInputElement).value),
+      )
+      .toEqual(['Alice']);
   });
 
   it('loads person thumbnails without the deferred queue used by visibility management', async () => {

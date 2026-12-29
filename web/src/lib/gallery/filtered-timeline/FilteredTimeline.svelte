@@ -77,34 +77,37 @@
 {/snippet}
 
 {#snippet panel()}
-  {#if picker && picking}
-    {#key `picker-${controller.config.entityKey?.() ?? ''}`}
-      <FilterPanel
-        config={picker.config}
-        bind:filters={picker.filters}
-        timeBuckets={controller.loadedTimeBuckets()}
-        storageKey={controller.storageKey}
-        hidden={controller.isLoadedEmpty && picker.activeCount === 0}
-      />
-    {/key}
-  {:else}
-    <!-- A mode or query switch swaps the panel's whole suggestions provider: remount it. -->
-    {#key controller.showSearchResults ? `${controller.panelKey}:${$lang}` : controller.panelKey}
-      <FilterPanel
-        bind:filters={controller.filters}
-        bind:collapsed={controller.filterCollapsed}
-        externalToggle
-        config={controller.panelConfig}
-        timeBuckets={controller.panelTimeBuckets}
-        storageKey={controller.storageKey}
-        hidden={controller.isTimelineEmpty}
-        personNames={controller.personNames}
-        tagNames={controller.tagNames}
-        onFiltersChange={controller.onFiltersChange}
-        top={controller.showLibraryView ? libraryViewSection : undefined}
-      />
-    {/key}
-  {/if}
+  <!-- A lock or an unlock changes what the panel's lists may hold: remount it, so every list loads again. -->
+  {#key privateMode.viewVersion}
+    {#if picker && picking}
+      {#key `picker-${controller.config.entityKey?.() ?? ''}`}
+        <FilterPanel
+          config={picker.config}
+          bind:filters={picker.filters}
+          timeBuckets={controller.loadedTimeBuckets()}
+          storageKey={controller.storageKey}
+          hidden={controller.isLoadedEmpty && picker.activeCount === 0}
+        />
+      {/key}
+    {:else}
+      <!-- A mode or query switch swaps the panel's whole suggestions provider: remount it. -->
+      {#key controller.showSearchResults ? `${controller.panelKey}:${$lang}` : controller.panelKey}
+        <FilterPanel
+          bind:filters={controller.filters}
+          bind:collapsed={controller.filterCollapsed}
+          externalToggle
+          config={controller.panelConfig}
+          timeBuckets={controller.panelTimeBuckets}
+          storageKey={controller.storageKey}
+          hidden={controller.isTimelineEmpty}
+          personNames={controller.personNames}
+          tagNames={controller.tagNames}
+          onFiltersChange={controller.onFiltersChange}
+          top={controller.showLibraryView ? libraryViewSection : undefined}
+        />
+      {/key}
+    {/if}
+  {/key}
 {/snippet}
 
 {#snippet filtersBar()}
