@@ -3,17 +3,21 @@
   import LoadingSpinner from '#lib/components/shared-components/LoadingSpinner.svelte';
   import GalleryViewer from '#lib/components/shared-components/gallery-viewer/GalleryViewer.svelte';
   import Portal from '#lib/elements/Portal.svelte';
+  import { photoSize, sizePhotos } from '#lib/gallery/timeline/photo-size.svelte.ts';
+  import { pinchSteps } from '#lib/gallery/timeline/pinch-steps.ts';
   import { setViewerSpace } from '#lib/gallery/viewer-space.ts';
   import { assetMultiSelectManager } from '#lib/managers/asset-multi-select-manager.svelte.ts';
   import { assetViewerManager } from '#lib/managers/asset-viewer-manager.svelte.ts';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
   import type { Viewport } from '#lib/managers/timeline-manager/types.ts';
+  import { mediaQueryManager } from '#lib/stores/media-query-manager.svelte.ts';
   import { handlePromiseError } from '#lib/utils.ts';
   import { lazyComponent } from '#lib/utils/lazy-component.svelte.ts';
   import { navigate } from '#lib/utils/navigation.ts';
   import { getAssetInfo, type AssetResponseDto } from '@immich/sdk';
   import { onDestroy, tick } from 'svelte';
   import { t } from 'svelte-i18n';
+  import { afterNavigate } from '$app/navigation';
   import { page } from '$app/state';
 
   interface Props {
@@ -53,12 +57,21 @@
     onScroll,
   }: Props = $props();
   setViewerSpace(() => ({ spaceId, space }));
+  sizePhotos();
 
   let isViewerOpen = $state(false);
   let sentinelElement: HTMLElement | undefined = $state();
   let scrollContainer: HTMLElement | undefined = $state();
   let observer: IntersectionObserver | undefined;
   const viewport: Viewport = $state({ width: 0, height: 0 });
+
+  // The photos have the size chosen in Photos, and pinching changes it here as it does there.
+  $effect.pre(() => photoSize.fit(viewport.width, mediaQueryManager.maxMd));
+  $effect(() => {
+    if (scrollContainer) {
+      return pinchSteps((step, at) => photoSize.set(photoSize.size + step, at))(scrollContainer);
+    }
+  });
 
   $effect(() => {
     if (!(sentinelElement && scrollContainer)) {
@@ -124,11 +137,23 @@
     }
   });
 
-  const handleClose = async () => {
+  const closeViewer = () => {
     isViewerOpen = false;
     cursorRequest++;
     cursor = undefined;
     assetViewerManager.showAssetViewer(false);
+  };
+
+  // The photo opens over the results without a page of its own: a link followed from it ("View similar photos") can
+  // land on this same page with another search, and must not leave the photo on top.
+  afterNavigate(({ to, shallow }) => {
+    if (isViewerOpen && to && !shallow && !to.params?.assetId) {
+      closeViewer();
+    }
+  });
+
+  const handleClose = async () => {
+    closeViewer();
     await navigate({ targetRoute: 'current', assetId: null });
     await tick();
     scrollContainer?.scrollTo({ top: scrollTopBeforeViewer });
@@ -198,6 +223,8 @@
         bind:assets={results}
         assetInteraction={assetMultiSelectManager}
         scrollElement={scrollContainer}
+        rowHeight={photoSize.rowHeight}
+        resizedAt={() => photoSize.at}
         onAssetOpen={(asset) => handlePromiseError(openAsset(asset))}
         withAssetViewer={false}
         showArchiveIcon={true}

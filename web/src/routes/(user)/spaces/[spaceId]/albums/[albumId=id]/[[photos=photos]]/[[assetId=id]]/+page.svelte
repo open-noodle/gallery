@@ -356,6 +356,7 @@
             <ActiveFiltersBar
               filters={filtered.filters}
               resultCount={filtered.resultCount}
+              showCount={!filtered.showSearchResults}
               personNames={filtered.personNames}
               tagNames={filtered.tagNames}
               onRemoveFilter={filtered.onRemoveFilter}

@@ -10,7 +10,10 @@
   import { assetMultiSelectManager } from '#lib/managers/asset-multi-select-manager.svelte.ts';
   import { globalSearchManager } from '#lib/managers/global-search-manager.svelte.ts';
   import { lang } from '#lib/stores/preferences.store.ts';
+  import { getAssetMediaUrl } from '#lib/utils.ts';
+  import { AssetMediaSize } from '@immich/sdk';
   import type { ComponentProps, Snippet } from 'svelte';
+  import { t } from 'svelte-i18n';
   import TimelineHold from './TimelineHold.svelte';
   import type { AssetPickerFilters } from './asset-picker-filters.svelte';
   import type { FilteredTimelineController } from './filtered-timeline-controller.svelte';
@@ -125,9 +128,12 @@
   <ActiveFiltersBar
     embedded
     filters={controller.filters}
-    searchQuery={controller.query}
+    searchQuery={controller.similarTo ? $t('search_mode_similar_to') : controller.query}
+    searchThumbnailUrl={controller.similarTo &&
+      getAssetMediaUrl({ id: controller.similarTo, size: AssetMediaSize.Thumbnail })}
     onClearSearch={controller.clearSearch}
     resultCount={resultCount ? controller.resultCount : undefined}
+    showCount={!controller.showSearchResults}
     personNames={controller.personNames}
     tagNames={controller.tagNames}
     albumNames={controller.albumNames}
@@ -178,6 +184,7 @@
           {showFilterButton}
           filterActive={controller.activeFilterCount > 0 || controller.libraryViewActive}
           onExpandFilters={() => (controller.filterCollapsed = false)}
+          showPhotoSize={controller.showSearchResults && !selecting}
           showSearchButton={searchButton && controller.isBrowse && !selecting}
           onSearch={searchButton ? () => globalSearchManager.open() : undefined}
         />
@@ -194,6 +201,7 @@
             bind:results={controller.searchResults}
             reloadToken={controller.searchReloadToken}
             searchQuery={controller.query}
+            queryAssetId={controller.similarTo}
             filters={controller.filters}
             language={$lang}
             {...controller.config.scope()}
