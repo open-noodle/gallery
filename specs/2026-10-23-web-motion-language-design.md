@@ -110,6 +110,10 @@ console.log(Math.round(T * 1000), `linear(${Array.from({ length: n + 1 }, (_, i)
    test on the real page (`web/test/medium/specs/gallery/timeline-hover.spec.ts`), not on hand-written
    markup. Fork components opt in with attributes
    (`data-motion-lift`, `data-motion-lift-group`, `data-press`, `data-no-press`).
+9. **No hover on touch.** A phone's browser counts the photo or card under a finger as hovered, and keeps it so
+   until the next tap. Every `:hover` rule sits in `@media (hover: hover)`, like Tailwind's `hover:` classes, and
+   the scripts that follow the pointer answer to the mouse only. What a hover reveals (the circle before a date, the
+   menu of a person or a space) stays away too: `mediaQueryManager.pointerCoarse`.
 
 ## Upstream hooks
 

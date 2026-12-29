@@ -3,7 +3,7 @@ import { factory } from '#test/common/factories.ts';
 import type { App } from '#test/medium/app.ts';
 import { expect, test } from '#test/medium/fixtures.ts';
 import type { AssetResponseDto } from '@immich/sdk';
-import type { Page } from '@playwright/test';
+import type { CDPSession, Page } from '@playwright/test';
 
 // A hovered timeline photo lifts out of the grid (lib/gallery/motion/thumbnail-lift.ts and motion.css). Those rules
 // reach into upstream's timeline by selector, so only the real timeline shows whether they still match it.
@@ -136,5 +136,43 @@ test.describe('hovering a timeline photo', () => {
       expect(grown).toBeGreaterThan(1.03);
       expect(rest).toMatchObject(clean);
     }
+  });
+});
+
+test.describe('touching a timeline photo', () => {
+  let device: CDPSession;
+  test.beforeEach(async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    // `isMobile` belongs to the browser context, which the tests share: turn the page into a phone and back instead.
+    device = await page.context().newCDPSession(page);
+    await device.send('Emulation.setTouchEmulationEnabled', { enabled: true });
+    await device.send('Emulation.setDeviceMetricsOverride', {
+      width: 390,
+      height: 844,
+      deviceScaleFactor: 1,
+      mobile: true,
+    });
+  });
+  test.afterEach(async ({ page }) => {
+    await device.send('Emulation.clearDeviceMetricsOverride');
+    await device.send('Emulation.setTouchEmulationEnabled', { enabled: false });
+    await device.detach();
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+  });
+
+  test('leaves the photo and the date still', async ({ page, data, app }) => {
+    const [asset] = photos('2026-07-20', 1);
+    data.addAssets(asset);
+    await page.goto(Route.photos());
+
+    expect(await page.evaluate(() => matchMedia('(hover: hover)').matches)).toBe(false);
+    const { grown, ...rest } = await lift(page, app, asset);
+    // The browser does count the photo as hovered, as it does under a finger.
+    expect(await app.timeline.thumbnail(asset).evaluate((element) => element.matches(':hover'))).toBe(true);
+    expect(grown).toBe(1);
+    expect(rest).toEqual({ ...clean, movedOwnDate: false });
+    await expect(app.timeline.thumbnail(asset).locator('> div')).toHaveCSS('box-shadow', 'none');
+    // Nor does the circle that selects the whole day open before the date.
+    await expect(page.getByTestId('select-day')).toHaveCSS('width', '0px');
   });
 });

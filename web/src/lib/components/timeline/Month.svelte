@@ -6,6 +6,7 @@
   import type { TimelineMonth } from '#lib/managers/timeline-manager/timeline-month.svelte.ts';
   import type { TimelineAsset } from '#lib/managers/timeline-manager/types.ts';
   import { assetsSnapshot, filterIsInOrNearViewport } from '#lib/managers/timeline-manager/utils.svelte.ts';
+  import { mediaQueryManager } from '#lib/stores/media-query-manager.svelte.ts';
   import { uploadAssetsStore } from '#lib/stores/upload.ts';
   import type { CommonPosition } from '#lib/utils/layout-utils.ts';
   import { fromTimelinePlainDate, getDateLocaleString } from '#lib/utils/timeline-util.ts';
@@ -66,7 +67,7 @@
     style:position="absolute"
     style:inset-inline-start={timelineDay.start + 'px'}
     style:top={timelineDay.top + 'px'}
-    onmouseenter={() => (hoveredTimelineDay = timelineDay.groupTitle)}
+    onmouseenter={() => (hoveredTimelineDay = mediaQueryManager.pointerCoarse ? null : timelineDay.groupTitle)}
     onmouseleave={() => (hoveredTimelineDay = null)}
   >
     <!-- Day title -->
