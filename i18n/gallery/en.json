@@ -1653,6 +1653,8 @@
   "ios_location_permission": "Shows where you are on the map of your photos, and reads the name of your Wi-Fi network to choose your server's address. Your location stays on this device.",
   "ios_photos_add_permission": "Saves the photos and videos you download to your photo library.",
   "ios_photos_permission": "Shows the photos on this device and backs up the albums you choose.",
+  "large_duplicates_body": "Cleaning up a large number of duplicates now goes through to the end. If the connection drops on the way, what is already done leaves the list and you can apply the rest again.",
+  "large_duplicates_title": "Clean up many duplicates at once",
   "last_activity": "Last activity",
   "library_archive_empty_text": "Photos and videos you archive land here, out of your timeline. Archive one from its menu, or select several and choose Archive.",
   "library_archive_empty_title": "Nothing archived",

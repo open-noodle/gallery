@@ -1650,6 +1650,8 @@
   "ios_location_permission": "Muestra dónde estás en el mapa de tus fotos y lee el nombre de tu red Wi-Fi para elegir la dirección de tu servidor. Tu ubicación se queda en este dispositivo.",
   "ios_photos_add_permission": "Guarda en tu fototeca las fotos y los vídeos que descargas.",
   "ios_photos_permission": "Muestra las fotos de este dispositivo y hace una copia de seguridad de los álbumes que elijas.",
+  "large_duplicates_body": "Limpiar una gran cantidad de duplicados ahora llega hasta el final. Si se corta la conexión, lo que ya está hecho sale de la lista y puedes volver a aplicar el resto.",
+  "large_duplicates_title": "Limpia muchos duplicados a la vez",
   "last_activity": "Última actividad",
   "library_archive_empty_text": "Las fotos y los vídeos que archivas llegan aquí, fuera de tu cronología. Archiva uno desde su menú, o selecciona varios y elige «Archivar».",
   "library_archive_empty_title": "Nada archivado",

@@ -79,8 +79,16 @@ internal class FakeCleanupServer : CleanupServer {
 
   override suspend fun duplicates(): List<CleanupSeries> {
     calls += "duplicates"
-    return duplicateGroups
+    if (duplicatesFail) throw AppException(AppError.Unreachable)
+    return duplicateGroups.filter { it.id !in finished }
   }
+
+  /** Groups the server is done with: it lists them no more, and refuses a whole request that names one, as servers before `not_found` do. */
+  val finished = mutableSetOf<RemoteId>()
+
+  /** The answer to the next request is lost, after the server finished these of its groups. */
+  var losesAnswerAfter: Int? = null
+  var duplicatesFail = false
 
   val resolved = mutableListOf<List<ResolveGroup>>()
   val dismissed = mutableListOf<RemoteId>()
@@ -88,6 +96,13 @@ internal class FakeCleanupServer : CleanupServer {
   override suspend fun resolve(groups: List<ResolveGroup>): Set<RemoteId> {
     calls += "resolve"
     resolved += groups
+    if (groups.any { it.id in finished }) throw AppException(AppError.Validation("Not found or no duplicate.delete access"))
+    losesAnswerAfter?.let { count ->
+      losesAnswerAfter = null
+      finished += groups.take(count).map { it.id }
+      throw AppException(AppError.Unreachable)
+    }
+    finished += groups.map { it.id }
     return groups.map { it.id }.toSet()
   }
 

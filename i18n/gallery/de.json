@@ -1652,6 +1652,8 @@
   "ios_location_permission": "Zeigt auf der Karte deiner Fotos, wo du bist, und liest den Namen deines WLANs, um die Adresse deines Servers zu wählen. Dein Standort bleibt auf diesem Gerät.",
   "ios_photos_add_permission": "Sichert die Fotos und Videos, die du herunterlädst, in deiner Fotomediathek.",
   "ios_photos_permission": "Zeigt die Fotos auf diesem Gerät und sichert die Alben, die du auswählst.",
+  "large_duplicates_body": "Auch sehr viele Duplikate werden jetzt bis zum Ende bereinigt. Bricht die Verbindung unterwegs ab, verschwindet das Erledigte aus der Liste und der Rest lässt sich erneut anwenden.",
+  "large_duplicates_title": "Viele Duplikate auf einmal bereinigen",
   "last_activity": "Letzte Aktivität",
   "library_archive_empty_text": "Fotos und Videos, die du archivierst, landen hier, außerhalb deiner Zeitleiste. Archiviere eines über sein Menü, oder wähle mehrere aus und tippe auf „Archivieren“.",
   "library_archive_empty_title": "Nichts archiviert",

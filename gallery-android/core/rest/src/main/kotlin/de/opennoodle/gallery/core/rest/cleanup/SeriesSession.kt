@@ -343,15 +343,18 @@ class SeriesSession(
         step()
       }
       for (batch in batches) {
-        val resolved = server.resolve(batch)
-        for (g in batch) if (g.id in resolved) {
+        val answer = resolve(batch)
+        for (g in batch) if (g.id in answer.resolved || g.id in answer.gone) {
           appliedSeries += g.id
           applied += g.keep + g.trash
-          trashed += g.trash
-          kept += g.keep.size
+          // Not what is only gone: another device may have decided it, and Undo is for what this one trashed.
+          if (g.id in answer.resolved) {
+            trashed += g.trash
+            kept += g.keep.size
+          }
         }
         step()
-        if (resolved.size < batch.size) throw de.opennoodle.gallery.core.model.AppException(AppError.Validation(null))
+        answer.failure?.let { throw it }
       }
       for (s in dismiss) {
         server.dismiss(s.id)
@@ -378,6 +381,40 @@ class SeriesSession(
     )
   }
 
+  /** What became of a request's groups. [gone]: the server has them no more, without having said that it resolved them now. */
+  private class Resolved(val resolved: Set<RemoteId>, val gone: Set<RemoteId>, val failure: Exception?)
+
+  /**
+   * Sends [batch]. When not all of it is answered as resolved, the server's list says which groups are done all the same: it works
+   * through a request to the end after the answer is lost, and a group may have been resolved elsewhere. An older server refuses a whole
+   * request that names one of those, so what is left is then sent once more.
+   */
+  private suspend fun resolve(batch: List<ResolveGroup>): Resolved {
+    var failure: Exception? = null
+    val resolved = try {
+      server.resolve(batch)
+    } catch (e: Exception) {
+      errorOf(e)
+      failure = e
+      emptySet()
+    }
+    val open = batch.filter { it.id !in resolved }
+    if (open.isEmpty()) return Resolved(resolved, emptySet(), null)
+    val unresolved = failure ?: de.opennoodle.gallery.core.model.AppException(AppError.Validation(null))
+    val listed = try {
+      server.duplicates().mapTo(HashSet()) { it.id }
+    } catch (e: Exception) {
+      errorOf(e)
+      return Resolved(resolved, emptySet(), unresolved)
+    }
+    val (left, done) = open.partition { it.id in listed }
+    val gone = done.mapTo(HashSet()) { it.id }
+    if (left.isEmpty()) return Resolved(resolved, gone, null)
+    if (failure == null || errorOf(failure) !is AppError.Validation || gone.isEmpty()) return Resolved(resolved, gone, unresolved)
+    val again = resolve(left)
+    return Resolved(again.resolved, gone + again.gone, again.failure)
+  }
+
   /**
    * The message's Undo: exactly the ids the server trashed. A burst comes back with only its restored frames, while it still has two (the
    * web's `restoreGroups`); duplicate groups come back only once the server finds them again.
@@ -399,8 +436,8 @@ class SeriesSession(
   }
 
   companion object {
-    /** The most groups one resolve request carries. */
-    const val RESOLVE_BATCH = 50
+    /** The most groups one resolve request carries. The server resolves them one after the other before it answers. */
+    const val RESOLVE_BATCH = 10
     private const val MAX_RESTORE_PAGES = 100
   }
 }
