@@ -952,6 +952,8 @@
   "biometric_turn_off": "Disattiva lo sblocco biometrico",
   "bulk_add_confirmation": "Questa operazione aggiungerà a questo Space tutte le foto della tua libreria. Viene eseguita in background e con librerie grandi può richiedere qualche minuto.",
   "bulk_add_started": "Aggiunta di tutte le tue foto a questo Space... Riceverai una notifica al termine.",
+  "burst_backup_body": "Ora viene caricata ogni foto di una raffica, non solo quella mostrata da Foto, e sul tuo server vengono raggruppate. Le raffiche già salvate vengono completate al prossimo backup.",
+  "burst_backup_title": "Le raffiche vengono salvate per intero",
   "cast_connect_failed": "Impossibile connettersi a {name}",
   "cast_connecting": "Connessione…",
   "cast_needs_server": "La trasmissione ha bisogno del server. Connettiti e riprova.",

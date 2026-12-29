@@ -129,6 +129,45 @@ struct FreeUpTests {
     }
   }
 
+  /// Deleting the photo Photos shows for a burst deletes every frame of it.
+  @Test func theCoverOfABurstGoesOnlyWithEveryFrameOnTheServer() async throws {
+    try await app([], isOn: false) { app, cloud async throws in
+      let ids = app.phone.burst("cover.HEIC", "b.HEIC", "c.HEIC")
+      try await app.scan()
+      cloud.store("anna", bytes("cover.HEIC"))
+      cloud.store("anna", bytes("b.HEIC"))
+      #expect(await app.sync.sync())
+      let some = try await scan(app)
+      #expect(some.photos.map(\.name) == ["b.HEIC"] && some.notOnServer == 2, "c is not there, so the cover stays")
+      // Whatever the list said, the frames are looked at again before anything goes.
+      let system = System(app.phone)
+      let kept = await FreeUpRemoval.remove([DeviceKey(ids[0])], with: deletion(app, system))
+      #expect(kept.deleted == 0 && kept.kept == [.notOnServer: 1] && system.asked.isEmpty)
+      cloud.store("anna", bytes("c.HEIC"))
+      #expect(await app.sync.sync())
+      let all = try await scan(app)
+      #expect(Set(all.photos.map(\.name)) == ["cover.HEIC", "b.HEIC", "c.HEIC"] && all.notOnServer == 0)
+      let gone = await FreeUpRemoval.remove(all.photos.map(\.device), with: deletion(app, system), step: 1)
+      #expect(gone.deleted == 3 && gone.kept.isEmpty && app.phone.visible().isEmpty)
+    }
+  }
+
+  @Test func theCoverOfABurstStaysForAFavoriteFrameAndForPartsNeverUploaded() async throws {
+    try await app([], isOn: false) { app, cloud async throws in
+      let favorite = app.phone.burst("a1.HEIC", "a2.HEIC"), edited = app.phone.burst("b1.HEIC", "b2.HEIC")
+      app.phone.favorite(favorite[1])
+      app.phone.edit(edited[1], "the edit")
+      try await app.scan()
+      for name in ["a1.HEIC", "a2.HEIC", "b1.HEIC"] { cloud.store("anna", bytes(name)) }
+      cloud.store("anna", "the edit")
+      #expect(await app.sync.sync())
+      let kept = try await scan(app)
+      #expect(kept.photos.isEmpty && kept.partsNotUploaded == 2 && kept.notOnServer == 0)
+      let all = try await scan(app, FreeUpRules(before: .max, keepFavorites: false))
+      #expect(Set(all.photos.map(\.name)) == ["a1.HEIC", "a2.HEIC"])
+    }
+  }
+
   @Test func aLivePhotoGoesOnlyWithItsVideoOnTheServer() async throws {
     try await app([], isOn: false) { app, cloud async throws in
       app.phone.add("live.HEIC", video: "moving")

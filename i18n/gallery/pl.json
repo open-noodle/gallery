@@ -952,6 +952,8 @@
   "biometric_turn_off": "Wyłącz odblokowywanie biometryczne",
   "bulk_add_confirmation": "Spowoduje to dodanie wszystkich zdjęć z Twojej biblioteki do tego Space. Operacja działa w tle i przy dużych bibliotekach może potrwać kilka minut.",
   "bulk_add_started": "Dodawanie wszystkich Twoich zdjęć do tego Space... Otrzymasz powiadomienie po zakończeniu.",
+  "burst_backup_body": "Teraz przesyłane jest każde zdjęcie z serii, a nie tylko to, które pokazuje aplikacja Zdjęcia, i trafiają one na serwerze do jednego stosu. Serie z już wykonanych kopii zostaną uzupełnione przy następnej kopii zapasowej.",
+  "burst_backup_title": "Kopie zapasowe całych serii zdjęć",
   "cast_connect_failed": "Nie można połączyć się z {name}",
   "cast_connecting": "Łączenie…",
   "cast_needs_server": "Strumieniowanie wymaga serwera. Połącz się i spróbuj ponownie.",

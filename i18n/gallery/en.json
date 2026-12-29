@@ -952,6 +952,8 @@
   "biometric_turn_off": "Turn off biometric unlock",
   "bulk_add_confirmation": "This adds every photo in your library to this space. It runs in the background and can take a few minutes for a large library.",
   "bulk_add_started": "Adding all your photos to this space... You'll be notified when it's done.",
+  "burst_backup_body": "Every photo of a burst is now uploaded, not only the one Photos shows, and they are stacked on your server. Bursts you already backed up are completed at the next backup.",
+  "burst_backup_title": "Whole bursts are backed up",
   "cast_connect_failed": "Couldn't connect to {name}",
   "cast_connecting": "Connecting…",
   "cast_needs_server": "Casting needs the server. Connect and try again.",
