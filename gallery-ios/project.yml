@@ -73,7 +73,7 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         # The Gallery version this app speaks, for the warning about older and newer servers.
-        GalleryVersion: "5.11.1"
+        GalleryVersion: $(GALLERY_VERSION)
         # upstream.version of branding/config.json; BundleLocalizationsTests holds them equal.
         ImmichVersion: "4.0.1"
         # The app's alone: certificate, headers and cookies are no extension's. The slice that brings one hands it what it

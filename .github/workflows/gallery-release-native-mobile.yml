@@ -166,6 +166,12 @@ jobs:
             echo "::error::The archive is $built, not $APP_ID"
             exit 1
           fi
+          # What the app compares with the server's version.
+          speaks=$(plutil -extract GalleryVersion raw "$RUNNER_TEMP"/Gallery.xcarchive/Products/Applications/*.app/Info.plist)
+          if [ "$speaks" != "$VERSION" ]; then
+            echo "::error::GalleryVersion is $speaks, not $VERSION"
+            exit 1
+          fi
 
       - name: Upload to TestFlight
         env:
@@ -215,6 +221,8 @@ jobs:
       GALLERY_ANDROID_APPLICATION_ID: de.opennoodle.gallery
       GALLERY_ANDROID_VERSION_NAME: ${{ needs.validate.outputs.version }}
       GALLERY_ANDROID_VERSION_CODE: ${{ needs.validate.outputs.build }}
+      # What the app compares with the server's version.
+      GALLERY_VERSION: ${{ needs.validate.outputs.version }}
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -248,6 +256,15 @@ jobs:
         run: |
           GALLERY_PREVIEW_KEYSTORE="$RUNNER_TEMP/key.jks" ./gradlew :app:bundleRelease :app:assembleRelease --no-daemon
           ls -l app/build/outputs/bundle/release/*.aab app/build/outputs/apk/release/*.apk
+
+      # Read from the generated source: R8 leaves only the bare text, which the version name has too.
+      - name: The app compares servers with the released version
+        run: |
+          config=app/build/generated/source/buildConfig/release/de/opennoodle/gallery/app/BuildConfig.java
+          if ! grep -qF "String GALLERY_VERSION = \"$GALLERY_ANDROID_VERSION_NAME\";" "$config"; then
+            echo "::error::Not $GALLERY_ANDROID_VERSION_NAME: $(grep GALLERY_VERSION "$config")"
+            exit 1
+          fi
 
       - name: Keep the APK
         uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
