@@ -35,7 +35,7 @@ what a reverse proxy now has to forward.
 
 ## FUTO Backups is no longer included
 
-Gallery v5.11.0 to v6.0.1 contained FUTO Backups, the backup service built into Immich. Releases after v6.0.1 do not.
+Gallery v5.11.0 to v6.0.1 contained FUTO Backups, an online backup service run by FUTO. Releases after v6.0.1 do not.
 If you never set it up, there is nothing to do. If you did, your scheduled FUTO backups **stop when you upgrade**, so
 before you upgrade:
 
@@ -52,7 +52,7 @@ deletes your backups within 90 days of the subscription ending, so have another 
 If you have already upgraded, the key is still in the database:
 
 ```sql
-SELECT "value" FROM "futo_backups_config" WHERE "key" = 'encryption-key';
+SELECT "value"->>'key' FROM "futo_backups_config" WHERE "key" = 'encryption-key';
 ```
 
 Upgrading does not delete anything: the backups in your FUTO account, the `futo_backups_*` database tables and the
