@@ -2653,10 +2653,12 @@ export class FaceIdentityRepository {
         .executeTakeFirstOrThrow();
 
       if (person.identityId) {
+        // Not by person.identityId: a merge committed since that read re-pointed the person and deleted the identity.
         return runner
-          .selectFrom('face_identity')
-          .selectAll()
-          .where('id', '=', person.identityId)
+          .selectFrom('shared_space_person')
+          .innerJoin('face_identity', 'face_identity.id', 'shared_space_person.identityId')
+          .selectAll('face_identity')
+          .where('shared_space_person.id', '=', person.id)
           .executeTakeFirstOrThrow();
       }
 
