@@ -1,5 +1,8 @@
 package de.opennoodle.gallery.feature.cleanup
 
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.click
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.ImageBitmap
@@ -446,12 +449,20 @@ class CleanupScreenTest {
     compose.onNodeWithTag("card-play").performClick()
     playSays("Play")
     compose.onNodeWithTag("apply-series").assertTextContains(outcome)
+    compose.onNodeWithTag("card-play").performClick()
+    playSays("Pause")
+    compose.onNodeWithTag("frame-info").performClick()
+    compose.waitForIdle()
+    assertEquals("not behind the details", "pause", clip.calls.last())
+
+    compose.onNodeWithTag("details-keep").performScrollTo().performClick()
+    compose.waitForIdle()
 
     // Another copy is another video, and this one has nothing to play.
     compose.onNodeWithTag("frame:${rid(302)}").performClick()
     compose.waitForIdle()
     assertEquals("release", clip.calls.last())
-    assertEquals(1, clip.calls.count { it == "play" })
+    assertEquals(2, clip.calls.count { it == "play" })
     compose.onNodeWithTag("card-play").performClick()
     compose.waitForIdle()
     playSays("Play")
@@ -508,7 +519,11 @@ class CleanupScreenTest {
     compose.waitForIdle()
     assertEquals(listOf("start", "play"), clip.calls)
     assertTrue("the details stay closed", "details" !in server.calls)
-    compose.onNodeWithTag("keep").performClick()
+    compose.onNodeWithTag("card").performTouchInput { click(topCenter + Offset(0f, 40f)) }
+    compose.waitForIdle()
+    assertTrue("details" in server.calls)
+    assertEquals("not behind the details", "pause", clip.calls.last())
+    compose.onNodeWithTag("details-keep").performScrollTo().performClick()
     compose.waitForIdle()
     assertEquals("release", clip.calls.last())
   }

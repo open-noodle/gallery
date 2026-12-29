@@ -248,7 +248,7 @@ private fun SeriesCard(
           },
       ) {
         Photo(frame, pictures, Modifier.fillMaxSize(), large = true, fit = ContentScale.Fit)
-        if (frame.isVideo) CardVideo(frame, pictures, whole = true)
+        if (frame.isVideo) CardVideo(frame, pictures, whole = true, covered = details != null)
         Text(
           tr(S.cleanup_frame_position, "index" to series.photos.indexOf(frame) + 1, "total" to series.photos.size),
           Modifier.align(Alignment.TopStart).padding(12.dp).background(OnPhoto.scrim, MaterialTheme.shapes.small).padding(horizontal = 8.dp, vertical = 4.dp),
