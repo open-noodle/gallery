@@ -8,10 +8,10 @@ results), `noise.toml` (measured noise). How to run and judge: `../README.md`, "
 
 ## What needs results
 
-`[[ci.covered]]` in `budgets.toml` maps paths to the scenes that cover them. CI asks a branch for results only when it changes
-a listed path, and then for every scene of that entry, from both devices. Everything else (`core:db`, `core:sync`,
-`core:backup`, the features no scene draws) needs none: the app that is measured does not run it. A path a base lists cannot be
-taken off by the branch that changes it.
+`[[ci.covered]]` in `budgets.toml` maps paths to the scenes that cover them. `tools/compare.py ci` asks a branch for results
+only when it changes a listed path, and then for every scene of that entry, from both devices. Everything else (`core:db`,
+`core:sync`, `core:backup`, the features no scene draws) needs none: the app that is measured does not run it. A path a base
+lists cannot be taken off by the branch that changes it.
 
 ## Code a scene should cover
 
