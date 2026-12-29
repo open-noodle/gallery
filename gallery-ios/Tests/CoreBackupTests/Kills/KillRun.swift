@@ -142,8 +142,8 @@ final class KillRun: Sendable {
     let ended = Latch()
     process.terminationHandler = { _ in ended.open() }
     // Read as it comes, so that a full pipe never holds the process up.
-    let output = Task.detached { out.fileHandleForReading.readDataToEndOfFile() }
-    let errors = Task.detached { err.fileHandleForReading.readDataToEndOfFile() }
+    let output = Task.detached { await Self.readAll(out.fileHandleForReading) }
+    let errors = Task.detached { await Self.readAll(err.fileHandleForReading) }
     try process.run()
     fate.running(process.processIdentifier)
     if case let .after(millis) = kill {
@@ -170,6 +170,14 @@ final class KillRun: Sendable {
     return LifeEnd(
       wasKilled: killed, status: process.terminationStatus, report: report,
       errors: waited > seconds ? "took more than \(seconds) s. \(text)" : text, killedAt: fate.killed ?? tail)
+  }
+
+  /// On a thread of its own. Swift's threads are as many as the machine has cores: with three runs at once these reads held all of
+  /// them on a CI Mac, and the server, which is in this process, answered nobody.
+  private static func readAll(_ file: FileHandle) async -> Data {
+    await withCheckedContinuation { done in
+      Thread { done.resume(returning: file.readDataToEndOfFile()) }.start()
+    }
   }
 
   /// Every point the process passed, in all its lives so far, with the server's answers.
