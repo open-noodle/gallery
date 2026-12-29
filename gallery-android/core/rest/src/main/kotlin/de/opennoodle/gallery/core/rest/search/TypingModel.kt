@@ -212,7 +212,7 @@ class TypingModel(private val work: CoroutineScope) {
     _finished.tryEmit(Unit)
   }
 
-  /** A finger scrolls the photos: the keyboard makes way for them. What is typed and every filter stay. */
+  /** A finger scrolls the photos, or one of them opens: the keyboard makes way for them. What is typed and every filter stay. */
   fun scrolled() {
     if (_isOpen.value) finish()
   }
