@@ -1,6 +1,7 @@
 import { ALL_FILTER_SECTIONS, type FilterSection } from '#lib/components/filter-panel/filter-panel.ts';
 import { buildAlbumAssetPickerFilterConfig, buildAlbumDetailFilterConfig } from '#lib/utils/album-filter-config.ts';
 import { buildMapFilterConfig } from '#lib/utils/map-filter-config.ts';
+import { buildPersonFilterConfig } from '#lib/utils/person-filter-config.ts';
 import { buildRecentlyAddedFilterConfig } from '#lib/utils/recently-added-filter-config.ts';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -62,6 +63,13 @@ describe('filter section parity (#802)', () => {
     // Recently Added (#805) landed after this guard was written; it is own+partner scoped but
     // otherwise unrestricted, so it carries the full list like Photos does.
     expect(buildRecentlyAddedFilterConfig().sections).toEqual([...ALL_FILTER_SECTIONS]);
+  });
+
+  it('exposes every section on a person page, in the library and in a space', () => {
+    expect(buildPersonFilterConfig({ personId: 'person-1' }).sections).toEqual([...ALL_FILTER_SECTIONS]);
+    expect(buildPersonFilterConfig({ personId: 'person-1', spaceId: 'space-1' }).sections).toEqual([
+      ...ALL_FILTER_SECTIONS,
+    ]);
   });
 
   it('exposes every section except the documented exclusion on album detail', () => {
