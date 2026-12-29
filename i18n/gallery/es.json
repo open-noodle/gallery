@@ -1487,6 +1487,8 @@
   "filter_no_matching_tags": "No hay etiquetas coincidentes",
   "filter_no_tags_available": "No hay etiquetas disponibles",
   "filter_not_favorite": "No favorito",
+  "filter_panel_starts_closed": "Empezar siempre con el panel de filtros cerrado",
+  "filter_panel_starts_closed_description": "Cada página con filtros se abre con el panel cerrado. Desactivado, el panel queda como lo dejaste.",
   "filter_people_by": "Filtrar personas por",
   "filter_remove_chip": "Quitar el filtro {label}",
   "filter_result_count": "{count, plural, one {# resultado} other {# resultados}}",

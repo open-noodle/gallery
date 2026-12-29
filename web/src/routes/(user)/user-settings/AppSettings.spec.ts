@@ -1,4 +1,4 @@
-import { cropFacesFromAsset, showSpaceBadges } from '#lib/gallery/stores/preferences.store.ts';
+import { cropFacesFromAsset, filterPanelStartsClosed, showSpaceBadges } from '#lib/gallery/stores/preferences.store.ts';
 import { renderWithTooltips } from '#test/unit/helpers.ts';
 import { get } from 'svelte/store';
 import { expect } from 'vitest';
@@ -50,5 +50,20 @@ describe('AppSettings — space icons switch', () => {
     await userEvent.click(page.getByRole('switch', { name: 'show_space_badges' }));
 
     await expect.poll(() => get(showSpaceBadges)).toBe(false);
+  });
+});
+
+describe('AppSettings — filter panel switch', () => {
+  beforeEach(() => {
+    filterPanelStartsClosed.set(false);
+  });
+
+  it('is off by default, and writes true to the store when switched on', async () => {
+    await renderWithTooltips(AppSettings, {});
+    await expect.element(page.getByRole('switch', { name: 'filter_panel_starts_closed' })).not.toBeChecked();
+
+    await userEvent.click(page.getByRole('switch', { name: 'filter_panel_starts_closed' }));
+
+    await expect.poll(() => get(filterPanelStartsClosed)).toBe(true);
   });
 });

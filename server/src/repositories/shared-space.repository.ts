@@ -3257,20 +3257,14 @@ export class SharedSpaceRepository {
       .where('asset.isOffline', '=', false)
       .where('asset.visibility', 'in', visibleSpaceAssetVisibilities)
       .where((eb) =>
-        eb.or([
-          eb.exists(
-            eb
-              .selectFrom('shared_space_asset')
-              .whereRef('shared_space_asset.assetId', '=', 'asset.id')
-              .where('shared_space_asset.spaceId', '=', input.spaceId),
-          ),
-          eb.exists(
-            eb
-              .selectFrom('shared_space_library')
-              .whereRef('shared_space_library.libraryId', '=', 'asset.libraryId')
-              .where('shared_space_library.spaceId', '=', input.spaceId),
-          ),
-        ]),
+        eb.or(
+          spaceAssetPathBranches(eb, {
+            correlateAssetId: 'asset.id',
+            correlateLibraryId: 'asset.libraryId',
+            scope: { spaceId: input.spaceId },
+            albumTimelineGate: 'none',
+          }),
+        ),
       )
       .orderBy('person.updatedAt', 'desc')
       .orderBy('person.personGroupId')
@@ -5008,12 +5002,16 @@ export class SharedSpaceRepository {
   `shared_space_person_face.assetFaceId` removes the projection rows for free but does NOT
   recount, so the caller must snapshot the affected person ids here first and recount itself.
   */
-  @GenerateSql({ params: [DummyValue.UUID] })
-  async getPersonIdsHoldingFace(assetFaceId: string, db: Kysely<DB> | Transaction<DB> = this.db): Promise<string[]> {
+  @GenerateSql({ params: [[DummyValue.UUID]] })
+  async getPersonIdsHoldingFaces(
+    assetFaceIds: string[],
+    db: Kysely<DB> | Transaction<DB> = this.db,
+  ): Promise<string[]> {
     const rows = await db
       .selectFrom('shared_space_person_face')
       .select('personId')
-      .where('assetFaceId', '=', assetFaceId)
+      .distinct()
+      .where('assetFaceId', '=', anyUuid(assetFaceIds))
       .execute();
     return rows.map(({ personId }) => personId);
   }
