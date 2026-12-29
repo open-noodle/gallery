@@ -55,10 +55,12 @@ public struct BackupItem: Sendable {
   public let type: DeviceAssetType
   /// The checksum came by iCloud id and no byte was read.
   public let isInherited: Bool
+  public let isInBurst: Bool
 
   public init(
     row: RowKey, device: DeviceKey, task: BackupTask, name: String, sha1: Data?, pairedSha1: Data?, previousSha1: Data?,
-    version: DeviceVersion, isLivePhoto: Bool, inCloud: Bool, type: DeviceAssetType, isInherited: Bool
+    version: DeviceVersion, isLivePhoto: Bool, inCloud: Bool, type: DeviceAssetType, isInherited: Bool,
+    isInBurst: Bool = false
   ) {
     self.row = row
     self.device = device
@@ -72,6 +74,7 @@ public struct BackupItem: Sendable {
     self.inCloud = inCloud
     self.type = type
     self.isInherited = isInherited
+    self.isInBurst = isInBurst
   }
 }
 

@@ -226,7 +226,7 @@ actor JournalFile {
 }
 
 /// Each brings the one before it up to date. One that was released is never edited.
-let journalSchemas = [schema1, schema2, schema3, schema4, schema5, schema6]
+let journalSchemas = [schema1, schema2, schema3, schema4, schema5, schema6, schema7]
 
 private let schema1 = """
   -- What cannot be derived. Everything but the install's own id belongs to one account. Ids are text, times epoch
@@ -424,4 +424,27 @@ private let schema6 = """
     chosen_at INTEGER NOT NULL,
     PRIMARY KEY (account, device)
   ) STRICT, WITHOUT ROWID;
+  """
+
+private let schema7 = """
+  -- The follow-up that makes the frames of a burst one stack. SQLite cannot widen a CHECK, so the table is made again.
+  CREATE TABLE followup_new (
+    id INTEGER PRIMARY KEY,
+    account INTEGER NOT NULL REFERENCES account (id) ON DELETE CASCADE,
+    sha1 BLOB NOT NULL CHECK (length(sha1) = 20),
+    remote_id TEXT NOT NULL,
+    -- remember: the photo's next edit replaces these bytes. stack: on the asset with the bytes of target. albums: into the
+    -- server albums of the device albums the photo of device is in, as they are when it is done. burst: into one stack with
+    -- the frames of the burst the photo of device is in, as many as the server has when it is done.
+    kind TEXT NOT NULL CHECK (kind IN ('remember', 'stack', 'albums', 'burst')),
+    device TEXT NOT NULL,
+    target BLOB NOT NULL,
+    tries INTEGER NOT NULL DEFAULT 0,
+    failed_at INTEGER NOT NULL DEFAULT 0,
+    next_at INTEGER NOT NULL DEFAULT 0,
+    UNIQUE (account, sha1, kind, device, target)
+  ) STRICT;
+  INSERT INTO followup_new SELECT * FROM followup;
+  DROP TABLE followup;
+  ALTER TABLE followup_new RENAME TO followup;
   """

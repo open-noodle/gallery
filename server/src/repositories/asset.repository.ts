@@ -87,6 +87,8 @@ interface LivePhotoSearchOptions {
 
 interface AssetBuilderOptions {
   isFavorite?: boolean;
+  /** Fork, with isFavorite: also hearts shared through a Space (gallery/utils/shared-favorites.ts). */
+  withSharedFavorites?: boolean;
   isNotInAlbum?: boolean;
   isInAlbum?: boolean;
   isTrashed?: boolean;

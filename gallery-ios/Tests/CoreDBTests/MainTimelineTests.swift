@@ -25,6 +25,25 @@ struct MainTimelineTests {
     }
   }
 
+  /// As Photos does: a burst is its cover and what was picked of it. The server's row of a frame is a photo like any other.
+  @Test func theOtherFramesOfABurstDoNotShowOnTheirOwn() async throws {
+    try await world { w in
+      try await w.selectRecents()
+      try await w.photo("cover", at: "2026-04-26T10:00:00Z", burst: BurstPlace(id: "b", role: .cover))
+      try await w.photo("picked", at: "2026-04-26T11:00:00Z", burst: BurstPlace(id: "b", role: .picked))
+      try await w.photo("frame", at: "2026-04-26T12:00:00Z", burst: BurstPlace(id: "b", role: .rest))
+      #expect(try await w.timeline() == ["picked", "cover"])
+      // The same bytes, imported on their own, show.
+      try await w.photo("import", at: "2026-04-26T13:00:00Z", checksum: "bytes of frame")
+      #expect(try await w.timeline() == ["import", "picked", "cover"])
+      try await w.asset("uploaded", at: "2026-04-26T12:00:00Z", checksum: "bytes of frame")
+      #expect(try await w.timeline() == ["uploaded", "picked", "cover"])
+      try await w.photo("frame", at: "2026-04-26T12:00:00Z", burst: BurstPlace(id: "b", role: .picked))
+      try await w.photo("cover", at: "2026-04-26T10:00:00Z", burst: BurstPlace(id: "b", role: .rest))
+      #expect(try await w.timeline() == ["uploaded", "picked"], "another cover")
+    }
+  }
+
   /// The nearest level shows each photo at its own shape: height over width comes with the timeline, from the index alone.
   @Test func eachPhotoComesWithItsShape() async throws {
     try await world { w in

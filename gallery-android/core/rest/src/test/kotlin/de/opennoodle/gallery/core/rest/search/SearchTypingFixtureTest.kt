@@ -133,6 +133,7 @@ object TypingRender {
     f.place?.let { put("place", strings(listOfNotNull(it.country, it.city))) }
     f.date?.let { put("date", date(it)) }
     if (f.favoritesOnly) put("favoritesOnly", true)
+    if (f.sharedFavorites) put("sharedFavorites", true)
     f.minRating?.let { put("minRating", it) }
     when (val q = state.query) {
       is Query.Text -> put("query", q.text)
@@ -176,8 +177,9 @@ object SearchTypingRunner : SuiteRunner {
     })
   }
 
-  private fun availability(name: String) = when (name) {
+  private fun availability(name: String): SearchAvailability = when (name) {
     "everything" -> SearchAvailability(true, true, true, true, true, true, true, true, true, true, true)
+    "everythingShared" -> availability("everything").copy(hasSharedFavorites = true)
     else -> error("no availability '$name'")
   }
 

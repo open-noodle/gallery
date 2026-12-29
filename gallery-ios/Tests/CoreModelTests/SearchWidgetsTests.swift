@@ -29,6 +29,7 @@ struct SearchWidgetsTests {
     untagged.mediaType = .image
     untagged.album = .inAlbum
     untagged.date = .custom(from: SearchStateTests.today, to: nil)
+    untagged.favorites = .shared
     return [full, untagged]
   }()
 
@@ -185,6 +186,60 @@ struct SearchWidgetsTests {
     untagged.select(WidgetOption(id: "on", label: .key("untagged")), in: &filters)
     tags.select(tags.options(Self.loaded)![0], in: &filters)
     #expect(!untagged.isActive(filters) && tags.isActive(filters))
+  }
+
+  /// Where a member shares theirs, favorites are a choice of two: one's own, or also those.
+  @Test func favoritesDivideInTwoWhereAMemberSharesTheirs() {
+    let widget = SearchWidget.dividedFavorites, options = widget.options(Self.loaded) ?? []
+    #expect(options.map(\.label) == [.key("search_mode_favorites_mine"), .key("search_mode_favorites_shared")] && widget.kind == .single)
+    var filters = SearchFilters()
+    widget.select(options[0], in: &filters)
+    #expect(filters.favorites == .mine && widget.selected(filters) == ["on"])
+    widget.select(options[1], in: &filters)
+    #expect(filters.favorites == .shared && widget.selected(filters) == ["shared"], "one in place of the other")
+    #expect(widget.tokens(filters).map(\.text) == [.key("filter_shared_favorites")])
+    widget.select(options[1], in: &filters)
+    #expect(filters.favorites == .all, "chosen again it is taken back")
+    // Everything else about it is the switch's.
+    let plain = SearchWidgetID.favorites.descriptor
+    #expect(plain.kind == .toggle && plain.options(Self.loaded)?.count == 1)
+    #expect(widget.id == plain.id && widget.name == plain.name && widget.sizes == plain.sizes && widget.defaultSize == plain.defaultSize)
+    filters.favorites = .shared
+    #expect(plain.tokens(filters) == widget.tokens(filters))
+    plain.clear(&filters)
+    #expect(filters.isEmpty)
+  }
+
+  /// Divided in Photos and in a space only, and only while the server says a member shares theirs: one that does not say (an older
+  /// server) has the switch alone. Chosen, it stays whatever the server says, so that it can be changed back.
+  @Test func whereFavoritesAreDivided() {
+    func shown(
+      _ scope: SearchScope, whole: Bool? = nil, now: Bool? = nil, mine: Bool = true, _ favorites: SearchFavorites = .all
+    ) -> SearchWidgetState? {
+      func availability(_ shared: Bool?) -> SearchAvailability? {
+        shared.map { shared in SearchListsTests.without { $0.hasFavorites = mine; $0.hasSharedFavorites = shared } }
+      }
+      var state = SearchState()
+      state.filters.favorites = favorites
+      let options = SearchListsTests.options { $0.availability = availability(now) }
+      return state.widgets([.favorites], in: scope, on: Self.server, options: options, wholeScope: availability(whole)).first
+    }
+    let space = SearchScope.space(RemoteId(high: 1, low: 1)), album = SearchScope.album(RemoteId(high: 1, low: 2))
+    for scope in [SearchScope.photos(), space] {
+      #expect(shown(scope, whole: true, now: true)?.isDivided == true, "\(scope)")
+      #expect(shown(scope, now: true)?.isDivided == true, "the whole scope not read yet: \(scope)")
+      #expect(shown(scope, whole: true, now: false)?.isDivided == true, "other filters leave none of them: \(scope)")
+      #expect(shown(scope, whole: false, now: false)?.isDivided == false, "\(scope)")
+      #expect(shown(scope)?.isDivided == false, "nothing read: \(scope)")
+      #expect(shown(scope, whole: false, now: false, .shared)?.isDivided == true, "chosen: \(scope)")
+      // Somebody else's alone are reason enough to show it, and not to grey it.
+      #expect(shown(scope, whole: true, now: true, mine: false)?.isEnabled == true, "\(scope)")
+      #expect(shown(scope, whole: true, now: false, mine: false)?.isEnabled == false, "\(scope)")
+      #expect(shown(scope, whole: false, now: false, mine: false) == nil, "\(scope)")
+    }
+    #expect(shown(album, whole: true, now: true)?.isDivided == false)
+    #expect(shown(album, whole: true, now: true, mine: false) == nil)
+    #expect(shown(.favorites, whole: true, now: true) == nil, "the page is that filter")
   }
 
   @Test func optionsWaitForTheirList() {

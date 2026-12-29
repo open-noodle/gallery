@@ -193,8 +193,10 @@ Map<String, dynamic> body(String fixture) => contractResponseBody(fixture)! as M
 
 /// The loaded options equal the recorded per-dimension responses of [prefix].
 void expectOptionsEqualFixtures(SearchOptions options, String prefix) {
-  // AI stars are in the native apps only.
-  final availability = {...body('$prefix-availability')['availability'] as Map<String, dynamic>}..remove('hasAiStars');
+  // AI stars and `hasSharedFavorites` are for the native apps: this app does not read them.
+  final availability = {...body('$prefix-availability')['availability'] as Map<String, dynamic>}
+    ..remove('hasAiStars')
+    ..remove('hasSharedFavorites');
   final a = options.availability!;
   expect(
     {

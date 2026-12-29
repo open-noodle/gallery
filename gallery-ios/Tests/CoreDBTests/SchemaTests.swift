@@ -38,6 +38,16 @@ struct SchemaTests {
     try harness(.core) { frozenSchemas[$0] ?? "" }
   }
 
+  /// The history does not tell of burst frames that were always there: the next scan looks at everything.
+  @Test func bursts() throws {
+    try file { sql in
+      try Migrations.core.run(sql, upTo: 8)
+      try sql.execute("UPDATE device_state SET change_token = x'01'")
+      try Migrations.core.run(sql)
+      #expect(try sql.changeToken() == nil)
+    }
+  }
+
   private struct Different: Error {}
 
   /// Builds version N from its frozen copy, not from the scripts, then migrates and compares.

@@ -9,6 +9,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -21,6 +25,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.opennoodle.gallery.core.api.CollectionChange
 import de.opennoodle.gallery.core.api.CollectionResult
+import de.opennoodle.gallery.core.api.MemberPreference
 import de.opennoodle.gallery.core.api.SpaceAlbums
 import de.opennoodle.gallery.core.api.SpaceRemoval
 import de.opennoodle.gallery.core.api.SyncStatus
@@ -35,6 +40,7 @@ import de.opennoodle.gallery.core.rest.search.ListQuery
 import de.opennoodle.gallery.core.rest.search.ListSearch
 import de.opennoodle.gallery.core.rest.search.SearchedList
 import de.opennoodle.gallery.feature.collections.FakeCollections
+import de.opennoodle.gallery.feature.collections.FakeList
 import de.opennoodle.gallery.feature.collections.FakeMutations
 import de.opennoodle.gallery.feature.collections.FakeSettings
 import de.opennoodle.gallery.feature.collections.FakeTimelines
@@ -45,6 +51,7 @@ import de.opennoodle.gallery.feature.collections.albums.CollectionHooks
 import de.opennoodle.gallery.feature.collections.context
 import de.opennoodle.gallery.feature.collections.folder
 import de.opennoodle.gallery.feature.collections.id
+import de.opennoodle.gallery.feature.collections.serverMember
 import de.opennoodle.gallery.feature.collections.space
 import de.opennoodle.gallery.feature.collections.spaceAlbum
 import de.opennoodle.gallery.ui.design.shell.LocalPageDock
@@ -188,13 +195,94 @@ class SpacePagesTest {
   }
 
   @Test
-  fun `hiding the space from the timeline says so`() {
+  fun `the menu leads to one's own preferences`() {
     spacePage(SpaceRole.Viewer)
     compose.onNodeWithTag("space-menu").performClick()
-    compose.onNodeWithTag("menu-timeline").performClick()
+    compose.onNodeWithTag("menu-preferences").performClick()
+    assertEquals(listOf<Route>(Route.SpacePreferences(family)), opened)
+  }
+
+  // Your preferences.
+
+  private fun said(timeline: Boolean, person: Boolean?, favorites: Boolean?) {
+    val shown = space("Family", SpaceRole.Viewer, shows = timeline)
+    collections.showSpace(shown)
+    val members = collections.memberLists.getOrPut(family) { FakeList() }
+    // Somebody else's choices are never taken for one's own.
+    members.set(shown.members.map { if (it.user.id == id("me")) serverMember(it, person, favorites) else serverMember(it, person?.not(), favorites?.not()) })
+  }
+
+  private fun preferences(timeline: Boolean = true, person: Boolean? = false, favorites: Boolean? = false) {
+    said(timeline, person, favorites)
+    page(SpaceRole.Viewer) { PreferencesPage(it) { left++ } }
+  }
+
+  @Test
+  fun `each choice shows at once, is sent alone, and is then what the server says`() {
+    preferences()
+    compose.onNodeWithTag("preference:Timeline").assertIsOn()
+    val waiting = kotlinx.coroutines.CompletableDeferred<CollectionResult>()
+    collections.later = { waiting }
+    compose.onNodeWithTag("preference:Favorites").assertIsOff().performClick()
+    compose.onNodeWithTag("preference:Favorites").assertIsOn().assertIsNotEnabled()
+    // One at a time: the others wait for the answer.
+    compose.onNodeWithTag("preference:PersonNames").assertIsNotEnabled().assertIsOff()
+    waiting.complete(CollectionResult())
     compose.waitForIdle()
-    assertEquals(CollectionChange.ShowSpaceInTimeline(family, false), collections.changes.last())
-    compose.onNodeWithText("Space removed from timeline").assertIsDisplayed()
+    collections.later = null
+    compose.onNodeWithTag("preference:Favorites").assertIsOn().assertIsEnabled()
+    compose.onNodeWithTag("preference:PersonNames").performClick()
+    compose.onNodeWithTag("preference:Timeline").performClick()
+    compose.waitForIdle()
+    assertEquals(
+      listOf(
+        CollectionChange.SetMemberPreference(family, MemberPreference.ShareFavorites, true),
+        CollectionChange.SetMemberPreference(family, MemberPreference.SharePersonNames, true), CollectionChange.ShowSpaceInTimeline(family, false),
+      ),
+      collections.changes.filter { it !is CollectionChange.SpaceViewed },
+    )
+    said(timeline = false, person = true, favorites = true)
+    compose.waitForIdle()
+    // Changed elsewhere since: that is what shows.
+    said(timeline = false, person = true, favorites = false)
+    compose.onNodeWithTag("preference:Favorites").assertIsOff()
+    compose.onNodeWithTag("preference:PersonNames").assertIsOn()
+    compose.onNodeWithTag("preference:Timeline").assertIsOff()
+  }
+
+  @Test
+  fun `a refused choice goes back and says why`() {
+    preferences()
+    collections.answer = { CollectionResult(AppError.Forbidden) }
+    for ((tag, said) in listOf(
+      "PersonNames" to "Unable to update person metadata sharing", "Favorites" to "Unable to update favorites sharing", "Timeline" to "Failed to update timeline setting",
+    )) {
+      val was = compose.onNodeWithTag("preference:$tag").fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.ToggleableState]
+      compose.onNodeWithTag("preference:$tag").performClick()
+      compose.waitForIdle()
+      assertEquals(tag, was, compose.onNodeWithTag("preference:$tag").fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.ToggleableState])
+      compose.onNodeWithTag("preference:$tag").assertIsEnabled()
+      compose.onNodeWithText(said, substring = true).assertIsDisplayed()
+    }
+  }
+
+  /** An older server does not say a choice it does not have: it is not offered, rather than shown as off. */
+  @Test
+  fun `only the choices this server has`() {
+    preferences(person = true, favorites = null)
+    compose.onNodeWithTag("preference:PersonNames").assertIsOn()
+    compose.onAllNodesWithTag("preference:Favorites").assertCountEquals(0)
+    said(timeline = true, person = null, favorites = null)
+    compose.waitForIdle()
+    compose.onAllNodesWithTag("preference:PersonNames").assertCountEquals(0)
+    compose.onNodeWithTag("preference:Timeline").assertIsDisplayed()
+  }
+
+  @Test
+  fun `the preferences of a space that is gone`() {
+    collections.showSpace(null, family)
+    page { PreferencesPage(it) { left++ } }
+    compose.onNodeWithTag("preferences-missing").assertIsDisplayed()
   }
 
   @Test

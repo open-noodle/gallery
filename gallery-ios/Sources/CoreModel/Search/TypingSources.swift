@@ -78,7 +78,7 @@ extension TypingRegistry {
     "filters", order: 10, title: { _ in .plain(.key("filters")) }, shows: [.typed]
   ) { query, context in
     guard let server = context.server else { return [] }
-    let shown = context.state.widgets(in: context.scope, on: server, options: context.options, wholeScope: nil).map(\.id)
+    let shown = context.state.widgets(in: context.scope, on: server, options: context.options, wholeScope: nil)
     let all = shown.flatMap { $0.descriptor.suggest(query.text, context.options, context.words, filters: context.state.filters) }
     return Array(rank(all).prefix(mostFilters))
   }
@@ -267,9 +267,8 @@ extension TypingRegistry {
 
   /// Every option of one widget under its prefix, all of them before anything follows it.
   private static func listed(_ id: SearchWidgetID, _ query: TypingQuery, _ context: TypingContext) -> [TypingItem] {
-    guard let server = context.server, context.state.widgets([id], in: context.scope, on: server, options: context.options,
-      wholeScope: nil).first != nil else { return [] }
-    let widget = id.descriptor
+    guard let server = context.server, let widget = context.state.widgets(
+      [id], in: context.scope, on: server, options: context.options, wholeScope: nil).first?.descriptor else { return [] }
     if Fuzzy.words(query.text).isEmpty { return widget.suggestAll(context.options, context.words, filters: context.state.filters) }
     return rank(widget.suggest(query.text, context.options, context.words, filters: context.state.filters))
   }

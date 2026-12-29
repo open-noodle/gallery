@@ -3,6 +3,7 @@ import z from 'zod';
 import { AssetTypeSchema, LibraryViewSchema, TimeBucketSize, TimeBucketSizeSchema } from 'src/enum.js';
 import { isAiStarredQuery } from 'src/gallery/dtos/ai-star.dto.js';
 import { aspectClassesQuery } from 'src/gallery/dtos/aspect-class.dto.js';
+import { withSharedFavoritesQuery } from 'src/gallery/dtos/shared-favorites.dto.js';
 import { hasUnidentifiedPeopleQuery } from 'src/gallery/dtos/unidentified-people.dto.js';
 import { boundedTextFilter, stringToBool } from 'src/validation.js';
 
@@ -29,6 +30,7 @@ export const GalleryTimeBucketQueryExtension = {
     .optional()
     .describe('Include assets from shared spaces where the user has timeline enabled'),
   spaceId: z.uuidv4().optional().describe('Filter assets belonging to a specific shared space'),
+  withSharedFavorites: withSharedFavoritesQuery,
   spacePersonId: z
     .uuidv4()
     .optional()
