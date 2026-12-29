@@ -76,11 +76,19 @@ struct DetailsView: View {
   let more: [ViewerDetailsSection]
   var editDate: (@MainActor (ViewerRow, PhotoDetails?) -> ViewerDetailsButton?)?
   var shown: (@MainActor (ViewerRow) -> Void)?
-  let side: Bool
+  var room = DetailsRoom()
+  /// Told how the list lies, whenever that is another.
+  var changed: (DetailsExtent) -> Void = { _ in }
   let close: () -> Void
 
   private struct Part: Identifiable {
-    let id: String
+    /// A list is used again for another photo: its fields are then others, with nothing in them that was written for this one.
+    struct ID: Hashable {
+      let row: RowKey
+      let name: String
+    }
+
+    let id: ID
     let order: Int
     let view: AnyView
   }
@@ -96,26 +104,32 @@ struct DetailsView: View {
     }
     // A pull down puts the keyboard of a field away, which saves what was written.
     .scrollDismissesKeyboard(.interactively)
+    // Its ground is drawn beneath it (`DetailsGround`): the picture is seen through the room above.
     .scrollContentBackground(.hidden)
-    .contentMargins(.top, 22)
-    // The user's page colour over the opaque page, so the photo does not show through.
-    .pageColor()
-    .background(Color(.systemGroupedBackground))
-    .overlay(alignment: .top) {
-      if !side { Capsule().fill(.tertiary).frame(width: 36, height: 5).padding(.top, 7).accessibilityHidden(true) }
+    .contentMargins(.top, room.top, for: .scrollContent)
+    .contentMargins(.bottom, room.bottom, for: .scrollContent)
+    .scrollIndicators(.hidden)
+    .onScrollGeometryChange(for: DetailsExtent.self) {
+      DetailsExtent(above: Double($0.contentInsets.top), content: Double($0.contentSize.height))
+    } action: { _, now in
+      changed(now)
     }
-    .clipShape(.rect(topLeadingRadius: Corner.large, topTrailingRadius: side ? 0 : Corner.large, style: .continuous))
+    // Inside the list, so that a swipe beside the rows scrolls it too.
+    .safeAreaPadding(.leading, room.leading)
+    .safeAreaPadding(.trailing, room.trailing)
+    // What is free around it is the page's to say, that for the keyboard as well.
     .ignoresSafeArea()
     .accessibilityAction(.escape, close)
   }
 
   private func parts(_ row: ViewerRow, _ f: PhotoDetails?) -> [Part] {
     let s = text.strings, moment = DetailsText.moment(row, f)
-    var all: [Part] = more.map { section in Part(id: section.id, order: section.order, view: section.content(row, f)) }
+    func id(_ name: String) -> Part.ID { Part.ID(row: row.ref.row, name: name) }
+    var all: [Part] = more.map { section in Part(id: id(section.id), order: section.order, view: section.content(row, f)) }
     // A section of another slice with the id of one of these takes its place.
     let taken = Set(more.map(\.id))
-    func add(_ id: String, _ order: Int, _ view: some View) {
-      if !taken.contains(id) { all.append(Part(id: id, order: order, view: AnyView(view))) }
+    func add(_ name: String, _ order: Int, _ view: some View) {
+      if !taken.contains(name) { all.append(Part(id: id(name), order: order, view: AnyView(view))) }
     }
     let pencil = editDate?(row, f)
     add(
@@ -124,6 +138,7 @@ struct DetailsView: View {
         VStack(alignment: .leading, spacing: 4) {
           HStack(alignment: .firstTextBaseline) {
             Text(text.date(moment)).font(.title3.weight(.bold)).accessibilityAddTraits(.isHeader).copies(text.date(moment), s)
+              .accessibilityIdentifier("details-day")
             if let pencil {
               Spacer(minLength: 8)
               Button(action: pencil.perform) { Image(systemName: "pencil") }
@@ -159,7 +174,7 @@ struct DetailsView: View {
           s(row.ref.remote != nil ? S.viewer_backed_up : S.viewer_not_backed_up),
           s(row.isInCloud ? S.viewer_in_icloud : row.ref.device != nil ? S.viewer_also_here : S.viewer_not_here))
       })
-    return all.sorted { ($0.order, $0.id) < ($1.order, $1.id) }
+    return all.sorted { ($0.order, $0.id.name) < ($1.order, $1.id.name) }
   }
 
   private func line(_ icon: String, _ a: String, _ b: String) -> some View {

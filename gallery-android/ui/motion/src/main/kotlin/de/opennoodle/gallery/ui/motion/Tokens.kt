@@ -48,7 +48,7 @@ enum class Spring(val damping: Float, val stiffness: Float) {
   Fade(1f, 1600f),
   ;
 
-  internal fun <T> spec(): FiniteAnimationSpec<T> = spring(damping, stiffness)
+  internal fun <T> spec(visible: T? = null): FiniteAnimationSpec<T> = spring(damping, stiffness, visible)
 }
 
 /** A duration of the motion tokens. Nothing the user waits on takes longer than [Slow]. */

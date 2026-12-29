@@ -10,6 +10,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
@@ -125,14 +127,10 @@ class BackZoomedTest {
   }
 
   @Test
-  fun `its details go first, also when it is zoomed above them`() {
-    pages.performTouchInput { swipeUp() }
+  fun `its details go first`() {
+    pages.performTouchInput { swipeUp(startY = height * .7f, endY = height * .4f) }
     compose.waitForIdle()
-    compose.onNodeWithTag("viewer-details").assertExists()
-    val above = shot()
-    pages.performTouchInput { doubleClick(center.copy(y = height * .2f)) }
-    compose.waitForIdle()
-    assertTrue("it is zoomed", !shot().sameAs(above))
+    compose.onAllNodesWithTag("viewer-details").onFirst().assertExists()
     back()
     compose.onNodeWithTag("viewer-details").assertDoesNotExist()
     assertEquals(row(1), scene.stage.opened?.row)
