@@ -2,6 +2,10 @@
 
 When you apply a filter on the Photos page, inside an album or on a person's page, the other filter panels update to show only values that exist in the current result set. Every option you can see will return something. A section that could never filter anything in this scope is hidden, and a section your current filters have emptied is greyed out.
 
+## Keeping the panel closed
+
+On the web, the filter panel stays as you left it: open or closed. If you would rather find it closed on every page you open, turn on **Always start with the filter panel closed** in **Account Settings → App Settings**. The choice is saved in your browser, and is off by default.
+
 ## How it works
 
 Select any filter value and the other panels narrow immediately:

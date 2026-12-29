@@ -2,6 +2,7 @@ import type { FilterPanelConfig, FilterState } from '#lib/components/filter-pane
 import { reactivePageMock as mockPage } from '#lib/gallery/__mocks__/reactive-page.mock.svelte.ts';
 import { sdkMock } from '#lib/gallery/__mocks__/sdk.mock.ts';
 import { albumStackPreferences } from '#lib/gallery/stack/album-stack-preferences.svelte.ts';
+import { filterPanelStartsClosed } from '#lib/gallery/stores/preferences.store.ts';
 import { assetMultiSelectManager } from '#lib/managers/asset-multi-select-manager.svelte.ts';
 import { authManager } from '#lib/managers/auth-manager.svelte.ts';
 import type { TimelineManager } from '#lib/managers/timeline-manager/timeline-manager.svelte.ts';
@@ -547,6 +548,24 @@ describe('FilteredTimelineController', () => {
   // 9: a persistent route switching entity must keep the typed-search names for the new URL,
   // whichever of its entity effect and the controller's URL effect runs first.
   describe('entity switch', () => {
+    it.each([
+      { alwaysClosed: false, collapsedOnNextAlbum: false },
+      { alwaysClosed: true, collapsedOnNextAlbum: true },
+    ])('with "always closed" $alwaysClosed, closes the panel on the next album: $collapsedOnNextAlbum', (row) => {
+      localStorage.clear();
+      filterPanelStartsClosed.set(row.alwaysClosed);
+      let entity = $state('album-1');
+      const sut = createController({ entityKey: () => entity });
+      expect(sut.filterCollapsed).toBe(row.alwaysClosed);
+
+      sut.filterCollapsed = false;
+      flushSync();
+      entity = 'album-2';
+      flushSync();
+      expect(sut.filterCollapsed).toBe(row.collapsedOnNextAlbum);
+      filterPanelStartsClosed.set(false);
+    });
+
     // eslint-disable-next-line unicorn/no-unnecessary-parameters
     const switchTo = (url: string, setEntity: (id: string) => void, id: string) => {
       storeTypedSearchNames(url, { personNames: new Map([['p1', 'Ann']]), tagNames: new Map() });

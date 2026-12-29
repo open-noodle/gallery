@@ -3,7 +3,7 @@
 
   compare.py check TAG [--baseline TAG]   medians against bench/budgets.toml and against the baseline beyond the noise
   compare.py noise TAG                    measures the noise of ten runs of one build into bench/noise.toml
-  compare.py ci --base REF                what CI runs: a branch that touches code a scene covers has results, and they pass
+  compare.py ci --base REF                a branch that touches code a scene covers has results, and they pass; run by hand
 
 Exits with 0 when everything passes, 1 when something fails, 2 when there is nothing to compare.
 """

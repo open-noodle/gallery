@@ -56,5 +56,6 @@ const List<FeatureHighlight> galleryFeatureMessageHighlights = [
   FeatureHighlight.personSearch,
   FeatureHighlight.placeSearch,
   FeatureHighlight.backupPictures,
+  FeatureHighlight.largeDuplicates,
   FeatureHighlight.filterPlace,
 ];

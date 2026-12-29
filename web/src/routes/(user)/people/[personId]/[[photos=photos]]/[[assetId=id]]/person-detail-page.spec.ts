@@ -33,6 +33,7 @@ const { afterNavigateMock, featureFlagsMock, gotoMock, invalidateAllMock, mockAs
       mockAssetMultiSelectManager: {
         selectionActive: false,
         assets: [],
+        ownedAssets: [],
         clear: vi.fn(),
         isAllUserOwned: true,
         isAllFavorite: false,

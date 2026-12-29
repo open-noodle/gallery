@@ -7,7 +7,8 @@
 #   pss      peak memory in front, MB
 
 [gate]
-# The results every other tag is compared with. Moving it takes a reason, written here: CI holds a branch to its base's baseline.
+# The results every other tag is compared with. Moving it takes a reason, written here: `compare.py ci` holds a branch to its
+# base's baseline.
 # scroll-fixes measures the app as it is signed in (the shell, the real Photos tab, Library) with the tablet's grid at 5, 9 and 15 a
 # row. Before it was moved there, a control built the previous baseline's commit and alternated it with this one on the same day,
 # nine runs each of the fling scenes: they matched within noise. Search fling is two-valued in both (runs near 25 or near 35 ms a
