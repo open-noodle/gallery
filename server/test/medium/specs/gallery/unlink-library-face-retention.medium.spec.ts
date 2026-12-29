@@ -119,3 +119,29 @@ describe('SharedSpaceService.unlinkLibrary face retention', () => {
     await expect(sharedSpace.getPersonById(single)).resolves.toBeUndefined();
   });
 });
+
+describe('SharedSpaceService.unlinkAlbum face retention', () => {
+  it('removes the faces when the library with the same photo is unlinked while the album is', async () => {
+    const { ctx, sut, sharedSpace } = setup();
+    const { user: owner } = await ctx.newUser();
+    const { space } = await ctx.newSharedSpace({ createdById: owner.id });
+    await ctx.newSharedSpaceMember({ spaceId: space.id, userId: owner.id, role: SharedSpaceRole.Owner });
+    const { library } = await ctx.newLibrary({ ownerId: owner.id });
+    await ctx.newSharedSpaceLibrary({ spaceId: space.id, libraryId: library.id });
+    const { asset } = await ctx.newAsset({ ownerId: owner.id, libraryId: library.id });
+    const album = await linkAlbum(ctx, space.id, owner.id, [asset.id]);
+    const { assetFace } = await ctx.newAssetFace({ assetId: asset.id });
+    const person = await sharedSpace.createPerson({ spaceId: space.id, name: '', type: 'person' });
+    await sharedSpace.addPersonFaces([{ personId: person.id, assetFaceId: assetFace.id }]);
+    const auth = factory.auth({ user: { id: owner.id, isAdmin: true } });
+
+    const removeAlbum = sharedSpace.removeAlbum.bind(sharedSpace);
+    vi.spyOn(sharedSpace, 'removeAlbum').mockImplementation(async (spaceId, albumId) => {
+      await sut.unlinkLibrary(auth, space.id, library.id);
+      await removeAlbum(spaceId, albumId);
+    });
+    await sut.unlinkAlbum(auth, space.id, album.id);
+
+    await expect(sharedSpace.getPersonById(person.id)).resolves.toBeUndefined();
+  });
+});
