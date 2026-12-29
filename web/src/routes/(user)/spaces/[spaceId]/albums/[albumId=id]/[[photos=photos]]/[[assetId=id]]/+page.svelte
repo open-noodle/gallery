@@ -161,6 +161,13 @@
         : undefined,
   }));
   setPhoneBar(phoneBar);
+  // The count of text results comes with the panel's facets. On a phone the closed panel is not there to ask.
+  $effect(() => {
+    void $lang;
+    if (phone.current && filtered.showSearchResults) {
+      void filtered.loadSmartFacets(filtered.filters);
+    }
+  });
   const closeOnCollapse = (collapsed: boolean | undefined) => {
     if (collapsed) {
       phoneOpen = false;

@@ -245,6 +245,83 @@ test.describe('phone', () => {
     await expect(page.getByTestId('filter-drawer-overlay')).toBeVisible();
   });
 
+  test('adding photos to an album: the filters button is in reach and opens the filters', async ({ page, data }) => {
+    await open(page, pages.album(data));
+    await page.getByRole('button', { name: /^add[ _]photos$/i }).click();
+    await expect(page.getByTestId('timeline-mobile-grouping-control-shell')).toBeVisible();
+    await page.waitForTimeout(1000);
+    const toggle = page.getByTestId('filter-toggle-btn');
+    await expect(toggle).toHaveCount(1);
+    // Nothing lies over it.
+    const box = (await toggle.boundingBox())!;
+    expect(
+      await page.evaluate(
+        ([x, y]) => !!document.elementFromPoint(x, y)?.closest('[data-testid="filter-toggle-btn"]'),
+        [box.x + box.width / 2, box.y + box.height / 2],
+      ),
+    ).toBe(true);
+    await press(toggle, page);
+    await expect(page.getByTestId('filter-drawer-overlay')).toBeVisible();
+    await expect(page.getByTestId('discovery-panel')).toBeVisible();
+  });
+
+  for (const kind of ['photos', 'album', 'space', 'space album'] as const) {
+    test(`${kind}: "Add all results" is there after a search, the panel still closed`, async ({ page, data, api }) => {
+      const list = assets();
+      const space = {
+        id: '00000000-0000-4000-8000-0000000000a1',
+        name: 'Family',
+        assetCount: list.length,
+        albumCount: 1,
+        memberCount: 1,
+        createdById: 'user-1',
+        createdAt: '2025-01-01T00:00:00.000Z',
+      };
+      const album = factory.album({ albumName: 'Summer trip' });
+      data.addAssets(list).addAlbums(album).addToAlbum(album.id, list);
+      api.on({
+        getSpace: () => ({ json: space }),
+        getMembers: () => ({ json: [] }),
+        markSpaceViewed: () => ({ status: 204 }),
+        getSharedSpaceAlbums: () => ({ json: [{ ...album, folderId: null }] }),
+        searchSmartFacets: () => ({
+          json: {
+            total: 36,
+            timeBuckets: [],
+            countries: [],
+            cities: [],
+            cameraMakes: [],
+            cameraModels: [],
+            tags: [],
+            people: [],
+            ratings: [],
+            mediaTypes: [],
+            hasUnnamedPeople: false,
+          },
+        }),
+      });
+      const url = {
+        photos: Route.photos(),
+        album: Route.viewAlbum(album),
+        space: Route.viewSpace(space),
+        'space album': Route.viewSpaceAlbum({ spaceId: space.id, albumId: album.id }),
+      }[kind];
+      // The count is in the translated text. The page lives for the whole worker: give it its keys back.
+      const english = await page.addInitScript(() => {
+        if (location.protocol.startsWith('http')) {
+          localStorage.setItem('lang', 'en');
+        }
+      });
+      await page.goto(url + '?q=beach');
+      await english.dispose();
+      await expect(page.getByTestId('add-all-to-collection')).toContainText('36');
+      await expect(page.getByTestId('discovery-panel')).toHaveCount(0);
+      if (kind === 'space') {
+        expect(api.markSpaceViewed).toHaveBeenCalled();
+      }
+    });
+  }
+
   test('the map keeps its own drawer', async ({ page }) => {
     await page.goto(Route.map());
     await press(page.getByTestId('map-mobile-filter-toggle'), page);

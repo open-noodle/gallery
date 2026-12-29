@@ -3,7 +3,6 @@
   import ActiveFiltersBar from '#lib/components/filter-panel/active-filters-bar.svelte';
   import FilterDrawer from '#lib/components/filter-panel/filter-drawer.svelte';
   import FilterPanel from '#lib/components/filter-panel/filter-panel.svelte';
-  import FilterToggleButton from '#lib/components/filter-panel/filter-toggle-button.svelte';
   import FilterToolbar from '#lib/components/filter-panel/filter-toolbar.svelte';
   import { PhoneBar, setPhoneBar } from '#lib/components/filter-panel/phone-bar.svelte.ts';
   import PhoneFloatingBar from '#lib/components/filter-panel/phone-floating-bar.svelte';
@@ -109,13 +108,29 @@
     !phone.current && controller.filterCollapsed && controller.isBrowse && !controller.isTimelineEmpty && !selecting,
   );
   // The phone's floating bar takes the filter button (the toolbar keeps it from 640 px up).
-  const phoneBar = new PhoneBar(() => ({
-    filters:
-      chrome && !picking && controller.isBrowse && (!controller.isTimelineEmpty || filteredEmpty) && !selecting
-        ? { active: controller.activeFilterCount > 0 || controller.libraryViewActive, onOpen: () => (phoneOpen = true) }
-        : undefined,
-  }));
-  setPhoneBar(phoneBar);
+  // While an "add photos" picker is up, the button opens the picker's filters: at the top, its own bar would hide it.
+  const phoneFilters = $derived.by(() => {
+    const onOpen = () => (phoneOpen = true);
+    if (!chrome) {
+      return;
+    }
+    if (picker && picking) {
+      const active = picker.activeCount > 0;
+      return active || !controller.isLoadedEmpty ? { active, onOpen } : undefined;
+    }
+    if (controller.isBrowse && (!controller.isTimelineEmpty || filteredEmpty) && !selecting) {
+      return { active: controller.activeFilterCount > 0 || controller.libraryViewActive, onOpen };
+    }
+  });
+  setPhoneBar(new PhoneBar(() => ({ filters: phoneFilters })));
+
+  // The count of text results comes with the panel's facets. On a phone the closed panel is not there to ask.
+  $effect(() => {
+    void $lang;
+    if (phone.current && controller.showSearchResults) {
+      void controller.loadSmartFacets(controller.filters);
+    }
+  });
 </script>
 
 {#snippet libraryViewSection()}
@@ -194,7 +209,10 @@
   <div class="flex h-full" data-testid={testId}>
     <!-- Text results, or the no-match screen, replace the timeline and with it its floating bar: the bar stays,
          without the pill for text results: they are sorted by relevance. -->
-    {#if (controller.showSearchResults || ownEmptyState) && !pickerOpen && !selecting}
+    {#if pickerOpen}
+      <!-- The picker's timeline has no floating bar of its own. -->
+      <PhoneFloatingBar />
+    {:else if (controller.showSearchResults || ownEmptyState) && !selecting}
       <PhoneFloatingBar
         grouping={controller.isBrowse && !controller.showSearchResults ? controller.grouping : undefined}
         onGroupingChange={controller.onGroupingChange}
@@ -221,24 +239,16 @@
     <!-- pl-2 is the gutter every filter panel + timeline page shares. -->
     <div class="flex flex-1 flex-col overflow-hidden pl-2">
       {#if picker && picking}
-        <!-- On a phone the picker's panel is the same drawer, opened from this button, in front of the chips. -->
-        <div class={phone.current ? 'flex items-center gap-1 ps-2 pb-2' : 'contents'}>
-          {#if phone.current && chrome && !(controller.isLoadedEmpty && picker.activeCount === 0)}
-            <FilterToggleButton active={picker.activeCount > 0} onExpand={() => (phoneOpen = true)} />
-          {/if}
-          {#if picker.activeCount > 0}
-            <div class={phone.current ? 'min-w-0 flex-1' : 'contents'}>
-              <ActiveFiltersBar
-                filters={picker.filters}
-                resultCount={controller.totalAssetCount}
-                personNames={picker.personNames}
-                tagNames={picker.tagNames}
-                onRemoveFilter={picker.onRemoveFilter}
-                onClearAll={picker.onClearAll}
-              />
-            </div>
-          {/if}
-        </div>
+        {#if picker.activeCount > 0}
+          <ActiveFiltersBar
+            filters={picker.filters}
+            resultCount={controller.totalAssetCount}
+            personNames={picker.personNames}
+            tagNames={picker.tagNames}
+            onRemoveFilter={picker.onRemoveFilter}
+            onClearAll={picker.onClearAll}
+          />
+        {/if}
       {:else if chrome}
         <FilterToolbar
           class={`${surface ? 'mb-2 max-md:pt-4 max-sm:pt-6' : 'mb-2'} ${showFiltersBar || showFilterButton || reserveFilters ? '' : 'hidden md:flex'}`}
