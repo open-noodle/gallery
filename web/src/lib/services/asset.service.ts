@@ -520,7 +520,7 @@ export const getAssetActions = (
     icon: mdiCompare,
     $if: () =>
       asset.visibility !== AssetVisibility.Locked && !asset.isArchived && !asset.isTrashed && smartSearchEnabled,
-    href: Route.search({ queryAssetId: asset.stackPrimaryAssetId ?? asset.id }),
+    href: Route.photos({ similar: asset.stackPrimaryAssetId ?? asset.id }),
   };
 
   const RefreshFacesJob: ActionItem = {

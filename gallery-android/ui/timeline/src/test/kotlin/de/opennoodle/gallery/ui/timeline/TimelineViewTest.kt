@@ -15,6 +15,7 @@ import android.view.accessibility.AccessibilityManager
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityNodeProvider
 import android.widget.FrameLayout
+import androidx.customview.widget.ExploreByTouchHelper
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.opennoodle.gallery.core.api.IndexSnapshot
 import de.opennoodle.gallery.core.api.TimelineOrder
@@ -24,6 +25,7 @@ import de.opennoodle.gallery.core.image.TileTier
 import de.opennoodle.gallery.core.model.RowKey
 import de.opennoodle.gallery.ui.motion.Haptic
 import de.opennoodle.gallery.ui.motion.MotionPolicy
+import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -375,6 +377,34 @@ class TimelineViewTest {
     val bitmap = Bitmap.createBitmap(WIDTH, HEIGHT, Bitmap.Config.ARGB_8888)
     view.draw(Canvas(bitmap))
     return bitmap.getPixel(WIDTH / 2 + 7, y.toInt())
+  }
+
+  /** Draws only the frames that are asked for, as a screen does, and gives how many. */
+  private fun framesAskedFor(on: Canvas): Int {
+    var count = 0
+    do {
+      time += 16
+      view.draw(on)
+      count++
+    } while (view.painter.isAnimating && count < 200)
+    return count
+  }
+
+  /** As a person's page opens: the photos are known before the grid is laid out. */
+  @Test fun `a photo that comes when nothing moves any more is drawn without a touch, and then nothing is drawn again`() {
+    val held = CompletableDeferred<Unit>().also { fake.held = it }
+    val screen = Bitmap.createBitmap(WIDTH, HEIGHT, Bitmap.Config.ARGB_8888)
+    view = make()
+    view.submit(photos(1), wave = true, fit = true)
+    lay()
+    framesAskedFor(Canvas(screen))
+    assertFalse("at rest", view.painter.isAnimating)
+    assertEquals("it is on its way", listOf(1L), fake.requested)
+    held.complete(Unit)
+    val frames = framesAskedFor(Canvas(screen))
+    val (x, y) = middle(0)
+    near(photo(1, 8).getPixel(4, 1), screen.getPixel(x.toInt(), y.toInt()), "the photo")
+    assertTrue("$frames frames: it fades in and that is all", frames < 20)
   }
 
   private fun darkened(color: Int, by: Float) =
@@ -1077,6 +1107,33 @@ class TimelineViewTest {
     children().forEach { assertFalse(boundsOf(it).isEmpty) }
   }
 
+  /** By relevance nothing starts anywhere, so no level has a month or a year under a finger. */
+  @Test fun `a finger on a list ranked by relevance finds its photos where they are large, and the grid itself on dense levels`() {
+    listen()
+    fun byRelevance(n: Int, days: IntArray) = IndexSnapshot(
+      1, n, null, LongArray(n) { it + 1L }, days, IntArray(n), IntArray(n) { TileFlags.ON_SERVER }, days.indices.filter { it == 0 || days[it] != days[it - 1] }.toIntArray(), TimelineOrder.Ranked,
+    )
+    // As a search gives them: without days, or each photo with its own.
+    for (list in listOf(byRelevance(2_000, IntArray(2_000)), byRelevance(2_000, IntArray(2_000) { 20_000 - it * 7 % 900 }), byRelevance(1, IntArray(1)))) {
+      view.submit(list, afresh = true)
+      for (level in 0..Levels.last) {
+        view.snapTo(level)
+        frames(2)
+        val (x, y) = middle(0)
+        val event = MotionEvent.obtain(time, time, MotionEvent.ACTION_HOVER_ENTER, x, y, 0)
+        event.source = InputDevice.SOURCE_TOUCHSCREEN
+        view.dispatchGenericMotionEvent(event)
+        event.recycle()
+        val found = "${list.size} photos, level $level"
+        if (level <= Levels.TOUCHED) assertTrue(found, node(view.nodes.at(x, y)).contentDescription.startsWith("Image, "))
+        else assertEquals(found, ExploreByTouchHelper.INVALID_ID, view.nodes.at(x, y))
+        children().forEach { node(it) }
+        provider.performAction(0, AccessibilityNodeInfo.ACTION_SCROLL_FORWARD, null)
+      }
+    }
+    assertTrue("larger photos are one action away", view.createAccessibilityNodeInfo().actionList.any { it.id == GridNodes.ZOOM_IN })
+  }
+
   @Test fun `the scrubber says where it is and moves a month`() {
     show()
     val scrubber = node(0)
@@ -1090,11 +1147,42 @@ class TimelineViewTest {
     assertTrue(provider.performAction(0, AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD, null))
   }
 
+  /** Each photo with its own day, in no order of days. */
+  private fun ranked(of: IndexSnapshot): IndexSnapshot {
+    val days = IntArray(of.size) { of.days[(it * 7L % of.size).toInt()] }
+    val sections = days.indices.filter { it == 0 || days[it] != days[it - 1] }.toIntArray()
+    return IndexSnapshot(1, of.size, null, LongArray(of.size) { it + 1L }, days, IntArray(of.size), IntArray(of.size) { TileFlags.ON_SERVER }, sections, TimelineOrder.Ranked)
+  }
+
+  @Test fun `each photo of a list ranked by relevance says its day, and no day, month or year is announced`() {
+    val list = ranked(photos(2_000))
+    show(list)
+    view.setStyle(GridStyle(dayHeadings = true))
+    frames(2)
+    for (at in 0..3) assertEquals("Image, ${java.time.LocalDate.ofEpochDay(list.days[at].toLong())}", node(idAt(at)).contentDescription.toString())
+    for (level in 0..Levels.last) {
+      view.snapTo(level)
+      frames(2)
+      assertEquals("level $level", Arrangement.Flow, view.model.layout().arrangement)
+      assertEquals("level $level", 0, view.model.layout().marks.size)
+      assertTrue("level $level", children().none { node(it).isHeading })
+    }
+  }
+
+  @Test fun `a list ranked by relevance that has none of the photos on screen starts at its top`() {
+    val list = photos(20_000)
+    show(list)
+    view.jumpTo(10_000)
+    frames(2)
+    val ranked = ranked(photos(2_000)).let { of -> IndexSnapshot(2, of.size, LongArray(of.size) { 7 }, LongArray(of.size) { it + 1L }, of.days, of.colors, of.flags, of.sectionStarts, of.order) }
+    view.submit(ranked)
+    frames(2)
+    assertTrue("not at ${view.model.topPosition()}", view.model.topShows())
+  }
+
   @Test fun `a list ranked by relevance has a scrubber that says where in it it is, not when`() {
     val dated = photos(2_000)
-    // Ranked: one group, no days.
-    val ranked = IndexSnapshot(1, dated.size, null, LongArray(dated.size) { it + 1L }, IntArray(dated.size), IntArray(dated.size), IntArray(dated.size), intArrayOf(0), TimelineOrder.Ranked)
-    show(ranked)
+    show(ranked(dated))
     assertTrue("a ranked list is scrubbed too", view.scrubber.isUseful)
     assertEquals("1 / 2000", node(0).stateDescription.toString())
     assertTrue(provider.performAction(0, AccessibilityNodeInfo.ACTION_SCROLL_FORWARD, null))

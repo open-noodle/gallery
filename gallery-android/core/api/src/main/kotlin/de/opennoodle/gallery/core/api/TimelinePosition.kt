@@ -41,8 +41,12 @@ fun IndexSnapshot.positionOf(anchor: TimelineAnchor, before: IndexSnapshot? = nu
   return positionOfDay(anchor.day)
 }
 
-/** The first photo of [day], or of the next day that has one in the order of the timeline; the last photo when none has. */
+/**
+ * The first photo of [day], or of the next day that has one in the order of the timeline; the last photo when none has. A ranked
+ * list has its days in no order: its first photo.
+ */
 fun IndexSnapshot.positionOfDay(day: Int): Int {
+  if (order == TimelineOrder.Ranked) return if (size == 0) -1 else 0
   var low = 0
   var high = sectionStarts.size
   while (low < high) {

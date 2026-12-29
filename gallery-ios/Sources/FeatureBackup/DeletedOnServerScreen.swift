@@ -181,21 +181,27 @@ private struct DeletedRow: View {
   }
 }
 
+/// Always the same size, whether there is a picture yet or not. Never fetches a photo from iCloud: one that is only there shows
+/// the small picture the library keeps of it.
 struct DeviceThumb: View {
-  let row: RowKey
+  let row: RowKey?
   let load: @Sendable (RowKey, Int) async -> CGImage?
-  @State private var image: CGImage?
+  /// Whose it is: a row that takes the next photo (`UploadSlots`) must not show the last one's beside its name.
+  @State private var loaded: (row: RowKey, image: CGImage)?
   @Environment(\.displayScale) private var scale
 
   var body: some View {
     RoundedRectangle(cornerRadius: Corner.small)
       .fill(.quaternary)
       .overlay {
-        if let image { Image(decorative: image, scale: 1).resizable().scaledToFill() }
+        if let loaded, loaded.row == row { Image(decorative: loaded.image, scale: 1).resizable().scaledToFill() }
       }
       .frame(width: 56, height: 56)
       .clipShape(RoundedRectangle(cornerRadius: Corner.small))
       .accessibilityHidden(true)
-      .task(id: row) { image = await load(row, Int(56 * scale)) }
+      .task(id: row) {
+        guard let row, let image = await load(row, Int(56 * scale)), !Task.isCancelled else { return }
+        loaded = (row, image)
+      }
   }
 }

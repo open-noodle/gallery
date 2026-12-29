@@ -3,13 +3,17 @@
   import ActiveFiltersBar from '#lib/components/filter-panel/active-filters-bar.svelte';
   import FilterPanel from '#lib/components/filter-panel/filter-panel.svelte';
   import FilterToolbar from '#lib/components/filter-panel/filter-toolbar.svelte';
+  import SearchAddAllButton from '#lib/components/search/SearchAddAllButton.svelte';
   import SmartSearchResults from '#lib/components/search/smart-search-results.svelte';
   import LibraryViewFilter from '#lib/gallery/library-view/LibraryViewFilter.svelte';
   import { libraryViewChips } from '#lib/gallery/library-view/library-view.svelte.ts';
   import { assetMultiSelectManager } from '#lib/managers/asset-multi-select-manager.svelte.ts';
   import { globalSearchManager } from '#lib/managers/global-search-manager.svelte.ts';
   import { lang } from '#lib/stores/preferences.store.ts';
+  import { getAssetMediaUrl } from '#lib/utils.ts';
+  import { AssetMediaSize } from '@immich/sdk';
   import type { ComponentProps, Snippet } from 'svelte';
+  import { t } from 'svelte-i18n';
   import TimelineHold from './TimelineHold.svelte';
   import type { AssetPickerFilters } from './asset-picker-filters.svelte';
   import type { FilteredTimelineController } from './filtered-timeline-controller.svelte';
@@ -27,6 +31,8 @@
     resultCount?: boolean;
     /** The page-scoped "search here" button (#1051). */
     searchButton?: boolean;
+    /** The route is itself a filter (a person): "Add all N to…" shows without any active filter too. */
+    implicitFilter?: boolean;
     /** Remount the timeline when assets go to a space hidden from my timeline (#1041). */
     reloadOnHiddenSpaceAdd?: boolean;
     testId?: string;
@@ -51,6 +57,7 @@
     chrome = true,
     resultCount = true,
     searchButton = true,
+    implicitFilter = false,
     reloadOnHiddenSpaceAdd = false,
     testId,
     surface = false,
@@ -65,6 +72,13 @@
   const selecting = $derived(assetMultiSelectManager.selectionActive);
   const pickerOpen = $derived(!!picker && picking);
   const pinnedChips = $derived(controller.libraryViewActive ? libraryViewChips() : []);
+  const showFiltersBar = $derived(controller.hasActiveFilters || pinnedChips.length > 0);
+  const showAddAll = $derived(
+    implicitFilter && !selecting && !!controller.onAddAllToCollection && controller.totalAssetCount > 0,
+  );
+  const showFilterButton = $derived(
+    controller.filterCollapsed && controller.isBrowse && !controller.isTimelineEmpty && !selecting,
+  );
 </script>
 
 {#snippet libraryViewSection()}
@@ -102,13 +116,24 @@
   {/if}
 {/snippet}
 
+{#snippet addAllButton()}
+  <!-- Desktop only, like the grouping pill it sits beside: the label wraps beside an open panel on a phone. Alone
+       with the pill, the whole toolbar is desktop only: an empty row would push the page down on a phone. -->
+  <div class="hidden md:block">
+    <SearchAddAllButton total={controller.resultCount ?? 0} onclick={() => controller.onAddAllToCollection?.()} />
+  </div>
+{/snippet}
+
 {#snippet filtersBar()}
   <ActiveFiltersBar
     embedded
     filters={controller.filters}
-    searchQuery={controller.query}
+    searchQuery={controller.similarTo ? $t('search_mode_similar_to') : controller.query}
+    searchThumbnailUrl={controller.similarTo &&
+      getAssetMediaUrl({ id: controller.similarTo, size: AssetMediaSize.Thumbnail })}
     onClearSearch={controller.clearSearch}
     resultCount={resultCount ? controller.resultCount : undefined}
+    showCount={!controller.showSearchResults}
     personNames={controller.personNames}
     tagNames={controller.tagNames}
     albumNames={controller.albumNames}
@@ -124,9 +149,10 @@
   <div class="flex h-full" data-testid={testId}>
     {#if chrome && surface}
       <!-- No UserPageLayout card to blend into here: give the panel the app's surface radius and an
-           inset from the window edge, so it reads as a floating panel. Its top lines up with the Years / Months / All pill. -->
+           inset from the window edge, so it reads as a floating panel. Its top lines up with the Years / Months / All pill.
+           The panel's own two boxes are rounded: clipping them here leaves see-through corners in Chrome on a 2x screen. -->
       <div class="h-full shrink-0 pt-2 pb-4 max-md:pt-4">
-        <div class="h-full overflow-hidden rounded-lg" data-testid="album-filter-panel-surface">
+        <div class="h-full *:*:rounded-lg *:rounded-lg" data-testid="album-filter-panel-surface">
           {@render panel()}
         </div>
       </div>
@@ -148,19 +174,17 @@
         {/if}
       {:else if chrome}
         <FilterToolbar
-          class={surface ? 'mb-2 max-md:pt-4' : 'mb-2'}
+          class={`${surface ? 'mb-2 max-md:pt-4' : 'mb-2'} ${showFiltersBar || showFilterButton ? '' : 'hidden md:flex'}`}
           grouping={controller.grouping}
           onGroupingChange={controller.onGroupingChange}
           showGrouping={controller.isBrowse && !controller.showSearchResults && !selecting}
-          showFilters={controller.hasActiveFilters || pinnedChips.length > 0}
+          showFilters={showFiltersBar || showAddAll}
           filtersActive={controller.hasActiveFilters}
-          filters={filtersBar}
-          showFilterButton={controller.filterCollapsed &&
-            controller.isBrowse &&
-            !controller.isTimelineEmpty &&
-            !selecting}
+          filters={showFiltersBar ? filtersBar : addAllButton}
+          {showFilterButton}
           filterActive={controller.activeFilterCount > 0 || controller.libraryViewActive}
           onExpandFilters={() => (controller.filterCollapsed = false)}
+          showPhotoSize={controller.showSearchResults && !selecting}
           showSearchButton={searchButton && controller.isBrowse && !selecting}
           onSearch={searchButton ? () => globalSearchManager.open() : undefined}
         />
@@ -178,6 +202,7 @@
             bind:results={controller.searchResults}
             reloadToken={controller.searchReloadToken}
             searchQuery={controller.query}
+            queryAssetId={controller.similarTo}
             filters={controller.filters}
             language={$lang}
             {...controller.config.scope()}

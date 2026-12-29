@@ -89,7 +89,7 @@
     transform-origin: 50% 25%;
   }
 
-  @media (prefers-reduced-motion: no-preference) {
+  @media (hover: hover) and (prefers-reduced-motion: no-preference) {
     a:hover .flame {
       animation: flicker 150ms ease-in-out infinite alternate;
     }

@@ -22,9 +22,10 @@ public enum WhatsNew {
     Highlight(id: "person-picture", title: S.person_picture_title, body: S.person_picture_body, symbol: "person.crop.circle"),
     Highlight(id: "person-search", title: S.person_search_title, body: S.person_search_body, symbol: "magnifyingglass"),
     Highlight(id: "place-search", title: S.place_search_title, body: S.place_search_body, symbol: "mappin.and.ellipse"),
-    Highlight(id: "filter-place", title: S.filter_place_title, body: S.filter_place_body, symbol: "line.3.horizontal.decrease"),
     // Not on Android, whose library lists every frame of a burst.
-    Highlight(id: "burst-backup", title: S.burst_backup_title, body: S.burst_backup_body, symbol: "square.stack.3d.down.right")
+    Highlight(id: "burst-backup", title: S.burst_backup_title, body: S.burst_backup_body, symbol: "square.stack.3d.down.right"),
+    Highlight(id: "backup-pictures", title: S.backup_pictures_title, body: S.backup_pictures_body, symbol: "icloud.and.arrow.up"),
+    Highlight(id: "filter-place", title: S.filter_place_title, body: S.filter_place_body, symbol: "line.3.horizontal.decrease"),
   ]
 
   /// Whether the dialog shows now; marks the batch seen either way. A fresh sign-in has nothing to catch up on, so it only

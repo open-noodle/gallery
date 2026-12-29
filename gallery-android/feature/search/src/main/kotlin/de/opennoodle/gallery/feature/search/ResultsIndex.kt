@@ -8,6 +8,7 @@ import de.opennoodle.gallery.core.api.PagePlace
 import de.opennoodle.gallery.core.api.RowChange
 import de.opennoodle.gallery.core.api.RowSuccessors
 import de.opennoodle.gallery.core.api.TileFlags
+import de.opennoodle.gallery.core.api.TileMarks
 import de.opennoodle.gallery.core.api.TimelineAnchor
 import de.opennoodle.gallery.core.api.TimelineCapability
 import de.opennoodle.gallery.core.api.TimelineOrder
@@ -41,6 +42,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.currentCoroutineContext
@@ -62,7 +64,7 @@ import kotlin.math.abs
  *   months read longest ago go back to stand-ins.
  * - A paged answer (smart or metadata search) reads its pages [AHEAD] beyond the furthest row the grid reached. Metadata pages have
  *   no months, so their rows stand in the order of their days, keeping the server's order within a day; relevance keeps the
- *   server's order and has no days at all, so the grid shows one group without headings.
+ *   server's order, so its days are in none, and the grid shows one group without headings.
  * - A photo named twice shows once. A photo's day is the wall clock where it was taken, else the instant in this phone's zone, and
  *   the day it came for an answer by upload. Its colour, until its picture is drawn, is its thumbhash's average.
  * - A new snapshot comes at most every [PACE_MS] while answers land. Reading again ([refresh]) never shows a shorter list than the
@@ -220,6 +222,14 @@ class ResultsIndex(
       null
     }
   }
+
+  /** As far as the answer says: no stacks and no spaces. The grid asks again with each snapshot. */
+  override fun marks(rows: List<RowKey>): Flow<List<TileMarks>> = flowOf(
+    rows.mapNotNull { row ->
+      val hit = hits[row] ?: return@mapNotNull null
+      TileMarks(row, if (hit.isVideo) hit.durationMs else null, !hit.isVideo && hit.livePhoto == null && hit.durationMs != null, 0, 0, null)
+    },
+  )
 
   /** The grid shows [position]: pages are read until some lie beyond it. */
   fun reach(position: Int) {
@@ -421,7 +431,7 @@ class ResultsIndex(
     val size = all.size
     val high = LongArray(size) { all[it].first.high }
     val low = LongArray(size) { all[it].first.low }
-    val day = if (isRanked) IntArray(size) else IntArray(size) { days[it] }
+    val day = days.toIntArray()
     val flags = IntArray(size) { i -> all[i].second?.let(::flagsOf) ?: 0 }
     val colors = IntArray(size) { i -> thumbhashColor(all[i].second?.thumbHash) }
     val shapes = ShortArray(size) { i -> all[i].second?.ratio?.let(::shapeOf) ?: 0 }

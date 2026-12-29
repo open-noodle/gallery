@@ -349,17 +349,13 @@ test.describe('Recently Added text search', () => {
     );
   }
 
-  // Scenario: A text query switches to search results with a total count
-  test('a text query in the URL switches to search results with a total count', async ({ context, page }) => {
+  // Scenario: A text query switches to search results, counted once
+  test('a text query in the URL switches to search results, counted once', async ({ context, page }) => {
     await gotoRecentlyAdded(context, page, '/recently-added?q=beach');
 
     await expectSearchResultsMode(page);
-    // The header count now comes from the search total, not the timeline's asset count. Its exact
-    // value depends on ML availability in this e2e stack (see the scope scenario below for why
-    // that can't be made deterministic here) — this only pins the *shape* of the header text.
-    // `items?` (not `items`) because `items_count` is `{count, plural, one {# item} other {# items}}`
-    // — a count of exactly 1 renders "1 item", singular.
-    await expect(page.getByTestId('page-header-description')).toHaveText(/^\d+ items?$/, { timeout: 15_000 });
+    // The results carry their own count: the title does not repeat it.
+    await expect(page.getByTestId('page-header-description')).toHaveCount(0);
   });
 
   // Scenario: Clearing the query returns to the added-date timeline
@@ -370,8 +366,6 @@ test.describe('Recently Added text search', () => {
     await page.goto('/recently-added');
 
     await expect(page.locator('#asset-grid')).toBeVisible({ timeout: 15_000 });
-    // Same singular/plural note as scenario 1 — harmless here (3 seeded assets, never 1), but kept
-    // consistent.
     await expect(page.getByTestId('page-header-description')).toHaveText(/^\d+ items?$/, { timeout: 15_000 });
   });
 

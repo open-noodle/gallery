@@ -84,6 +84,12 @@ private struct SpacePageContentView: View {
   @State private var pageTop = PageTopHost()
   /// "Leave space" in the menu asks first, as on the members page.
   @State private var leaving = false
+  /// The way to the space's people is a button on the bar, or else an entry of the menu. Never both: this decides the two. It is
+  /// kept, and not worked out where the bar is described, so that the bar can move from one to the other (`peopleBelongOnBar`).
+  @State private var peopleOnBar = true
+  /// Off the bar while searching, once the button has left (`BarButtonExit`).
+  @State private var peopleGone = false
+  @State private var peopleExit = BarButtonExit()
   @State private var asksUploads = false
   /// The cover's words, which it grows for at large text (`HeroLayout`).
   @State private var wordsHeight: CGFloat = 0
@@ -142,6 +148,19 @@ private struct SpacePageContentView: View {
     .inlineTitle()
     .navigationBarBackButtonHidden(grid.selecting)
     .toolbar { items }
+    .onChange(of: grid.isSearching, initial: true) { was, searching in
+      let change = policy.reduced ? nil : policy.fade(Motion.base)
+      guard searching else {
+        peopleExit.undo()
+        return withAnimation(change) { peopleGone = false }
+      }
+      guard !was, peopleOnBar else { return peopleGone = true }
+      peopleExit.run("space-view-people", near: grid.view, policy: policy) {
+        withAnimation(change) { peopleGone = grid.isSearching }
+      }
+    }
+    // The count fades in as search opens.
+    .animation(policy.reduced ? nil : policy.fade(Motion.base), value: grid.isSearching)
     .toolbarVisibility(grid.selecting ? .hidden : .automatic, for: .tabBar)
     .sheet(item: $sheet) { shown(in: $0) }
     .fullScreenCover(isPresented: $picking) {
@@ -160,6 +179,8 @@ private struct SpacePageContentView: View {
       if model.pending.contains(where: \.isFailed) { Button(tr(S.clear_failed_count, ["count": .number(model.pending.filter(\.isFailed).count)])) { Task { await model.clearFailedUploads() } } }
     }
     .onAppear {
+      // A page that comes back scrolled has the bar it had, without a change to see.
+      peopleOnBar = peopleBelongOnBar
       prepare()
       stage.appear(grid, in: place)
     }
@@ -171,6 +192,9 @@ private struct SpacePageContentView: View {
       grid.selectable = !on
       if on { grid.view?.clearSelection() }
     }
+    // The bar goes from one to the other with its own animation, for which the change has to say that it is animated. That
+    // animation also moves and resizes, a short one too: with reduced motion none is asked for, and the change is at once.
+    .onChange(of: peopleBelongOnBar) { _, now in withAnimation(policy.reduced ? nil : policy.fade(Motion.base)) { peopleOnBar = now } }
     .onChange(of: phase) { if phase == .background { scene.keep() } }
     .onChange(of: model.content) { _, now in if now == .gone { closeGone() } }
     .task(id: phase == .background) { if phase != .background { await model.run() } }
@@ -250,8 +274,26 @@ private struct SpacePageContentView: View {
   private var title: String {
     if grid.selecting { return tr(S.selected_count, ["count": .number(grid.selected)]) }
     // The cover says the name, while the photos load too.
-    if model.content == .photos || model.content == .loading && model.shownCount > 0, grid.shownY < 190 { return "" }
+    if hasCover, !isPastCover { return "" }
     return spaces.title(model.space)
+  }
+
+  private var hasCover: Bool { model.content == .photos || model.content == .loading && model.shownCount > 0 }
+
+  /// The cover has scrolled by, and the bar says the name.
+  private var isPastCover: Bool { hasCover && CoverEdge.isPast(grid.shownY) }
+
+  /// Where the way to the space's people belongs: on the bar while the cover is there, in the menu past it, where the name needs the
+  /// room. `peopleOnBar` follows it.
+  private var peopleBelongOnBar: Bool { !(hasCover && CoverEdge.isPast(grid.shownY, was: !peopleOnBar)) }
+
+  /// While searching the count needs the room, and the people are in the menu.
+  private var showsPeopleOnBar: Bool { peopleOnBar && !peopleGone }
+
+  @ViewBuilder private var peopleButton: some View {
+    if let people = spaces.hooks.people {
+      button(.viewPeople, S.people, "person.crop.square") { people(model.id) }
+    }
   }
 
   /// Without day headings this is where the time on screen can be read.
@@ -288,7 +330,11 @@ private struct SpacePageContentView: View {
         Button(tr(S.all)) { grid.view?.selectAll() }.accessibilityLabel(tr(S.select_all)).accessibilityIdentifier("select-all")
       }
     } else {
-      // Adding photos is the one action on the bar; everything else is in the menu (`space_detail.page.dart`).
+      // On the bar: the space's people (`showsPeopleOnBar`) and adding photos. Everything else is in the menu
+      // (`space_detail.page.dart`, which has the people there always).
+      if showsPeopleOnBar, spaces.hooks.people != nil, model.access(.viewPeople) != .hidden, !shell.readOnly {
+        ToolbarItem(placement: .topBarTrailing) { peopleButton.accessibilityIdentifier("space-view-people") }
+      }
       if model.access(.addPhotos) != .hidden, !shell.readOnly {
         ToolbarItem(placement: .topBarTrailing) {
           Button(tr(S.add_photos), systemImage: "photo.badge.plus") { picking = true }
@@ -301,12 +347,12 @@ private struct SpacePageContentView: View {
     }
   }
 
-  // MARK: The menu (`space_detail_kebab.widget.dart`): everything but adding photos, each item with its own gate
+  // MARK: The menu (`space_detail_kebab.widget.dart`): everything that is not on the bar, each item with its own gate
 
   private var menu: some View {
     Menu {
       button(.setPreferences, S.spaces_your_preferences, "slider.horizontal.3") { sheet = .preferences }
-      if let people = spaces.hooks.people { button(.viewPeople, S.people, "person.crop.square") { people(model.id) } }
+      if !showsPeopleOnBar { peopleButton.accessibilityIdentifier("menu-people") }
       button(.viewMembers, S.members, "person.2") { sheet = .members }
       if let share = spaces.hooks.shareLink { button(.edit, S.create_shared_link, "link") { share(model.id) } }
       button(.edit, S.spaces_edit, "pencil") { if let space = model.space { sheet = .edit(space) } }
@@ -643,6 +689,186 @@ private struct SpaceSelectionBar: View {
       if removal.error != nil || removal.kept > 0 { Haptics.shared.play(.reject) }
       shell.say(removalText(removal, tr))
     }
+  }
+}
+
+/// A button of the bar leaves the moment search opens: it slides and fades, and the glass it shares closes up with it. The keyboard is
+/// made in that same moment and holds up everything drawn by the app, the bar's own change too, which came late and all at once. So
+/// both move on Core Animation, over the bar's own layers, and the glass is held there until the bar has caught up. What is not
+/// found is left to the bar.
+@MainActor private final class BarButtonExit {
+  private static let key = "exit"
+  private weak var button: UIView?
+  /// A picture of the button on the same glass, for when the bar takes the real one off before it has left.
+  private var ghost: UIView?
+  private var glass: (kind: AnyClass, whole: CGRect, exit: CAAnimation)?
+  /// The buttons that stay, and where they stand on the bar.
+  private var staying: [(button: UIView, middle: CGPoint)] = []
+  private weak var bar: UIView?
+  private var link: UIUpdateLink?
+  private var run = 0
+
+  func run(_ identifier: String, near view: UIView?, policy: MotionPolicy, then: @escaping () -> Void) {
+    undo()
+    var next: UIResponder? = view
+    while let responder = next, !(responder is UINavigationController) { next = responder.next }
+    guard let bar = (next as? UINavigationController)?.navigationBar,
+      let button = Self.controls(in: bar).first(where: { $0.accessibilityIdentifier == identifier })
+    else { return then() }
+    self.bar = bar
+    self.button = button
+    ghost = Self.ghost(of: button, in: bar)
+    let leading = bar.effectiveUserInterfaceLayoutDirection == .leftToRight
+    let slide = LayerMotion.fade("transform.translation.x", from: 0, Motion.quick)
+    slide.toValue = policy.reduced ? 0 : leading ? 24 : -24
+    let fade = LayerMotion.fade(from: 1, Motion.quick)
+    fade.toValue = 0
+    for case let view? in [button, ghost?.subviews.first] { view.layer.add(Self.exit([fade, slide], Motion.quick), forKey: Self.key) }
+    if !policy.reduced { closeUp(button, in: bar) }
+    // In the same turn as the rest of the bar's change, so that all of it is laid out once, for the bar as it will be.
+    then()
+    if link == nil { release(after: 3) }
+  }
+
+  private func release(after seconds: Double) {
+    let run = run
+    DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { [weak self] in
+      if let self, self.run == run { release() }
+    }
+  }
+
+  /// A picture of the button in its place, on the glass it shares.
+  private static func ghost(of button: UIView, in bar: UIView) -> UIView? {
+    guard let shared = shared(by: button, in: bar) else { return nil }
+    let ghost = UIView(frame: button.convert(button.bounds, to: shared))
+    ghost.isUserInteractionEnabled = false
+    ghost.isHidden = true
+    let holder = UIView(frame: ghost.bounds)
+    ghost.addSubview(holder)
+    for image in images(in: button) {
+      let copy = UIImageView(image: image.image)
+      copy.preferredSymbolConfiguration = image.preferredSymbolConfiguration
+      copy.contentMode = image.contentMode
+      copy.tintColor = image.tintColor
+      copy.frame = image.convert(image.bounds, to: button)
+      holder.addSubview(copy)
+    }
+    guard !holder.subviews.isEmpty else { return nil }
+    shared.addSubview(ghost)
+    return ghost
+  }
+
+  /// The view of the glass the button shares with others.
+  private static func shared(by button: UIView, in bar: UIView) -> UIView? {
+    var shared = button.superview
+    while let view = shared, view !== bar, controls(in: view).count < 2 { shared = view.superview }
+    return shared === bar ? nil : shared
+  }
+
+  private static func images(in view: UIView) -> [UIImageView] {
+    if let image = view as? UIImageView, image.image != nil { return [image] }
+    return view.subviews.flatMap { images(in: $0) }
+  }
+
+  /// Search closed. The bar may bring the same button back.
+  func undo() {
+    run += 1
+    release()
+  }
+
+  /// The glass shrinks by the button's room, from the button's side.
+  private func closeUp(_ button: UIView, in bar: UIView) {
+    guard let shared = Self.shared(by: button, in: bar) else { return }
+    let whole = shared.convert(shared.bounds, to: bar), slot = button.convert(button.bounds, to: bar)
+    let others = Self.controls(in: shared).filter { $0 !== button }.map { $0.convert($0.bounds, to: bar) }
+    let isLeft = others.allSatisfy { $0.midX > slot.midX }
+    guard let edge = isLeft ? others.map(\.minX).min() : others.map(\.maxX).max(),
+      let layer = Self.leaves(of: bar.layer).first(where: { Self.isClose($0.convert($0.bounds, to: bar.layer), whole) })
+    else { return }
+    let room = isLeft ? edge - slot.minX : slot.maxX - edge
+    let width = LayerMotion.fade("bounds.size.width", from: whole.width, Motion.base)
+    width.toValue = whole.width - room
+    let x = LayerMotion.fade("position.x", from: layer.position.x, Motion.base)
+    x.toValue = layer.position.x + (isLeft ? room * (1 - layer.anchorPoint.x) : -room * layer.anchorPoint.x)
+    let height = LayerMotion.fade("bounds.size.height", from: layer.bounds.height, Motion.base)
+    height.toValue = layer.bounds.height
+    let y = LayerMotion.fade("position.y", from: layer.position.y, Motion.base)
+    y.toValue = layer.position.y
+    let exit = Self.exit([width, x, height, y], Motion.base)
+    glass = (type(of: layer), whole, exit)
+    staying = Self.controls(in: shared).filter { $0 !== button }.map { ($0, $0.convert(CGPoint(x: $0.bounds.midX, y: $0.bounds.midY), to: bar)) }
+    if let ghost { staying.append((ghost, ghost.convert(CGPoint(x: ghost.bounds.midX, y: ghost.bounds.midY), to: bar))) }
+    hold()
+    // The bar draws its glass anew as it changes: held again before each frame goes out.
+    let link = UIUpdateLink(view: bar)
+    link.addAction(to: .beforeCATransactionCommit) { [weak self] _, _ in self?.hold() }
+    link.requiresContinuousUpdates = true
+    link.isEnabled = true
+    self.link = link
+  }
+
+  private func hold() {
+    guard let glass, let bar else { return }
+    // What the bar changes for this frame is in place first.
+    bar.layoutIfNeeded()
+    for layer in Self.leaves(of: bar.layer) where type(of: layer) == glass.kind {
+      if let running = layer.animation(forKey: Self.key) {
+        // A glass drawn anew goes on from where this one was.
+        if glass.exit.beginTime == 0, running.beginTime > 0 { glass.exit.beginTime = running.beginTime }
+        continue
+      }
+      let frame = layer.convert(layer.bounds, to: bar.layer)
+      if frame.midX > glass.whole.minX, frame.midX < glass.whole.maxX { layer.add(glass.exit, forKey: Self.key) }
+    }
+    // The first keyboard can hold the bar up for over a second: the time left counts from its change, which takes the button off.
+    if button?.window == nil, let ghost, ghost.isHidden {
+      ghost.isHidden = false
+      release(after: 0.8)
+    }
+    // The bar swells what is on the glass as it changes: the buttons that stay stand still.
+    for (button, middle) in staying {
+      guard let holder = button.superview, holder.bounds.width > 0, button.window != nil else { continue }
+      let shown = holder.convert(holder.bounds, to: bar), scale = shown.width / holder.bounds.width
+      guard scale > 0 else { continue }
+      let now = holder.convert(button.center, to: bar)
+      button.transform = CGAffineTransform(translationX: (middle.x - now.x) / scale, y: (middle.y - now.y) / scale).scaledBy(x: 1 / scale, y: 1 / scale)
+    }
+  }
+
+  private func release() {
+    link?.isEnabled = false
+    link = nil
+    if let bar, glass != nil { Self.leaves(of: bar.layer).forEach { $0.removeAnimation(forKey: Self.key) } }
+    glass = nil
+    button?.layer.removeAnimation(forKey: Self.key)
+    button = nil
+    ghost?.removeFromSuperview()
+    ghost = nil
+    staying.forEach { $0.button.transform = .identity }
+    staying = []
+  }
+
+  private static func exit(_ parts: [CAAnimation], _ seconds: Double) -> CAAnimation {
+    let exit = CAAnimationGroup()
+    exit.animations = parts
+    exit.duration = seconds
+    exit.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+    exit.fillMode = .both
+    exit.isRemovedOnCompletion = false
+    return exit
+  }
+
+  private static func isClose(_ a: CGRect, _ b: CGRect) -> Bool {
+    abs(a.minX - b.minX) < 1 && abs(a.width - b.width) < 1 && abs(a.height - b.height) < 1
+  }
+
+  private static func controls(in view: UIView) -> [UIView] {
+    view is UIControl ? [view] : view.subviews.flatMap { controls(in: $0) }
+  }
+
+  private static func leaves(of layer: CALayer) -> [CALayer] {
+    guard let inner = layer.sublayers, !inner.isEmpty else { return [layer] }
+    return inner.flatMap { leaves(of: $0) }
   }
 }
 

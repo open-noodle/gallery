@@ -5,6 +5,7 @@ import de.opennoodle.gallery.core.api.CollectionAccess
 import de.opennoodle.gallery.core.api.CollectionChange
 import de.opennoodle.gallery.core.api.DisabledReason
 import de.opennoodle.gallery.core.api.PeopleFilter
+import de.opennoodle.gallery.core.api.PeopleOrigin
 import de.opennoodle.gallery.core.api.PeopleQuery
 import de.opennoodle.gallery.core.api.PeopleSort
 import de.opennoodle.gallery.core.api.PersonDetails
@@ -68,6 +69,58 @@ class PeopleModelTest {
     assertTrue(model.state.value.canFilter)
   }
 
+  private val all = PeopleQuery()
+  private val pets = PeopleQuery(filter = PeopleFilter.Pets)
+
+  @Test
+  fun `people and pets are told apart while there is a pet or a choice to undo`() = test {
+    collections.people.lists.value = mapOf(all to people(person("Ann")), pets to people())
+    val model = model()
+    assertFalse("no pet", model.state.value.canFilter)
+    collections.people.lists.value = mapOf(all to people(person("Ann"), person("Rex", pet = true)))
+    assertTrue("a pet", model.state.value.canFilter)
+    collections.people.lists.value = mapOf(all to people(person("Ann")), pets to people())
+    assertFalse("the pet is gone", model.state.value.canFilter)
+    for (chosen in listOf(PeopleFilter.Pets, PeopleFilter.People)) {
+      model.filter(chosen)
+      assertTrue("$chosen can be left again", model.state.value.canFilter)
+      model.filter(PeopleFilter.All)
+      assertFalse(model.state.value.canFilter)
+    }
+  }
+
+  @Test
+  fun `a pet that only the pets' list has is found, on everybody's page and a space's`() = test {
+    collections.people.lists.value = mapOf(all to people(person("Ann")), pets to people(person("one photo", "", pet = true)))
+    assertTrue(model().state.value.canFilter)
+    assertTrue(model("space").state.value.canFilter)
+    assertEquals(listOf(all to null, pets to null, all to id("space"), pets to id("space")), collections.people.asked)
+  }
+
+  @Test
+  fun `the pets' list is asked for only once everybody's shows none`() = test {
+    model()
+    assertEquals("not read yet", listOf<Any>(all to null), collections.people.asked)
+    collections.people.lists.value = mapOf(all to people(person("Ann"), origin = PeopleOrigin.Device))
+    assertEquals("the device does not know pets", listOf<Any>(all to null), collections.people.asked)
+    collections.people.lists.value = mapOf(all to people(person("Rex", pet = true)))
+    assertEquals("there is one", listOf<Any>(all to null), collections.people.asked)
+  }
+
+  @Test
+  fun `an older server that lists everybody as pets has none`() = test {
+    collections.people.lists.value = mapOf(all to people(person("Ann")), pets to people(person("Ann")))
+    assertFalse(model().state.value.canFilter)
+  }
+
+  @Test
+  fun `a server without pets is not asked for them`() = test {
+    contexts.value = context(capabilities = Capabilities(emptySet(), loaded = true))
+    collections.people.lists.value = mapOf(all to people(person("Ann")))
+    assertFalse(model().state.value.canFilter)
+    assertEquals(listOf<Any>(all to null), collections.people.asked)
+  }
+
   @Test
   fun `faces are of the middle size until pinched or chosen, and stay as they were left`() = test {
     val model = model()
@@ -86,6 +139,7 @@ class PeopleModelTest {
   @Test
   fun `a shelf is not changed by what is chosen on the page`() = test {
     settings.state.value = AppSettings(peopleSort = PeopleSort.Name, peopleFilter = PeopleFilter.Pets)
+    collections.people.lists.value = mapOf(all to people(person("Ann")))
     val shelf = PeopleModel(backgroundScope, collections, settings, contexts, fixed = PeopleQuery())
     backgroundScope.launch { shelf.state.collect { } }
     assertEquals(listOf(PeopleQuery() to null), collections.people.asked)

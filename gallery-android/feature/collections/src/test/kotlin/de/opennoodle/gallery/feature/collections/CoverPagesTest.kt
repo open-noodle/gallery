@@ -1,5 +1,8 @@
 package de.opennoodle.gallery.feature.collections
 
+import de.opennoodle.gallery.core.model.Route
+import de.opennoodle.gallery.ui.motion.LocalMotionPolicy
+import de.opennoodle.gallery.ui.motion.MotionPolicy
 import org.junit.Assert.assertSame
 import androidx.compose.ui.unit.dp
 import de.opennoodle.gallery.ui.design.shell.PageDock
@@ -66,6 +69,7 @@ class CoverPagesTest {
   /** Where the grid says how far it scrolled; the test moves it. */
   private var scroll: PageScroll? = null
   private var overview: OverviewState? = null
+  private val opened = ArrayList<Route>()
   private var bottom: androidx.compose.ui.unit.Dp? = null
   private var top: androidx.compose.ui.unit.Dp? = null
   private val grid = object : PhotoGrid {
@@ -92,15 +96,16 @@ class CoverPagesTest {
 
   private fun spacePage(
     role: SpaceRole = SpaceRole.Owner, cover: AssetDetails? = photo, dock: PageDock? = null, recent: List<AssetDetails> = emptyList(),
-    pictures: CollectionPictures = NoPictures, searched: Boolean = false,
+    pictures: CollectionPictures = NoPictures, searched: Boolean = false, canOpen: (Route) -> Boolean = { true },
+    policy: MotionPolicy = MotionPolicy.Reduced,
   ) {
     collections.showSpace(covered(space("Family", role, description = "Our photos"), cover, recent))
     compose.setContent {
       Window {
-        CompositionLocalProvider(LocalPageDock provides dock, de.opennoodle.gallery.ui.design.shell.LocalTitleSlot provides count.takeIf { searched }) {
+        CompositionLocalProvider(LocalPageDock provides dock, de.opennoodle.gallery.ui.design.shell.LocalTitleSlot provides count.takeIf { searched }, LocalMotionPolicy provides policy) {
         val scope = rememberCoroutineScope()
         val model = remember { SpaceModel(scope, collections, timelines, MutableStateFlow(context()), syncDone(), family) }
-        SpacePage(model, collections, grid, pictures, CollectionHooks({})) { }
+        SpacePage(model, collections, grid, pictures, CollectionHooks({ opened += it }, canOpen = canOpen)) { }
         }
       }
     }
@@ -167,6 +172,156 @@ class CoverPagesTest {
     scrollTo(0f, "May 2024")
     assertEquals("", title())
     compose.onAllNodesWithTag("page-subtitle", useUnmergedTree = true).assertCountEquals(0)
+  }
+
+  /** The people are on the bar or in the menu, one of the two and never both. */
+  private fun peopleAre(onBar: Boolean) {
+    compose.onAllNodesWithTag("space-view-people").assertCountEquals(if (onBar) 1 else 0)
+    compose.onNodeWithTag("space-menu").performClick()
+    compose.waitForIdle()
+    compose.onNodeWithTag("menu-members").assertIsDisplayed()
+    compose.onAllNodesWithTag("menu-people").assertCountEquals(if (onBar) 0 else 1)
+    compose.runOnIdle { compose.activity.onBackPressedDispatcher.onBackPressed() }
+    compose.waitForIdle()
+  }
+
+  private fun peopleOpenFrom(tag: String) {
+    opened.clear()
+    compose.onNodeWithTag(tag).performClick()
+    compose.waitForIdle()
+    assertEquals(listOf<Route>(Route.SpacePeople(family)), opened)
+  }
+
+  @Test
+  fun `past its cover a space's people are in the menu, and nowhere twice`() {
+    // On the cover: the bar's button.
+    spacePage()
+    peopleAre(onBar = true)
+    peopleOpenFrom("space-view-people")
+    // Past it: the menu's entry, which opens the same page.
+    scrollTo(5000f, "May 2024")
+    peopleAre(onBar = false)
+    compose.onNodeWithTag("space-menu").performClick()
+    peopleOpenFrom("menu-people")
+    // Back at the top: the button again.
+    scrollTo(0f)
+    peopleAre(onBar = true)
+  }
+
+  @Test
+  fun `while a space is searched its people are in the menu`() {
+    spacePage(searched = true)
+    peopleAre(onBar = false)
+  }
+
+  @Test
+  fun `where a space has no people page, neither the bar nor the menu offers it`() {
+    spacePage(canOpen = { it !is Route.SpacePeople })
+    for (y in listOf(0f, 5000f)) {
+      scrollTo(y)
+      compose.onAllNodesWithTag("space-view-people").assertCountEquals(0)
+      compose.onNodeWithTag("space-menu").performClick()
+      compose.waitForIdle()
+      compose.onAllNodesWithTag("menu-people").assertCountEquals(0)
+      compose.onNodeWithTag("menu-members").performClick()
+      compose.waitForIdle()
+    }
+  }
+
+  @Test
+  fun `the way to a space's people is there while its cover is, and leaves its room to the name`() {
+    // Given a space on its cover, when it scrolls a little, then its people are still on the bar, before what stays there.
+    spacePage()
+    scrollTo(100f)
+    val people = compose.onNodeWithTag("space-view-people").assertIsDisplayed().fetchSemanticsNode().positionInRoot.x
+    val add = compose.onNodeWithTag("space-add").fetchSemanticsNode().positionInRoot.x
+    assertTrue(people < add)
+    // When the cover has scrolled by, the name is there instead, and the other buttons have not moved.
+    scrollTo(5000f, "May 2024")
+    assertEquals("Family", title())
+    compose.onAllNodesWithTag("space-view-people").assertCountEquals(0)
+    assertEquals(add, compose.onNodeWithTag("space-add").assertIsDisplayed().fetchSemanticsNode().positionInRoot.x, .5f)
+    compose.onNodeWithTag("space-menu").assertIsDisplayed()
+    // And back at the top they are there again.
+    scrollTo(0f)
+    compose.onNodeWithTag("space-view-people").assertIsDisplayed()
+    // The same with the years.
+    compose.runOnIdle { overview!!.choose(Grouping.Years) }
+    compose.waitForIdle()
+    compose.onNodeWithTag("space-view-people").assertIsDisplayed()
+    compose.runOnIdle { overview!!.yearsOffset = 5000f }
+    compose.waitForIdle()
+    compose.onAllNodesWithTag("space-view-people").assertCountEquals(0)
+  }
+
+  private fun left(tag: String) = compose.onNodeWithTag(tag).fetchSemanticsNode().positionInRoot.x
+
+  private fun isOnBar() = compose.onAllNodesWithTag("space-view-people").fetchSemanticsNodes().isNotEmpty()
+
+  private fun nameRoom() = compose.onNodeWithTag("page-title", useUnmergedTree = true).fetchSemanticsNode().size.width
+
+  /** What the bar looks like in every frame after a scroll, for as long as anything on it could move. */
+  private fun <T> framesAfter(y: Float, read: () -> T): List<T> {
+    compose.mainClock.autoAdvance = false
+    compose.runOnUiThread { scroll!!.y = y }
+    val frames = List(40) { compose.mainClock.advanceTimeByFrame(); read() }
+    compose.mainClock.autoAdvance = true
+    compose.waitForIdle()
+    return frames
+  }
+
+  @Test
+  fun `a space's people leave the bar and come back gradually, and no other button moves`() {
+    // Given a space on its cover, for somebody who has not asked for less motion.
+    spacePage(policy = MotionPolicy.Full)
+    val (people, add, menu) = listOf("space-view-people", "space-add", "space-menu").map(::left)
+    val narrow = nameRoom()
+    for (y in listOf(5000f, 0f)) {
+      // When the cover scrolls by, or comes back.
+      val frames = framesAfter(y) {
+        assertEquals(add, left("space-add"), .5f)
+        assertEquals(menu, left("space-menu"), .5f)
+        // Where it stands, it fades: it does not slide under its neighbours.
+        if (isOnBar()) assertEquals(people, left("space-view-people"), 1f)
+        isOnBar() to nameRoom()
+      }
+      // Then the name's room grows or shrinks over several frames, one way only.
+      val rooms = frames.map { it.second }
+      assertTrue("several steps: $rooms", rooms.distinct().size >= 5)
+      assertEquals(if (y == 0f) rooms.sortedDescending() else rooms.sorted(), rooms)
+      if (y == 0f) assertEquals(narrow, rooms.last()) else assertTrue(rooms.last() > narrow + 40)
+      // And the button goes once, or comes once.
+      assertEquals(1, frames.map { it.first }.let { shown -> (listOf(y != 0f) + shown).zipWithNext().count { (a, b) -> a != b } })
+    }
+  }
+
+  @Test
+  fun `with less motion a space's people give their room to the name at once`() {
+    spacePage(policy = MotionPolicy.Reduced)
+    val narrow = nameRoom()
+    val rooms = framesAfter(5000f, ::nameRoom)
+    // The room jumps, and the last step is the gap beside a button that has faded away.
+    assertTrue("no movement: $rooms", rooms.distinct().size <= 3)
+    assertTrue(rooms[3] > narrow + 40)
+  }
+
+  @Test
+  fun `a finger resting where the cover ends does not make the people blink`() {
+    // Given a space scrolled just as far as its people leave the bar.
+    spacePage()
+    val edge = (0..400).first { y -> scrollTo(y.toFloat()); !isOnBar() }.toFloat()
+    // When the photos go a little back and forth there, then the button stays away.
+    for (y in listOf(edge - 6, edge + 6, edge - 12, edge, edge - 20)) {
+      scrollTo(y)
+      assertTrue("at $y of $edge", !isOnBar())
+    }
+    // Until the cover is clearly back; and then it takes the whole way to go again.
+    for (y in listOf(edge - 30, edge - 12, edge - 1)) {
+      scrollTo(y)
+      assertTrue("at $y of $edge", isOnBar())
+    }
+    scrollTo(edge)
+    assertTrue(!isOnBar())
   }
 
   @Test
@@ -301,6 +456,7 @@ class CoverPagesTest {
     compose.onAllNodesWithTag("cover").assertCountEquals(0)
     compose.onAllNodesWithTag("space-header").assertCountEquals(0)
     compose.onAllNodesWithTag("albums-shelf").assertCountEquals(0)
+    compose.onAllNodesWithTag("space-view-people").assertCountEquals(0)
     compose.onNodeWithTag("search-count").assertIsDisplayed()
     // Under the bar and the Years, Months and All row, not under a cover 320 high.
     assertTrue("the results start under the bar: $top", top!! < COVER)

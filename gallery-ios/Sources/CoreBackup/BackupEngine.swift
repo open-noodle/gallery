@@ -560,9 +560,28 @@ public actor BackupEngine: Backup {
     let photos = gate.reason(.automatic, .image), videos = gate.reason(.automatic, .video)
     let reason = videos == nil ? nil : photos
     var totals: BackupTotals?
+    var newestLeft: Int64?
+    var newestLeftWaits = false
     var hasSelection = false
     if let session = active {
       totals = try await Self.totals(session, parts.facts, parts.journal, parts.now())
+      if let totals, totals.waiting > totals.failing.values.reduce(0, +) {
+        // Videos may wait for Wi-Fi while photos go. Where nothing goes, the first to go again is the newest of all.
+        let waits = reason == nil ? [DeviceAssetType.image, .video].filter { gate.reason(.automatic, $0) != nil } : []
+        // On a full server there is no room for any of them, and that is said once for all.
+        let isFull = reason == .quotaFull
+        // A run sends all it has asked the server about before it looks at what is new since: a photo newer than all it has begun
+        // with is not where it is yet.
+        if let begun = board.newestBegun {
+          newestLeft = try await self.newestLeft(session, without: Set(waits), isFull: isFull, from: BackupCursor(createdAt: begun, row: .max))
+        }
+        if newestLeft == nil { newestLeft = try await self.newestLeft(session, without: Set(waits), isFull: isFull, from: nil) }
+        // Only what waits is left.
+        if newestLeft == nil, !waits.isEmpty {
+          newestLeft = try await self.newestLeft(session, without: [], isFull: isFull, from: nil)
+          newestLeftWaits = newestLeft != nil
+        }
+      }
       hasSelection = try await parts.facts.hasSelection(session.account)
     }
     let synced = parts.sync.status.value, running = board.running.value, onlyPicked = gate.access == .limited
@@ -573,8 +592,42 @@ public actor BackupEngine: Backup {
       ),
       reason: reason, photos: photos, videos: videos, totals: totals, onlyPicked: onlyPicked, running: running,
       checkedAt: synced.completedAt,
-      held: synced.held
+      held: synced.held, newestLeft: newestLeft, newestLeftWaits: newestLeftWaits
     )
+  }
+
+  /// See `BackupStatus.newestLeft`. What is left out is what `UploadRun.take` leaves out, except for what the system or the
+  /// upload extension has: that is not on the server yet.
+  private func newestLeft(
+    _ session: Session, without types: Set<DeviceAssetType>, isFull: Bool, from start: BackupCursor?
+  ) async throws -> Int64? {
+    let account = session.account, journal = parts.journal, now = parts.now()
+    let keptOff = Set(try await journal.keptOff(account)), held = try await heldForAnswer(session, parts.facts, journal)
+    let withoutMotion = try await journal.withoutMotion(account)
+    var after = start
+    // Nearly always the first page has one.
+    var limit = parts.limits.top
+    repeat {
+      guard case let .page(items, next) = try await parts.facts.left(session, after: after, limit: limit) else { return nil }
+      let accepted = try await journal.accepted(account, items.map { $0.sha1 ?? Data() })
+      let attempts = try await journal.attempts(account, items.map(\.device))
+      for (i, item) in items.enumerated() {
+        if types.contains(item.type) || !isFull && noRoom[item.device] != nil || noSpace.contains(item.device) { continue }
+        if item.task == .upload {
+          if accepted[i] != nil || keptOff.contains(item.device) || held.contains(item.device) { continue }
+        } else if withoutMotion[item.device] == item.version {
+          continue
+        }
+        if let attempt = attempts[i], let error = attempt.error, attempt.version == item.version || error == .changed {
+          // One whose video cannot be read waits for the user also once it is due.
+          if error == .noMotion ? attempt.failedAt > 0 : !attempt.isDue(now) { continue }
+        }
+        return item.version.createdAt
+      }
+      after = next
+      limit = 500
+    } while after != nil
+    return nil
   }
 
   private static func totals(_ session: Session, _ facts: any BackupFacts, _ journal: Journal, _ now: Int64) async throws

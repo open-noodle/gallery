@@ -25,6 +25,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -50,10 +51,10 @@ class ResultsIndexTest {
   private val hash = Base64.getDecoder().decode("1QcSHQRnh493V4dIh4eXh1h4kJUI")
 
   /** Taken at noon of that wall-clock day, in a zone two hours ahead. */
-  private fun hit(n: Int, day: LocalDate, video: Boolean = false, favorite: Boolean = false, uploaded: LocalDate? = null, wall: Boolean = true): SearchHit {
+  private fun hit(n: Int, day: LocalDate, video: Boolean = false, favorite: Boolean = false, uploaded: LocalDate? = null, wall: Boolean = true, length: Long? = null): SearchHit {
     val noon = day.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli() + 12 * 3_600_000L
     return SearchHit(
-      UUID(0x1000L + n, n.toLong()).toString(), null, video, if (wall) noon else null, favorite, hash, null, null, "timeline", 1.5f,
+      UUID(0x1000L + n, n.toLong()).toString(), null, video, if (wall) noon else null, favorite, hash, length, null, "timeline", 1.5f,
       takenAt = noon - 2 * 3_600_000L, uploadedAt = uploaded?.let { it.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli() + 23 * 3_600_000L },
     )
   }
@@ -170,17 +171,32 @@ class ResultsIndexTest {
   }
 
   @Test
-  fun `relevance keeps the server's order as one group with no days`() = runTest {
-    val page = listOf(hit(1, day("2024-05-01")), hit(2, day("2024-06-03")), hit(3, day("2023-01-02")))
+  fun `relevance keeps the server's order, each photo with its own day, and offers no days`() = runTest {
+    val page = listOf(hit(1, day("2024-05-01")), hit(2, day("2024-06-03")), hit(3, day("2024-06-03")), hit(4, day("2023-01-02")))
     val pages = Pages(listOf(page))
     val index = ResultsIndex(pages.first(), work(), page = pages.read) { error("no months") }
     advanceUntilIdle()
     assertTrue(index.isRanked)
     assertEquals(page.map { ResultsIndex.keyOf(it) }, keys(index))
-    assertTrue(index.snapshot!!.days.all { it == 0 })
-    assertEquals(1, index.snapshot!!.sectionStarts.size)
+    assertEquals("what a screen reader says of each", listOf("2024-05-01", "2024-06-03", "2024-06-03", "2023-01-02"), days(index))
+    assertEquals("where the day changes, as in every list", listOf(0, 1, 3), index.snapshot!!.sectionStarts.toList())
     assertTrue("no headings, no Years or Months", TimelineCapability.Days !in index.capabilities)
     assertEquals("the grid draws no dates", TimelineOrder.Ranked, index.snapshot!!.order)
+  }
+
+  /** What the tiles write: the library's own come from its database. */
+  @Test
+  fun `the tile of a video says how long it is, in months and in pages`() = runTest {
+    val found = listOf(hit(1, day("2024-06-09"), video = true, length = 22_616), hit(2, day("2024-06-08")), hit(3, day("2024-06-07"), length = 900))
+    val pages = Pages(listOf(found))
+    val month = browse.copy(buckets = listOf(SearchBucket("2024-06-01", 3)), total = 3)
+    for (index in listOf(ResultsIndex(pages.first(), work(), page = pages.read) { error("no months") }, ResultsIndex(month, work()) { found })) {
+      advanceUntilIdle()
+      val marks = index.marks(keys(index) + RowKey(ResultsIndex.STAND_IN, 0)).toList().flatten()
+      assertEquals(keys(index), marks.map { it.row })
+      assertEquals(listOf(22_616L, null, null), marks.map { it.durationMs })
+      assertEquals("a photo that moves, as in the library", listOf(false, false, true), marks.map { it.isAnimated })
+    }
   }
 
   @Test

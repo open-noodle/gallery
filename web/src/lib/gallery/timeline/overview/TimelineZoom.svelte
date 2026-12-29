@@ -99,13 +99,16 @@
   };
   onDestroy(drop);
 
+  /** Over the page while it zooms, but under what floats on it: the date rails (`z-4`) and the phone's bottom bar. */
+  const LAYER = { still: 1, sheet: 2, strip: 3 };
+
   const css = ({ scale, x, y }: Move) => `matrix(${scale}, 0, 0, ${scale}, ${x}, ${y})`;
 
   /** An empty box over the top of the view, `height` high. */
   const stageOver = (view: HTMLElement, height: number, zIndex: number) => {
     const stage = document.createElement('div');
     stage.setAttribute('aria-hidden', 'true');
-    stage.className = 'pointer-events-none absolute overflow-hidden';
+    stage.className = 'gallery-zoom-stage pointer-events-none absolute overflow-hidden';
     Object.assign(stage.style, {
       left: `${view.offsetLeft}px`,
       top: `${view.offsetTop}px`,
@@ -182,7 +185,7 @@
       // Only a click in the view itself: the grouping control floats over it on phones.
       const recent = pointer && performance.now() - pointer.at < CLICK_AGE_MS && view.contains(pointer.target as Node);
       const click = recent && pointer ? { x: pointer.x - left, y: pointer.y - top } : undefined;
-      const stage = stageOver(view, view.offsetHeight, 20);
+      const stage = stageOver(view, view.offsetHeight, LAYER.still);
       // What is under it is not what the user sees. A change of size is quick, and may be one of many in a pinch.
       stage.style.pointerEvents = isResize ? 'none' : 'auto';
       const copy = holdView(view, (copy) => {
@@ -231,7 +234,7 @@
     if (!section || height <= 0) {
       return;
     }
-    const strip = stageOver(live, height, 22);
+    const strip = stageOver(live, height, LAYER.strip);
     const top = section.getBoundingClientRect().top - live.getBoundingClientRect().top;
     const copy = holdView(section, (copy) => {
       strip.append(copy);
@@ -243,6 +246,7 @@
       left: '0',
       width: `${live.clientWidth}px`,
       top: `${top}px`,
+      background: strip.style.background,
       transform: 'none',
     });
     // From where the old view had drifted to, so taking over from it does not show.
@@ -319,9 +323,9 @@
     // The nearer view is a sheet over the farther one, whichever of the two is the copy.
     const { position, zIndex, background } = live.style;
     if (inwards) {
-      Object.assign(live.style, { position: 'relative', zIndex: '21', background: colorBehind(live) });
+      Object.assign(live.style, { position: 'relative', zIndex: String(LAYER.sheet), background: colorBehind(live) });
     } else {
-      stage.style.zIndex = '21';
+      stage.style.zIndex = String(LAYER.sheet);
       stage.style.background = 'transparent';
     }
 
@@ -410,6 +414,11 @@
 />
 
 <style>
+  /* The layers count within the page only, so a bar at the top that reaches over it, as on an album, stays over them. */
+  :global(main:has(.gallery-zoom-stage)) {
+    isolation: isolate;
+  }
+
   /* A copy starts its animations over, such as the bars of a year. */
   :global(.gallery-zooming-view *) {
     animation: none !important;

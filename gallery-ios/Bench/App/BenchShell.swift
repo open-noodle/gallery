@@ -434,10 +434,8 @@ private struct BenchPhotos: View {
         Group {
           if s.selecting {
             UITimeline.SelectionHeader(s).transition(.opacity)
-          } else if let search = s.searchHeader {
-            search(.title).transition(.opacity)
           } else {
-            RollingTitle(s, name: "Library", logo: true) {
+            RollingTitle(s, name: "Library", logo: true, search: s.searchHeader?(.title)) {
               OfflineMark()
               AvatarButton()
             }

@@ -46,6 +46,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import de.opennoodle.gallery.core.api.AssetDetails
+import de.opennoodle.gallery.core.api.AssetVisibility
 import de.opennoodle.gallery.core.api.ViewerSettings
 import de.opennoodle.gallery.core.image.ImagePurpose
 import de.opennoodle.gallery.core.model.RowKey
@@ -331,8 +332,8 @@ internal fun PhotoPage(
             scope.launch { zoom.y.animateTo(y, policy.movement(Spring.Photo)) }
           },
           onLongPress = {
-            // In depth a held finger steers the scene instead.
-            if (photo?.isMotion == true && !inDepth) {
+            // In depth a held finger steers the scene instead. A locked one does not play: its button is not there either.
+            if (photo?.isMotion == true && !inDepth && photo.visibility != AssetVisibility.Locked) {
               haptics.play(Haptic.LongPress)
               holdsMotion = true
               actions.onMotion(true)
