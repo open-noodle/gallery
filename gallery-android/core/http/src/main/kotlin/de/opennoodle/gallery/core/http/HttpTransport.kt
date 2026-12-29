@@ -69,12 +69,15 @@ class ApiFile(val field: String, val name: String, val type: String, val bytes: 
  * The one for the session is `ServerConnection.transport`.
  */
 class HttpTransport(
-  private val client: OkHttpClient,
+  client: OkHttpClient,
   private val endpoint: () -> HttpUrl?,
   private val decorate: Request.Builder.() -> Unit = {},
   private val most: Long = Most.LIST,
   private val isOffline: () -> Boolean = { false },
 ) {
+  /** The same client, but patient: a large library takes the server longer than OkHttp's ten seconds, and it goes on without us. */
+  private val client = if (client.readTimeoutMillis in 1 until SILENCE.toMillis()) client.newBuilder().readTimeout(SILENCE).build() else client
+
   /** The response body. Fails with [AppException], never with a transport exception. */
   suspend fun execute(request: ApiRequest): String {
     val base = endpoint() ?: throw AppException(AppError.Unauthorized)
@@ -116,6 +119,9 @@ class HttpTransport(
     }
 
     private val JSON = "application/json".toMediaType()
+
+    /** How long the server may say nothing: as in the iOS app (`Wire.swift`). */
+    private val SILENCE = Duration.ofSeconds(60)
 
     /** For answers that begin and never go on. */
     private val LONGEST = Duration.ofMinutes(10)

@@ -3857,13 +3857,13 @@ where
 order by
   "shared_space_person_face"."personId"
 
--- SharedSpaceRepository.getPersonIdsHoldingFace
-select
+-- SharedSpaceRepository.getPersonIdsHoldingFaces
+select distinct
   "personId"
 from
   "shared_space_person_face"
 where
-  "assetFaceId" = $1
+  "assetFaceId" = any ($1::uuid[])
 
 -- SharedSpaceRepository.getAssetFacesForSpace
 select
