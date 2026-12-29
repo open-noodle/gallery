@@ -1097,6 +1097,8 @@ describe(FaceIdentityRepository.name, () => {
       const { assetFace: manualFace } = await ctx.newAssetFace({ assetId: manualAsset.id });
       const { asset: identityAsset } = await ctx.newAsset({ ownerId: user.id });
       const { assetFace: identityFace } = await ctx.newAssetFace({ assetId: identityAsset.id });
+      await ctx.newSharedSpaceAsset({ spaceId: space.id, assetId: manualAsset.id });
+      await ctx.newSharedSpaceAsset({ spaceId: space.id, assetId: identityAsset.id });
       const person = await ctx.database
         .insertInto('shared_space_person')
         .values({

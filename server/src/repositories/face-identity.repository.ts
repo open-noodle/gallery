@@ -15,6 +15,7 @@ import {
   personType,
   setPersonIdentity,
 } from 'src/gallery/utils/person-sidecar.js';
+import { repairSpacePersonCovers } from 'src/gallery/utils/space-person-cover.js';
 import type { PersonStatistics } from 'src/repositories/person.repository.js';
 import { DB } from 'src/schema/index.js';
 import { FaceIdentityFaceSource, FaceIdentityFaceTable } from 'src/schema/tables/face-identity-face.table.js';
@@ -3596,6 +3597,8 @@ export class FaceIdentityRepository {
             ]),
           )
           .execute();
+
+        await repairSpacePersonCovers(trx, personIds);
       }),
     );
   }

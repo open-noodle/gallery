@@ -31,6 +31,7 @@ import {
 import type { PeopleFaceStatistics } from 'src/gallery/repositories/gallery-person.repository.js';
 import { identityFavorite } from 'src/gallery/utils/identity-favorite.js';
 import { personIdentityId, personIsPet, personSpecies, personType } from 'src/gallery/utils/person-sidecar.js';
+import { getWrongSpacePersonCovers, repairSpacePersonCovers } from 'src/gallery/utils/space-person-cover.js';
 import { probes } from 'src/repositories/database.repository.js';
 import type { AssetSearchBuilderOptions } from 'src/repositories/search.repository.js';
 import { DB } from 'src/schema/index.js';
@@ -3827,30 +3828,12 @@ export class SharedSpaceRepository {
   }
 
   async repairInvalidRepresentativeFaces(spaceId: string, db: Kysely<DB> | Transaction<DB> = this.db): Promise<void> {
-    const people = await db
-      .selectFrom('shared_space_person')
-      .select(['id', 'representativeFaceId', 'representativeFaceSource'])
-      .where('spaceId', '=', spaceId)
-      .where('representativeFaceSource', '=', 'manual')
-      .execute();
-
-    for (const person of people) {
-      const valid =
-        !!person.representativeFaceId &&
-        (await this.isSpacePersonRepresentativeFaceValid(person.id, person.representativeFaceId, db));
-      if (valid) {
-        continue;
-      }
-
-      await db
-        .updateTable('shared_space_person')
-        .set({
-          representativeFaceSource: 'auto',
-          representativeFaceId: await this.getFirstValidRepresentativeFaceForPerson(person.id, db),
-        })
-        .where('id', '=', person.id)
-        .execute();
-    }
+    const people = await getWrongSpacePersonCovers(db, { spaceId });
+    // The recount repairs the covers, with its lock order and deadlock retry.
+    await this.recountPersons(
+      people.map(({ id }) => id),
+      db,
+    );
   }
 
   @GenerateSql({ params: [DummyValue.UUID] })
@@ -4363,6 +4346,8 @@ export class SharedSpaceRepository {
       }))
       .where('id', 'in', personIds)
       .execute();
+
+    await repairSpacePersonCovers(db, personIds);
   }
 
   // ==========================================
