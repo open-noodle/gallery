@@ -217,6 +217,34 @@ test.describe('phone', () => {
     });
   }
 
+  test('shared album: the bottom bar does not cover the like and comment buttons', async ({ page, data }) => {
+    const list = assets();
+    const album = factory.album({
+      albumName: 'Summer trip',
+      albumUsers: factory.albumUsers({ owner: data.user, viewers: [factory.user()] }),
+    });
+    data.addAssets(list).addAlbums(album).addToAlbum(album.id, list);
+    await open(page, Route.viewAlbum(album));
+    const shell = page.getByTestId('timeline-mobile-grouping-control-shell');
+    const [like, activity, bar] = await Promise.all([
+      page.getByRole('button', { name: /^like$/i }).boundingBox(),
+      page.getByRole('button', { name: /^activity$/i }).boundingBox(),
+      shell.getByTestId('timeline-grouping-control').boundingBox(),
+    ]);
+    expect(like!.y + like!.height).toBeLessThanOrEqual(bar!.y);
+    expect(activity!.y + activity!.height).toBeLessThanOrEqual(bar!.y);
+  });
+
+  test('person page: the filters button is in the bottom bar and opens the drawer', async ({ page, data }) => {
+    const person = factory.person({ name: 'Alice' });
+    data.addAssets(assets()).addPeople([person]);
+    await open(page, Route.viewPerson(person));
+    const shell = page.getByTestId('timeline-mobile-grouping-control-shell');
+    await expect(page.getByTestId('filter-toggle-btn')).toHaveCount(1);
+    await press(shell.getByTestId('filter-toggle-btn'), page);
+    await expect(page.getByTestId('filter-drawer-overlay')).toBeVisible();
+  });
+
   test('the map keeps its own drawer', async ({ page }) => {
     await page.goto(Route.map());
     await press(page.getByTestId('map-mobile-filter-toggle'), page);
@@ -249,6 +277,13 @@ test.describe('tablet', () => {
 
 test.describe('computer', () => {
   test.beforeEach(async ({ page }) => page.setViewportSize({ width: 1440, height: 900 }));
+  test('the magnifier beside Years / Months / All opens the one search', async ({ page, data, api }) => {
+    api.on({ getMlHealth: () => ({ json: { smartSearchHealthy: true } }) });
+    await open(page, pages.album(data));
+    await press(page.getByTestId('scoped-search-button'), page);
+    await expect(page.getByRole('dialog').getByRole('combobox')).toBeFocused();
+  });
+
   test('the panel stays beside the photos', async ({ page, data }) => {
     const url = pages.photos(data);
     await openWithStoredPanel(page, url + manyFilters);

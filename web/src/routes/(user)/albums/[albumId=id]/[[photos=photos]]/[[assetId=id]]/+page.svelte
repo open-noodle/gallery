@@ -470,7 +470,8 @@
 
       {#snippet overlay()}
         {#if showActivityStatus}
-          <div class="absolute inset-e-0 bottom-0 z-2 me-12 mb-6">
+          <!-- On a phone, above the floating bar. -->
+          <div class="absolute inset-e-0 bottom-0 z-2 me-12 mb-6 max-md:mb-[calc(env(safe-area-inset-bottom)+4.5rem)]">
             <ActivityStatus
               disabled={!album.isActivityEnabled}
               isLiked={myLike}
