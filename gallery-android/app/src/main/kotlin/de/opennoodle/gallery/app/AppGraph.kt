@@ -547,7 +547,7 @@ class AppCore(
 
   // Library Cleanup, one hub per signed-in session, on the main thread as its sessions are.
   val cleanupActions: CleanupActions = MutationCleanupActions(mutations) { sync.request() }
-  val cleanupPictures: CleanupPictures = AppCleanupPictures(images.loader, lockedPhotos::contains)
+  val cleanupPictures: CleanupPictures = AppCleanupPictures(images.loader, lockedPhotos::contains) { SessionClips(app, this).card(it) }
   private val cleanupScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
   val cleanup: StateFlow<CleanupHub?> = sessions.state.map { (it as? SessionState.Active)?.session }.distinctUntilChanged().map { session ->
     session?.let { s ->

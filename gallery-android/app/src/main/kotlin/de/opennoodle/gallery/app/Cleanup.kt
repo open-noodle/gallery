@@ -36,6 +36,7 @@ import de.opennoodle.gallery.core.rest.cleanup.ServerKind
 import de.opennoodle.gallery.core.rest.cleanup.SessionKey
 import de.opennoodle.gallery.core.rest.cleanup.monthDayOf
 import de.opennoodle.gallery.core.rest.connect.ServerFacts
+import de.opennoodle.gallery.feature.cleanup.CardClip
 import de.opennoodle.gallery.feature.cleanup.CleanupPictures
 import de.opennoodle.gallery.feature.cleanup.OverviewActions
 import de.opennoodle.gallery.feature.cleanup.OverviewPage
@@ -76,6 +77,7 @@ class AppCleanupPictures(
   private val loader: ImageLoader<Bitmap>,
   /** While the locked folder is open, the server hands its photos to whoever asks in this session. */
   private val isLocked: suspend (RemoteId) -> Boolean,
+  private val clip: (RemoteId) -> CardClip?,
 ) : CleanupPictures {
   private val previews = object : LruCache<RemoteId, ImageBitmap>(PREVIEW_BYTES) {
     override fun sizeOf(key: RemoteId, value: ImageBitmap) = value.width * value.height * 4
@@ -101,6 +103,8 @@ class AppCleanupPictures(
   }
 
   override fun known(photo: CleanupPhoto): ImageBitmap? = previews[photo.id]
+
+  override suspend fun video(photo: CleanupPhoto): CardClip? = if (isLocked(photo.id)) null else clip(photo.id)
 
   private companion object {
     const val PREVIEW_BYTES = 64 shl 20

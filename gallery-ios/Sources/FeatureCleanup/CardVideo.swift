@@ -11,6 +11,10 @@ import UIDesign
 struct CardVideo: View {
   let asset: CleanupAsset
   let load: @Sendable (CleanupAsset) async -> PlayableVideo?
+  /// All of it is shown, else it fills the card.
+  var fit = false
+  /// Counts up where something other than the button plays or pauses it: VoiceOver sees a series card as one.
+  var toggles = 0
   @State private var clip: CardClip?
   @State private var isLoading = false
   @State private var failed = false
@@ -18,7 +22,7 @@ struct CardVideo: View {
 
   var body: some View {
     ZStack {
-      if let clip { CardPlayerView(player: clip.player).allowsHitTesting(false) }
+      if let clip { CardPlayerView(player: clip.player, fit: fit).allowsHitTesting(false) }
       Button(action: toggle) {
         ZStack {
           Circle().fill(.black.opacity(0.45)).frame(width: 64, height: 64)
@@ -41,6 +45,7 @@ struct CardVideo: View {
     // The whole card: the button stands in its middle, not where the card's words are.
     .frame(maxWidth: .infinity, maxHeight: .infinity)
     .onDisappear { clip?.stop() }
+    .onChange(of: toggles) { if !isLoading { toggle() } }
   }
 
   private func toggle() {
@@ -106,9 +111,10 @@ final class CardClip {
   }
 }
 
-/// The picture of a player, filling the card as its photo does.
+/// The picture of a player, on the card as its photo is.
 private struct CardPlayerView: UIViewRepresentable {
   let player: AVPlayer
+  let fit: Bool
 
   final class Surface: UIView {
     let playerLayer = AVPlayerLayer()
@@ -131,7 +137,7 @@ private struct CardPlayerView: UIViewRepresentable {
 
   func makeUIView(context: Context) -> Surface {
     let view = Surface()
-    view.playerLayer.videoGravity = .resizeAspectFill
+    view.playerLayer.videoGravity = fit ? .resizeAspect : .resizeAspectFill
     view.playerLayer.player = player
     view.backgroundColor = .clear
     return view

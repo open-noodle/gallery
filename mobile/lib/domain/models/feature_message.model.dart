@@ -17,7 +17,8 @@ enum FeatureHighlight {
   personPicture(image: 'assets/feature_message/person_picture.webp'),
   personSearch(image: 'assets/feature_message/person_search.webp'),
   placeSearch(image: 'assets/feature_message/place_search.webp'),
-  backupPictures(image: 'assets/feature_message/backup_pictures.webp');
+  backupPictures(image: 'assets/feature_message/backup_pictures.webp'),
+  cleanupVideos(image: 'assets/feature_message/cleanup_videos.webp');
 
   /// Asset path of the feature screenshot, or null to show a placeholder.
   final String? image;
@@ -39,6 +40,7 @@ enum FeatureHighlight {
     FeatureHighlight.personSearch => t.person_search_title,
     FeatureHighlight.placeSearch => t.place_search_title,
     FeatureHighlight.backupPictures => t.backup_pictures_title,
+    FeatureHighlight.cleanupVideos => t.cleanup_videos_title,
   };
 
   String body(Translations t) => switch (this) {
@@ -53,6 +55,7 @@ enum FeatureHighlight {
     FeatureHighlight.personSearch => t.person_search_body,
     FeatureHighlight.placeSearch => t.place_search_body,
     FeatureHighlight.backupPictures => t.backup_pictures_body,
+    FeatureHighlight.cleanupVideos => t.cleanup_videos_body,
   };
 }
 

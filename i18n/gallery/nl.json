@@ -1147,6 +1147,8 @@
   "cleanup_unsaved_marks_title": "Markeringen verwerpen?",
   "cleanup_up_next": "Hierna",
   "cleanup_up_to_count": "tot {count}",
+  "cleanup_videos_body": "In Opschonen speelt een video nu af op de kaart zelf, ook bij duplicaten, zodat je ziet welke kopie je wilt houden. Tik op de afspeelknop in het midden.",
+  "cleanup_videos_title": "Speel video's af tijdens het opschonen",
   "cleanup_view_larger": "Groter bekijken",
   "cleanup_year_reviewed": "Jaar beoordeeld",
   "cleanup_years_ago": "{count, plural, one {# jaar geleden} other {# jaar geleden}}",

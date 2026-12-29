@@ -45,6 +45,8 @@ import de.opennoodle.gallery.core.api.ViewedSpace
 import de.opennoodle.gallery.core.api.personAccess
 import de.opennoodle.gallery.core.api.albumAccess
 import de.opennoodle.gallery.core.api.spaceAccess
+import de.opennoodle.gallery.feature.cleanup.CardClip
+import de.opennoodle.gallery.feature.cleanup.ExoCardClip
 import de.opennoodle.gallery.feature.viewer.ViewerPlace
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -218,9 +220,16 @@ class SessionClips(private val context: Context, private val core: AppCore) {
   fun sourceOf(photo: AssetDetails, original: Boolean): MediaSource? {
     if (photo.kind == AssetKind.Video) onDevice(photo)?.let { return source(DefaultDataSource.Factory(context), it) }
     val id = (if (photo.kind == AssetKind.Video) photo.ref.remote else photo.motionVideo) ?: return null
+    return onServer(id, isVideo = photo.kind == AssetKind.Video, original)
+  }
+
+  /** A cleanup's video by its id alone: it may not have been synced. */
+  fun card(id: RemoteId): CardClip? = onServer(id, isVideo = true, original = false)?.let { ExoCardClip(context, it) }
+
+  private fun onServer(id: RemoteId, isVideo: Boolean, original: Boolean): MediaSource? {
     val session = (core.sessions.state.value as? SessionState.Active)?.session
     if (session == null || core.connection.link.value?.isAvailable != true) return null
-    val path = if (photo.kind != AssetKind.Video) VideoPath.Playback.of(id) else videoPath(
+    val path = if (!isVideo) VideoPath.Playback.of(id) else videoPath(
       Capability.DataSaverVideo in core.facts.state.value.capabilities(), core.appSettings.state.value.viewer.dataSaver, original,
     ) { unmetered(context) }.of(id)
     val address = core.connection.media(session, path).build().url

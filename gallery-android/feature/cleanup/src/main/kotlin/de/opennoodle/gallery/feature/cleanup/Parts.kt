@@ -36,6 +36,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -89,6 +90,9 @@ interface CleanupPictures {
   /** One kept in memory: a card never waits for a decode it already had. */
   fun known(photo: CleanupPhoto): ImageBitmap? = null
 
+  /** A video to play on its card, as the viewer plays it; null where there is nothing to play now. */
+  suspend fun video(photo: CleanupPhoto): CardClip? = null
+
   companion object {
     /** Nothing ever comes: placeholders. */
     val None = object : CleanupPictures {
@@ -103,9 +107,12 @@ interface CleanupPictures {
 @Composable
 internal fun Photo(photo: CleanupPhoto, pictures: CleanupPictures, modifier: Modifier = Modifier, large: Boolean = false, fit: ContentScale = ContentScale.Crop) {
   val hash = remember(photo.id) { pictures.hash(photo) }
-  val picture by produceState(pictures.known(photo), photo.id, large) {
-    if (value == null) value = pictures.cell(photo, CELL)
-    if (large) pictures.preview(photo, PREVIEW)?.let { value = it }
+  // Another photo starts over: it never wears the picture of the one before.
+  val picture by key(photo.id) {
+    produceState(pictures.known(photo), large) {
+      if (value == null) value = pictures.cell(photo, CELL)
+      if (large) pictures.preview(photo, PREVIEW)?.let { value = it }
+    }
   }
   Box(modifier.background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
     val shown = picture ?: hash
@@ -136,6 +143,8 @@ internal object CleanupIcons {
   val Duplicate = icon("M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2m0 16H8V7h11z")
   val Calendar = icon("M19 4h-1V2h-2v2H8V2H6v2H5c-1.11 0-1.99.9-1.99 2L3 20a2 2 0 0 0 2 2h14c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2m0 16H5V10h14zM9 14H7v-2h2zm4 0h-2v-2h2zm4 0h-2v-2h2zm-8 4H7v-2h2zm4 0h-2v-2h2zm4 0h-2v-2h2z")
   val Play = icon("M8 5v14l11-7z")
+  val Pause = icon("M6 19h4V5H6zm8-14v14h4V5z")
+  val Warning = icon("M1 21h22L12 2zm12-3h-2v-2h2zm0-4h-2v-4h2z")
   val Tune = icon("M3 17v2h6v-2zM3 5v2h10V5zm10 16v-2h8v-2h-8v-2h-2v6zM7 9v2H3v2h4v2h2V9zm14 4v-2H11v2zm-6-4h2V7h4V5h-4V3h-2z")
   val Skip = icon("M6 18l8.5-6L6 6zM16 6v12h2V6z")
   val Previous = icon("M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z")

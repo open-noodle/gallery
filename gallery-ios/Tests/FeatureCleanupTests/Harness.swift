@@ -2,6 +2,7 @@ import CoreAPI
 import CoreGraphics
 import CoreModel
 import Foundation
+import GalleryImages
 import GalleryStrings
 import Synchronization
 @testable import FeatureCleanup
@@ -140,6 +141,8 @@ func photo(_ id: String, year: Int = 2022, bytes: Int64 = 1000, kept: Bool = fal
   var undos: [@MainActor () -> Void] = []
   var changed = 0
   var opened: [String] = []
+  /// Set before the feature is first used.
+  var video: (@Sendable (CleanupAsset) async -> PlayableVideo?)?
   lazy var feature: CleanupFeature = make()
 
   private func make() -> CleanupFeature {
@@ -147,7 +150,7 @@ func photo(_ id: String, year: Int = 2022, bytes: Int64 = 1000, kept: Bool = fal
     let ports = CleanupPorts(
       server: server, figures: server, store: store, user: { "u1" }, support: { .supported(server.state.withLock { $0.0.calendar }) },
       trashEnabled: { trash.value }, isOnline: { online.value }, online: { AsyncStream { $0.finish() } },
-      today: { today }, picture: { _, _ in nil }, loadPrefs: { prefs.value }, savePrefs: { prefs.value = $0 })
+      today: { today }, picture: { _, _ in nil }, video: video, loadPrefs: { prefs.value }, savePrefs: { prefs.value = $0 })
     let feature = CleanupFeature(ports, strings: english)
     feature.hooks.say = { [weak self] text, undo in
       self?.said.append((text, undo != nil))
