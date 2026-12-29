@@ -57,4 +57,6 @@ const List<FeatureHighlight> galleryFeatureMessageHighlights = [
   FeatureHighlight.placeSearch,
   FeatureHighlight.backupPictures,
   FeatureHighlight.largeDuplicates,
+  // Not on iOS, which did not have these faults.
+  FeatureHighlight.androidFixes,
 ];

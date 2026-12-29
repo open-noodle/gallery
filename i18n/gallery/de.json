@@ -548,6 +548,8 @@
   "albums_empty_hint": "Wähle Fotos in der Zeitleiste aus und füge sie einem neuen Album hinzu.",
   "albums_empty_title": "Noch keine Alben",
   "all_albums_and_spaces": "Alle",
+  "android_fixes_body": "Fotos und Videos im gesperrten Ordner öffnen sich durch Antippen. Suchergebnisse zeigen, wie lang Videos sind, und ein einzelnes leeres Foto hält die Sicherung nicht mehr an.",
+  "android_fixes_title": "Korrekturen in der Android-App",
   "apply_changes": "Änderungen übernehmen",
   "asset_count": "Anzahl der Dateien",
   "asset_viewer_settings_title_ios": "Fotoanzeige",

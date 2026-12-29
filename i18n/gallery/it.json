@@ -546,6 +546,8 @@
   "albums_empty_hint": "Seleziona delle foto nella timeline e aggiungile a un nuovo album.",
   "albums_empty_title": "Ancora nessun album",
   "all_albums_and_spaces": "Tutti",
+  "android_fixes_body": "Le foto e i video della Cartella Privata si aprono con un tocco. I risultati della ricerca mostrano la durata dei video e una sola foto vuota non ferma più il backup.",
+  "android_fixes_title": "Correzioni nell'app Android",
   "apply_changes": "Applica modifiche",
   "asset_count": "Numero di risorse",
   "asset_viewer_settings_title_ios": "Visualizzatore foto",

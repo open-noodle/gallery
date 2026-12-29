@@ -550,6 +550,8 @@
   "albums_empty_hint": "在时间线中选择照片，然后将它们添加到新相册。",
   "albums_empty_title": "暂无相册",
   "all_albums_and_spaces": "全部",
+  "android_fixes_body": "点按即可打开锁定文件夹中的照片和视频。搜索结果会显示视频时长，单张空照片也不会再中断备份。",
+  "android_fixes_title": "Android 应用的修复",
   "apply_changes": "应用更改",
   "asset_count": "资源数量",
   "asset_viewer_settings_title_ios": "照片查看器",
