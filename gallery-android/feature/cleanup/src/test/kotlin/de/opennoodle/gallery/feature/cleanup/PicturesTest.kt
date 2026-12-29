@@ -3,10 +3,19 @@ package de.opennoodle.gallery.feature.cleanup
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Canvas
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.dropbox.differ.SimpleImageComparator
@@ -16,6 +25,7 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import de.opennoodle.gallery.core.api.CleanupSettings
 import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.core.rest.cleanup.CleanupHub
+import de.opennoodle.gallery.core.rest.cleanup.CleanupPhoto
 import de.opennoodle.gallery.core.rest.cleanup.CleanupQueue
 import de.opennoodle.gallery.core.rest.cleanup.CleanupSeries
 import de.opennoodle.gallery.core.rest.cleanup.RewindYear
@@ -114,6 +124,25 @@ class PicturesTest {
   @Test fun allClear() = picture("all-clear") { Queue(CleanupQueue.Screenshots) }
   @Test fun bursts() = picture("bursts") { Bursts() }
   @Test fun burstsLargestFont() = picture("bursts-font-200", fontScale = 2f) { Bursts() }
+  @Test fun duplicatesVideo() = picture("duplicates-video") {
+    server.duplicates = listOf(CleanupSeries(rid(200), listOf(photo(201).copy(isVideo = true), photo(202, size = 900_000).copy(isVideo = true, width = 1920, height = 1080)), setOf(rid(201))))
+    val scope = rememberCoroutineScope()
+    SeriesPage(remember { hub.series(CleanupQueue.Duplicates, FakeActions(), on = scope) }, hub, settings, {}, Drawn, SessionNav({}, {}))
+  }
   @Test fun year() = picture("year") { YearPage(hub, 815, null, CleanupPictures.None, {}, {}, {}) }
   @Test fun month() = picture("month", dark = true) { YearPage(hub, 815, 8, CleanupPictures.None, {}, {}, {}) }
+}
+
+/** Hills under a sun, for where a picture has to be told from its card. */
+private object Drawn : CleanupPictures by CleanupPictures.None {
+  private val hills = ImageBitmap(400, 300).also { bitmap ->
+    CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, Canvas(bitmap), Size(400f, 300f)) {
+      drawRect(Brush.verticalGradient(listOf(Color(0xFF7FB6E6), Color(0xFFF8D9A8))))
+      drawCircle(Color(0xFFFFF1C4), 26f, Offset(300f, 90f))
+      drawOval(Color(0xFF6E9C6B), Offset(-120f, 170f), Size(380f, 300f))
+      drawOval(Color(0xFF3F6F57), Offset(120f, 200f), Size(420f, 300f))
+    }
+  }
+
+  override fun known(photo: CleanupPhoto) = hills
 }

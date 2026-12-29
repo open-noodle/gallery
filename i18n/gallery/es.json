@@ -1146,6 +1146,8 @@
   "cleanup_unsaved_marks_title": "¿Descartar tus marcas?",
   "cleanup_up_next": "A continuación",
   "cleanup_up_to_count": "hasta {count}",
+  "cleanup_videos_body": "En Limpieza, un vídeo ahora se reproduce en su propia tarjeta, también entre los duplicados, para que veas qué copia conservar. Toca el botón de reproducción del centro.",
+  "cleanup_videos_title": "Reproduce vídeos mientras limpias",
   "cleanup_view_larger": "Ver más grande",
   "cleanup_year_reviewed": "Año revisado",
   "cleanup_years_ago": "{count, plural, one {hace # año} other {hace # años}}",

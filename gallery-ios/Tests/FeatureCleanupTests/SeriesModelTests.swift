@@ -1,5 +1,7 @@
+import AVFoundation
 import CoreModel
 import Foundation
+import GalleryImages
 import GalleryStrings
 import Testing
 @testable import FeatureCleanup
@@ -31,6 +33,18 @@ import Testing
     model.flip(s, "s1")
     #expect(model.label(s) == "Trash all 3" && model.outcome(s).kind == .trashAll)
     #expect(model.pending == 0 && !h.server.calls.contains("commit"))
+  }
+
+  @Test func aFramesVideoPlaysOnItsCardAndAPhotoHasNone() async {
+    let h = Harness()
+    h.video = { _ in PlayableVideo(AVURLAsset(url: URL(filePath: "/dev/null"))) }
+    let clip = CleanupAsset(id: "v", isVideo: true)
+    h.server.change { $0.duplicates = [CleanupSeries(id: "d", assets: [clip, photo("p")], suggested: ["v"], source: .duplicates)] }
+    let model = h.feature.series(.duplicates)!
+    await model.load()
+    #expect(await model.video(clip)?(clip) != nil)
+    #expect(model.video(photo("p")) == nil)
+    #expect(Harness().feature.series(.duplicates)!.video(clip) == nil)
   }
 
   @Test func chipsChangeTheSelectionAndTheStampSaysTheButtonsWords() async {

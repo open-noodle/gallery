@@ -175,6 +175,7 @@ struct SeriesDeck: View {
 struct SeriesCard: View {
   let model: SeriesModel
   let series: CleanupSeries
+  @State private var toggles = 0
   let open: ((series: CleanupSeries, asset: CleanupAsset)) -> Void
   let compare: (CleanupSeries) -> Void
   @Environment(\.strings) private var tr
@@ -190,6 +191,7 @@ struct SeriesCard: View {
         Color.clear.overlay { CleanupPicture(asset: shown, pictures: model.pictures, fit: true) }
           .id(shown.id)
           .transition(.opacity)
+        if let load = model.video(shown) { CardVideo(asset: shown, load: load, fit: true, toggles: toggles).id(shown.id) }
         HStack {
           if series.suggested.contains(shown.id) {
             Label(model.isDuplicates ? tr(S.cleanup_series_suggested) : tr(S.cleanup_sharpest), systemImage: "star.fill")
@@ -221,6 +223,7 @@ struct SeriesCard: View {
       }
       .accessibilityAction(named: model.state.showsKept(series, shown.id) ? tr(S.trash) : tr(S.keep)) { model.flip(series, shown.id) }
       .accessibilityAction(named: tr(S.details)) { open((series, shown)) }
+      .accessibilityActions { if model.video(shown) != nil { Button(tr(S.play)) { toggles += 1 } } }
       Filmstrip(model: model, series: series, index: index)
       Chips(model: model, series: series)
     }

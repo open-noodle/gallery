@@ -11,5 +11,6 @@ dependencies {
   implementation(project(":ui:motion"))
   implementation(libs.coroutines.android)
   implementation(libs.lifecycle.runtime.compose)
+  implementation(libs.media3.exoplayer)
   testImplementation(libs.coroutines.test)
 }

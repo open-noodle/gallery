@@ -154,7 +154,7 @@ internal fun Deck(
       }
       thrower.throwIt = ::throwIt
       if (next != null) {
-        Card(next, pictures, queue, Modifier.fillMaxSize().graphicsLayer { scaleX = .94f; scaleY = .94f; alpha = .85f }, line, large = true)
+        Card(next, pictures, queue, Modifier.fillMaxSize().graphicsLayer { scaleX = .94f; scaleY = .94f; alpha = .85f }, line, large = true, plays = false)
       }
       Card(
         top, pictures, queue,
@@ -242,6 +242,8 @@ internal fun Card(
   modifier: Modifier,
   line: @Composable (CleanupPhoto) -> String,
   large: Boolean,
+  /** The one in hand: its video plays. The one behind only says that it is a video. */
+  plays: Boolean = true,
   over: @Composable () -> Unit = {},
 ) {
   // The photo's own black around a screenshot shown whole.
@@ -250,7 +252,8 @@ internal fun Card(
       // Screenshots are shown whole at their own shape, so their text can be read.
       Photo(photo, pictures, Modifier.fillMaxSize(), large = large, fit = if (queue == CleanupQueue.Screenshots) ContentScale.Fit else ContentScale.Crop)
       if (photo.isVideo) {
-        Icon(CleanupIcons.Play, null, Modifier.align(Alignment.Center).size(56.dp).background(OnPhoto.scrim, CircleShape).padding(10.dp), tint = OnPhoto.content)
+        if (plays) CardVideo(photo, pictures, whole = queue == CleanupQueue.Screenshots)
+        else Icon(CleanupIcons.Play, null, Modifier.align(Alignment.Center).size(64.dp).background(OnPhoto.scrim, CircleShape).padding(12.dp), tint = OnPhoto.content)
       }
       Signal(photo, queue, Modifier.align(Alignment.TopStart).padding(14.dp))
       InfoStrip(photo, line(photo), Modifier.align(Alignment.BottomStart).fillMaxWidth())
@@ -326,7 +329,7 @@ private fun ButtonDeck(
   Column(modifier) {
     HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth().testTag("pager"), key = { cards.getOrNull(it)?.id?.toString() ?: "$it" }) { page ->
       val photo = cards.getOrNull(page) ?: return@HorizontalPager
-      Card(photo, pictures, queue, Modifier.fillMaxSize().padding(horizontal = 8.dp).clickable { onDetails(photo) }, line, large = true)
+      Card(photo, pictures, queue, Modifier.fillMaxSize().padding(horizontal = 8.dp).clickable { onDetails(photo) }, line, large = true, plays = page == pager.currentPage)
     }
     val shown = cards.getOrNull(pager.currentPage.coerceAtMost(cards.lastIndex))
     Row(Modifier.fillMaxWidth().padding(12.dp), Arrangement.SpaceEvenly, Alignment.CenterVertically) {
