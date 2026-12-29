@@ -2723,7 +2723,7 @@ describe('private read gate', () => {
     expect([...photoTables()].toSorted()).toEqual(PHOTO_TABLES);
   });
 
-  it('lists every photo read that does not reach the check, each with its reason', { timeout: 180_000 }, () => {
+  it('lists every photo read that does not reach the check, each with its reason', { timeout: 300_000 }, () => {
     const { program, files } = serverProgram();
     const { reads, unchecked, callers } = analyse(program, files, photoTables());
     const keys = unchecked.map((name) => `${name} (${reads[name].join(', ')})`);

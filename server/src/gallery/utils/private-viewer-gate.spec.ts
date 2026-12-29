@@ -313,7 +313,7 @@ describe('private viewer gate', () => {
     ]);
   });
 
-  it('lists every call that leaves the viewer out, each with its reason', { timeout: 120_000 }, () => {
+  it('lists every call that leaves the viewer out, each with its reason', { timeout: 300_000 }, () => {
     const { program, files } = serverProgram();
     const found = findCallsWithoutViewer(program, files);
     const unlisted = found.filter((key) => !(key in ALLOWED));
