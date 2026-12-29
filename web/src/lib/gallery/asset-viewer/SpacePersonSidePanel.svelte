@@ -11,6 +11,7 @@
     attachSpacePersonFace,
     createSpacePerson,
     deleteSpaceAssetFace,
+    deleteSpacePerson,
     detachSpacePersonFace,
     getSpaceAssetFaces,
     type SpaceAssetFaceResponseDto,
@@ -90,13 +91,25 @@
     }
   };
 
+  // Asked to create a person from a face of somebody who has a name, the server answers with that somebody. So the new
+  // person is created without the face and gets it after.
+  const createForNamedFace = async (face: SpaceAssetFaceResponseDto, name: string) => {
+    const person = await createSpacePerson({ id: spaceId, sharedSpacePersonCreateDto: { name } });
+    try {
+      await attachSpacePersonFace({ id: spaceId, personId: person.id, assetFaceId: face.id });
+    } catch (error) {
+      await deleteSpacePerson({ id: spaceId, personId: person.id }).catch(() => {});
+      throw error;
+    }
+    return person;
+  };
+
   const createAndAttach = async (face: SpaceAssetFaceResponseDto, name: string) => {
     isSavingNewPerson = true;
     try {
-      const person = await createSpacePerson({
-        id: spaceId,
-        sharedSpacePersonCreateDto: { name, assetFaceId: face.id },
-      });
+      const person = await (face.spacePersonName
+        ? createForNamedFace(face, name)
+        : createSpacePerson({ id: spaceId, sharedSpacePersonCreateDto: { name, assetFaceId: face.id } }));
       updateFaceRow(face.id, person.id, person.name);
       closePicker();
       onRefresh();

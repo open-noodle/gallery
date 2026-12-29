@@ -11,6 +11,7 @@ const {
   createSpacePersonMock,
   detachSpacePersonFaceMock,
   deleteSpaceAssetFaceMock,
+  deleteSpacePersonMock,
   zoomImageToBase64Mock,
 } = vi.hoisted(() => ({
   getSpaceAssetFacesMock: vi.fn(),
@@ -19,6 +20,7 @@ const {
   createSpacePersonMock: vi.fn(),
   detachSpacePersonFaceMock: vi.fn(),
   deleteSpaceAssetFaceMock: vi.fn(),
+  deleteSpacePersonMock: vi.fn(),
   zoomImageToBase64Mock: vi.fn(),
 }));
 
@@ -32,6 +34,7 @@ vi.mock('@immich/sdk', async (importOriginal) => {
     createSpacePerson: (...args: unknown[]) => createSpacePersonMock(...args),
     detachSpacePersonFace: (...args: unknown[]) => detachSpacePersonFaceMock(...args),
     deleteSpaceAssetFace: (...args: unknown[]) => deleteSpaceAssetFaceMock(...args),
+    deleteSpacePerson: (...args: unknown[]) => deleteSpacePersonMock(...args),
   };
 });
 
@@ -97,6 +100,7 @@ describe('SpacePersonSidePanel', () => {
     createSpacePersonMock.mockReset();
     detachSpacePersonFaceMock.mockReset();
     deleteSpaceAssetFaceMock.mockReset();
+    deleteSpacePersonMock.mockReset();
     zoomImageToBase64Mock.mockReset();
     zoomImageToBase64Mock.mockResolvedValue(null);
 
@@ -346,6 +350,68 @@ describe('SpacePersonSidePanel', () => {
     );
     expect(onRefresh).toHaveBeenCalled();
     await expect.element(page.getByText('Carol')).toBeInTheDocument();
+  });
+
+  // From such a face the server answers with the person it already belongs to, so nobody new would be made.
+  describe('a new person for a face that belongs to somebody with a name', () => {
+    beforeEach(() => {
+      getSpaceAssetFacesMock.mockResolvedValue([face({ id: 'face-1', spacePersonId: 'sp-1', spacePersonName: 'Bob' })]);
+      createSpacePersonMock.mockResolvedValue(spacePerson({ id: 'sp-new', name: 'Carol' }));
+    });
+
+    const createCarol = async () => {
+      const onRefresh = vi.fn();
+      await renderPanel({ onRefresh });
+      await page.getByRole('button', { name: 'select_new_face' }).click();
+      await userEvent.fill(page.getByRole('textbox'), 'Carol');
+      await page.getByRole('button', { name: 'create_person' }).click();
+      return onRefresh;
+    };
+
+    it('creates the person first, then gives them the face', async () => {
+      attachSpacePersonFaceMock.mockResolvedValue({ acted: true });
+
+      const onRefresh = await createCarol();
+
+      await vi.waitFor(() => expect(onRefresh).toHaveBeenCalled());
+      expect(createSpacePersonMock).toHaveBeenCalledWith({
+        id: 'space-1',
+        sharedSpacePersonCreateDto: { name: 'Carol' },
+      });
+      expect(attachSpacePersonFaceMock).toHaveBeenCalledWith({
+        id: 'space-1',
+        personId: 'sp-new',
+        assetFaceId: 'face-1',
+      });
+      await expect.element(page.getByText('Carol')).toBeInTheDocument();
+    });
+
+    it('takes the new person away again when the face cannot be given to them', async () => {
+      attachSpacePersonFaceMock.mockRejectedValue(new Error('offline'));
+
+      const onRefresh = await createCarol();
+
+      await vi.waitFor(() => expect(deleteSpacePersonMock).toHaveBeenCalledWith({ id: 'space-1', personId: 'sp-new' }));
+      expect(onRefresh).not.toHaveBeenCalled();
+    });
+  });
+
+  it('names the unnamed person a face belongs to in one call', async () => {
+    getSpaceAssetFacesMock.mockResolvedValue([face({ id: 'face-1', spacePersonId: 'sp-1', spacePersonName: '' })]);
+    createSpacePersonMock.mockResolvedValue(spacePerson({ id: 'sp-1', name: 'Carol' }));
+
+    await renderPanel();
+    await page.getByRole('button', { name: 'select_new_face' }).click();
+    await userEvent.fill(page.getByRole('textbox'), 'Carol');
+    await page.getByRole('button', { name: 'create_person' }).click();
+
+    await vi.waitFor(() =>
+      expect(createSpacePersonMock).toHaveBeenCalledWith({
+        id: 'space-1',
+        sharedSpacePersonCreateDto: { name: 'Carol', assetFaceId: 'face-1' },
+      }),
+    );
+    expect(attachSpacePersonFaceMock).not.toHaveBeenCalled();
   });
 
   it('detaches a face from its space person', async () => {

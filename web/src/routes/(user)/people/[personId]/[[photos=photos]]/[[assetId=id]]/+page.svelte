@@ -160,7 +160,7 @@
   });
 
   const handleUnmerge = () => {
-    timelineManager.removeAssets(assetMultiSelectManager.assets.map((a) => a.id));
+    timelineManager.removeAssets(assetMultiSelectManager.ownedAssets.map((a) => a.id));
     assetMultiSelectManager.clear();
     viewMode = PersonPageViewMode.VIEW_ASSETS;
   };
@@ -563,11 +563,14 @@
       <ActionButton action={Actions.Unfavorite} />
       <ButtonContextMenu icon={mdiDotsVertical} title={$t('menu')}>
         <DownloadAction menuItem filename={person.name || 'immich'} />
-        <MenuOption
-          icon={mdiAccountMultipleCheckOutline}
-          text={$t('fix_incorrect_match')}
-          onClick={handleReassignAssets}
-        />
+        <!-- The server moves faces on the user's own photos only. -->
+        {#if assetMultiSelectManager.ownedAssets.length > 0}
+          <MenuOption
+            icon={mdiAccountMultipleCheckOutline}
+            text={$t('fix_incorrect_match')}
+            onClick={handleReassignAssets}
+          />
+        {/if}
         <RotateAction />
         <ActionMenuItem action={Actions.ChangeDate} />
         <ActionMenuItem action={Actions.ChangeDescription} />
@@ -608,7 +611,7 @@
 
 {#if viewMode === PersonPageViewMode.UNASSIGN_ASSETS}
   <UnmergeFaceSelector
-    assetIds={assetMultiSelectManager.assets.map((a) => a.id)}
+    assetIds={assetMultiSelectManager.ownedAssets.map((a) => a.id)}
     personAssets={person}
     onClose={() => (viewMode = PersonPageViewMode.VIEW_ASSETS)}
     onConfirm={handleUnmerge}
