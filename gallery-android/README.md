@@ -379,7 +379,8 @@ The server takes any number of wrong PINs, and the app adds no limit of its own.
   television none of it. `LockedGuard` keeps what is over the folder as secret as the page and counts touches there as use of it. Its menu is
   a list of its own (`lockedMenu`), and `LockedViewerActions` sends each entry the folder's own way; what is in neither does nothing.
   Its details are read through `LockedDetails`, which opens no page, no other app and no map: a page would stay when the folder locks, and the
-  map keeps what it drew on the disk.
+  map keeps what it drew on the disk. What is written or selected in them is kept there by `TextStays`, in their sheets too: a new window with a field
+  in it, other than a `Sheet`, has to ask `LocalTextStays` itself.
 - **Locking from elsewhere**: `rememberLockPhotos(mutations, messages).start(eligible)` asks what has to be asked (`Locking`).
 
 ## Links, shares, open with

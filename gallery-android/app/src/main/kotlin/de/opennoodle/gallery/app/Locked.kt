@@ -48,6 +48,7 @@ import de.opennoodle.gallery.feature.viewer.ViewerActions
 import de.opennoodle.gallery.ui.design.strings.S
 import de.opennoodle.gallery.ui.design.strings.StringKey
 import de.opennoodle.gallery.ui.design.strings.Strings
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
@@ -163,9 +164,12 @@ class AppLockedTransfers(
       photos.map { it.withoutDevice() }, ShareQuality.Original)
     val prepared = try {
       preparing.await()
-    } catch (e: Throwable) {
+    } catch (e: CancellationException) {
       preparing.cancel()
       throw e
+    } catch (_: Exception) {
+      // As the viewer has it for any other photo; thrown on, it would end the app.
+      return AppError.Unreachable
     }
     if (prepared.files.isEmpty()) return prepared.error ?: AppError.Gone
     scope.launch {

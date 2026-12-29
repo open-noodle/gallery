@@ -1,40 +1,70 @@
 package de.opennoodle.gallery.feature.viewer
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Intent
+import android.content.pm.ActivityInfo
+import android.content.pm.ApplicationInfo
+import android.content.pm.ResolveInfo
 import android.graphics.Bitmap
+import android.os.Bundle
+import android.view.inputmethod.EditorInfo
+import android.view.inspector.WindowInspector
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.contextmenu.data.TextContextMenuKeys
+import androidx.compose.foundation.text.contextmenu.provider.LocalTextContextMenuToolbarProvider
+import androidx.compose.foundation.text.contextmenu.provider.TextContextMenuDataProvider
+import androidx.compose.foundation.text.contextmenu.provider.TextContextMenuProvider
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.AccessibilityAction
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isEnabled
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextInputSelection
+import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.text.TextRange
 import androidx.lifecycle.Lifecycle
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import de.opennoodle.gallery.core.api.AssetDetails
 import de.opennoodle.gallery.core.api.AssetKind
 import de.opennoodle.gallery.core.api.AssetVisibility
 import de.opennoodle.gallery.core.api.CastPhase
 import de.opennoodle.gallery.core.api.CastReceiver
 import de.opennoodle.gallery.core.api.CastState
+import de.opennoodle.gallery.core.api.Mutation
 import de.opennoodle.gallery.core.api.Person
 import de.opennoodle.gallery.core.api.PersonRef
 import de.opennoodle.gallery.core.api.PhotoTags
@@ -48,6 +78,7 @@ import de.opennoodle.gallery.core.model.Route
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -57,6 +88,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 /** The viewer over the locked folder: what it offers there, and that nothing of the folder outlasts its closing. */
@@ -314,13 +346,268 @@ class LockedViewerTest {
   /** The clipboard outlasts the folder, and other apps read it. */
   @Test
   fun `nothing in the details of a locked photo is copied by a long press`() {
-    // The description is a field to write in, where a long press selects.
+    // The description is a field to write in, where a long press selects: the tests below are about what is selected.
     val copies = SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick) and hasTestTag("details-description").not()
     showDetails(secret(1))
     compose.onAllNodes(copies, useUnmergedTree = true).assertCountEquals(0)
     compose.runOnIdle { detailsOf = photo(1) }
     compose.waitForIdle()
     assertTrue(compose.onAllNodes(copies, useUnmergedTree = true).fetchSemanticsNodes().size > 3)
+  }
+
+  private val clipboard get() = compose.activity.getSystemService(ClipboardManager::class.java)
+
+  private fun select(field: String) {
+    compose.onNodeWithTag(field).performTextInputSelection(TextRange(0, 6))
+    compose.waitForIdle()
+  }
+
+  private fun describe(photo: AssetDetails) {
+    details.info.value = info(exif(description = "secret words"))
+    showDetails(photo)
+    compose.onNodeWithTag("details-description").performScrollTo().performClick()
+    select("details-description")
+  }
+
+  /** In the sheet, which is a window of its own. */
+  private fun typeTag(photo: AssetDetails) {
+    showDetails(photo)
+    compose.onNodeWithTag("details-add-tag").performScrollTo().performClick()
+    compose.onNodeWithTag("tag-search").performTextReplacement("secret words")
+    select("tag-search")
+  }
+
+  private fun copied(field: String, how: SemanticsPropertyKey<AccessibilityAction<() -> Boolean>>): String? {
+    compose.onNodeWithTag(field).performSemanticsAction(how)
+    compose.waitForIdle()
+    return clipboard.primaryClip?.getItemAt(0)?.text?.toString()
+  }
+
+  @Test
+  fun `words selected in the description of a locked photo reach no other app`() {
+    describe(secret(1))
+    assertNull(copied("details-description", SemanticsActions.CopyText))
+    select("details-description")
+    assertNull(copied("details-description", SemanticsActions.CutText))
+    compose.onNodeWithTag("details-description").assertTextEquals(" words")
+    // What a keyboard cuts can still be put back here: writing it is not in the way.
+    compose.onNodeWithTag("details-description").performSemanticsAction(SemanticsActions.PasteText)
+    compose.waitForIdle()
+    compose.onNodeWithTag("details-description").assertTextEquals("secret words")
+  }
+
+  @Test
+  fun `nor do words typed to find or make a tag for it`() {
+    typeTag(secret(1))
+    assertNull(copied("tag-search", SemanticsActions.CopyText))
+    select("tag-search")
+    assertNull(copied("tag-search", SemanticsActions.CutText))
+  }
+
+  /** The calendar has a field too, for who types a date. */
+  @Test
+  fun `nor does its date`() {
+    showDetails(secret(1))
+    compose.onNodeWithTag("details-edit-date").performClick()
+    compose.onNodeWithTag("date-time-field").performClick()
+    compose.onNodeWithContentDescription("text input", substring = true).performClick()
+    val date = hasSetTextAction() and hasTestTag("details-description").not()
+    compose.onNode(date).performTextInputSelection(TextRange(0, 4))
+    compose.onNode(date).performSemanticsAction(SemanticsActions.CopyText)
+    compose.waitForIdle()
+    assertNull(clipboard.primaryClip)
+  }
+
+  @Test
+  fun `words selected at any other photo are copied`() {
+    describe(photo(1))
+    assertEquals("secret", copied("details-description", SemanticsActions.CopyText))
+  }
+
+  @Test
+  fun `and so are those of its tags`() {
+    typeTag(photo(1))
+    assertEquals("secret", copied("tag-search", SemanticsActions.CopyText))
+  }
+
+  /** What the menu over the selection [open] made has, by the names the system or the other app gives it. */
+  private fun menu(open: () -> Unit): List<Any> {
+    // An app that takes text, as a translator or a messenger does.
+    @Suppress("DEPRECATION")
+    shadowOf(compose.activity.packageManager).addResolveInfoForIntent(
+      Intent(Intent.ACTION_PROCESS_TEXT).setType("text/plain"),
+      ResolveInfo().apply {
+        activityInfo = ActivityInfo().apply {
+          packageName = "other.app"
+          name = "other.app.Translate"
+          exported = true
+          applicationInfo = ApplicationInfo().apply { packageName = "other.app" }
+        }
+        nonLocalizedLabel = "Translate"
+      },
+    )
+    clipboard.setPrimaryClip(ClipData.newPlainText("", "to paste"))
+    open()
+    // It is asked for beside the frames.
+    compose.waitUntil { menus.isNotEmpty() }
+    return menus.last().data().components.map { it.key }
+  }
+
+  private val menus = ArrayList<TextContextMenuDataProvider>()
+  private val menuOfTest = object : TextContextMenuProvider {
+    override suspend fun showTextContextMenu(dataProvider: TextContextMenuDataProvider) {
+      menus += dataProvider
+      awaitCancellation()
+    }
+  }
+
+  private fun describeWithMenu(photo: AssetDetails) {
+    details.info.value = info(exif(description = "secret words"))
+    detailsOf = photo
+    compose.setContent {
+      Window {
+        CompositionLocalProvider(LocalTextContextMenuToolbarProvider provides menuOfTest) {
+          Column(Modifier.verticalScroll(rememberScrollState())) { PhotoDetails(detailsOf, details) }
+        }
+      }
+    }
+    compose.onNodeWithTag("details-description").performScrollTo().performClick()
+    select("details-description")
+    // The way of a screen reader to the menu that a long press opens.
+    compose.onNodeWithTag("details-description").performSemanticsAction(SemanticsActions.OnLongClick)
+  }
+
+  /** Share, Web search and Translate are other apps, and what the phone recognizes in the words leads to more of them. */
+  @Test
+  fun `the menu over selected words of a locked photo has no other app in it`() {
+    assertEquals(listOf(TextContextMenuKeys.PasteKey, TextContextMenuKeys.SelectAllKey), menu { describeWithMenu(secret(1)) })
+  }
+
+  @Test
+  fun `the menu of any other photo keeps all it has`() {
+    val there = menu { describeWithMenu(photo(1)) }
+    assertTrue("$there", there.containsAll(listOf(TextContextMenuKeys.CutKey, TextContextMenuKeys.CopyKey, TextContextMenuKeys.PasteKey)))
+    assertTrue("$there", there.any { it !in listOf(TextContextMenuKeys.CutKey, TextContextMenuKeys.CopyKey, TextContextMenuKeys.PasteKey, TextContextMenuKeys.SelectAllKey) })
+  }
+
+  /** What the keyboard of the focused field is told. */
+  private fun keyboard(): Int {
+    val info = EditorInfo()
+    compose.runOnIdle {
+      val views = WindowInspector.getGlobalWindowViews().mapNotNull { it.findFocus() }
+      assertNotNull("a keyboard is connected", views.firstNotNullOfOrNull { it.onCreateInputConnection(info) })
+    }
+    return info.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
+  }
+
+  @Test
+  fun `the keyboard is asked not to learn the words of a locked photo`() {
+    describe(secret(1))
+    assertEquals(EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING, keyboard())
+  }
+
+  @Test
+  fun `nor those of its tags`() {
+    typeTag(secret(1))
+    assertEquals(EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING, keyboard())
+  }
+
+  @Test
+  fun `the keyboard is told nothing about any other photo`() {
+    describe(photo(1))
+    assertEquals(0, keyboard())
+  }
+
+  /** What the system keeps of the app while it is away, on its disk too. */
+  private fun kept(): String {
+    val state = Bundle()
+    compose.runOnIdle { InstrumentationRegistry.getInstrumentation().callActivityOnSaveInstanceState(compose.activity, state) }
+    return written(state)
+  }
+
+  private fun written(value: Any?): String = when (value) {
+    is Bundle -> value.keySet().joinToString { @Suppress("DEPRECATION") written(value.get(it)) }
+    is Iterable<*> -> value.joinToString { written(it) }
+    is Map<*, *> -> value.values.joinToString { written(it) }
+    is MutableState<*> -> written(value.value)
+    else -> "$value"
+  }
+
+  /** A description not left yet, and in the sheet a tag to make and a search. */
+  private fun draftAll() {
+    compose.onNodeWithTag("details-add-tag").performScrollTo().performClick()
+    compose.onNodeWithTag("details-description").performTextReplacement("a draft")
+    compose.onNodeWithTag("tag-search").performTextReplacement("a new tag")
+    compose.onNodeWithTag("tag-create").performClick()
+    compose.onNodeWithTag("tag-search").performTextReplacement("a search")
+    compose.waitForIdle()
+  }
+
+  @Test
+  fun `what is being written about a locked photo is in no saved state`() {
+    details.info.value = info()
+    showDetails(secret(1))
+    draftAll()
+    val kept = kept()
+    for (draft in listOf("a draft", "a new tag", "a search")) assertFalse(kept, draft in kept)
+  }
+
+  @Test
+  fun `what is being written about any other photo is kept, and there again after a turn`() {
+    val restoration = StateRestorationTester(compose)
+    details.info.value = info()
+    detailsOf = photo(1)
+    restoration.setContent { Window { Column(Modifier.verticalScroll(rememberScrollState())) { PhotoDetails(detailsOf, details) } } }
+    draftAll()
+    restoration.emulateSavedInstanceStateRestore()
+    compose.onNodeWithTag("tag-search").assertTextContains("a search")
+    compose.onNodeWithTag("tag-made").assertExists()
+    compose.onNodeWithTag("tag-cancel").performClick()
+    compose.onNodeWithTag("details-description").assertTextEquals("a draft")
+  }
+
+  @Test
+  fun `the saved state of any other photo does have it`() {
+    details.info.value = info()
+    showDetails(photo(1))
+    draftAll()
+    val kept = kept()
+    for (draft in listOf("a draft", "a new tag", "a search")) assertTrue(kept, draft in kept)
+  }
+
+  @Test
+  fun `a description is written and saved for a locked photo as for any other`() {
+    details.info.value = info()
+    showDetails(secret(1))
+    compose.onNodeWithTag("details-description").performTextReplacement("By the lake")
+    compose.onNodeWithTag("details-description").performImeAction()
+    compose.waitForIdle()
+    assertEquals(listOf(Mutation.SetDescription(secret(1).ref.remote!!, "By the lake")), details.changes)
+  }
+
+  /** Its button is not there: a finger that rests on it does nothing either. */
+  @Test
+  fun `a long press plays no locked motion photo, and any other`() {
+    fun hold() {
+      compose.onNodeWithTag("viewer-pages").performTouchInput {
+        down(center)
+        advanceEventTime(viewConfiguration.longPressTimeoutMillis + 100)
+        move()
+      }
+      compose.waitForIdle()
+    }
+    window(secret(1, motion = true)) { stage.open(TimelineScope.Locked, row(1)) }
+    hold()
+    assertEquals(0, clips.made.size)
+    compose.onNodeWithTag("viewer-pages").performTouchInput { up() }
+    compose.runOnIdle {
+      scene.stage.close()
+      scene.timelines.show(photo(1, motion = true))
+      scene.stage.open(TimelineScope.Main(), row(1))
+    }
+    compose.waitForIdle()
+    hold()
+    assertEquals(1, clips.made.size)
   }
 
   @Test
