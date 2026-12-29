@@ -484,3 +484,24 @@ describe('a library photo and an uploaded photo on one object', () => {
     },
   );
 });
+
+describe('a library deleted while one of its files is being sent', () => {
+  it('keeps the file in the folder', async () => {
+    const { ctx, newLibrary, newPhoto, migrate, paths } = setup();
+    const path = await newFile('IMG_1.jpg');
+    const library = await newLibrary();
+    await newPhoto(library, 'IMG_1.jpg');
+    const s3 = StorageService.getS3Backend()!;
+    const put = s3.put.bind(s3);
+    vi.spyOn(s3, 'put').mockImplementation(async (...args) => {
+      await ctx.get(LibraryRepository).softDelete(library.id);
+      return put(...args);
+    });
+
+    await expect(migrate('toS3')).resolves.toEqual([JobStatus.Success]);
+
+    expect(existsSync(path)).toBe(true);
+    await expect(paths()).resolves.toEqual([key(path)]);
+    expect(bucket.has(key(path))).toBe(true);
+  });
+});

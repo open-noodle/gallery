@@ -517,7 +517,7 @@ export class StorageMigrationService extends BaseService {
 
   /** Whether a job that was told to delete its source has to leave it, after the file has moved and its row is saved. */
   private async keepsSource(
-    { sourcePath, direction }: JobOf<JobName.StorageBackendMigrationSingle>,
+    { entityType, entityId, fileType, sourcePath, direction }: JobOf<JobName.StorageBackendMigrationSingle>,
     isLibraryFile: boolean,
   ): Promise<boolean> {
     // To disk, the source is an object. At a key inside one of Gallery's own folders (a migration of an earlier release
@@ -539,6 +539,18 @@ export class StorageMigrationService extends BaseService {
     ) {
       this.logger.debug(`Keeping ${sourcePath}: ${isLibraryFile ? 'another' : 'a library'} photo still uses it`);
       return true;
+    }
+
+    // To S3, the source is the file in the library's folder. The library was read when the job began, and it can be
+    // deleted while the file is sent or while the job waits for the file's lock. Its photos' delete jobs leave the
+    // files in the folder, so this job does too, also for a photo whose row is gone by now. It asks last, so that as
+    // little as possible happens between the answer and the delete. The copy in the bucket stays.
+    if (isLibraryFile && direction === 'toS3') {
+      const library = await this.getLibrary(entityType, entityId, fileType);
+      if (!library || library.deletedAt) {
+        this.logger.log(`Keeping ${sourcePath}: its library or its photo has been deleted`);
+        return true;
+      }
     }
 
     return false;
