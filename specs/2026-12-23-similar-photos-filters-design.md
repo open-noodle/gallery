@@ -56,6 +56,10 @@ Panel options, the date rail and the result count come from one `POST /search/op
 offer people and places found only in archived photos. That response also carries every city and camera model, so
 opening a country or a make sends nothing.
 
+The chosen filters stay on the toolbar's one line, on every page that has them. They used to wrap to a second line
+that pushed the photos down. Now the chips scroll sideways (trackpad, mouse wheel, Tab), "Clear all" and "Add all"
+stay at the end, and "Add all" shows only its plus when the bar is under 768 px. Under 320 px the count gives its place to the chips. Phones keep the two lines they had.
+
 "Unidentified people" is the one choice this page does not offer: `POST /search/options` does not take it
 (`2026-12-26-unidentified-people-filter-design.md`), so the panel never learns that such photos exist and hides the
 choice. `unidentified=true` in the address is ignored here, or the photos would be filtered and the counts not.
@@ -84,5 +88,7 @@ name the dimensions they want, so they receive the same responses. No database c
 - `SimilarPhotosChip.spec.ts`: label, thumbnail, opening by mouse and keyboard, failed thumbnail, removal.
 - `page.similar.gallery.spec.ts`: panel to URL, requests and toolbar chips; Text and Aspect ratio; button and grouping in
   one toolbar; filtered URL; removals; empty results; three ordinary searches unchanged.
+- `active-filters-bar.spec.ts`: the wheel scrolls the chips only when they are cut off.
 - `filter-section-parity.spec.ts`: every section, no exclusion.
-- `test/medium/specs/gallery/similar-photos.spec.ts`: open the source photo, close, reload, with and without results.
+- `test/medium/specs/gallery/similar-photos.spec.ts`: open the source photo, close, reload, with and without results;
+  many filters on one line beside the open panel.

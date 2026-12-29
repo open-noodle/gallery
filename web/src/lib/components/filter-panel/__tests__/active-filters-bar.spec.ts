@@ -1044,4 +1044,25 @@ describe('ActiveFiltersBar', () => {
     expect(standaloneResult.getByTestId('active-filters-bar').element().className).toContain('border-b');
     expect(standaloneResult.getByTestId('active-filters-bar').element().className).toContain('px-4');
   });
+
+  it('turns the mouse wheel into a sideways scroll only when the chips are cut off', async () => {
+    const filters = createFilterState();
+    filters.country = 'Germany';
+    const screen = await render(ActiveFiltersBar, {
+      props: { filters, onRemoveFilter: () => {}, onClearAll: () => {} },
+    });
+    const row = screen.getByTestId('active-filters-chips').element() as HTMLElement;
+    row.style.cssText = 'display: flex; overflow-x: auto; width: 400px';
+    const wheel = () => {
+      const event = new WheelEvent('wheel', { deltaY: 10, bubbles: true, cancelable: true });
+      row.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    expect(wheel()).toBe(false);
+    expect(row.scrollLeft).toBe(0);
+
+    row.style.width = '40px';
+    expect(wheel()).toBe(true);
+    expect(row.scrollLeft).toBe(10);
+  });
 });

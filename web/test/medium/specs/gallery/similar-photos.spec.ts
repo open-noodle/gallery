@@ -83,4 +83,27 @@ test.describe('similar photos', () => {
     await expect(page.getByTestId('empty-state-message')).toBeHidden();
     await expect(page.locator(`[data-thumbnail-focus-container][data-asset="${other.id}"]`)).toBeVisible();
   });
+
+  test('the chosen filters stay on one line beside the open panel', async ({ page, data }) => {
+    const [source, other] = [factory.asset(), factory.asset()];
+    data.addAssets([source, other]);
+    await page.setViewportSize({ width: 1400, height: 700 });
+    await page.goto(`${Route.search({ queryAssetId: source.id })}&type=image&country=Japan&rating=4&aspect=landscape`);
+
+    const chips = page.getByTestId('active-filters-chips');
+    await page.getByTestId('filter-toggle-btn').click();
+    await expect(page.getByTestId('discovery-panel')).toBeVisible();
+    await expect(page.getByTestId('active-chip')).toHaveCount(4);
+    const bar = (await page.getByTestId('active-filters-bar').boundingBox())!;
+    expect(bar.height).toBeLessThan(40);
+
+    // The chips scroll; Clear all does not move and stays in view.
+    const clear = page.getByTestId('clear-all-btn');
+    const place = (await clear.boundingBox())!;
+    expect(place.x + place.width).toBeLessThanOrEqual(1400);
+    await chips.hover();
+    await page.mouse.wheel(0, 60);
+    await expect.poll(() => chips.evaluate((element) => element.scrollLeft)).toBeGreaterThan(0);
+    expect(await clear.boundingBox()).toEqual(place);
+  });
 });
