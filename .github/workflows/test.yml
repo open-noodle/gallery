@@ -59,13 +59,6 @@ jobs:
               - 'mise.toml'
               - 'packages/plugin-gallery/**'
               - 'mise.lock'
-            mobile:
-              - 'mobile/**'
-              - 'open-api/**'
-              - 'i18n/**'
-              - 'native/**'
-              - 'mise.toml'
-              - 'mise.lock'
             native:
               - 'native/**'
               - 'mise.toml'
@@ -667,61 +660,6 @@ jobs:
       - uses: immich-app/devtools/actions/success-check@81113db03f6d743efee81e0058c0b43f6cd6f36d # success-check-action-v0.0.6
         with:
           needs: ${{ toJSON(needs) }}
-  mobile-unit-tests:
-    name: Unit Test Mobile
-    needs: pre-job
-    if: ${{ fromJSON(needs.pre-job.outputs.should_run).mobile == true }}
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          token: ${{ github.token }}
-
-      - name: Restore Rust Cache
-        id: cache-rust-restore
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            ~/.rustup/toolchains
-            ~/.rustup/update-hashes
-            ~/.cargo/bin
-            ~/.cargo/registry
-            ~/.cargo/git
-          key: mobile-rust-${{ runner.os }}-${{ hashFiles('native/crates/native_core_ffi/rust-toolchain.toml', 'native/Cargo.lock') }}
-          restore-keys: |
-            mobile-rust-${{ runner.os }}-
-
-      - name: Setup Mise
-        uses: immich-app/devtools/actions/use-mise@e92a4508ccceb1df90266909c3d6a11346af1ca3 # use-mise-action-v3.2.5
-        with:
-          github_token: ${{ github.token }}
-          working_directory: ./mobile
-
-      - name: Install dependencies
-        run: mise //mobile:install:ci
-
-      - name: Perform codegen
-        run: mise //mobile:codegen
-
-      - name: Run tests
-        run: mise //mobile:test
-
-      - name: Save Rust Cache
-        id: cache-rust-save
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        if: github.ref == 'refs/heads/main'
-        with:
-          path: |
-            ~/.rustup/toolchains
-            ~/.rustup/update-hashes
-            ~/.cargo/bin
-            ~/.cargo/registry
-            ~/.cargo/git
-          key: ${{ steps.cache-rust-restore.outputs.cache-primary-key }}
-
   ml-unit-tests:
     name: Unit Test ML
     needs: pre-job

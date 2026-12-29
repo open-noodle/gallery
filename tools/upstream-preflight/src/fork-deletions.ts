@@ -7,6 +7,9 @@ const PEOPLE_PAGE =
 const CLUSTER_GROUPS_UI =
   "upstream's cluster-groups UI, dropped in 20a28718040; cluster groups stay inert under Option M";
 
+const FLUTTER_CI =
+  "upstream's Flutter app workflows; Gallery ships the native apps and no longer builds, tests or publishes mobile/";
+
 // Shape I from the fork's zero-conflict catalogue, in its hardest-to-see form.
 //
 // When the fork's rule is a DELETION — "we do not carry this upstream file" — upstream later
@@ -63,6 +66,26 @@ export const FORK_DELETED_PATHS: { path: string; why: string }[] = [
   {
     path: 'server/test/medium/specs/repositories/person-user.repository.spec.ts',
     why: "upstream's person-sharing repository tests; sharing cannot run under Option M — pinned instead by person-sharing-dormant.spec.ts",
+  },
+  {
+    path: '.github/workflows/build-mobile.yml',
+    why: FLUTTER_CI,
+  },
+  {
+    path: '.github/workflows/draft-release.yml',
+    why: "upstream's release draft, which builds and publishes the Flutter app; the fork releases via gallery-release-*",
+  },
+  {
+    path: '.github/workflows/fdroid.yml',
+    why: FLUTTER_CI,
+  },
+  {
+    path: '.github/workflows/preview-label.yaml',
+    why: "upstream's preview-label automation, only ever a disabled stub here",
+  },
+  {
+    path: '.github/workflows/static_analysis.yml',
+    why: FLUTTER_CI,
   },
   {
     path: '.github/ISSUE_TEMPLATE/bug_report.yaml',

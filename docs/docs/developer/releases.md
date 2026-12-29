@@ -19,17 +19,6 @@ This releases the native apps, the ones in the stores. It runs from `main` or a 
 It does **not** create a GitHub Release or a git tag. Promote the builds in each store manually. The version must not be
 below the last one in the store.
 
-### Release Mobile (deprecated Flutter app)
-
-Workflow: `gallery-release-mobile.yml`. Input: a required `version` (e.g. `v5.0.0`).
-
-1. Builds + signs the Android AAB/APK and the iOS IPA at the commit that dispatched the run.
-2. Uploads the Android AAB to the Play Store **internal** track and the iOS IPA to **TestFlight**.
-3. Keeps the signed APK as the `gallery-apk` workflow artifact (for sideloading).
-4. Records the **version** and the **commit SHA** it built from in the run summary.
-
-It does **not** create a GitHub Release or a git tag. Promote the Play internal build to production and submit the App Store for review manually.
-
 ### Release Gallery Server
 
 Workflow: `gallery-release-server-only.yml`. Inputs: a required `version` and an optional `commit`.
