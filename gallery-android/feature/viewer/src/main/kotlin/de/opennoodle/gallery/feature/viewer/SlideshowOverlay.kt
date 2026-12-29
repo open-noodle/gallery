@@ -508,7 +508,7 @@ private fun Slide(
 /** A video of the slideshow plays once, to its end, with the slideshow (`_SlideshowVideo`: no loop). */
 @Composable
 private fun SlideVideo(stage: ViewerStage, ui: ShowState, photo: AssetDetails, look: SlideshowLook, size: IntSize) {
-  val clip = remember(photo.ref) { stage.clips.open(photo, false) } ?: return
+  val clip = remember(photo.ref) { stage.clip(photo, false) } ?: return
   var frame by remember(clip) { mutableStateOf(false) }
   val view = remember(clip) { mutableStateOf<TextureView?>(null) }
   DisposableEffect(clip) {

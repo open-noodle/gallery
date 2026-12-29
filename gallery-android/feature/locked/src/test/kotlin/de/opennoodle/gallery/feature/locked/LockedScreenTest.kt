@@ -290,6 +290,28 @@ class LockedScreenTest {
   }
 
   @Test
+  fun `about to close, the page and what lies over it are covered with nothing in front`() {
+    val locked = FakeLocked(scope)
+    var covered by mutableStateOf(false)
+    var over by mutableStateOf(false)
+    compose.setContent {
+      Stage {
+        if (over) LockedGuard(true, {}, isCovered = { covered }) { Text("a locked photo") }
+        else LockedScreen(locked.model, PlainLockedGrid(PaintedPictures, {}), {}, isCovered = { covered })
+      }
+    }
+    keys("123456")
+    for (each in listOf(false, true)) {
+      over = each
+      covered = false
+      compose.waitForIdle()
+      gone("covered")
+      covered = true
+      node("covered").assertIsDisplayed()
+    }
+  }
+
+  @Test
   fun `stopped, what was typed is gone`() {
     show()
     keys("1234")

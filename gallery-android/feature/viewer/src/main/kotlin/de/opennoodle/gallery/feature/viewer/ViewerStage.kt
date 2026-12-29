@@ -8,6 +8,7 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import de.opennoodle.gallery.core.api.AssetDetails
+import de.opennoodle.gallery.core.api.AssetVisibility
 import de.opennoodle.gallery.core.api.Casting
 import de.opennoodle.gallery.core.api.IndexSnapshot
 import de.opennoodle.gallery.core.api.TimelinePort
@@ -26,6 +27,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import java.util.Collections
+import java.util.WeakHashMap
 
 /**
  * The viewer of one session: which photo is open and from where, kept across process death as ids, and what was got ready while a
@@ -36,7 +39,7 @@ class ViewerStage(
   internal val scope: CoroutineScope,
   private val timelines: TimelinePort,
   internal val pictures: ViewerPictures,
-  internal val clips: ClipSources,
+  private val clips: ClipSources,
   internal val actions: ViewerActions,
   internal val isOnline: StateFlow<Boolean>,
   internal val settings: StateFlow<ViewerSettings>,
@@ -183,11 +186,20 @@ class ViewerStage(
   /** Also after the process died: the folder is closed then. */
   internal fun mayOpen(scope: TimelineScope) = scope != TimelineScope.Locked || lockedFolder.value
 
+  /** To be silent as soon as the folder closes: they go only with the next frame. */
+  private val lockedClips = Collections.newSetFromMap(WeakHashMap<Clip, Boolean>())
+
+  /** [given]: the one the window before left. */
+  internal fun clip(photo: AssetDetails, original: Boolean, given: Clip? = null): Clip? =
+    (given ?: clips.open(photo, original))?.also { if (photo.visibility == AssetVisibility.Locked) lockedClips += it }
+
   init {
     // Its list does not empty when the folder closes, it begins to load: that alone would leave the photo there.
     this.scope.launch {
       lockedFolder.collect { isOpen ->
         if (isOpen || !showsLocked) return@collect
+        lockedClips.forEach { it.play(false) }
+        lockedClips.clear()
         stopShow()
         close()
       }
