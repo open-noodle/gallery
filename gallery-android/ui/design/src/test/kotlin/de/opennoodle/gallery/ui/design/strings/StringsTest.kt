@@ -94,6 +94,8 @@ class StringsTest {
     assertEquals("Russian has a form for few", 3, listOf(1, 3, 5).map { photos("ru", it).substringAfter(' ') }.toSet().size)
     // A text only the Gallery overlay has. Brazilian Portuguese counts 0 as one.
     assertEquals(listOf("0 espaço", "1 espaço", "5 espaços"), listOf(0, 1, 5).map { strings("pt-BR").get(S.spaces_result_count, "count" to it) })
+    // A text only the Gallery overlay has. After a number the noun stays singular.
+    assertEquals(listOf("1 tér", "5 tér"), listOf(1, 5).map { strings("hu").get(S.spaces_result_count, "count" to it) })
   }
 
   @Test
