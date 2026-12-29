@@ -425,6 +425,7 @@
           <!-- The app bar floats over the top of this page: on a phone leave a gap under it. -->
           <div class="mb-4 shrink-0 max-sm:-ms-2 max-sm:pt-6">
             <ActiveFiltersBar
+              embedded={phone.current}
               filters={filtered.filters}
               resultCount={filtered.resultCount}
               personNames={filtered.personNames}
@@ -436,6 +437,9 @@
               onAddAllToCollection={filtered.onAddAllToCollection}
             />
           </div>
+        {:else if phone.current}
+          <!-- The place of the row of chips, so that the title does not move when a filter is chosen. -->
+          <div class="mb-4 h-13 shrink-0" aria-hidden="true"></div>
         {/if}
 
         <PhoneSearchField bar={phoneBar} />

@@ -17,6 +17,8 @@
     // Filters narrow the timeline: the card size control hides, here and on phones. `showFilters` is also on without any.
     filtersActive?: boolean;
     filters?: Snippet;
+    // On a phone, keep the row of chosen filters' place while there is none: the page's title under it does not move.
+    reserveFilters?: boolean;
     class?: string;
     // Header filter button (shown when the page's FilterPanel is collapsed via externalToggle).
     showFilterButton?: boolean;
@@ -38,6 +40,7 @@
     showFilters = false,
     filtersActive = false,
     filters,
+    reserveFilters = false,
     class: className = '',
     showFilterButton = false,
     filterActive = false,
@@ -55,7 +58,7 @@
   const searchButtonVisible = $derived(showSearchButton && scopedSearch !== undefined);
 </script>
 
-{#if showGrouping || showFilters || (showFilterButton && onExpandFilters) || searchButtonVisible}
+{#if showGrouping || showFilters || reserveFilters || (showFilterButton && onExpandFilters) || searchButtonVisible}
   <!--
     Root display is responsive-by-intent:
     - showFilters → `flex` (visible on ALL sizes, so the chip bar still shows on mobile)
@@ -77,7 +80,11 @@
       showFilterButton ? 'ps-2' : 'ps-4',
       // On a phone the row of chips scrolls sideways: it runs as wide as the bar above it, or it looks cut short.
       'max-sm:-ms-2 max-sm:ps-0 max-sm:pe-0',
-      showFilters || (showFilterButton && onExpandFilters) ? 'flex' : 'hidden md:flex',
+      showFilters || (showFilterButton && onExpandFilters)
+        ? 'flex'
+        : reserveFilters
+          ? 'hidden max-sm:flex md:flex'
+          : 'hidden md:flex',
       className,
     )}
     data-testid="filter-toolbar-root"
@@ -117,9 +124,12 @@
           aria-hidden="true"
         ></span>
       {/if}
-      <div class="min-w-0 flex-1">
+      <div class="min-w-0 flex-1 max-sm:min-h-7">
         {@render filters?.()}
       </div>
+    {:else if reserveFilters}
+      <!-- As high as a row of chips. -->
+      <div class="h-7 sm:hidden" aria-hidden="true" data-testid="filter-toolbar-reserved"></div>
     {/if}
 
     {#if showGrouping}

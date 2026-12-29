@@ -2,6 +2,7 @@ import { Route } from '#lib/route.ts';
 import type { MockData } from '#test/common/data.ts';
 import { factory } from '#test/common/factories.ts';
 import { expect, test } from '#test/medium/fixtures.ts';
+import { restoreViewport } from '#test/medium/gallery/viewport.ts';
 import type { Locator, Page } from '@playwright/test';
 
 // On a phone the filter panel opens over the page (it used to be a 256 px column that squeezed the photos), and the
@@ -24,19 +25,23 @@ const pages = {
   },
 };
 
-const manyFilters = '?country=France&make=Canon&model=EOS%20R5&type=IMAGE&rating=4';
-
-// What a desktop leaves behind when its panel is open (the default).
-const storePanelOpen = (page: Page) =>
-  page.addInitScript(() => {
-    if (location.protocol.startsWith('http')) {
-      localStorage.setItem('gallery-filter-collapsed', 'false');
-    }
-  });
+const manyFilters = '?country=France&make=Canon&model=EOS%20R5&type=image&rating=4';
 
 const open = async (page: Page, url: string) => {
   await page.goto(url);
   await expect(page.locator('[data-thumbnail-focus-container]').first()).toBeVisible({ timeout: 120_000 });
+};
+
+// What a desktop leaves behind when its panel is open (the default). The page lives for the whole worker: without the
+// dispose, the panel would be open in every later test.
+const openWithStoredPanel = async (page: Page, url: string) => {
+  const stored = await page.addInitScript(() => {
+    if (location.protocol.startsWith('http')) {
+      localStorage.setItem('gallery-filter-collapsed', 'false');
+    }
+  });
+  await open(page, url);
+  await stored.dispose();
 };
 
 // Every thumbnail's place: the grid is the same before and after the panel opens only if it did not move.
@@ -57,6 +62,8 @@ const press = async (locator: Locator, page: Page) => {
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
 };
 
+test.afterEach(restoreViewport);
+
 test.describe('phone', () => {
   // The page and its context are shared by the worker: size the window by hand.
   test.beforeEach(async ({ page }) => page.setViewportSize({ width: 390, height: 844 }));
@@ -69,8 +76,7 @@ test.describe('phone', () => {
       }) => {
         const url = setup(data);
         // A desktop that left the panel open must not open it on a phone.
-        await storePanelOpen(page);
-        await open(page, url);
+        await openWithStoredPanel(page, url);
         await expect(page.getByTestId('filter-drawer-overlay')).toHaveCount(0);
         await page.waitForTimeout(1500);
         const before = await gridShape(page);
@@ -216,6 +222,45 @@ test.describe('phone', () => {
     });
   }
 
+  // The row of chosen filters keeps its place while it is empty.
+  for (const kind of ['album', 'space', 'space album'] as const) {
+    test(`${kind}: choosing a filter does not move the title and the photos`, async ({ page, data, api }) => {
+      const list = assets();
+      const space = {
+        id: '00000000-0000-4000-8000-0000000000a1',
+        name: 'Family',
+        assetCount: list.length,
+        albumCount: 1,
+        memberCount: 1,
+        createdById: 'user-1',
+        createdAt: '2025-01-01T00:00:00.000Z',
+      };
+      const album = factory.album({ albumName: 'Summer trip' });
+      data.addAssets(list).addAlbums(album).addToAlbum(album.id, list);
+      api.on({
+        getSpace: () => ({ json: space }),
+        getMembers: () => ({ json: [] }),
+        markSpaceViewed: () => ({ status: 204 }),
+        getSharedSpaceAlbums: () => ({ json: [{ ...album, folderId: null }] }),
+      });
+      const url = {
+        album: Route.viewAlbum(album),
+        space: Route.viewSpace(space),
+        'space album': Route.viewSpaceAlbum({ spaceId: space.id, albumId: album.id }),
+      }[kind];
+      await open(page, url);
+      await page.waitForTimeout(1500);
+      const before = await gridShape(page);
+      await open(page, url + '?type=image');
+      await expect(page.getByTestId('active-filters-bar')).toBeVisible();
+      await page.waitForTimeout(1500);
+      expect(await gridShape(page)).toEqual(before);
+      if (kind === 'space') {
+        expect(api.markSpaceViewed).toHaveBeenCalled();
+      }
+    });
+  }
+
   test('the map keeps its own drawer', async ({ page }) => {
     await page.goto(Route.map());
     await press(page.getByTestId('map-mobile-filter-toggle'), page);
@@ -234,8 +279,7 @@ test.describe('tablet', () => {
     data,
   }) => {
     const url = pages.photos(data);
-    await storePanelOpen(page);
-    await open(page, url);
+    await openWithStoredPanel(page, url);
     await press(page.getByTestId('collapse-panel-btn'), page);
     await expect(page.getByTestId('filter-toggle-btn')).toHaveCount(1);
     await expect(
@@ -254,8 +298,7 @@ test.describe('computer', () => {
   test.beforeEach(async ({ page }) => page.setViewportSize({ width: 1440, height: 900 }));
   test('the panel stays beside the photos', async ({ page, data }) => {
     const url = pages.photos(data);
-    await storePanelOpen(page);
-    await open(page, url + manyFilters);
+    await openWithStoredPanel(page, url + manyFilters);
     await expect(page.getByTestId('discovery-panel')).toBeVisible();
     await expect(page.getByTestId('filter-drawer-overlay')).toHaveCount(0);
     await expect(page.getByTestId('filter-toggle-btn')).toHaveCount(0);

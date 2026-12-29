@@ -233,6 +233,7 @@
           showFilters={controller.hasActiveFilters || pinnedChips.length > 0}
           filtersActive={controller.hasActiveFilters}
           filters={filtersBar}
+          reserveFilters={searchScope !== undefined}
           showFilterButton={!phone.current &&
             controller.filterCollapsed &&
             controller.isBrowse &&
