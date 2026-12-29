@@ -89,6 +89,8 @@ import UITimeline
   private var viewerOpening = ViewerOpening.main
   /// Whose page the open viewer stands over, their photos or a search among them.
   private var viewerPerson: PersonModel?
+  /// The album whose selection bar shows, for its Remove from album, its cover and what Add to leaves out.
+  private weak var albumInSelection: AlbumScene?
   /// The space album whose selection bar shows, for its Remove from album.
   private weak var spaceAlbumInSelection: SpaceAlbumScene?
   /// Photos of the locked folder whose details were read, forgotten when it closes.
@@ -569,11 +571,22 @@ import UITimeline
 
   private func connectCollections() {
     let addTo = addTo, albums = albums, spaces = spaces, nav = main.nav, actions = actions
-    actions.hooks.addTo = { rows, picker, _, done in addTo.present(AddToRequest(rows.map(\.ref), picker: picker, done: done)) }
+    actions.hooks.addTo = { [weak self] rows, picker, place, done in
+      addTo.present(AddToRequest(rows.map(\.ref), picker: picker, inAlbum: self?.albumSelectedIn(place), done: done))
+    }
     // An album's and a space's photos open as theirs: View in timeline, and archiving keeps them on the page.
     albums.hooks.open = { [weak self] key, rect, places, album in
       let own = albums.list.all.first { $0.id == album }?.role == .owner
       self?.show(key, rect, over: places, opening: ViewerOpening(ActionPlace(own ? .ownAlbum : .otherAlbum)))
+    }
+    // The bar every page shares. The viewer's role decides what it offers: read while the bar is drawn, so it follows the album.
+    albums.hooks.selectionBar = { [weak self] scene in
+      guard let self else { return AnyView(EmptyView()) }
+      albumInSelection = scene
+      let place = ActionPlace(scene.model.album?.role == .owner ? .ownAlbum : .otherAlbum)
+      let model = bars.model(scene.grid, actions, flights, place: place)
+      if model.place != place { model.place = place }
+      return AnyView(SelectionBar(model, search: { [weak self] in self?.searchWithSelection() }))
     }
     albums.hooks.spacesSection = { request, query, added in
       AnyView(spaces.addSection(request.photos, except: request.inSpace, query: query, done: added))
@@ -603,24 +616,37 @@ import UITimeline
       if model.place != place { model.place = place }
       return AnyView(SelectionBar(model, search: { [weak self] in self?.searchWithSelection() }))
     }
-    // Registered, it is offered wherever the surface lists it: a space's album, and a search in one's own album.
+    // Registered, they are offered wherever the surface lists them: one's own album, searched or not, and a space's album.
     let albumsPort = albumsPort
     actions.hooks.others[.removeFromAlbum] = { [weak self] rows, place, done in
       guard let self else { return }
       let remove: @MainActor ([ViewerRow]) async -> RemoveResult
       if place.surface == .spaceAlbum, let scene = spaceAlbumInSelection {
         remove = { await scene.model.remove($0.map(\.ref.row)) }
-      } else if place.surface == .ownAlbum, case let .album(album)? = main.nav.search?.scope {
+      } else if place.surface == .ownAlbum, let album = albumSelectedIn(place) {
         remove = { await albumsPort.remove($0.compactMap(\.ref.remote), from: album).value }
       } else {
         return
       }
       Task { if await actions.removeFromAlbum(rows, remove) { done() } }
     }
+    actions.hooks.others[.setAlbumCover] = { [weak self] rows, place, done in
+      guard let self, let album = albumSelectedIn(place), let photo = rows.compactMap(\.ref.remote).first else { return }
+      Task {
+        if await actions.setAlbumCover({ await albumsPort.start(.edit(album, AlbumEdit(cover: photo))).value.error }) { done() }
+      }
+    }
     if spaces.hasSpaceAlbums {
       let sheets = sheets
       albums.hooks.linkToSpace = { album in sheets.present(AnyView(spaces.linkToSpace(album))) }
     }
+  }
+
+  /// The album photos were selected in: the one searched, or the one whose page shows its bar. Nil elsewhere.
+  private func albumSelectedIn(_ place: ActionPlace) -> RemoteId? {
+    guard place.surface == .ownAlbum || place.surface == .otherAlbum else { return nil }
+    if case let .album(album)? = main.nav.search?.scope { return album }
+    return albumInSelection?.model.id
   }
 
   private func connectMemories() {

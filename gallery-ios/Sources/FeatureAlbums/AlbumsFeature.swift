@@ -24,8 +24,7 @@ public struct AlbumsHooks {
   /// A photo was tapped. `PhotoPlaces` says where it stands, now and when it comes back.
   public var open: (RowKey, CGRect, any PhotoPlaces, RemoteId) -> Void = { _, _, _, _ in }
   public var vanished: (Vanished) -> Void = { _ in }
-  /// What can be done with what is selected, where the tab bar was. The scene has the album, its policy, and removing photos
-  /// and choosing a cover.
+  /// What can be done with what is selected, where the tab bar was: the bar every page shares.
   public var selectionBar: ((AlbumScene) -> AnyView)?
   /// 26, 19, 28, 37.
   public var shareLink: ((RemoteId) -> Void)?
@@ -174,9 +173,6 @@ public final class AlbumScene {
   }
 
   func keep() { albums.keep(grid.saved, of: model.id) }
-
-  public var chosen: Set<RowKey> { grid.view?.chosen ?? [] }
-  public func clearSelection() { grid.view?.clearSelection() }
 }
 
 extension AlbumsFeature {

@@ -91,7 +91,7 @@ private struct AlbumPageContentView: View {
         GroupingPill(grid)
         // While searching, search stands the shared selection bar above its field.
         if grid.selecting, grid.searchHeader == nil {
-          if let bar = albums.hooks.selectionBar { bar(scene) } else { AlbumSelectionBar(albums: albums, scene: scene) }
+          if let bar = albums.hooks.selectionBar { bar(scene) }
         }
       }
     }
@@ -355,87 +355,6 @@ private struct AlbumPageContentView: View {
     picking = false
     choosingCover = false
     dismiss()
-  }
-}
-
-/// What can be done with selected photos of an album until the actions bring their own bar.
-private struct AlbumSelectionBar: View {
-  let albums: AlbumsFeature
-  let scene: AlbumScene
-  @State private var adding: AddToRequest?
-  @Environment(ShellContext.self) private var shell
-  @Environment(\.strings) private var tr
-  @Environment(\.motionPolicy) private var policy
-
-  var body: some View {
-    let model = scene.model, count = scene.grid.selected
-    VStack {
-      Spacer()
-      HStack(spacing: 0) {
-        item(S.add_to_bottom_bar, "plus.rectangle.on.rectangle", model.status.context.isOnline ? .allowed : .offline) { add() }
-        item(S.remove_from_album, "rectangle.stack.badge.minus", model.access(.removePhotos)) { remove() }
-        if count == 1 { item(S.set_as_album_cover, "photo.badge.checkmark", model.access(.setCover)) { setCover() } }
-      }
-      .padding(.horizontal, 8)
-      .frame(minHeight: 62)
-      .glassEffect(.regular, in: .capsule)
-      .padding(.horizontal, 20)
-      .padding(.bottom, 4)
-      .frame(maxWidth: 560)
-    }
-    .transition(policy.reduced ? .opacity : .move(edge: .bottom).combined(with: .opacity))
-    .sheet(item: $adding) { AddToSheet(albums, $0) { shell.say($0) } }
-  }
-
-  @ViewBuilder private func item(_ title: StringKey, _ symbol: String, _ access: AlbumAccess, _ run: @escaping () -> Void) -> some View {
-    if access != .hidden {
-      Button(action: run) {
-        VStack(spacing: 4) {
-          Image(systemName: symbol).font(.system(size: 20, weight: .medium)).frame(height: 24)
-          Text(tr(access == .offline ? S.offline : title)).font(.system(size: 10, weight: .medium)).lineLimit(1).minimumScaleFactor(0.7)
-        }
-        .frame(maxWidth: .infinity)
-        .contentShape(.rect)
-      }
-      .buttonStyle(PressStyle(scale: 0.86))
-      .disabled(access == .offline || scene.model.isBusy)
-      .opacity(access == .offline ? 0.4 : 1)
-      .accessibilityLabel(tr(title))
-      .accessibilityIdentifier("action-\(symbol)")
-    }
-  }
-
-  private var rows: [RowKey] { Array(scene.chosen) }
-
-  private func add() {
-    let rows = rows
-    Task {
-      guard let photos = try? await scene.model.ports.albums.refs(rows), !photos.isEmpty else { return }
-      adding = AddToRequest(photos, inAlbum: scene.model.id) { scene.clearSelection() }
-    }
-  }
-
-  private func remove() {
-    let rows = rows
-    Task {
-      let result = await scene.model.remove(rows)
-      if !result.removed.isEmpty { scene.clearSelection() }
-      if result.error != nil { Haptics.shared.play(.reject) }
-      if result.error == nil || !result.removed.isEmpty {
-        shell.say(tr(S.remove_from_album_action_prompt, ["count": .number(result.removed.count)]))
-      } else {
-        shell.say(tr(S.assets_remove_failed_count, ["count": .number(rows.count)]))
-      }
-    }
-  }
-
-  private func setCover() {
-    guard let row = rows.first else { return }
-    Task {
-      let error = await scene.model.setCover(row)
-      if error == nil { scene.clearSelection() } else { Haptics.shared.play(.reject) }
-      shell.say(tr(error == nil ? S.album_cover_updated : S.errors_unable_to_update_album_cover))
-    }
   }
 }
 #endif

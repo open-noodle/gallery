@@ -21,4 +21,14 @@ extension PhotoActions {
     toasts.say(strings(S.action_failed, ["count": .number(result.error == nil ? result.failed.count : rows.count)]))
     return false
   }
+
+  /// Set as album cover on the shared selection bar; `set` is the album's own. True when it is the cover; refused, the photo stays
+  /// selected.
+  @discardableResult
+  public func setAlbumCover(_ set: @MainActor () async -> AppError?) async -> Bool {
+    let error = await set()
+    feel(error == nil ? .confirm : .reject)
+    toasts.say(strings(error == nil ? S.album_cover_updated : S.errors_unable_to_update_album_cover))
+    return error == nil
+  }
 }
