@@ -22,6 +22,7 @@ public enum WhatsNew {
     Highlight(id: "person-picture", title: S.person_picture_title, body: S.person_picture_body, symbol: "person.crop.circle"),
     Highlight(id: "person-search", title: S.person_search_title, body: S.person_search_body, symbol: "magnifyingglass"),
     Highlight(id: "place-search", title: S.place_search_title, body: S.place_search_body, symbol: "mappin.and.ellipse"),
+    Highlight(id: "album-selection", title: S.album_selection_title, body: S.album_selection_body, symbol: "checkmark.circle"),
     // Not on Android, whose library lists every frame of a burst.
     Highlight(id: "burst-backup", title: S.burst_backup_title, body: S.burst_backup_body, symbol: "square.stack.3d.down.right")
   ]

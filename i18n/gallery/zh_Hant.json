@@ -551,6 +551,8 @@
   "album_leave_confirmation_ios": "確定要退出相簿「{album}」嗎？",
   "album_linked_to_space": "已連結至「{space}」",
   "album_needs_server": "只有伺服器有回應時才能變更相簿。",
+  "album_selection_body": "在相簿中選取相片，即可使用與「相片」中相同的操作列進行分享、下載、加入最愛或封存。從相簿移除和設定封面位於「更多」中。",
+  "album_selection_title": "相簿中所選相片的全部操作",
   "album_stack_count_in_album": "堆疊中僅計算此相簿的相片",
   "album_stack_strip_in_album": "開啟堆疊時僅顯示此相簿的相片",
   "album_uploads_first": "{count, plural, other {# 張相片會先上傳，然後加入}}",
