@@ -101,7 +101,7 @@ object Registry {
     is Route.Search -> true
     is Route.Folder -> true
     Route.Cleanup, is Route.CleanupRewind, is Route.CleanupQueue, is Route.CleanupYear -> true
-    is Route.Album, is Route.Space, is Route.SpaceMembers, is Route.SpaceAlbums, is Route.SpaceAlbum, is Route.AddPhotos -> true
+    is Route.Album, is Route.Space, is Route.SpaceMembers, is Route.SpacePreferences, is Route.SpaceAlbums, is Route.SpaceAlbum, is Route.AddPhotos -> true
     is Route.Asset -> true
     // Only what another app hands over leads here (MainActivity), never a link.
     is Route.Incoming, is Route.OpenedFile -> true

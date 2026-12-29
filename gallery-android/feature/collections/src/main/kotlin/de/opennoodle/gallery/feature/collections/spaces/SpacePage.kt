@@ -146,17 +146,7 @@ fun SpacePage(model: SpaceModel, collections: CollectionsPort, grid: PhotoGrid, 
         BarIcon(CollectionIcons.More, tr(S.options), "space-menu") { menu = true }
         DropdownMenu(menu, { menu = false }, ResourceIds) {
           fun pick(then: () -> Unit) = { menu = false; then() }
-          MenuEntry(
-            tr(if (space.showsInTimeline) S.spaces_hide_from_timeline else S.spaces_show_on_timeline), if (space.showsInTimeline) Icons.Hide else Icons.Show,
-            "menu-timeline", access(SpaceOperation.ShowInTimeline),
-            pick {
-              val show = !space.showsInTimeline
-              scope.launch {
-                val done = model.showInTimeline(show).await()
-                say(strings.get(if (!done.isSuccess) S.space_album_timeline_update_failed else if (show) S.spaces_added_to_timeline else S.spaces_removed_from_timeline))
-              }
-            },
-          )
+          MenuEntry(tr(S.spaces_your_preferences), Icons.Tune, "menu-preferences", access(SpaceOperation.SetPreferences), pick { hooks.open(Route.SpacePreferences(space.id)) })
           MenuEntry(tr(S.members), CollectionIcons.Group, "menu-members", access(SpaceOperation.ViewMembers), pick { hooks.open(Route.SpaceMembers(space.id)) })
           if (hooks.canOpen(Route.SpacePeople(space.id))) {
             MenuEntry(tr(S.people), Icons.Person, "menu-people", access(SpaceOperation.ViewPeople), pick { hooks.open(Route.SpacePeople(space.id)) })
