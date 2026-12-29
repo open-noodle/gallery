@@ -11,6 +11,7 @@
   import FilteredTimeline from '#lib/gallery/filtered-timeline/FilteredTimeline.svelte';
   import { createSpacePersonTimeline } from '#lib/gallery/filtered-timeline/person-timeline.ts';
   import PersonSuggestionReviewModal from '#lib/gallery/people/PersonSuggestionReviewModal.svelte';
+  import SpaceFixMatchPanel from '#lib/gallery/people/SpaceFixMatchPanel.svelte';
   import { confirmAndMergeSpacePerson, findSpacePersonNamed } from '#lib/gallery/people/space-person-name-merge.ts';
   import { assetMultiSelectManager } from '#lib/managers/asset-multi-select-manager.svelte.ts';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
@@ -371,6 +372,25 @@
   // undoing a delete doesn't change space membership either.
   const handleUndoAssetDelete = (assets: TimelineAsset[]) => {
     timelineManager.upsertAssets(assets);
+  };
+
+  let isFixingMatch = $state(false);
+  $effect(() => {
+    if (!assetMultiSelectManager.selectionActive) {
+      isFixingMatch = false;
+    }
+  });
+
+  // Photos that did not move stay selected, so they can be tried again.
+  const handleFacesMoved = (assetIds: string[]) => {
+    timelineManager.removeAssets(assetIds);
+    for (const assetId of assetIds) {
+      assetMultiSelectManager.removeAssetFromMultiselectGroup(assetId);
+    }
+    if (!assetMultiSelectManager.selectionActive) {
+      assetMultiSelectManager.clear();
+    }
+    void invalidateAll();
   };
 
   async function closeMergeFlow() {
@@ -810,6 +830,7 @@
       space={{ id: space.id, canWrite: isEditor, members }}
       downloadFilename={`${person.name || space.name || 'immich'}.zip`}
       onRemove={handleRemoveAssets}
+      onFixIncorrectMatch={isEditor ? () => (isFixingMatch = true) : undefined}
       onFavorite={(ids, isFavorite) => timelineManager.update(ids, (asset) => (asset.isFavorite = isFavorite))}
       onArchive={(ids, visibility) => timelineManager.update(ids, (asset) => (asset.visibility = visibility))}
       onVisibilitySet={handleSetVisibility}
@@ -826,6 +847,16 @@
     </ControlAppBar>
   {/if}
 </header>
+
+{#if isEditor && isFixingMatch}
+  <SpaceFixMatchPanel
+    spaceId={space.id}
+    personId={person.id}
+    assetIds={assetMultiSelectManager.assets.map(({ id }) => id)}
+    onMoved={handleFacesMoved}
+    onClose={() => (isFixingMatch = false)}
+  />
+{/if}
 
 {#if isEditor && action === 'merge'}
   <PeopleMergeSelector
