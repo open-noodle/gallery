@@ -47,7 +47,8 @@ tasks.withType<Test>().configureEach {
       events("started", "failed", "skipped")
       exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
     }
-    timeout = java.time.Duration.ofMinutes(25)
+    // The nightly's 1500 worlds (-Pruns) alone take longer than that: about one a second on a laptop, fewer on a runner.
+    timeout = java.time.Duration.ofMinutes(if (providers.gradleProperty("runs").isPresent) 80 else 25)
   }
 }
 
