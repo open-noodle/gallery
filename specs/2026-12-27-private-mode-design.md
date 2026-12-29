@@ -345,13 +345,13 @@ carry hooks only (rule 5); what they cost in lines is under the table.
 | Sync                                                                                                             | see Sync                                                                                                                                                                                                                                                                                                                                                                                                    |
 
 The code map counted about 20 upstream files and 45 to 55 hook lines, sync included: more than the proposal said. Built,
-it is more again: 64 upstream source files (44 server, 20 web) whose diff against `refs/upstream/v4.0.1` grew by 601
-lines in all (561 server, 40 web), and 7 upstream test files by 26. The largest are `sync.repository.ts` (+54),
+it is more again: 64 upstream source files (44 server, 20 web) whose diff against `refs/upstream/v4.0.1` grew by 599
+lines in all (559 server, 40 web), and 7 upstream test files by 26. The largest are `sync.repository.ts` (+54),
 `asset.table.ts` (+40, the triggers declared on the table), `stack.repository.ts` (+40), `album.service.ts` (+38),
 `shared-link.service.ts` (+28), `duplicate.repository.ts` (+27), `asset.repository.ts` (+24), `download.repository.ts`
-(+23) and `asset.service.ts` (+22); no upstream file shrank. Method (2026-12-28, the working tree after the code
-review's fixes, on `main` at `8fbd0b6dc56`): for each file changed since `8fbd0b6dc56` that exists at `refs/upstream/v4.0.1`, the added plus removed lines of
-`git diff --numstat refs/upstream/v4.0.1 -- <file>` now, minus the same at `4f571ac220c`; generated SQL
+(+23) and `asset.service.ts` (+22); no upstream file shrank. Method (2026-12-29, after the third merge of `main`, at
+`91995ba2d31`): for each file changed since `91995ba2d31` that exists at `refs/upstream/v4.0.1`, the added plus removed lines of
+`git diff --numstat refs/upstream/v4.0.1 -- <file>` now, minus the same at `91995ba2d31`; generated SQL
 (`server/src/queries/`), the OpenAPI spec, the generated SDK (`packages/sdk/`), `docs/` and lock files left out; a
 test file is a `.spec.` file or one under `test/`. Most of it is because the
 Locked Folder is kept out of albums by a write (going Locked removes the photo from every album,
