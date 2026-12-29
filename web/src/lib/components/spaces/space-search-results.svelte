@@ -15,6 +15,7 @@
   import { navigate } from '#lib/utils/navigation.ts';
   import { getAssetInfo, type AssetResponseDto } from '@immich/sdk';
   import { t } from 'svelte-i18n';
+  import { afterNavigate } from '$app/navigation';
   import { page } from '$app/state';
 
   interface Props {
@@ -120,9 +121,21 @@
     }
   });
 
-  const handleClose = async () => {
+  const closeViewer = () => {
     isViewerOpen = false;
     cursor = undefined;
+  };
+
+  // The photo opens over the results without a page of its own: a link followed from it ("View similar photos") can
+  // land on this same page with another search, and must not leave the photo on top.
+  afterNavigate(({ to, shallow }) => {
+    if (isViewerOpen && to && !shallow && !to.params?.assetId) {
+      closeViewer();
+    }
+  });
+
+  const handleClose = async () => {
+    closeViewer();
     await navigate({ targetRoute: 'current', assetId: null });
   };
 

@@ -57,6 +57,42 @@ test('similar photos open in the Photos timeline, with its filters', async ({ pa
   await expect(page.getByTestId('search-chip')).toBeHidden();
 });
 
+test('similar photos of a search result replace the results and close the photo', async ({ page, data, api, app }) => {
+  api.on({ searchSmartFacets: () => ({ json: facets }) });
+  data.userConfig.machineLearning.enabled = true;
+  const [first, second, ...rest] = Array.from({ length: 6 }, photo);
+  data.addAssets([first, second, ...rest]);
+  const viewer = page.locator('#immich-asset-viewer');
+  const openSimilarOf = async (asset: typeof first) => {
+    await page.getByTestId(`gallery-viewer-asset-anchor-${asset.id}`).click();
+    await app.viewer.waitForAsset(asset);
+    await page.getByRole('button', { name: 'more' }).click();
+    await page.getByRole('menuitem', { name: 'view_similar_photos' }).click();
+    await expect(page).toHaveURL(`/photos?similar=${asset.id}`);
+    await expect(viewer).toBeHidden();
+    await expect(page.getByTestId('search-chip')).toHaveText('search_mode_similar_to');
+    expect(api.searchSmart).toHaveBeenCalledWith({ body: expect.objectContaining({ queryAssetId: asset.id }) });
+  };
+
+  await page.goto('/photos?q=beach');
+  await openSimilarOf(first);
+  await openSimilarOf(second);
+  // The photo the results are already about: same address, but the photo still closes.
+  await openSimilarOf(second);
+});
+
+test('a saved link to the former similar photos page opens them in Photos', async ({ page, data, api }) => {
+  api.on({ searchSmartFacets: () => ({ json: facets }) });
+  data.userConfig.machineLearning.enabled = true;
+  const [source, ...rest] = Array.from({ length: 4 }, photo);
+  data.addAssets([source, ...rest]);
+
+  await page.goto(`/search?query=${encodeURIComponent(JSON.stringify({ queryAssetId: source.id }))}`);
+
+  await expect(page).toHaveURL(`/photos?similar=${source.id}`);
+  await expect(page.getByTestId('search-chip')).toHaveText('search_mode_similar_to');
+});
+
 test('the photos in search results change size as in Photos', async ({ page, data, api }) => {
   api.on({ searchSmartFacets: () => ({ json: facets }) });
   data.userConfig.machineLearning.enabled = true;
