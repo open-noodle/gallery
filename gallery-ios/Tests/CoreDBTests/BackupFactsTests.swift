@@ -143,6 +143,28 @@ struct BackupFactsTests {
     }
   }
 
+  @Test func aBurstIsAllItsFramesTheCoverFirstWithWhatTheServerHas() async throws {
+    try await synced { w, facts async throws in
+      #expect(try await facts.burst(w.session, of: DeviceKey("cover")) == nil, "no scan has seen it")
+      try await w.photo("late", at: "2024-01-03T00:00:00Z", checksum: .some(nil), burst: BurstPlace(id: "b", role: .rest))
+      try await w.photo("cover", at: "2024-01-02T00:00:00Z", burst: BurstPlace(id: "b", role: .cover))
+      try await w.photo("early", at: "2024-01-01T00:00:00Z", burst: BurstPlace(id: "b", role: .picked))
+      try await w.photo("another", burst: BurstPlace(id: "c", role: .cover))
+      try await w.photo("single")
+      try await w.asset("other")
+      try await w.stack("stack", cover: "other")
+      try await w.asset("early", stack: "stack")
+      try await w.asset("cover", deleted: true)
+      let frames = try #require(try await facts.burst(w.session, of: DeviceKey("late")))
+      #expect(frames.map(\.device.localIdentifier) == ["cover", "early", "late"] && frames.map(\.isCover) == [true, false, false])
+      #expect(frames.map(\.copy.copy) == [.trashed, .untrashed, .none] && frames.map(\.sha1) == [sha1("bytes of cover"), sha1("bytes of early"), nil])
+      #expect(frames.map(\.stackCover) == [nil, w.id("other"), nil])
+      #expect(try await facts.burst(w.session, of: DeviceKey("single")) == [])
+      #expect(try await facts.find(DeviceKey("late"))?.isInBurst == true)
+      #expect(try await facts.find(DeviceKey("single"))?.isInBurst == false)
+    }
+  }
+
   @Test func findTellsOfAnyPhotoThatCanBeSeen() async throws {
     try await synced { w, facts async throws in
       let row = try await w.photo("video", checksum: "v", type: .video)

@@ -53,7 +53,7 @@ fun albumAccess(operation: AlbumOperation, role: AlbumRole?, context: Collection
 }
 
 enum class SpaceOperation {
-  View, ViewMembers, ViewPeople, ViewAlbums, ShowInTimeline, HideAlbumFromMyTimeline, Leave,
+  View, ViewMembers, ViewPeople, ViewAlbums, ShowInTimeline, SetPreferences, HideAlbumFromMyTimeline, Leave,
   Edit, AddPhotos, RemovePhotos, ShareLink, SetCover, EditPeople,
   CreateAlbum, LinkAlbum, UnlinkAlbum, ShowAlbumInSpace, AddToAlbum, RemoveFromAlbum, CreateFolder, EditFolder, MoveAlbum,
   AddMembers, ChangeRoles, SetMemberPermissions, RemoveMembers, Delete,
@@ -82,7 +82,7 @@ fun spaceAccess(
     SpaceOperation.ViewPeople -> context.looking(hasPeople)
     SpaceOperation.ViewAlbums -> context.looking(hasAlbums)
 
-    SpaceOperation.ShowInTimeline -> context.access(true)
+    SpaceOperation.ShowInTimeline, SpaceOperation.SetPreferences -> context.access(true)
     SpaceOperation.HideAlbumFromMyTimeline -> context.access(hasAlbums && Capability.SpaceAlbumHiding in context.capabilities)
     SpaceOperation.Leave -> context.access(!isOwner)
 

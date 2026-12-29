@@ -35,6 +35,18 @@ struct NewestLeftTests {
     }
   }
 
+  /// The frames go before the photo Photos shows for them, and the burst is not done until that one is there too.
+  @Test func aBurstIsLeftUntilItsLastFrameIsThere() async throws {
+    try await app(["1.HEIC"]) { app, _ async throws in
+      _ = app.phone.burst("cover.HEIC", "b.HEIC", "c.HEIC")
+      try await app.scan()
+      try await app.run(RunBudget(uploads: 2), .background)
+      #expect(try await newest(app) == "cover.HEIC")
+      try await app.run(RunBudget(uploads: 1), .background)
+      #expect(try await newest(app) == "1.HEIC")
+    }
+  }
+
   @Test func aNewPhotoIsTheNewestUntilItIsThere() async throws {
     try await app(["1.HEIC", "2.HEIC"]) { app, _ async throws in
       try await app.run(RunBudget(uploads: 1), .background)

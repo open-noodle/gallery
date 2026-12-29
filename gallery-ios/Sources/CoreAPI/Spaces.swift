@@ -20,6 +20,14 @@ public struct SpaceMember: Hashable, Sendable, Identifiable {
   }
 }
 
+/// What a member chooses for themselves in a space, by the name the server gives it.
+public enum MemberPreference: String, Hashable, Sendable, CaseIterable {
+  /// Names and birthdays the member gave to people may name the same people in the space.
+  case sharePersonNames = "sharePersonMetadata"
+  /// The other members see the member's favorites on the space's photos (specs/2026-12-05-shared-favorites-design.md).
+  case shareFavorites
+}
+
 public struct Space: Hashable, Sendable, Identifiable {
   public var id: RemoteId
   public var name: String
@@ -45,6 +53,8 @@ public struct Space: Hashable, Sendable, Identifiable {
   public var role: SpaceRole?
   /// The viewer's own choice.
   public var showsInTimeline = true
+  /// The viewer's own choices that only the server says; nil where it did not, or an older one does not have them.
+  public var preferences: [MemberPreference: Bool] = [:]
   /// What the server said of it last; nil where it did not, or older ones do not.
   public var newPhotos: Int?
   public var lastContributor: String?
@@ -121,6 +131,8 @@ public enum SpaceChange: Hashable, Sendable {
   case delete(RemoteId)
   case leave(RemoteId)
   case showInTimeline(RemoteId, Bool)
+  /// The viewer's own, never somebody else's.
+  case prefer(RemoteId, MemberPreference, Bool)
   /// Its news have been seen.
   case viewed(RemoteId)
   /// As viewers, as the Flutter app adds them.
@@ -136,8 +148,8 @@ public enum SpaceChange: Hashable, Sendable {
   public var space: RemoteId? {
     switch self {
     case .create: nil
-    case let .edit(id, _), let .delete(id), let .leave(id), let .showInTimeline(id, _), let .viewed(id), let .addMembers(id, _),
-         let .removeMember(id, _), let .setRole(id, _, _), let .permit(id, _, _): id
+    case let .edit(id, _), let .delete(id), let .leave(id), let .showInTimeline(id, _), let .prefer(id, _, _), let .viewed(id),
+         let .addMembers(id, _), let .removeMember(id, _), let .setRole(id, _, _), let .permit(id, _, _): id
     }
   }
 }

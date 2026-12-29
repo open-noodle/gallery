@@ -332,6 +332,9 @@ const VIS_ALLOWLIST: Record<string, string> = {
   // resolution, never asset rows.
   'shared-space.repository.ts::getMemberSpaceIdsLinkingAlbum':
     'membership resolution; returns spaceIds the user still belongs to, not asset data',
+  // The same lookup inside the "Unidentified people" filter: which spaces' names the viewer sees while browsing an
+  // album. The filter only narrows a query that already carries its surface's visibility gate.
+  'unidentified-people.ts::orLinksAnyAlbum': 'resolves spaceIds for name lookup; no asset data',
   // albums-6: departing-member album-link cleanup + correctness-4 reconcile targeting —
   // both operate on shared_space_album LINK rows (delete-by-ownership / id list), never
   // asset content.

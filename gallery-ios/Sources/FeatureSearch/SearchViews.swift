@@ -194,7 +194,7 @@ public struct SearchLayer: View {
       .transition(policy.reduced ? .opacity : .move(edge: .bottom).combined(with: .opacity))
     }
     .sheet(item: $sheet) { shown in
-      if case let .picker(id) = shown { PickerSheet(model: model, widget: id.descriptor) { sheet = nil } }
+      if case let .picker(id) = shown { PickerSheet(model: model, widget: model.widget(id)) { sheet = nil } }
     }
     // The Filters page grows out of its button, and goes back into it.
     .fullScreenCover(item: $filtering) { opening in

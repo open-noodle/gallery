@@ -8,7 +8,8 @@ export type AssetApiGetTimeBucketRequest = Parameters<typeof import('@immich/sdk
 
 export type TimelineGrouping = 'year' | 'month' | 'day';
 export const DEFAULT_TIMELINE_GROUPING: TimelineGrouping = 'day';
-export type TimelineTemporalAnchor = { year: number; month?: number };
+/** `assetId` narrows it to one photo; `mark` points the month out once it is in view. */
+export type TimelineTemporalAnchor = { year: number; month?: number; assetId?: string; mark?: boolean };
 
 export type TimelineManagerOptions = Omit<AssetApiGetTimeBucketsRequest, 'bucketSize' | 'size'> & {
   grouping?: TimelineGrouping;

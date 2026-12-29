@@ -734,17 +734,24 @@ export class SharedSpaceService extends BaseService {
   ): Promise<SharedSpaceMemberResponseDto> {
     await this.requireMembership(auth, spaceId);
 
-    const updates: { showInTimeline?: boolean; sharePersonMetadata?: boolean } = {};
+    const updates: { showInTimeline?: boolean; sharePersonMetadata?: boolean; shareFavorites?: boolean } = {};
     if (dto.showInTimeline !== undefined) {
       updates.showInTimeline = dto.showInTimeline;
     }
     if (dto.sharePersonMetadata !== undefined) {
       updates.sharePersonMetadata = dto.sharePersonMetadata;
     }
+    // Shared favorites: the caller's own row only, any role (specs/2026-12-05-shared-favorites-design.md).
+    if (dto.shareFavorites !== undefined) {
+      updates.shareFavorites = dto.shareFavorites;
+    }
 
     if (Object.keys(updates).length > 0) {
       await this.sharedSpaceRepository.updateMember(spaceId, auth.user.id, updates);
-      await this.queueSpacePersonMetadataBackfill();
+      // Sharing favorites touches no person metadata: only the two person-facing settings need the backfill.
+      if (updates.showInTimeline !== undefined || updates.sharePersonMetadata !== undefined) {
+        await this.queueSpacePersonMetadataBackfill();
+      }
     }
 
     const member = await this.sharedSpaceRepository.getMember(spaceId, auth.user.id);
@@ -1755,6 +1762,7 @@ export class SharedSpaceService extends BaseService {
       forceEmptyResult: scope.forceEmptyResult,
       tagIds: dto.tagIds,
       aspectClasses: dto.aspectClasses,
+      hasUnidentifiedPeople: dto.hasUnidentifiedPeople,
       make: dto.make,
       model: dto.model,
       rating: dto.rating,
@@ -3308,7 +3316,10 @@ export class SharedSpaceService extends BaseService {
     for (const member of members) {
       // Re-read per member: a claim applied for an earlier member can merge a space person's identity away or
       // fold a duplicate space person into another, and a stale target would fail the whole run (#1317).
-      const spacePeopleWithEmbeddings = await this.sharedSpaceRepository.getSpacePersonsWithEmbeddings(job.spaceId);
+      const spacePeopleWithEmbeddings = await this.sharedSpaceRepository.getSpacePersonsWithEmbeddings(
+        job.spaceId,
+        job.spacePersonId,
+      );
       const spacePeople = spacePeopleWithEmbeddings.filter(
         (person) => (!job.spacePersonId || person.id === job.spacePersonId) && person.identityId && !person.isHidden,
       );
@@ -3583,7 +3594,7 @@ export class SharedSpaceService extends BaseService {
     }
 
     const batchSize = 1000;
-    let offset = 0;
+    let afterAssetId: string | undefined;
     let affectedAny = false;
 
     while (true) {
@@ -3594,7 +3605,7 @@ export class SharedSpaceService extends BaseService {
         break;
       }
 
-      const assets = await this.galleryAssetRepository.getByLibraryIdWithFaces(job.libraryId, batchSize, offset);
+      const assets = await this.galleryAssetRepository.getByLibraryIdWithFaces(job.libraryId, batchSize, afterAssetId);
       if (assets.length === 0) {
         break;
       }
@@ -3604,7 +3615,7 @@ export class SharedSpaceService extends BaseService {
         affectedAny ||= affectedPersonIds.length > 0;
       }
 
-      offset += assets.length;
+      afterAssetId = assets.at(-1)!.id;
     }
 
     if (affectedAny) {
@@ -3633,7 +3644,7 @@ export class SharedSpaceService extends BaseService {
     }
 
     const batchSize = 1000;
-    let offset = 0;
+    let afterAssetId: string | undefined;
     let affectedAny = false;
 
     while (true) {
@@ -3648,7 +3659,7 @@ export class SharedSpaceService extends BaseService {
         job.albumId,
         job.spaceId,
         batchSize,
-        offset,
+        afterAssetId,
       );
       if (assets.length === 0) {
         break;
@@ -3659,7 +3670,7 @@ export class SharedSpaceService extends BaseService {
         affectedAny ||= affectedPersonIds.length > 0;
       }
 
-      offset += assets.length;
+      afterAssetId = assets.at(-1)!.id;
     }
 
     if (affectedAny) {
@@ -4720,6 +4731,7 @@ export class SharedSpaceService extends BaseService {
     avatarColor: string | null;
     showInTimeline: boolean;
     sharePersonMetadata: boolean;
+    shareFavorites: boolean;
   }): SharedSpaceMemberResponseDto {
     return {
       userId: member.userId,
@@ -4732,6 +4744,7 @@ export class SharedSpaceService extends BaseService {
       avatarColor: member.avatarColor ?? undefined,
       showInTimeline: member.showInTimeline,
       sharePersonMetadata: member.sharePersonMetadata,
+      shareFavorites: member.shareFavorites,
     };
   }
 

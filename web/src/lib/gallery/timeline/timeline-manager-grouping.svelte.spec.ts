@@ -1,19 +1,19 @@
 import { sdkMock } from '#lib/gallery/__mocks__/sdk.mock.ts';
 import { TimelineManager } from '#lib/managers/timeline-manager/timeline-manager.svelte.ts';
+import type { TimelineManagerOptions } from '#lib/managers/timeline-manager/types.ts';
 import { fromISODateTimeUTCToObject } from '#lib/utils/timeline-util.ts';
 import { factory } from '#test/unit/factories.ts';
 import { toResponseDto } from '#test/unit/gallery-time-bucket.ts';
-import { AssetOrder, TimeBucketSize } from '@immich/sdk';
+import { AssetOrder, TimeBucketSize, type TimeBucketHighlightsResponseDto } from '@immich/sdk';
 import { tick } from 'svelte';
 import { mergeTimeBuckets } from './album-picker-support';
+import { overviewSize } from './overview/overview-size.svelte';
 import { toTimeBucketRequest, toTimeBucketsRequest } from './request-options';
 import {
-  REPRESENTATIVE_TIMELINE_BUCKET_GAP,
-  REPRESENTATIVE_TIMELINE_BUCKET_HEIGHT,
   TimelineBucket,
   aggregateDayBucketsByMonth,
+  aggregateMonthBucketsByYear,
   getTimeBucketSizeForGrouping,
-  layoutTimelineBuckets,
 } from './timeline-bucket.svelte';
 
 // In browser mode a spec's static imports are linked before an imported module's vi.mock runs, unless the spec
@@ -149,82 +149,25 @@ describe('timeline grouping bucket helpers', () => {
       });
     });
 
-    it('builds a year representative bucket with stable metadata and fallback values', () => {
-      const manager = { topSectionHeight: 12 };
-      const bucket = new TimelineBucket(manager, 'year', {
-        timeBucket: '2015-01-01',
-        count: 438,
-      });
-      // representative fields are null until setRepresentative is called (from bucket-covers)
-      expect({
-        grouping: bucket.grouping,
-        timeBucket: bucket.timeBucket,
-        count: bucket.count,
-        representativeAssetId: bucket.representativeAssetId,
-        representativeThumbhash: bucket.representativeThumbhash,
-        representativeRatio: bucket.representativeRatio,
-        year: bucket.date.year,
-        month: bucket.date.month,
-        day: bucket.date.day,
-        height: bucket.height,
-        top: bucket.top,
-        isLoaded: bucket.isLoaded,
-      }).toEqual({
-        grouping: 'year',
-        timeBucket: '2015-01-01',
-        count: 438,
-        representativeAssetId: null,
-        representativeThumbhash: null,
-        representativeRatio: null,
-        year: 2015,
-        month: undefined,
-        day: undefined,
-        height: REPRESENTATIVE_TIMELINE_BUCKET_HEIGHT,
-        top: 12,
-        isLoaded: true,
-      });
-    });
-
-    it('setRepresentative applies cover data to the bucket', () => {
-      const bucket = new TimelineBucket({ topSectionHeight: 0 }, 'year', {
-        timeBucket: '2015-01-01',
-        count: 438,
-      });
-      expect(bucket.representativeAssetId).toBeNull();
-      bucket.setRepresentative({
-        representativeAssetId: 'asset-2015',
-        representativeThumbhash: 'thumbhash-2015',
-        representativeRatio: 1.25,
-      });
-      expect(bucket.representativeAssetId).toBe('asset-2015');
-      expect(bucket.representativeThumbhash).toBe('thumbhash-2015');
-      expect(bucket.representativeRatio).toBe(1.25);
-    });
-
-    it('normalizes missing representative metadata to null', () => {
-      const bucket = new TimelineBucket({ topSectionHeight: 0 }, 'year', {
-        timeBucket: '2015-01-01',
-        count: 438,
-      });
+    it('knows its period, and nothing about its photos until they are loaded', () => {
+      const bucket = new TimelineBucket({ topSectionHeight: 12 }, 'year', { timeBucket: '2015-01-01', count: 438 });
 
       expect(bucket).toMatchObject({
-        representativeAssetId: null,
-        representativeThumbhash: null,
-        representativeRatio: null,
+        grouping: 'year',
+        count: 438,
+        date: { year: 2015 },
+        photos: undefined,
+        places: [],
       });
+      expect([bucket.top, bucket.height, bucket.isLoaded]).toEqual([12, 0, true]);
     });
 
-    it('keeps representative bucket top relative to the manager top section', () => {
-      const manager = { topSectionHeight: 12 };
-      const bucket = new TimelineBucket(manager, 'year', {
-        timeBucket: '2015-01-01',
-        count: 438,
-      });
-
-      bucket.setTop(100);
+    it('takes its place from the layout, below the top section', () => {
+      const manager = { topSectionHeight: 12, placeOf: () => ({ left: 8, top: 100, width: 300, height: 208 }) };
+      const bucket = new TimelineBucket(manager, 'year', { timeBucket: '2015-01-01', count: 438 });
       manager.topSectionHeight = 24;
 
-      expect(bucket.top).toBe(124);
+      expect([bucket.top, bucket.height]).toEqual([124, 208]);
     });
 
     it('builds a month representative bucket without UTC/local date drift', () => {
@@ -283,18 +226,28 @@ describe('timeline grouping bucket helpers', () => {
       expect(months[0]).not.toHaveProperty('representativeRatio');
     });
 
-    it('lays out thousands of representative buckets with stable cumulative top positions', () => {
-      const manager = { topSectionHeight: 20 };
-      const buckets = Array.from({ length: 1500 }, (_, index) => {
-        const year = 3024 - index;
-        return new TimelineBucket(manager, 'year', { timeBucket: `${year}-01-01`, count: 1 });
-      });
-      layoutTimelineBuckets(buckets);
-      expect(buckets[0].top).toBe(20);
-      expect(buckets[1].top).toBe(20 + REPRESENTATIVE_TIMELINE_BUCKET_HEIGHT + REPRESENTATIVE_TIMELINE_BUCKET_GAP);
-      expect(buckets.at(-1)?.top).toBe(
-        20 + 1499 * (REPRESENTATIVE_TIMELINE_BUCKET_HEIGHT + REPRESENTATIVE_TIMELINE_BUCKET_GAP),
-      );
+    it('sums month buckets into years that know their months, in the order given', () => {
+      const months = [
+        { timeBucket: '2016-02-01', count: 2 },
+        { timeBucket: '2015-12-01', count: 3 },
+        { timeBucket: '2015-01-01', count: 4 },
+      ];
+
+      expect(aggregateMonthBucketsByYear(months)).toEqual([
+        { timeBucket: '2016-01-01', count: 2, months: [{ month: 2, count: 2 }] },
+        {
+          timeBucket: '2015-01-01',
+          count: 7,
+          months: [
+            { month: 12, count: 3 },
+            { month: 1, count: 4 },
+          ],
+        },
+      ]);
+      expect(aggregateMonthBucketsByYear(months.toReversed()).map(({ timeBucket }) => timeBucket)).toEqual([
+        '2015-01-01',
+        '2016-01-01',
+      ]);
     });
   });
 });
@@ -342,9 +295,10 @@ describe('TimelineManager grouping metadata', () => {
     ]);
   });
 
-  it('requests year buckets and exposes representative buckets without loading bucket assets', async () => {
+  it('reads years by month, so that every year knows its months, without loading assets', async () => {
     sdkMock.getTimeBuckets.mockResolvedValue([
-      { timeBucket: '2015-01-01', count: 438 },
+      { timeBucket: '2015-08-01', count: 400 },
+      { timeBucket: '2015-01-01', count: 38 },
       { timeBucket: '2007-01-01', count: 12 },
     ]);
 
@@ -353,28 +307,40 @@ describe('TimelineManager grouping metadata', () => {
     await timelineManager.updateViewport({ width: 1200, height: 900 });
 
     expect(sdkMock.getTimeBuckets).toHaveBeenCalledWith(
-      expect.objectContaining({ bucketSize: TimeBucketSize.Year }),
+      expect.objectContaining({ bucketSize: TimeBucketSize.Month }),
       expect.anything(),
     );
     expect(sdkMock.getTimeBucket).not.toHaveBeenCalled();
     expect(timelineManager.grouping).toBe('year');
     expect(timelineManager.months).toEqual([]);
     expect(timelineManager.assetCount).toBe(450);
-    expect(timelineManager.bodySectionHeight).toBe(
-      2 * REPRESENTATIVE_TIMELINE_BUCKET_HEIGHT + REPRESENTATIVE_TIMELINE_BUCKET_GAP,
+    expect(timelineManager.timelineBuckets.map(({ viewId, count, months }) => [viewId, count, months?.length])).toEqual(
+      [
+        ['year:2015-01-01', 438, 2],
+        ['year:2007-01-01', 12, 1],
+      ],
     );
-    expect(timelineManager.timelineBuckets.map((bucket) => bucket.viewId)).toEqual([
-      'year:2015-01-01',
-      'year:2007-01-01',
+  });
+
+  it('lays the cards out again when the width or the chosen size changes, without another request', async () => {
+    sdkMock.getTimeBuckets.mockResolvedValue([
+      { timeBucket: '2015-08-01', count: 4 },
+      { timeBucket: '2015-01-01', count: 3 },
     ]);
-    expect(timelineManager.timelineBuckets[0]).toMatchObject({
-      grouping: 'year',
-      count: 438,
-      representativeAssetId: null,
-      representativeThumbhash: null,
-      representativeRatio: null,
-      date: { year: 2015 },
-    });
+    const timelineManager = new TimelineManager();
+    await timelineManager.updateOptions({ grouping: 'month' });
+    await timelineManager.updateViewport({ width: 1200, height: 900 });
+    const heights = [timelineManager.bodySectionHeight];
+    const requests = sdkMock.getTimeBuckets.mock.calls.length;
+    expect(timelineManager.timelineBuckets[1].top).toBeGreaterThan(timelineManager.timelineBuckets[0].top);
+
+    overviewSize.width = 1200;
+    overviewSize.set('month', 2);
+    heights.push(timelineManager.bodySectionHeight);
+
+    expect(timelineManager.timelineBuckets[1].top).toBe(timelineManager.timelineBuckets[0].top);
+    expect(heights[1]).toBeLessThan(heights[0]);
+    expect(sdkMock.getTimeBuckets).toHaveBeenCalledTimes(requests);
   });
 
   it('requests month buckets and exposes representative month buckets', async () => {
@@ -412,7 +378,7 @@ describe('TimelineManager grouping metadata', () => {
 
     expect(sdkMock.getTimeBuckets).toHaveBeenCalledWith(
       expect.objectContaining({
-        bucketSize: TimeBucketSize.Year,
+        bucketSize: TimeBucketSize.Month,
         personIds: ['person-1'],
         tagIds: ['tag-1'],
         isFavorite: true,
@@ -434,12 +400,12 @@ describe('TimelineManager grouping metadata', () => {
 
     expect(sdkMock.getTimeBuckets).toHaveBeenNthCalledWith(
       1,
-      expect.objectContaining({ bucketSize: TimeBucketSize.Year, personIds: ['person-1'] }),
+      expect.objectContaining({ bucketSize: TimeBucketSize.Month, personIds: ['person-1'] }),
       expect.anything(),
     );
     expect(sdkMock.getTimeBuckets).toHaveBeenNthCalledWith(
       2,
-      expect.objectContaining({ bucketSize: TimeBucketSize.Year, personIds: ['person-2'] }),
+      expect.objectContaining({ bucketSize: TimeBucketSize.Month, personIds: ['person-2'] }),
       expect.anything(),
     );
     expect(timelineManager.timelineBuckets.map((bucket) => [bucket.timeBucket, bucket.count])).toEqual([
@@ -486,12 +452,12 @@ describe('TimelineManager grouping metadata', () => {
 
     expect(sdkMock.getTimeBuckets).toHaveBeenNthCalledWith(
       1,
-      expect.objectContaining({ bucketSize: TimeBucketSize.Year }),
+      expect.objectContaining({ bucketSize: TimeBucketSize.Month }),
       expect.anything(),
     );
     expect(sdkMock.getTimeBuckets).toHaveBeenNthCalledWith(
       2,
-      expect.objectContaining({ albumId: 'album-1', bucketSize: TimeBucketSize.Year }),
+      expect.objectContaining({ albumId: 'album-1', bucketSize: TimeBucketSize.Month }),
       expect.anything(),
     );
     expect(timelineManager.timelineBuckets).toHaveLength(1);
@@ -669,15 +635,6 @@ describe('TimelineManager grouping metadata', () => {
     expect(timelineManager.bodySectionHeight).toBe(0);
   });
 
-  it('does not add a trailing representative gap for a single bucket', async () => {
-    sdkMock.getTimeBuckets.mockResolvedValue([{ timeBucket: '2024-01-01', count: 4 }]);
-
-    const timelineManager = new TimelineManager();
-    await timelineManager.updateOptions({ grouping: 'year' });
-
-    expect(timelineManager.bodySectionHeight).toBe(REPRESENTATIVE_TIMELINE_BUCKET_HEIGHT);
-  });
-
   it('initializes thousands of representative buckets without loading bucket assets', async () => {
     sdkMock.getTimeBuckets.mockResolvedValue(
       Array.from({ length: 2500 }, (_, index) => ({
@@ -771,156 +728,146 @@ describe('TimelineManager grouping metadata', () => {
   });
 });
 
-describe('TimelineBucketLayout.loadCovers', () => {
+describe('TimelineBucketLayout.loadHighlights', () => {
+  const photo = (id: string, date = '2024-01-05') => ({ id, date, ratio: 1.5, thumbhash: null, isVideo: false });
+  const january = { timeBucket: '2024-01-01' };
+
+  const managerOf = async (options: TimelineManagerOptions) => {
+    const timelineManager = new TimelineManager();
+    await timelineManager.updateOptions(options);
+    await timelineManager.updateViewport({ width: 1200, height: 900 });
+    return timelineManager;
+  };
+
   beforeEach(() => {
     vi.resetAllMocks();
-  });
-
-  it('fetches only requested buckets, dedupes, and applies covers', async () => {
+    overviewSize.reset();
     sdkMock.getTimeBuckets.mockResolvedValue([
       { timeBucket: '2024-01-01', count: 3 },
-      { timeBucket: '2023-01-01', count: 5 },
+      { timeBucket: '2023-05-01', count: 5 },
     ]);
-    sdkMock.getTimeBucketCovers.mockResolvedValue([
-      {
-        timeBucket: '2024-01-01',
-        representativeAssetId: 'a-2024',
-        representativeThumbhash: 'h',
-        representativeRatio: 1.5,
-      },
+    sdkMock.getTimeBucketHighlights.mockResolvedValue([
+      { timeBucket: '2024-01-01', assets: [photo('a')], places: ['Berlin'] },
     ]);
-    const timelineManager = new TimelineManager();
-    await timelineManager.updateOptions({ grouping: 'year' });
+  });
 
-    await timelineManager.bucketLayout.loadCovers(['2024-01-01']);
-    await timelineManager.bucketLayout.loadCovers(['2024-01-01']); // deduped — no second request
+  it('asks once for the cards on screen, and fills them in', async () => {
+    const timelineManager = await managerOf({ grouping: 'month' });
 
-    expect(sdkMock.getTimeBucketCovers).toHaveBeenCalledTimes(1);
-    expect(sdkMock.getTimeBucketCovers).toHaveBeenCalledWith(
-      expect.objectContaining({ bucketSize: TimeBucketSize.Year, timeBuckets: ['2024-01-01'] }),
+    await timelineManager.bucketLayout.loadHighlights([january]);
+    await timelineManager.bucketLayout.loadHighlights([january]);
+
+    expect(sdkMock.getTimeBucketHighlights).toHaveBeenCalledTimes(1);
+    expect(sdkMock.getTimeBucketHighlights).toHaveBeenCalledWith(
+      expect.objectContaining({ bucketSize: TimeBucketSize.Month, timeBuckets: ['2024-01-01'] }),
     );
-    const bucket = timelineManager.timelineBuckets.find((b) => b.timeBucket === '2024-01-01')!;
-    expect(bucket.representativeAssetId).toBe('a-2024');
-    expect(bucket.representativeThumbhash).toBe('h');
-    expect(bucket.representativeRatio).toBe(1.5);
+    expect(timelineManager.timelineBuckets[0]).toMatchObject({ photos: [photo('a')], places: ['Berlin'] });
+    expect(timelineManager.timelineBuckets[1].photos).toBeUndefined();
+  });
+
+  it('asks again for more photos when a full row needs more than a small card had', async () => {
+    const timelineManager = await managerOf({ grouping: 'month' });
+    overviewSize.width = 1200;
+    overviewSize.set('month', 4);
+    await timelineManager.bucketLayout.loadHighlights([january]);
+    overviewSize.set('month', 1);
+    await timelineManager.bucketLayout.loadHighlights([january]);
+
+    const limits = sdkMock.getTimeBucketHighlights.mock.calls.map(([{ limit = 0 }]) => limit);
+    expect(limits).toHaveLength(2);
+    expect(limits[1]).toBeGreaterThan(limits[0]);
+  });
+
+  it('keeps the photos for a full row when the answer for a small card comes after them', async () => {
+    const timelineManager = await managerOf({ grouping: 'month' });
+    const answer = (...ids: string[]) => [
+      { timeBucket: '2024-01-01', assets: ids.map((id) => photo(id)), places: ['Berlin'] },
+    ];
+    const small = createDeferred<TimeBucketHighlightsResponseDto[]>();
+    sdkMock.getTimeBucketHighlights.mockReturnValueOnce(small.promise).mockResolvedValueOnce(answer('a', 'b', 'c'));
+    overviewSize.width = 1200;
+    overviewSize.set('month', 4);
+    const first = timelineManager.bucketLayout.loadHighlights([january]);
+    overviewSize.set('month', 1);
+    await timelineManager.bucketLayout.loadHighlights([january]);
+    small.resolve(answer('a'));
+    await first;
+
+    expect(timelineManager.timelineBuckets[0].photos).toHaveLength(3);
+  });
+
+  it('colors the bars of a year from its months, unless the cards are too small for bars', async () => {
+    const timelineManager = await managerOf({ grouping: 'year' });
+    await timelineManager.bucketLayout.loadHighlights([january]);
+
+    expect(sdkMock.getTimeBucketHighlights.mock.calls.map(([{ bucketSize }]) => bucketSize)).toEqual([
+      TimeBucketSize.Year,
+      TimeBucketSize.Month,
+    ]);
+    // Finding the places is much of the work for the server, and a bar shows none.
+    expect(sdkMock.getTimeBucketHighlights.mock.calls.map(([{ withPlaces }]) => withPlaces)).toEqual([
+      undefined,
+      false,
+    ]);
+    expect(timelineManager.timelineBuckets[0].months).toEqual([{ month: 1, count: 3, photos: [photo('a')] }]);
+
+    sdkMock.getTimeBucketHighlights.mockClear();
+    overviewSize.width = 1200;
+    overviewSize.set('year', 6);
+    const small = await managerOf({ grouping: 'year' });
+    await small.bucketLayout.loadHighlights([january]);
+    expect(sdkMock.getTimeBucketHighlights).toHaveBeenCalledTimes(1);
   });
 
   it('does nothing for day grouping', async () => {
-    sdkMock.getTimeBuckets.mockResolvedValue([{ timeBucket: '2024-01-01', count: 3 }]);
-    const timelineManager = new TimelineManager();
-    await timelineManager.updateOptions({ grouping: 'day' });
-
-    await timelineManager.bucketLayout.loadCovers(['2024-01-01']);
-
-    expect(sdkMock.getTimeBucketCovers).not.toHaveBeenCalled();
+    const timelineManager = await managerOf({ grouping: 'day' });
+    await timelineManager.bucketLayout.loadHighlights([january]);
+    expect(sdkMock.getTimeBucketHighlights).not.toHaveBeenCalled();
   });
 
-  it('allows retry after a failed request by un-marking the bucket keys', async () => {
-    sdkMock.getTimeBuckets.mockResolvedValue([{ timeBucket: '2024-01-01', count: 3 }]);
-    const timelineManager = new TimelineManager();
-    await timelineManager.updateOptions({ grouping: 'year' });
+  it('can ask again after a failed request', async () => {
+    const timelineManager = await managerOf({ grouping: 'month' });
+    sdkMock.getTimeBucketHighlights.mockRejectedValueOnce(new Error('network error'));
 
-    // First call: reject — cover should remain null and keys should be un-marked
-    sdkMock.getTimeBucketCovers.mockRejectedValueOnce(new Error('network error'));
-    await timelineManager.bucketLayout.loadCovers(['2024-01-01']);
+    await timelineManager.bucketLayout.loadHighlights([january]);
+    expect(timelineManager.timelineBuckets[0].photos).toBeUndefined();
+    expect(timelineManager.bucketLayout.isLoading).toBe(false);
 
-    const bucket = timelineManager.timelineBuckets.find((b) => b.timeBucket === '2024-01-01')!;
-    expect(bucket.representativeAssetId).toBeNull();
-    expect(sdkMock.getTimeBucketCovers).toHaveBeenCalledTimes(1);
-
-    // Second call: resolve — key was un-marked so a new request is made and cover is applied
-    sdkMock.getTimeBucketCovers.mockResolvedValueOnce([
-      {
-        timeBucket: '2024-01-01',
-        representativeAssetId: 'retry-asset',
-        representativeThumbhash: null,
-        representativeRatio: null,
-      },
-    ]);
-    await timelineManager.bucketLayout.loadCovers(['2024-01-01']);
-
-    expect(sdkMock.getTimeBucketCovers).toHaveBeenCalledTimes(2);
-    expect(bucket.representativeAssetId).toBe('retry-asset');
+    await timelineManager.bucketLayout.loadHighlights([january]);
+    expect(timelineManager.timelineBuckets[0].photos).toEqual([photo('a')]);
   });
 
-  it('discards a cover response that arrives after re-initialization (stale-generation guard)', async () => {
-    sdkMock.getTimeBuckets.mockResolvedValue([{ timeBucket: '2024-01-01', count: 3 }]);
-    const timelineManager = new TimelineManager();
-    await timelineManager.updateOptions({ grouping: 'year' });
+  it('drops an answer that arrives after a reload, and asks anew', async () => {
+    const timelineManager = await managerOf({ grouping: 'month' });
+    const late = createDeferred<TimeBucketHighlightsResponseDto[]>();
+    sdkMock.getTimeBucketHighlights.mockReturnValueOnce(late.promise);
+    const loading = timelineManager.bucketLayout.loadHighlights([january]);
+    expect(timelineManager.bucketLayout.isLoading).toBe(true);
 
-    // Hold the first cover response so we can resolve it after re-init
-    let resolveCovers!: (v: import('@immich/sdk').TimeBucketCoverResponseDto[]) => void;
-    sdkMock.getTimeBucketCovers.mockReturnValueOnce(new Promise((r) => (resolveCovers = r)));
+    await timelineManager.updateOptions({ grouping: 'month', personIds: ['person-1'] });
+    late.resolve([{ timeBucket: '2024-01-01', assets: [photo('stale')], places: [] }]);
+    await loading;
 
-    const p = timelineManager.bucketLayout.loadCovers(['2024-01-01']); // starts request at sequence N
-
-    // Re-init clears the bucket layout (bumping its generation) and rebuilds timelineBuckets
-    sdkMock.getTimeBucketCovers.mockResolvedValue([]);
-    await timelineManager.updateOptions({ grouping: 'year', personIds: ['person-1'] });
-
-    // Resolve the stale response from before re-init
-    resolveCovers([
-      {
-        timeBucket: '2024-01-01',
-        representativeAssetId: 'stale-cover',
-        representativeThumbhash: null,
-        representativeRatio: null,
-      },
-    ]);
-    await p;
-
-    // The stale cover must NOT have been applied to the re-initialized bucket
-    const bucket = timelineManager.timelineBuckets.find((b) => b.timeBucket === '2024-01-01')!;
-    expect(bucket.representativeAssetId).toBeNull();
+    expect(timelineManager.timelineBuckets[0].photos).toBeUndefined();
+    expect(timelineManager.bucketLayout.isLoading).toBe(false);
+    await timelineManager.bucketLayout.loadHighlights([january]);
+    expect(timelineManager.timelineBuckets[0].photos).toEqual([photo('a')]);
   });
 
-  it('clears the dedup set when buckets reinitialize', async () => {
-    sdkMock.getTimeBuckets.mockResolvedValue([{ timeBucket: '2024-01-01', count: 3 }]);
-    sdkMock.getTimeBucketCovers.mockResolvedValue([
-      {
-        timeBucket: '2024-01-01',
-        representativeAssetId: 'asset-1',
-        representativeThumbhash: null,
-        representativeRatio: null,
-      },
-    ]);
-    const timelineManager = new TimelineManager();
-    await timelineManager.updateOptions({ grouping: 'year' });
-    await timelineManager.bucketLayout.loadCovers(['2024-01-01']);
-    expect(sdkMock.getTimeBucketCovers).toHaveBeenCalledTimes(1);
-
-    // Re-init clears the layout's requested-cover set
-    await timelineManager.updateOptions({ grouping: 'year', personIds: ['person-1'] });
-    await timelineManager.bucketLayout.loadCovers(['2024-01-01']);
-    expect(sdkMock.getTimeBucketCovers).toHaveBeenCalledTimes(2);
-  });
-
-  it('prefers the album cover for overlay buckets when timelineAlbumId is set', async () => {
-    sdkMock.getTimeBuckets.mockResolvedValue([{ timeBucket: '2024-01-01', count: 3 }]);
-    // album-scoped request carries albumId; main request does not
-    sdkMock.getTimeBucketCovers.mockImplementation(({ albumId }: { albumId?: string }) =>
+  it('merges the photos of the album being added to, by date and without doubles', async () => {
+    sdkMock.getTimeBucketHighlights.mockImplementation(({ albumId }: { albumId?: string }) =>
       Promise.resolve([
-        {
-          timeBucket: '2024-01-01',
-          representativeAssetId: albumId ? 'album-asset' : 'main-asset',
-          representativeThumbhash: null,
-          representativeRatio: null,
-        },
+        albumId
+          ? { timeBucket: '2024-01-01', assets: [photo('album', '2024-01-02'), photo('both')], places: ['Rome'] }
+          : { timeBucket: '2024-01-01', assets: [photo('both'), photo('own', '2024-01-09')], places: ['Berlin'] },
       ]),
     );
-    const timelineManager = new TimelineManager();
-    await timelineManager.updateOptions({ grouping: 'year', timelineAlbumId: 'album-1' });
+    const timelineManager = await managerOf({ grouping: 'month', timelineAlbumId: 'album-1' });
 
-    await timelineManager.bucketLayout.loadCovers(['2024-01-01']);
+    await timelineManager.bucketLayout.loadHighlights([january]);
 
-    // Both main and album cover requests are made
-    expect(sdkMock.getTimeBucketCovers).toHaveBeenCalledTimes(2);
-    expect(sdkMock.getTimeBucketCovers).toHaveBeenCalledWith(
-      expect.not.objectContaining({ albumId: expect.anything() }),
-    );
-    expect(sdkMock.getTimeBucketCovers).toHaveBeenCalledWith(expect.objectContaining({ albumId: 'album-1' }));
-    // Album cover wins
-    const bucket = timelineManager.timelineBuckets.find((b) => b.timeBucket === '2024-01-01')!;
-    expect(bucket.representativeAssetId).toBe('album-asset');
+    const [bucket] = timelineManager.timelineBuckets;
+    expect(bucket.photos?.map(({ id }) => id)).toEqual(['album', 'both', 'own']);
+    expect(bucket.places).toEqual(['Berlin']);
   });
 });

@@ -263,6 +263,10 @@ class PeopleTest {
     val space = id("space")
     assertEquals(setOf(CollectionTopics.PEOPLE), CollectionTopics.of(CollectionChange.EditPerson(PersonRef(id("Ann")), "Anna")))
     assertEquals(setOf(CollectionTopics.PEOPLE, CollectionTopics.activity(space)), CollectionTopics.of(CollectionChange.EditPerson(PersonRef(id("Ann"), space), "Anna")))
+    // What a member chooses for themselves is in the list of members alone.
+    for (choice in MemberPreference.entries) {
+      assertEquals(setOf(CollectionTopics.members(space)), CollectionTopics.of(CollectionChange.SetMemberPreference(space, choice, true)))
+    }
     val everybody = listOf(
       CollectionChange.ShowSpaceInTimeline(space, false), CollectionChange.LeaveSpace(space), CollectionChange.DeleteSpace(space),
       CollectionChange.LinkAlbums(space, listOf(id("album"))), CollectionChange.UnlinkAlbum(space, id("album")),
