@@ -77,6 +77,7 @@ import {
 import { frameTimeForPlayer } from 'src/gallery/utils/video-faces.js';
 import { AlbumAssetCount } from 'src/repositories/album.repository.js';
 import type { ArgOf } from 'src/repositories/event.repository.js';
+import { SpaceMergeConflictPair } from 'src/repositories/face-identity.repository.js';
 import {
   SHARED_SPACE_ALBUM_FOLDER_MAX_DEPTH,
   visibleSpaceAssetVisibilities,
@@ -138,6 +139,12 @@ const isSamePersonName = (ownerPersonName: string | null | undefined, spacePerso
   const owner = ownerPersonName?.trim().toLocaleLowerCase();
   return !!owner && owner === spacePersonName.trim().toLocaleLowerCase();
 };
+
+/** Editors typed two different names for the two people of a space, which says that they are two. */
+const isNamedApart = (pair: SpaceMergeConflictPair) =>
+  pair.sourceNameSource === 'manual' &&
+  pair.targetNameSource === 'manual' &&
+  !isSamePersonName(pair.sourceName, pair.targetName);
 
 /**
 Upper bound on chained {@link SharedSpaceService.handleSharedSpacePersonDedup} passes for one
@@ -3442,16 +3449,29 @@ export class SharedSpaceService extends BaseService {
       return;
     }
 
-    const conflicts = await this.faceIdentityRepository.getMergeConflicts({
-      targetIdentityId: claim.targetIdentityId,
-      sourceIdentityIds: [claim.sourceIdentityId],
-    });
+    const identities = { targetIdentityId: claim.targetIdentityId, sourceIdentityIds: [claim.sourceIdentityId] };
+    const conflicts = await this.faceIdentityRepository.getMergeConflicts(identities);
 
     // A personal-profile conflict means a single owner has two local people on the two identities.
     // Auto-collapsing a user's own people could be wrong, so we still refuse to merge here.
     if (conflicts.personalProfileConflictCount > 0) {
       this.logger.warn(
         `Skipping shared-space identity reconciliation for space person ${claim.spacePersonId}: personal-profile conflict`,
+      );
+      return;
+    }
+
+    // The same as in dedup, or this would join what dedup just kept apart. Before the collapse, which cannot be undone.
+    const spacePairs =
+      conflicts.spaceProfileConflictCount > 0
+        ? await this.faceIdentityRepository.getSpaceMergeConflictPairs(identities)
+        : [];
+    if (
+      spacePairs.some((pair) => isNamedApart(pair)) ||
+      (await this.faceIdentityRepository.isAutomaticMergeRefused(identities))
+    ) {
+      this.logger.debug(
+        `Skipping shared-space identity reconciliation for space person ${claim.spacePersonId}: refused`,
       );
       return;
     }
@@ -3465,11 +3485,7 @@ export class SharedSpaceService extends BaseService {
       await this.collapseSameSpaceReconciliationConflicts(claim);
     }
 
-    await this.faceIdentityRepository.mergeIdentities({
-      targetIdentityId: claim.targetIdentityId,
-      sourceIdentityIds: [claim.sourceIdentityId],
-      source: 'shared-space-evidence',
-    });
+    await this.faceIdentityRepository.mergeIdentities({ ...identities, source: 'shared-space-evidence' });
     await this.queueSpacePersonMetadataBackfill(claim.targetIdentityId);
   }
 
@@ -4045,12 +4061,7 @@ export class SharedSpaceService extends BaseService {
     }
 
     for (const pair of await this.faceIdentityRepository.getSpaceMergeConflictPairs(identities)) {
-      // Editors who typed two different names said the same.
-      if (
-        pair.sourceNameSource === 'manual' &&
-        pair.targetNameSource === 'manual' &&
-        !isSamePersonName(pair.sourceName, pair.targetName)
-      ) {
+      if (isNamedApart(pair)) {
         return false;
       }
 

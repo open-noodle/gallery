@@ -4255,8 +4255,36 @@ describe(SharedSpaceService.name, () => {
         personalProfileConflictCount: 0,
         spaceProfileConflictCount: 1,
       });
-      // Both rows are manually named, so the tie falls to face count: the target row (5 faces)
+      // Both rows are manually named, and alike, so the tie falls to face count: the target row (5 faces)
       // outweighs the source row (2 faces) and survives.
+      mocks.faceIdentity.getSpaceMergeConflictPairs.mockResolvedValue([
+        {
+          spaceId: 'space-1',
+          sourceId: 'space-person-dup',
+          sourceName: 'Robert',
+          sourceNameSource: 'manual',
+          sourceFaceCount: 2,
+          targetId: 'space-person-1',
+          targetName: 'Robert',
+          targetNameSource: 'manual',
+          targetFaceCount: 5,
+        },
+      ]);
+
+      await sut.handleSharedSpaceIdentityReconciliation({ spaceId: 'space-1', userId: 'member-1' });
+
+      expect(mocks.sharedSpace.reassignPersonFacesSafe).toHaveBeenCalledWith('space-person-dup', 'space-person-1');
+      expect(mocks.sharedSpace.deletePerson).toHaveBeenCalledWith('space-person-dup');
+      expect(mocks.sharedSpace.recountPersons).toHaveBeenCalledWith(['space-person-1']);
+      expect(mocks.faceIdentity.mergeIdentities).toHaveBeenCalled();
+    });
+
+    it('should not fold or join two people that editors named apart', async () => {
+      setupStrictReconciliationFixture(mocks);
+      mocks.faceIdentity.getMergeConflicts.mockResolvedValue({
+        personalProfileConflictCount: 0,
+        spaceProfileConflictCount: 1,
+      });
       mocks.faceIdentity.getSpaceMergeConflictPairs.mockResolvedValue([
         {
           spaceId: 'space-1',
@@ -4273,10 +4301,9 @@ describe(SharedSpaceService.name, () => {
 
       await sut.handleSharedSpaceIdentityReconciliation({ spaceId: 'space-1', userId: 'member-1' });
 
-      expect(mocks.sharedSpace.reassignPersonFacesSafe).toHaveBeenCalledWith('space-person-dup', 'space-person-1');
-      expect(mocks.sharedSpace.deletePerson).toHaveBeenCalledWith('space-person-dup');
-      expect(mocks.sharedSpace.recountPersons).toHaveBeenCalledWith(['space-person-1']);
-      expect(mocks.faceIdentity.mergeIdentities).toHaveBeenCalled();
+      expect(mocks.sharedSpace.reassignPersonFacesSafe).not.toHaveBeenCalled();
+      expect(mocks.sharedSpace.deletePerson).not.toHaveBeenCalled();
+      expect(mocks.faceIdentity.mergeIdentities).not.toHaveBeenCalled();
     });
 
     it('should still skip without collapsing when the conflict is a personal-profile conflict', async () => {

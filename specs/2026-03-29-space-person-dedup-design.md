@@ -23,7 +23,8 @@ Three duplicate scenarios:
 > the other in every space that shows both, nobody on either identity is hidden, and the faces of both identities look
 > alike as a whole. Two different names typed by editors also keep them apart. So does a person whose owner deleted theirs:
 > that one waits for recognition to group its faces again. The other spaces that show both people
-> join them too.
+> join them too. Identity reconciliation asks the same about type, hidden people, a deleted person, typed names and
+> the look of the faces as a whole, before it folds two space people into one.
 
 ## Solution Overview
 

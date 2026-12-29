@@ -10,6 +10,7 @@ The real handlers run every job that is queued, in order. Looks are angles: peop
 import { Kysely } from 'kysely';
 import { JobName, SharedSpaceRole } from 'src/enum.js';
 import { FaceSearchRepository } from 'src/gallery/repositories/face-search.repository.js';
+import { GalleryPersonRepository } from 'src/gallery/repositories/gallery-person.repository.js';
 import { QueueMaintenanceRepository } from 'src/gallery/repositories/queue-maintenance.repository.js';
 import { FaceIdentityMaintenanceService } from 'src/gallery/services/face-identity-maintenance.service.js';
 import { ConfigRepository } from 'src/repositories/config.repository.js';
@@ -27,6 +28,7 @@ import { SharedSpaceService } from 'src/services/shared-space.service.js';
 import { JobItem } from 'src/types.js';
 import { clearConfigCache } from 'src/utils/config.js';
 import { newMediumService } from 'test/medium.factory.js';
+import { factory } from 'test/small.factory.js';
 import { getKyselyDB } from 'test/utils.js';
 
 let defaultDatabase: Kysely<DB>;
@@ -60,6 +62,7 @@ const setup = () => {
       FaceIdentityRepository,
       FacePersonVerdictRepository,
       FaceSearchRepository,
+      GalleryPersonRepository,
       PersonRepository,
       SharedSpaceRepository,
     ],
@@ -157,7 +160,16 @@ const setup = () => {
     return rows.map(({ name, faces }) => `${name || '(unnamed)'}: ${faces}`).toSorted();
   };
 
-  /** Matches every photo again and runs the identity backfill, twice; the people must not change. */
+  /** Runs what is queued, then what a new member's arrival and the nightly sweep queue for the whole space. */
+  const newMemberArrives = async (space: Space) => {
+    queued.push(
+      { name: JobName.SharedSpacePersonDedup, data: { spaceId: space.id } },
+      { name: JobName.SharedSpaceIdentityReconciliation, data: { spaceId: space.id } },
+    );
+    await runJobs();
+  };
+
+  /** Matches every photo again, then runs both automatic merges and the identity backfill, twice; the people must not change. */
   const expectStable = async (space: Space, expected: string[]) => {
     expect(await people(space)).toEqual(expected);
     for (let round = 0; round < 2; round++) {
@@ -165,6 +177,9 @@ const setup = () => {
         queued.push({ name: JobName.SharedSpaceFaceMatch, data });
       }
       await runJobs();
+      expect(await people(space)).toEqual(expected);
+
+      await newMemberArrives(space);
       expect(await people(space)).toEqual(expected);
 
       queued.push({ name: JobName.FaceIdentityBackfill, data: {} });
@@ -182,7 +197,7 @@ const setup = () => {
     const { user } = await ctx.newUser();
     return user.id;
   };
-  return { ctx, sut, queued, runJobs, newSpace, newPerson, people, expectStable, identityOf, user };
+  return { ctx, sut, runJobs, newMemberArrives, newSpace, newPerson, people, expectStable, identityOf, user };
 };
 
 describe('space dedup and face identities (#1682)', () => {
@@ -313,10 +328,11 @@ describe('space dedup and face identities (#1682)', () => {
     expect(await people(space)).toEqual(['Anna: 5']);
   });
 
-  it('leaves two people alone that editors gave different names', async () => {
-    const { ctx, sut, runJobs, newSpace, newPerson, expectStable, identityOf, user } = setup();
+  // With both owners in the space, identity reconciliation could join them too.
+  it.each(['a member', 'not a member'])('leaves two people alone that editors named apart, bob %s', async (second) => {
+    const { ctx, runJobs, newMemberArrives, newSpace, newPerson, expectStable, identityOf, user } = setup();
     const [alice, bob] = [await user(), await user()];
-    const space = await newSpace(alice);
+    const space = await newSpace(alice, ...(second === 'a member' ? [bob] : []));
     const a = await newPerson({ ownerId: alice, photos: 4, look: 0, spaces: [space] });
     await runJobs();
     const x = await newPerson({ ownerId: bob, look: 100, spaces: [space] });
@@ -337,8 +353,7 @@ describe('space dedup and face identities (#1682)', () => {
       .updateTable('face_search')
       .set({ embedding: embeddingAt(20) })
       .execute();
-    await sut.handleSharedSpacePersonDedup({ spaceId: space.id });
-    await runJobs();
+    await newMemberArrives(space);
 
     await expectStable(space, ['Anna: 4', 'Bea: 1']);
   });
@@ -427,5 +442,95 @@ describe('space dedup and face identities (#1682)', () => {
     expect(await people(space)).toEqual(['(unnamed): 5']);
     const [person] = await ctx.get(SharedSpaceRepository).getSpacePersonsWithEmbeddings(space.id);
     expect(person.identityId).toBe(await identityOf(x));
+  });
+});
+
+// The other automatic merge, for the members' own people, runs after dedup and would undo what dedup keeps apart.
+describe('identity reconciliation keeps apart what space dedup keeps apart (#1682)', () => {
+  it('does not give the typed name of a deleted person to a look-alike of the same owner', async () => {
+    const { ctx, sut, runJobs, newMemberArrives, newSpace, newPerson, people, expectStable, identityOf, user } =
+      setup();
+    const [alice, editor] = [await user(), await user()];
+    const space = await newSpace(alice, editor);
+    const anna = await newPerson({ ownerId: alice, photos: 3, spaces: [space] });
+    const ben = await newPerson({ ownerId: alice, name: 'Ben', look: 20, photos: 4, spaces: [space] });
+    await runJobs();
+
+    const spacePersonOf = async (person: { personGroupId: string }) =>
+      ctx.database
+        .selectFrom('shared_space_person')
+        .select(['id', 'representativeFaceId'])
+        .where('spaceId', '=', space.id)
+        .where('identityId', '=', await identityOf(person))
+        .executeTakeFirstOrThrow();
+    const [spaceAnna, spaceBen] = [await spacePersonOf(anna), await spacePersonOf(ben)];
+    await ctx.database
+      .updateTable('shared_space_person')
+      .set({ name: 'Aunt Anna', nameSource: 'manual', nameSetById: editor })
+      .where('id', '=', spaceAnna.id)
+      .execute();
+    const faces = await ctx.get(SharedSpaceRepository).getFaceIdsForPerson(spaceAnna.id);
+    // Not the cover: without its cover a person is not looked at.
+    const face = faces.find(({ assetFaceId }) => assetFaceId !== spaceAnna.representativeFaceId)!;
+    const auth = factory.auth({ user: { id: editor } });
+    await sut.attachFaceToSpacePerson(auth, space.id, spaceBen.id, face.assetFaceId);
+    await runJobs();
+    expect(await people(space)).toEqual(['Aunt Anna: 2', 'Ben: 5']);
+
+    await ctx.get(PersonRepository).delete([anna.personGroupId]);
+    await ctx.get(PersonRepository).deleteEmptyGroups();
+    await newMemberArrives(space);
+
+    await expectStable(space, ['Aunt Anna: 2', 'Ben: 5']);
+  });
+
+  it("does not join a member's person to one whose owner deleted theirs", async () => {
+    const { ctx, runJobs, newMemberArrives, newSpace, newPerson, expectStable, user } = setup();
+    const [alice, bob] = [await user(), await user()];
+    const space = await newSpace(alice, bob);
+    const a = await newPerson({ ownerId: alice, photos: 4, spaces: [space] });
+    await runJobs();
+    await ctx.database
+      .updateTable('shared_space_person')
+      .set({ name: 'Anna', nameSource: 'manual' })
+      .where('spaceId', '=', space.id)
+      .execute();
+    await ctx.get(PersonRepository).delete([a.personGroupId]);
+    await ctx.get(PersonRepository).deleteEmptyGroups();
+    await newPerson({ ownerId: bob, spaces: [space] });
+    await newMemberArrives(space);
+
+    await expectStable(space, ['(unnamed): 1', 'Anna: 4']);
+  });
+
+  it("does not join a member's person to one that its owner hid", async () => {
+    const { ctx, runJobs, newSpace, newPerson, expectStable, identityOf, user } = setup();
+    const [alice, bob] = [await user(), await user()];
+    const space = await newSpace(alice, bob);
+    const a = await newPerson({ ownerId: alice, photos: 4, spaces: [space] });
+    const x = await newPerson({ ownerId: bob, spaces: [space] });
+    await ctx.database
+      .updateTable('person')
+      .set({ isHidden: true })
+      .where('personGroupId', '=', a.personGroupId)
+      .execute();
+    await runJobs();
+
+    await expectStable(space, ['(unnamed): 1', '(unnamed): 4']);
+    expect(await identityOf(x)).not.toBe(await identityOf(a));
+  });
+
+  // The merge refuses them at the end, so the two space people must not have been made one before that.
+  it('leaves two people alone whose faces do not look alike as a whole', async () => {
+    const { runJobs, newSpace, newPerson, expectStable, identityOf, user } = setup();
+    const [alice, bob] = [await user(), await user()];
+    const space = await newSpace(alice, bob);
+    const a = await newPerson({ ownerId: alice, name: 'Anna', look: 0, spaces: [space] });
+    await newPerson({ ownerId: alice, of: a, look: 150, photos: 6, spaces: [space] });
+    const x = await newPerson({ ownerId: bob, look: 10, spaces: [space] });
+    await runJobs();
+
+    await expectStable(space, ['(unnamed): 1', 'Anna: 7']);
+    expect(await identityOf(x)).not.toBe(await identityOf(a));
   });
 });
