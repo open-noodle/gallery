@@ -50,12 +50,20 @@ struct ProjectTests {
     #expect(gallery["DISPLAY_NAME"] == "Noodle Gallery")
     // Above the last Flutter build, or the upload is refused.
     #expect(Int(gallery["CURRENT_PROJECT_VERSION"] ?? "") ?? 0 > 319)
-    #expect((gallery["MARKETING_VERSION"] ?? "").compare("5.11.1", options: .numeric) == .orderedDescending)
     let app = target("GalleryPreview")
     #expect(app.contains("CFBundleURLSchemes: [$(URL_SCHEME), $(URL_SCHEME_UPSTREAM)]"))
     #expect(target("Widgets").contains("DeepLinkScheme: $(URL_SCHEME)"))
     for name in ["GalleryPreview", "Widgets", "Share", "BackgroundUpload"] {
       #expect(target(name).contains("CFBundleDisplayName: $(DISPLAY_NAME)"), "\(name)")
+    }
+  }
+
+  /// The newest release's, from its tag: a number written here is soon an old one, and the app then warns of a server that is fine.
+  @Test func noVersionIsWrittenByHand() throws {
+    for name in ["preview", "gallery"] { #expect(try identity(name)["MARKETING_VERSION"] == nil, "\(name)") }
+    #expect(Self.project.contains("$(../branding/scripts/latest-version.sh)"))
+    for name in ["GalleryPreview", "Widgets", "Share", "BackgroundUpload"] {
+      #expect(target(name).contains("CFBundleShortVersionString: $(MARKETING_VERSION)"), "\(name)")
     }
   }
 
