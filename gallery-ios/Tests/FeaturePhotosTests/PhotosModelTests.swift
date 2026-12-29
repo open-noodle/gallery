@@ -322,6 +322,22 @@ struct GridPicturesTests {
     grid.thumbs.close()
   }
 
+  @Test func aVideoShorterThanASecondIsOneSecondAndAnUnknownLengthIsNone() async throws {
+    let lengths: [Int64?] = [1, 499, 999, 7_400, 0, -5, nil]
+    let videos = try lengths.enumerated().map { n, length in
+      var video = try facts(Int64(n))
+      video.kind = .video
+      video.milliseconds = length
+      return video
+    }
+    rows.all.withLock { [videos] in for (n, video) in videos.enumerated() { $0[key(Int64(n))] = video } }
+    let (grid, _) = make()
+    for n in videos.indices { _ = grid.detail(key(Int64(n))) }
+    await until { videos.indices.allSatisfy { grid.detail(key(Int64($0))) != nil } }
+    #expect(videos.indices.map { grid.detail(key(Int64($0)))?.seconds } == [1, 1, 1, 7, nil, nil, nil])
+    grid.thumbs.close()
+  }
+
   @Test func anUploadIsShownOnItsTile() async throws {
     let (grid, _) = make()
     let uploads = TileUploads([:])

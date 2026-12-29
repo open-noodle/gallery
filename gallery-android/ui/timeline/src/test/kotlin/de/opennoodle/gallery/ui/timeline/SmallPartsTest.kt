@@ -153,8 +153,8 @@ class SmallPartsTest {
   }
 
   @Test fun `durations are short`() = assertEquals(
-    listOf("0:00", "0:07", "1:05", "12:03", "1:02:03", "0:00"),
-    listOf(999L, 7_400, 65_000, 723_000, 3_723_000, -5).map(Marks::duration),
+    listOf("0:01", "0:01", "0:07", "1:05", "12:03", "1:02:03", null, null),
+    listOf(1L, 999, 7_400, 65_000, 723_000, 3_723_000, 0, -5).map(Marks::duration),
   )
 
   // ---- scrubber

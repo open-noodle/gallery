@@ -63,11 +63,17 @@ public final class GridPictures: TimelineDetails {
 
   private func tell() { for one in listeners where one.owner() != nil { one.changed() } }
 
+  /// Less than a second is one, never "0:00". Nil where nobody knows how long it is.
+  private static func seconds(_ milliseconds: Int64?) -> Int? {
+    guard let milliseconds, milliseconds > 0 else { return nil }
+    return max(1, Int((milliseconds + 500) / 1000))
+  }
+
   public func detail(_ key: RowKey) -> TileDetail? {
     guard let known = catalog.facts(key) else { return nil }
     var detail = TileDetail()
     if case let .facts(facts) = known {
-      if facts.kind == .video { detail.seconds = facts.milliseconds.map { Int(($0 + 500) / 1000) } }
+      if facts.kind == .video { detail.seconds = Self.seconds(facts.milliseconds) }
       detail.stack = facts.stack
       detail.place = facts.city
       detail.wide = (facts.width ?? 0) > (facts.height ?? 0)
