@@ -496,23 +496,8 @@ struct AlbumPageModelTests {
       #expect(model.content == .photos)
       #expect(await model.turnAround() != nil)
       #expect(model.album?.order == .newestFirst)
-      #expect(await model.setCover(RowKey(low: 5)) != nil)
+      #expect(await model.setCover(asset: id(5)) != nil)
       #expect(!model.isBusy)
-    }
-  }
-
-  @Test func removingAndTheCoverAreOfWhatTheServerHas() async throws {
-    let desk = Desk()
-    try await page(desk) { model in
-      let removed = await model.remove([RowKey(low: 3), RowKey(low: 1003), RowKey(low: 4)])
-      #expect(removed.removed == [id(3), id(4)])
-      #expect(desk.s.withLock { $0.removed.map(\.1) } == [[id(3), id(4)]])
-      #expect(await model.remove([RowKey(low: 1003)]).removed.isEmpty)
-      #expect(desk.s.withLock { $0.removed.count } == 1, "nothing is asked for a photo that is on this device alone")
-      #expect(await model.setCover(RowKey(low: 7)) == nil)
-      #expect(desk.s.withLock { $0.asked } == [.edit(id(1), AlbumEdit(cover: id(7)))])
-      #expect(await model.setCover(RowKey(low: 1007)) != nil)
-      #expect(desk.s.withLock { $0.asked.count } == 1)
     }
   }
 

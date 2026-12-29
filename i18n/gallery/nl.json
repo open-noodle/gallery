@@ -538,6 +538,8 @@
   "album_leave_confirmation_ios": "Weet je zeker dat je het album {album} wilt verlaten?",
   "album_linked_to_space": "Gekoppeld aan \"{space}\"",
   "album_needs_server": "Albums kunnen alleen worden gewijzigd als de server antwoordt.",
+  "album_selection_body": "Selecteer foto's in een album om ze te delen, te downloaden, als favoriet te markeren of te archiveren, met dezelfde balk als in Foto's. Uit het album verwijderen en de omslag kiezen staan onder Meer.",
+  "album_selection_title": "Alles voor geselecteerde albumfoto's",
   "album_stack_count_in_album": "Alleen de foto's van dit album tellen in stacks",
   "album_stack_strip_in_album": "Alleen de foto's van dit album tonen bij het openen van een stack",
   "album_uploads_first": "{count, plural, one {# foto wordt eerst geüpload en daarna toegevoegd} other {# foto's worden eerst geüpload en daarna toegevoegd}}",

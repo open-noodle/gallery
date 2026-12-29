@@ -18,10 +18,10 @@ import de.opennoodle.gallery.ui.design.strings.Strings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
-// The actions an album's, a space's or a space album's own bar has beyond the standard ones, for the bar the search stands above its
-// field while the page is searched and for typing's selection actions: what the page's bar runs, with the same
-// messages, so that nothing is lost by searching. Who may run them is `eligibility`'s, as for every bar. [changed] is told when
-// photos went: the search's results are read again.
+// The actions an album, a space or a space's album has beyond the standard ones: for the selection bar every page shares, on an album's
+// page and above the search's field while the page is searched, and for typing's selection actions. The bars a space and its albums
+// still draw themselves run the same, with the same messages, so that nothing is lost by searching. Who may run them is
+// `eligibility`'s, as for every bar. [changed] is told when photos went: the search's results are read again.
 
 /** An album's: remove from it and its cover (its owner), and a slideshow of what is chosen in the album's order. */
 internal fun albumPageActions(

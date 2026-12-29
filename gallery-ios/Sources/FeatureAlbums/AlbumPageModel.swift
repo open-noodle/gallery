@@ -169,19 +169,6 @@ public final class AlbumPageModel: Identifiable {
 
   public func add(_ photos: [AssetRef]) async -> AddResult { await ports.albums.add(photos, to: id).value }
 
-  /// Of what is selected, what the server has.
-  public func remove(_ rows: [RowKey]) async -> RemoveResult {
-    let assets = ((try? await ports.albums.refs(rows)) ?? []).compactMap(\.remote)
-    return assets.isEmpty ? RemoveResult() : await ports.albums.remove(assets, from: id).value
-  }
-
-  public func remove(_ assets: [RemoteId]) async -> RemoveResult { await ports.albums.remove(assets, from: id).value }
-
-  public func setCover(_ row: RowKey) async -> AppError? {
-    guard let asset = (try? await ports.albums.refs([row]))?.first?.remote else { return .gone }
-    return await setCover(asset: asset)
-  }
-
   public func setCover(asset: RemoteId) async -> AppError? { await start(.edit(id, AlbumEdit(cover: asset))) }
 
   /// "Set as album cover" in the viewer over this page: for a photo the server has and that is not locked, to whoever may choose

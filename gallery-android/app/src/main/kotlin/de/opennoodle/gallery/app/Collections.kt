@@ -101,7 +101,7 @@ fun CollectionsDestination(route: Route, id: Int, core: AppCore, model: MainView
       val state by album.state.collectAsStateWithLifecycle()
       SearchedSelection(
         core, hooks.open, album.photos, Surface.Album(state.isOwner),
-        { strings, say, changed -> albumPageActions(album, hooks.slideshow, scope, strings, say, changed) },
+        { strings, say, changed -> albumPageActions(album, hooks.slideshow, scope, strings, say, changed) }, ownBar = false,
       ) { AlbumPage(album, core.collections, core.photoGrid, pictures, hooks, leave) }
     }
     is Route.Space -> {
@@ -150,16 +150,18 @@ fun CollectionsDestination(route: Route, id: Int, core: AppCore, model: MainView
 }
 
 /**
- * A page of an album or a space with its own selection bar: its selection is lent to the search as every
- * page's is ([PhotoActions], whose bar stands only above the search's field), so typing offers and runs the selection's actions, and
- * while the page is searched its own bar gives way to that one ([LocalBarAboveField]), with the page's own actions ([actions]: what
- * the page's bar runs, given its words, how to say what came of it, and what to tell when photos went), so nothing is lost by searching.
+ * A page of an album or a space with what may be done with its selection ([PhotoActions]), which is lent to the search as every page's
+ * is, so typing offers and runs the selection's actions. An album shows the bar every page shares; a space and its albums still draw one
+ * of their own ([ownBar]), which gives way to the shared one above the search's field while the page is searched
+ * ([LocalBarAboveField]). [actions]: the page's own actions, given its words, how to say what came of it, and what to tell when
+ * photos went.
  */
 @Composable
 private fun SearchedSelection(
   core: AppCore, open: (Route) -> Unit, photos: ScopePhotos, surface: Surface,
   actions: (strings: () -> Strings, say: (String) -> Unit, changed: () -> Unit) -> Map<AssetAction, ActionHandler>,
   addExcept: RemoteId? = null,
+  ownBar: Boolean = true,
   page: @Composable () -> Unit,
 ) {
   val selection by photos.selection.collectAsStateWithLifecycle()
@@ -178,7 +180,7 @@ private fun SearchedSelection(
         { rows -> (photos.state.value as? PagePhotos.Shown)?.source?.details(rows).orEmpty() }
       }
       PhotoActions(
-        core, chosen, surface, details, WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding(), open, ownBar = true,
+        core, chosen, surface, details, WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding(), open, ownBar = ownBar,
         pageActions = pageActions, addExcept = addExcept,
       )
     }

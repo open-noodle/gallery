@@ -9,6 +9,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -21,7 +22,6 @@ import de.opennoodle.gallery.core.api.CollectionChange
 import de.opennoodle.gallery.core.api.CollectionResult
 import de.opennoodle.gallery.core.model.AppError
 import androidx.compose.ui.test.getBoundsInRoot
-import de.opennoodle.gallery.core.api.Mutation
 import de.opennoodle.gallery.core.api.TimelineScope
 import de.opennoodle.gallery.core.api.TimelineState
 import de.opennoodle.gallery.core.model.AlbumRole
@@ -39,7 +39,6 @@ import de.opennoodle.gallery.feature.collections.album
 import de.opennoodle.gallery.feature.collections.context
 import de.opennoodle.gallery.feature.collections.details
 import de.opennoodle.gallery.feature.collections.id
-import de.opennoodle.gallery.ui.design.shell.LocalBarAboveField
 import de.opennoodle.gallery.ui.design.shell.LocalSelectionSearch
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
@@ -69,7 +68,7 @@ class AlbumPageTest {
 
   private fun show(
     role: AlbumRole? = AlbumRole.Owner, online: Boolean = true, activity: Boolean = true, viewer: Boolean = true, capabilities: Capabilities = de.opennoodle.gallery.feature.collections.everything,
-    selectionSearch: (() -> Unit)? = null, aboveField: () -> Boolean = { false }, pinned: Boolean = false,
+    selectionSearch: (() -> Unit)? = null, pinned: Boolean = false,
   ) {
     val owner = if (role == AlbumRole.Owner) "me" else "ann"
     collections.showAlbum(details(album("Alps", owner = owner, role = role, shared = true, activity = activity, pinned = pinned), owner to AlbumRole.Owner, "ben" to AlbumRole.Editor, "me" to role))
@@ -78,7 +77,7 @@ class AlbumPageTest {
         val scope = rememberCoroutineScope()
         val model = androidx.compose.runtime.remember { AlbumModel(scope, collections, mutations, timelines, MutableStateFlow(context(online, capabilities = capabilities)), alps) }
         val hooks = CollectionHooks({ opened += it }, if (viewer) ({ id, album -> photos += id to album }) else null, search = { a, sp, name -> searched += Triple(a, sp, name) })
-        androidx.compose.runtime.CompositionLocalProvider(LocalSelectionSearch provides selectionSearch, LocalBarAboveField provides aboveField()) {
+        androidx.compose.runtime.CompositionLocalProvider(LocalSelectionSearch provides selectionSearch) {
           AlbumPage(model, collections, PlainGrid, NoPictures, hooks) { left++ }
         }
       }
@@ -264,58 +263,17 @@ class AlbumPageTest {
     assertEquals(listOf<Route>(Route.NewLink(LinkSource.Album(alps))), opened)
   }
 
+  /** The bar every page shares stands over the page (App's `SearchedSelection`): the page draws none, and says how many. */
   @Test
-  fun `the owner removes selected photos, and one photo becomes the cover`() {
-    show()
-    compose.onNodeWithTag("tile:0").performTouchInput { longClick() }
-    compose.onNodeWithText("1 selected").assertIsDisplayed()
-    compose.onNodeWithTag("bar-cover").performClick()
-    compose.waitForIdle()
-    assertEquals(listOf<Mutation>(Mutation.SetAlbumCover(alps, RemoteId(1, 1))), mutations.asked)
-    compose.onNodeWithTag("tile:0").performTouchInput { longClick() }
-    compose.onNodeWithTag("tile:2").performClick()
-    compose.onAllNodesWithTag("bar-cover").assertCountEquals(0)
-    compose.onNodeWithTag("bar-remove").performClick()
-    compose.waitForIdle()
-    assertEquals(Mutation.RemoveFromAlbum(alps, listOf(RemoteId(1, 1), RemoteId(1, 3))), mutations.asked.last())
-  }
-
-  /**
-   * The album's own selection bar has the Search item App lends, which keeps the selection; while the album
-   * is searched the bar gives way to the one the search stands above its field. Without the item lent (read-only, a picker) none.
-   */
-  @Test
-  fun `the album's selection bar searches with the selection, and gives way while the album is searched`() {
-    var searches = 0
-    var above by androidx.compose.runtime.mutableStateOf(false)
-    show(selectionSearch = { searches++ }, aboveField = { above })
+  fun `selected photos are counted in the title, and the page draws no bar of its own`() {
+    show(selectionSearch = { })
     compose.onNodeWithTag("tile:0").performTouchInput { longClick() }
     compose.onNodeWithTag("tile:1").performClick()
-    compose.onNodeWithTag("selection-search").performClick()
-    assertEquals(1, searches)
     compose.onNodeWithText("2 selected").assertIsDisplayed()
-    compose.runOnIdle { above = true }
     compose.onAllNodesWithTag("selection-bar").assertCountEquals(0)
-    compose.onNodeWithText("2 selected").assertIsDisplayed()
-    compose.runOnIdle { above = false }
-    compose.onNodeWithTag("selection-bar").assertIsDisplayed()
-  }
-
-  @Test
-  fun `without the search's item lent the album's bar has none`() {
-    show()
-    compose.onNodeWithTag("tile:0").performTouchInput { longClick() }
-    compose.onNodeWithTag("selection-bar").assertIsDisplayed()
     compose.onAllNodesWithTag("selection-search").assertCountEquals(0)
-  }
-
-  @Test
-  fun `one who is not the owner has no remove and no cover`() {
-    show(AlbumRole.Editor)
-    compose.onNodeWithTag("tile:0").performTouchInput { longClick() }
-    compose.onNodeWithTag("bar-add-to").assertIsDisplayed()
-    compose.onAllNodesWithTag("bar-remove").assertCountEquals(0)
-    compose.onAllNodesWithTag("bar-cover").assertCountEquals(0)
+    compose.onNodeWithTag("stop-selecting").performClick()
+    compose.onAllNodesWithText("2 selected").assertCountEquals(0)
   }
 
   @Test

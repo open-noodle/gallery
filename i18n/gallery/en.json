@@ -537,6 +537,8 @@
   "album_leave_confirmation_ios": "Are you sure you want to leave the album {album}?",
   "album_linked_to_space": "Linked to \"{space}\"",
   "album_needs_server": "Albums can only be changed while the server answers.",
+  "album_selection_body": "Select photos in an album to share, download, favorite or archive them, with the same bar as in Photos. Removing them from the album and choosing the cover are under More.",
+  "album_selection_title": "Everything for selected album photos",
   "album_stack_count_in_album": "Count only this album's photos in stacks",
   "album_stack_strip_in_album": "Show only this album's photos when opening a stack",
   "album_uploads_first": "{count, plural, one {# photo is uploaded first and then added} other {# photos are uploaded first and then added}}",

@@ -97,6 +97,7 @@ import de.opennoodle.gallery.feature.actions.ActionHandler
 import de.opennoodle.gallery.feature.actions.ActionPorts
 import de.opennoodle.gallery.feature.actions.ActionTransfers
 import de.opennoodle.gallery.feature.actions.SelectionActions
+import de.opennoodle.gallery.feature.actions.SelectionActionsLayer
 import de.opennoodle.gallery.feature.actions.SelectionBar
 import de.opennoodle.gallery.feature.actions.offeredNow
 import de.opennoodle.gallery.feature.collections.CollectionPictures
@@ -109,7 +110,6 @@ import de.opennoodle.gallery.feature.search.PageSearch
 import de.opennoodle.gallery.feature.search.SearchControls
 import de.opennoodle.gallery.feature.search.SearchModel
 import de.opennoodle.gallery.feature.search.SearchSession
-import de.opennoodle.gallery.ui.design.shell.LocalBarAboveField
 import de.opennoodle.gallery.ui.design.shell.LocalSelectionSearch
 import de.opennoodle.gallery.ui.design.strings.LocalStrings
 import de.opennoodle.gallery.ui.design.strings.ProvideStrings
@@ -139,7 +139,7 @@ import java.time.LocalDate
 import java.util.concurrent.CopyOnWriteArrayList
 
 /**
- * The selection bar's Search on a page that draws its own bar, end to end across the real seams: the real
+ * The selection bar's Search on an album's page, end to end across the real seams: the real
  * album page over its model and the page's own timeline ([PageTimelines]), its real [de.opennoodle.gallery.core.api.Selection], the
  * Search item calling [searchWithSelection] as App lends it, [PageSearch] deciding the search is the album's, the [SearchSession]
  * following the navigation with a server that answers only for that album, the selection lent to typing as App lends every page's
@@ -327,11 +327,11 @@ class SelectionSearchFlowTest {
                 }
               }
               val searched = navigation.search?.page == page
-              // As App lends it to the whole shell: the album's own bar and the one above the field have it.
+              // As App lends it to the whole shell: the bar over the album and the one above the field have it.
               Box(Modifier.fillMaxSize()) { CompositionLocalProvider(LocalSelectionSearch provides search) {
-                CompositionLocalProvider(LocalBarAboveField provides searched) {
-                  AlbumPage(model, collections, Grid, Pictures, CollectionHooks({})) {}
-                }
+                AlbumPage(model, collections, Grid, Pictures, CollectionHooks({})) {}
+                // As App's PhotoActions draws it over the page, giving way while the page is searched.
+                if (selection != null) SelectionActionsLayer(actions, 0.dp, showBar = !searched)
                 val shown by session.model.collectAsStateWithLifecycle()
                 val chosen by (selection?.state ?: MutableStateFlow(de.opennoodle.gallery.core.api.SelectionState.Empty)).collectAsStateWithLifecycle()
                 val asking by session.asking.collectAsStateWithLifecycle()
@@ -366,7 +366,7 @@ class SelectionSearchFlowTest {
   private fun count(tag: String) = compose.onAllNodes(hasTestTag(tag)).fetchSemanticsNodes().size
 
   /**
-   * Given an album with three of its photos selected, when its own bar's Search is tapped, then the album is searched (its scope, its
+   * Given an album with three of its photos selected, when the bar's Search is tapped, then the album is searched (its scope, its
    * page), typing opens at once with "3 selected" and their actions, the album's bar gives way to the one above the field, and Add to
    * album… lists the other albums, not this one; Summer takes the three.
    */
@@ -377,7 +377,7 @@ class SelectionSearchFlowTest {
     compose.onNodeWithTag("tile:1").performClick()
     compose.onNodeWithTag("tile:2").performClick()
     compose.waitUntil(5_000) { ::actions.isInitialized && actions.selection.state.value.let { it.size == 3 && it.isComplete } }
-    compose.onNodeWithTag("bar-add-to").assertExists()
+    assertEquals(1, count("selection-bar"))
 
     compose.onNodeWithTag("selection-search").performClick()
     val at = navigation.search!!
@@ -388,10 +388,9 @@ class SelectionSearchFlowTest {
     // The selection's own actions, as its bar offers them.
     assertTrue(exists("typing-action-selection:${AssetAction.Share.name}"))
     assertEquals("kept", 3, actions.selection.state.value.size)
-    // Typing closed, the album's own bar has given way to the one above the field, whose Search opens typing again on the same search.
+    // Typing closed, the bar over the album has given way to the one above the field, whose Search opens typing again on the same search.
     compose.runOnIdle { typing.finish() }
     compose.waitUntil(5_000) { !exists("search-typing") }
-    assertEquals(0, count("bar-add-to"))
     assertEquals(1, count("selection-bar"))
     assertEquals(1, count("selection-search"))
     compose.onNodeWithTag("selection-search").performClick()

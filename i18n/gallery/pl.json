@@ -538,6 +538,8 @@
   "album_leave_confirmation_ios": "Czy na pewno chcesz opuścić album {album}?",
   "album_linked_to_space": "Połączono z \"{space}\"",
   "album_needs_server": "Albumy można zmieniać tylko wtedy, gdy serwer odpowiada.",
+  "album_selection_body": "Zaznacz zdjęcia w albumie, aby je udostępnić, pobrać, dodać do ulubionych lub zarchiwizować, na tym samym pasku co w Zdjęciach. Usuwanie z albumu i wybór okładki są w menu Więcej.",
+  "album_selection_title": "Wszystkie działania dla zdjęć w albumie",
   "album_stack_count_in_album": "Licz w stosach tylko zdjęcia z tego albumu",
   "album_stack_strip_in_album": "Pokazuj tylko zdjęcia z tego albumu po otwarciu stosu",
   "album_uploads_first": "{count, plural, one {# zdjęcie zostanie najpierw przesłane, a potem dodane} few {# zdjęcia zostaną najpierw przesłane, a potem dodane} other {# zdjęć zostanie najpierw przesłanych, a potem dodanych}}",

@@ -538,6 +538,8 @@
   "album_leave_confirmation_ios": "Voulez-vous vraiment quitter l'album {album} ?",
   "album_linked_to_space": "Lié à \"{space}\"",
   "album_needs_server": "Les albums ne peuvent être modifiés que si le serveur répond.",
+  "album_selection_body": "Sélectionnez des photos dans un album pour les partager, les télécharger, les mettre en favoris ou les archiver, avec la même barre que dans Photos. Les retirer de l'album et choisir la couverture se trouvent sous Plus.",
+  "album_selection_title": "Toutes les actions pour les photos d'un album",
   "album_stack_count_in_album": "Ne compter que les photos de cet album dans les piles",
   "album_stack_strip_in_album": "N'afficher que les photos de cet album à l'ouverture d'une pile",
   "album_uploads_first": "{count, plural, one {# photo est d'abord envoyée, puis ajoutée} other {# photos sont d'abord envoyées, puis ajoutées}}",

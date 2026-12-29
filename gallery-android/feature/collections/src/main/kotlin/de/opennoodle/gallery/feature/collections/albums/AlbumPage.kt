@@ -46,11 +46,9 @@ import de.opennoodle.gallery.core.api.CollectionAccess
 import de.opennoodle.gallery.core.api.CollectionsPort
 import de.opennoodle.gallery.core.api.SpacePick
 import de.opennoodle.gallery.core.api.TimelineScope
-import de.opennoodle.gallery.core.api.linkAccess
 import de.opennoodle.gallery.core.model.LinkSource
 import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.core.model.Route
-import de.opennoodle.gallery.feature.collections.BarButton
 import de.opennoodle.gallery.feature.collections.BarIcon
 import de.opennoodle.gallery.feature.collections.CollectionIcons
 import de.opennoodle.gallery.feature.collections.CollectionPictures
@@ -70,10 +68,8 @@ import de.opennoodle.gallery.feature.collections.PhotosPage
 import de.opennoodle.gallery.feature.collections.shownCount
 import de.opennoodle.gallery.feature.collections.PickRow
 import de.opennoodle.gallery.feature.collections.ResourceIds
-import de.opennoodle.gallery.feature.collections.SelectionBar
 import de.opennoodle.gallery.feature.collections.Thumbnail
 import de.opennoodle.gallery.feature.collections.UserAvatar
-import de.opennoodle.gallery.feature.collections.pick.AddToSheet
 import de.opennoodle.gallery.feature.collections.pick.UserPicker
 import de.opennoodle.gallery.ui.design.components.Confirm
 import de.opennoodle.gallery.ui.design.components.Group
@@ -117,7 +113,6 @@ fun AlbumPage(model: AlbumModel, collections: CollectionsPort, grid: PhotoGrid, 
   var menu by rememberSaveable { mutableStateOf(false) }
   var dialog by rememberSaveable { mutableStateOf<AlbumDialog?>(null) }
   var options by rememberSaveable { mutableStateOf(false) }
-  var adding by rememberSaveable { mutableStateOf(false) }
   var choosingCover by rememberSaveable { mutableStateOf(false) }
   val details = state.details
   val album = details?.album
@@ -141,7 +136,6 @@ fun AlbumPage(model: AlbumModel, collections: CollectionsPort, grid: PhotoGrid, 
     }
     return
   }
-  val isOwner = state.isOwner
   val photos by model.photos.state.collectAsStateWithLifecycle()
   if (choosingCover && album != null) {
     CoverPicker(model.photos, grid, { choosingCover = false }) { asset ->
@@ -195,48 +189,6 @@ fun AlbumPage(model: AlbumModel, collections: CollectionsPort, grid: PhotoGrid, 
           DangerEntry(tr(S.delete_album), CollectionIcons.Delete, "menu-delete", state.access(AlbumOperation.Delete), pick { dialog = AlbumDialog.Delete })
         }
       }
-    },
-    bar = if (album == null) null else SelectionBar { selected, selection ->
-        val remote = selected.facts.mapNotNull { it.ref.remote }
-        BarButton(CollectionIcons.Add, tr(S.add_to), "bar-add-to") { adding = true }
-        // Of what is chosen alone, in the album's order.
-        if (hooks.slideshow != null && remote.isNotEmpty()) {
-          BarButton(Icons.Slideshow, tr(S.slideshow), "bar-slideshow") {
-            hooks.slideshow.invoke(TimelineScope.RemoteAssets(remote, oldestFirst = album.order == AlbumOrder.OldestFirst))
-          }
-        }
-        val link = linkAccess(state.context)
-        if (hooks.linkPhotos != null && remote.isNotEmpty() && link != CollectionAccess.Hidden) {
-          BarButton(CollectionIcons.Link, tr(S.share_link), "bar-link", link == CollectionAccess.Allowed) { hooks.linkPhotos.invoke(selected.facts, null) }
-        }
-        if (isOwner && remote.isNotEmpty()) {
-          val online = state.context.isOnline
-          BarButton(CollectionIcons.Remove, tr(S.remove_from_album), "bar-remove", enabled = online, danger = true) {
-            scope.launch {
-              selection.leaves(remote)
-              val done = model.remove(remote).await()
-              selection.settled(done.done)
-              say(if (done.isSuccess) strings.get(S.remove_from_album_action_prompt, "count" to done.count) else strings.get(S.errors_error_removing_assets_from_album))
-            }
-          }
-          if (remote.size == 1 && selected.size == 1) BarButton(CollectionIcons.Cover, tr(S.set_as_album_cover), "bar-cover", enabled = online) {
-            scope.launch {
-              val done = model.cover(remote.single()).await()
-              if (done.isSuccess) selection.clear()
-              say(strings.get(if (done.isSuccess) S.album_cover_updated else S.errors_unable_to_update_album_cover))
-            }
-          }
-        }
-        if (adding) AddToSheet(
-          selected.facts, collections, state.context, hooks.spacePick(), pictures,
-          onAdded = { added ->
-            adding = false
-            if (added.clear) selection.clear() else selection.settled(added.done)
-            say(added.text)
-            added.opened?.let { hooks.open(Route.Album(it)) }
-          },
-          onDismiss = { adding = false },
-        )
     },
     empty = {
       if (album != null) {
