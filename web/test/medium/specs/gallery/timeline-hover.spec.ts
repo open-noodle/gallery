@@ -175,4 +175,27 @@ test.describe('touching a timeline photo', () => {
     // Nor does the circle that selects the whole day open before the date.
     await expect(page.getByTestId('select-day')).toHaveCSS('width', '0px');
   });
+
+  test('selects a whole day from its date', async ({ page, data, app }) => {
+    const assets = photos('2026-07-20', 3);
+    data.addAssets(assets);
+    await page.goto(Route.photos());
+    await expect(app.timeline.thumbnail(assets[0])).toBeVisible();
+
+    const tap = async (x: number, y: number) => {
+      const touchPoints = [{ x, y }];
+      await device.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints });
+      await device.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    };
+    const circle = page.getByTestId('select-day');
+    await expect(circle).toHaveCSS('width', '0px');
+    const date = (await page.getByTestId('timeline-day').locator('span[title]').first().boundingBox())!;
+    await tap(date.x + 20, date.y + date.height / 2);
+    // Its 24 px icon is in view; a long date may squeeze the space beside it.
+    await expect.poll(async () => (await circle.boundingBox())!.width).toBeGreaterThanOrEqual(24);
+
+    const box = (await circle.boundingBox())!;
+    await tap(box.x + 12, box.y + box.height / 2);
+    await expect(page.locator('[data-thumbnail-focus-container][data-selected]')).toHaveCount(assets.length);
+  });
 });

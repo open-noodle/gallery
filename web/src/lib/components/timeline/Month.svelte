@@ -70,10 +70,12 @@
     onmouseenter={() => (hoveredTimelineDay = mediaQueryManager.pointerCoarse ? null : timelineDay.groupTitle)}
     onmouseleave={() => (hoveredTimelineDay = null)}
   >
-    <!-- Day title -->
+    <!-- Day title. A tap on it opens the circle on a touch screen; a finger on a photo does not. -->
+    <!-- svelte-ignore a11y_no_static_element_interactions -->
     <div
       class="flex h-6 place-items-center pt-7 pb-5 text-xs font-medium text-immich-fg max-md:pt-5 max-md:pb-3 md:text-sm dark:text-immich-dark-fg"
       style:width={timelineDay.width + 'px'}
+      onmouseenter={() => (hoveredTimelineDay = timelineDay.groupTitle)}
     >
       {#if !singleSelect}
         {const isTimelineDaySelected = $derived(assetInteraction.selectedGroup.has(timelineDay.groupTitle))}
