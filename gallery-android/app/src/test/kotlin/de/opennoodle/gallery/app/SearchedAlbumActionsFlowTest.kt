@@ -97,6 +97,7 @@ import de.opennoodle.gallery.feature.actions.ActionHandler
 import de.opennoodle.gallery.feature.actions.ActionPorts
 import de.opennoodle.gallery.feature.actions.ActionTransfers
 import de.opennoodle.gallery.feature.actions.SelectionActions
+import de.opennoodle.gallery.feature.actions.SelectionActionsLayer
 import de.opennoodle.gallery.feature.actions.SelectionBar
 import de.opennoodle.gallery.feature.actions.offeredNow
 import de.opennoodle.gallery.feature.collections.CollectionPictures
@@ -180,7 +181,7 @@ class SearchedAlbumActionsFlowTest {
     }
   }
 
-  /** The album's own photos, as the phone has them: none are asked for while it is searched. */
+  /** The album's own photos, as the phone has them, the viewer's all. */
   private inner class Own : TimelinePort {
     override fun open(scope: TimelineScope): TimelineSource = object : TimelineSource {
       override val scope = scope
@@ -188,7 +189,12 @@ class SearchedAlbumActionsFlowTest {
       override val state: StateFlow<TimelineState> =
         MutableStateFlow(TimelineState.Ready(IndexSnapshot(1, 5, null, LongArray(5) { it + 1L }, IntArray(5) { 20_000 }, IntArray(5), IntArray(5), intArrayOf(0))))
       override val changes = emptyFlow<RowChange>()
-      override suspend fun details(rows: Collection<RowKey>) = emptyList<AssetDetails>()
+      override suspend fun details(rows: Collection<RowKey>) = rows.map { row ->
+        AssetDetails(
+          AssetRef(row, photos[(row.low - 1).toInt()]), me.id, AssetKind.Image, "x.jpg", 0, 0, null, null, null, false, false, null, false, false,
+          AssetVisibility.Timeline, null, null, null, null, null, null, 0,
+        )
+      }
       override fun refresh() = Unit
     }
 
@@ -228,12 +234,13 @@ class SearchedAlbumActionsFlowTest {
     override suspend fun statistics(params: SearchParams): Int? = null
   }
 
-  /** Removing from the album is the server's; anything else fails the test. */
+  /** Removing from the album and its cover are the server's; anything else fails the test. */
   private inner class Mutations : AssetMutationsPort {
     val asked = CopyOnWriteArrayList<Mutation>()
 
     override fun start(mutation: Mutation): kotlinx.coroutines.Deferred<MutationResult> {
       asked += mutation
+      if (mutation == Mutation.SetAlbumCover(alps.id, photos[3])) return CompletableDeferred(MutationResult(listOf(photos[3])))
       check(mutation is Mutation.RemoveFromAlbum && mutation.album == alps.id) { "not in this test: $mutation" }
       server.inAlbum.removeAll(mutation.assets.toSet())
       return CompletableDeferred(MutationResult(mutation.assets))
@@ -331,13 +338,13 @@ class SearchedAlbumActionsFlowTest {
               val strings = LocalStrings.current
               LaunchedEffect(navigation.search) { session.follow(navigation.search) }
               val selection by model.photos.selection.collectAsStateWithLifecycle()
-              // As App lends a page that draws its own bar (`SearchedSelection`): the standard actions and the album page's own.
+              // As App lends an album's page (`SearchedSelection`): the standard actions and the album page's own.
               selection?.let { chosen ->
                 remember(chosen) {
                   val own = albumPageActions(model, { played += it }, work, { strings }, { said += it }) { pages.shownOn(page)?.refresh() }
                   SelectionActions(
                     work, chosen, Surface.Album(isOwner = true), actionContext, ActionPorts(mutations, nothing<ActionTransfers>(), { emptyList() }),
-                    mapOf(AssetAction.AddTo to ActionHandler { _, _ -> error("not in this test") }) + own,
+                    listOf(AssetAction.AddTo, AssetAction.Lock, AssetAction.ShareLink).associateWith { ActionHandler { _, _ -> error("not in this test") } } + own,
                   ).also { bar ->
                     actions = bar
                     typing.selectionActions = { TypingAction.selection(bar.offeredNow().map { entryOf(it, strings) }) }
@@ -354,6 +361,8 @@ class SearchedAlbumActionsFlowTest {
                 CompositionLocalProvider(LocalBarAboveField provides searched) {
                   AlbumPage(model, collections, Grid, Pictures, CollectionHooks({})) {}
                 }
+                // Over the page, and above the search's field while it is searched.
+                if (selection != null && ::actions.isInitialized) SelectionActionsLayer(actions, 0.dp, showBar = !searched)
                 val shown by session.model.collectAsStateWithLifecycle()
                 val chosen by (selection?.state ?: MutableStateFlow(de.opennoodle.gallery.core.api.SelectionState.Empty)).collectAsStateWithLifecycle()
                 val asking by session.asking.collectAsStateWithLifecycle()
@@ -397,6 +406,61 @@ class SearchedAlbumActionsFlowTest {
   private fun exists(tag: String) = compose.onAllNodes(hasTestTag(tag)).fetchSemanticsNodes().isNotEmpty()
 
   private fun count(tag: String) = compose.onAllNodes(hasTestTag(tag)).fetchSemanticsNodes().size
+
+  private fun ids() = compose.runOnIdle { actions.offeredNow().map { it.action } }
+
+  private fun chosen(vararg tiles: Int) {
+    tiles.forEachIndexed { i, tile -> compose.onNodeWithTag("tile:$tile").run { if (i == 0) performTouchInput { longClick() } else performClick() } }
+    until { ::actions.isInitialized && actions.selection.state.value.let { it.size == tiles.size && it.isComplete } }
+    until { actions.offered.value != null }
+  }
+
+  /** Given an album that is not searched, when two of its photos are selected, then its bar is the one every page shares. */
+  @Test
+  fun `the album's bar offers what the matrix has for an own album`() {
+    show()
+    chosen(0, 1)
+    assertEquals(1, count("selection-bar"))
+    assertEquals(1, count("action:${AssetAction.Share}"))
+    val offered = ids()
+    for (action in listOf(
+      AssetAction.Share, AssetAction.ShareLink, AssetAction.Download, AssetAction.Favorite, AssetAction.Archive, AssetAction.Delete, AssetAction.Lock, AssetAction.AddTo,
+      AssetAction.RemoveFromAlbum, AssetAction.Slideshow,
+    )) assertTrue("$action of $offered", action in offered)
+    assertTrue("two have no cover", AssetAction.SetAlbumCover !in offered)
+    // Searching with the selection keeps it, and leaves one bar: the one above the field.
+    compose.onNodeWithTag("selection-search").performClick()
+    until { exists("search-typing") }
+    assertEquals(2, actions.selection.state.value.size)
+    assertTrue(count("selection-bar") <= 1)
+  }
+
+  /** Given an album that is not searched, when Remove from album is chosen under More, then the two go, and it is said. */
+  @Test
+  fun `two removed from the album on its page`() {
+    show()
+    chosen(0, 2)
+    compose.onNodeWithTag("action:more").performClick()
+    until { exists("sheet:${AssetAction.RemoveFromAlbum}") }
+    compose.onNodeWithTag("sheet:${AssetAction.RemoveFromAlbum}").performClick()
+    until { mutations.asked.isNotEmpty() }
+    assertEquals(listOf(photos[0], photos[2]), (mutations.asked.single() as Mutation.RemoveFromAlbum).assets)
+    until { said.isNotEmpty() }
+    assertEquals(listOf("2 removed from the album"), said)
+    assertEquals(0, actions.selection.state.value.size)
+  }
+
+  /** Given one photo selected in an album of the viewer's, when Set as album cover is chosen, then it is the cover. */
+  @Test
+  fun `one photo becomes the cover on the album's page`() {
+    show()
+    chosen(3)
+    compose.onNodeWithTag("action:more").performClick()
+    until { exists("sheet:${AssetAction.SetAlbumCover}") }
+    compose.onNodeWithTag("sheet:${AssetAction.SetAlbumCover}").performClick()
+    until { mutations.asked.isNotEmpty() }
+    assertEquals(Mutation.SetAlbumCover(alps.id, photos[3]), mutations.asked.single())
+  }
 
   /** The album searched, its five results shown, two of them selected. */
   private fun searchedWithTwo() {

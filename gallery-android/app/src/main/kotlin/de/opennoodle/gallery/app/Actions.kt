@@ -66,7 +66,7 @@ import kotlinx.coroutines.launch
 /**
  * The bar of a selection on any page: [surface] says what it offers. The actions of other slices that are there join it here:
  * the locked folder (30), locations (24), links (26), albums and spaces, dates and tags (23), turns (34) and
- * troubleshooting. [ownBar]: the page draws a bar of its own (an album, a space, a space's album); this one stands only above the
+ * troubleshooting. [ownBar]: the page draws a bar of its own (a space, a space's album); this one stands only above the
  * search's field while the page is searched, and runs what typing offers. [pageActions]: what that page's own bar
  * runs beyond these, given how to say what came of it ([albumPageActions] and the like). [addExcept]: the space the page shows, which
  * its add-to picker leaves out.

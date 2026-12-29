@@ -102,6 +102,7 @@ internal fun PhotosPage(
   onOpen: ((RemoteId) -> Unit)? = null,
   overview: OverviewState = rememberOverviewState(),
   actions: @Composable RowScope.() -> Unit = {},
+  /** The page's own bar while some are selected. Null where App stands the selection bar every page shares over it. */
   bar: SelectionBar? = null,
   empty: @Composable () -> Unit = {},
   cover: PageCover? = null,
@@ -121,6 +122,7 @@ internal fun PhotosPage(
   val search = LocalSelectionSearch.current
   val aboveField = LocalBarAboveField.current
   val barShown = count > 0 && !aboveField
+  val barHeight = if (bar != null) BAR else SHARED_BAR
   val scope = rememberCoroutineScope()
   val open by rememberUpdatedState(onOpen)
   val system = WindowInsets.safeDrawing.asPaddingValues()
@@ -158,7 +160,7 @@ internal fun PhotosPage(
   LightBarIcons(underBar)
   val top: Dp = (hero ?: head) + if (hasGrouping) GROUPING else 0.dp
   val bottom: Dp = when {
-    barShown -> system.calculateBottomPadding() + BAR
+    barShown -> system.calculateBottomPadding() + barHeight
     inDock -> dock.room
     else -> system.calculateBottomPadding()
   }
@@ -226,7 +228,7 @@ internal fun PhotosPage(
           }
         }
       }
-      Messages(messages, Modifier.align(Alignment.BottomCenter).padding(bottom = if (barShown) BAR else if (inDock) (bottom - system.calculateBottomPadding()).coerceAtLeast(0.dp) else 0.dp))
+      Messages(messages, Modifier.align(Alignment.BottomCenter).padding(bottom = if (barShown) barHeight else if (inDock) (bottom - system.calculateBottomPadding()).coerceAtLeast(0.dp) else 0.dp))
     }
     // Edge to edge, over the photos and under the bar.
     if (hero != null) CoverHeader(cover!!, hero, scrolled)
@@ -255,4 +257,7 @@ internal fun BarIcon(icon: androidx.compose.ui.graphics.vector.ImageVector, labe
 
 private val Nothing = MutableStateFlow(SelectionState.Empty)
 private val BAR = 64.dp
+
+/** The bar every page shares (`SelectionActionsLayer`), with the room around it. */
+private val SHARED_BAR = 96.dp
 private val GROUPING = 52.dp
