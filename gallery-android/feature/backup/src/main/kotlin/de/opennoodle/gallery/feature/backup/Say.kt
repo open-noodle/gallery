@@ -1,6 +1,7 @@
 package de.opennoodle.gallery.feature.backup
 
 import de.opennoodle.gallery.core.api.IndexPhase
+import de.opennoodle.gallery.core.backup.BackupStatus
 import de.opennoodle.gallery.core.backup.BackupTotals
 import de.opennoodle.gallery.core.backup.GlobalReason
 
@@ -207,6 +208,32 @@ private fun settled(s: Situation, totals: BackupTotals, progress: Float?, checke
 /** Of all that is chosen. What is on its way counts as far as it is. */
 internal fun BackupTotals.progress(sent: Double): Float? =
   if (total == 0) null else ((backedUp + keptAsDuplicate + heldForAnswer + sent.coerceAtMost(waiting.toDouble())) / total).toFloat().coerceIn(0f, 1f)
+
+/** How far back the backup is: when the newest photo was taken that is left and goes by itself (iOS `Say.swift`). */
+sealed interface Reach {
+  /** It is among those that go now. */
+  data class Working(val at: Long) : Reach
+
+  /** It goes first when what is in the way is not any more. */
+  data class Next(val at: Long) : Reach
+}
+
+/** Null where nothing is left, or nothing would go by itself. */
+fun reach(said: Said, status: BackupStatus?): Reach? {
+  // Of a photo without a date nothing is said.
+  val at = status?.newestLeft?.takeIf { it != 0L } ?: return null
+  return when (said.case) {
+    // The last photo may still be on the page when only videos are left, and those do not go yet.
+    Case.Uploading, Case.Preparing -> if (status.newestLeftWaits) Reach.Next(at) else Reach.Working(at)
+    Case.NeedsLocation, Case.DeviceFull, Case.LocalNetwork, Case.NewNetwork, Case.AwayWaiting, Case.AwaySince, Case.ServerTrouble, Case.QuotaFull,
+    Case.Paused, Case.Unmetered, Case.PartUnmetered, Case.Charger, Case.Battery, Case.Stale, Case.Queued,
+    -> Reach.Next(at)
+    Case.Loading, Case.SignedOut, Case.SessionEnded, Case.NotSetUp, Case.Off, Case.NoPhotoAccess, Case.NothingChosen, Case.Away, Case.AwayDone,
+    Case.WrongServer, Case.CannotRead, Case.Checking, Case.Looking, Case.IndexFailed, Case.Unread, Case.Confirming, Case.Failed, Case.NeedsAttention,
+    Case.Trashed, Case.Empty, Case.OnlyPicked, Case.Some, Case.Kept, Case.Done,
+    -> null
+  }
+}
 
 /** What the account's picture shows. Never a check while anything is pending. */
 sealed interface Mark {

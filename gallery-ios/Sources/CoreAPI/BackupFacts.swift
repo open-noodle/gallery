@@ -106,6 +106,9 @@ public protocol BackupFacts: Sendable {
 
   func work(_ session: Session, _ part: BackupPart, after: BackupCursor?, limit: Int) async throws -> BackupWork
 
+  /// Both parts of `work` in one order, and what still has to be hashed on this device: all that the server does not have yet.
+  func left(_ session: Session, after: BackupCursor?, limit: Int) async throws -> BackupWork
+
   /// The counts, with how many of those that wait have one of `sha1s`, and which of `keys` wait, all as of one moment. Nil while
   /// checking.
   func counts(

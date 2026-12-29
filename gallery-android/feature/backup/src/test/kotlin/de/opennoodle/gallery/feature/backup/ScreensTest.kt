@@ -3,6 +3,7 @@ package de.opennoodle.gallery.feature.backup
 import de.opennoodle.gallery.ui.motion.Haptic
 import android.view.View
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -19,6 +20,7 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -188,6 +190,42 @@ class ScreensTest {
     compose.runOnIdle { state = state.copy(speed = 987_654_321) }
     compose.waitForIdle()
     assertEquals(without, hero.fetchSemanticsNode().size.height)
+  }
+
+  @Test
+  fun `how far back the backup is and the dates on the photos keep their height, whatever they say`() {
+    for (setup in listOf(Setup.Phone, Setup.Font200)) assertEquals(setup.name, 1, heights(setup).size)
+  }
+
+  private var months by mutableStateOf<Pair<Setup, Situation>?>(null)
+
+  /** Of the hero and the photos on their way, with long and short months, and with a photo whose date nobody knows. */
+  private fun heights(setup: Setup): Set<Pair<Int, Int>> {
+    val uploading = States.getValue("uploading").first
+    if (months == null) {
+      months = setup to uploading
+      compose.setContent { months?.let { (setup, situation) -> key(setup) { Window(setup) { BackupScreen(StatusState(situation), status) } } } }
+    }
+    return listOf(NOVEMBER, NOVEMBER - 62 * DAY, NOVEMBER - 190 * DAY, null).map { at ->
+      months = setup to uploading.copy(
+        status = uploading.status!!.let { s -> s.copy(newestLeft = at ?: NOVEMBER, uploading = s.uploading.map { it.copy(createdAt = at) }) },
+      )
+      compose.waitForIdle()
+      val hero = node("hero").fetchSemanticsNode().size.height
+      node("body").performScrollToNode(hasTestTag("sending"))
+      hero to node("sending").fetchSemanticsNode().size.height
+    }.toSet()
+  }
+
+  @Test
+  fun `a photo on its way is read with how far it is and when it was taken`() {
+    status("uploading")
+    node("body").performScrollToNode(hasTestTag("sending"))
+    compose.onNodeWithContentDescription("IMG_0.jpg, 25 percent sent, Nov 15, 2025").assertExists()
+    assertEquals("Working through November 2025", node("reach").fetchSemanticsNode().config[SemanticsProperties.Text].single().text)
+    compose.runOnIdle { state = StatusState(States.getValue("done").first) }
+    compose.waitForIdle()
+    gone("reach")
   }
 
   @Test
