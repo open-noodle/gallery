@@ -111,6 +111,12 @@
     ),
   );
   const canManage = $derived(isSpaceEditor || isAlbumEditor);
+  // #996: only people added to the album itself may comment (ActivityAccess.checkCreateAccess), so only they get the
+  // comments and likes in the viewer, by the album page's own rule. Not `album.shared`: a share link sets it too, and
+  // it stays true for a Space member who is not in the album.
+  const hasAlbumActivity = $derived(
+    album.albumUsers.length > 1 && album.albumUsers.some(({ user }) => user.id === authManager.user.id),
+  );
 
   // Match the regular album flow: an abandoned empty + unnamed album (created here and left without a
   // title or any photos) is cleaned up on navigate-away. Deleting it also drops the shared_space_album
@@ -396,6 +402,8 @@
             isSelectionMode={false}
             singleSelect={false}
             space={{ id: space.id, canWrite: isSpaceEditor }}
+            album={hasAlbumActivity ? album : undefined}
+            isShared={hasAlbumActivity}
             withStacked
             {...filtered.timelineProps}
           >
