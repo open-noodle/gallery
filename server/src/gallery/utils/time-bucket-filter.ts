@@ -5,6 +5,7 @@ import { onlyOwnPrivateFor } from 'src/gallery/utils/asset-private.js';
 import { withOwnArchiveOnly } from 'src/gallery/utils/favorites-scope.js';
 import { withLibraryView } from 'src/gallery/utils/library-view.js';
 import { notPrivateWhere } from 'src/gallery/utils/private-where.js';
+import { favoriteFilterFor } from 'src/gallery/utils/shared-favorites.js';
 import { shownStackPrimary } from 'src/gallery/utils/stack-stand-in.js';
 import type { PersonPageOptions } from 'src/gallery/utils/timeline-scope.js';
 import { inViewerAlbum } from 'src/gallery/utils/viewer-albums.js';
@@ -22,7 +23,6 @@ import {
   withCoordinatesFilter,
   withDefaultVisibility,
 } from 'src/utils/database.js';
-import { favoriteExistsFor } from 'src/utils/favorite.js';
 import { hasFaceIdentities, hasSpacePeople } from 'src/utils/people-filter.js';
 import {
   albumMembership,
@@ -273,11 +273,7 @@ export function withTimeBucketAssetFilters<O>(
       )
       .$call((qb) => withLibraryView(qb, options))
       .$if(options.isFavorite !== undefined, (qb) =>
-        qb.where((eb) =>
-          options.isFavorite
-            ? favoriteExistsFor(eb, options.authUserId!)
-            : eb.not(favoriteExistsFor(eb, options.authUserId!)),
-        ),
+        qb.where((eb) => favoriteFilterFor(eb, options.authUserId!, options)),
       )
       .$if(!!options.assetType, (qb) => qb.where('asset.type', '=', options.assetType!))
       .$if(options.isDuplicate !== undefined, (qb) =>

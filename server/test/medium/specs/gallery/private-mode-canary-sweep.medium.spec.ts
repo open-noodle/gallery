@@ -230,6 +230,8 @@ const queriesFor = (world: World): Record<string, Query[]> => {
     { userId: world.owner.id },
     { isPrivate: 'true' },
     { isTrashed: 'true' },
+    { isFavorite: 'true', withSharedFavorites: 'true' },
+    { isFavorite: 'true', withSharedFavorites: 'true', spaceId: ids.spaceId },
   ];
   return {
     'GET timeline/buckets': scopes,
@@ -252,7 +254,12 @@ const queriesFor = (world: World): Record<string, Query[]> => {
       { type, withSharedSpaces: 'true' },
       { type, spaceId: ids.spaceId },
     ]),
-    'GET search/suggestions/filters': [{}, { withSharedSpaces: 'true' }, { spaceId: ids.spaceId }],
+    'GET search/suggestions/filters': [
+      {},
+      { withSharedSpaces: 'true' },
+      { spaceId: ids.spaceId },
+      { isFavorite: 'true', withSharedFavorites: 'true' },
+    ],
     'GET search/suggestions/tags': [{}, { withSharedSpaces: 'true' }, { spaceId: ids.spaceId }],
     'GET stacks': [{}, { primaryAssetId: ids.publicId }],
     'GET view/folder': [{ path: world.filesDir }],
@@ -274,13 +281,24 @@ machine-learning encoder, which is mocked; the RBAC oracle runs them at the serv
 */
 const postReadsFor = (world: World): Record<string, PostCall[]> => {
   const { ids } = world;
-  const scopes = [{}, { withSharedSpaces: true }, { spaceId: ids.spaceId }, { albumIds: [ids.albumId] }];
+  const scopes = [
+    {},
+    { withSharedSpaces: true },
+    { spaceId: ids.spaceId },
+    { albumIds: [ids.albumId] },
+    { isFavorite: true, withSharedFavorites: true },
+  ];
   return {
     'POST search/metadata': scopes.map((body) => ({ body: { ...body, withDeleted: true } })),
     'POST search/statistics': scopes.map((body) => ({ body })),
     'POST search/random': scopes.map((body) => ({ body })),
     'POST search/large-assets': [{ query: { minFileSize: '0' } }],
-    'POST search/options': [{}, { withSharedSpaces: true }, { spaceId: ids.spaceId }].map((body) => ({ body })),
+    'POST search/options': [
+      {},
+      { withSharedSpaces: true },
+      { spaceId: ids.spaceId },
+      { isFavorite: true, withSharedFavorites: true },
+    ].map((body) => ({ body })),
     'POST download/info': [
       { body: { assetIds: [ids.secretId, ids.publicId, ids.liveStillId] } },
       { body: { albumId: ids.albumId } },
@@ -345,6 +363,7 @@ hang off it.
 const OWNER_OWN_SYNC_ROWS = new Set([
   'AssetV2',
   'AssetExifV1',
+  'AssetFavoriteV1',
   'AssetMetadataV1',
   'AssetOcrV1',
   'AssetFaceV2',
@@ -359,6 +378,7 @@ const OWNER_OWN_SYNC_ROWS = new Set([
 const OWN_STREAMS = [
   'AssetsV2',
   'AssetExifsV1',
+  'AssetFavoritesV1',
   'AssetFacesV2',
   'AssetFacesV3',
   'MemoryToAssetsV1',

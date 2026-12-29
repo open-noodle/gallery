@@ -650,6 +650,11 @@ export const ALLOWED: Record<string, string> = {
   //   that row
   'src/gallery/utils/projected-duration.ts::projectedDuration (asset_video_trim)': REASON.fragment,
 
+  // src/gallery/utils/shared-favorites.ts
+  //   the Favorites filter's EXISTS on a member's shared heart (favoriteFilterFor), composed into reads that apply the
+  //   check; it only removes rows
+  'src/gallery/utils/shared-favorites.ts::sharedFavoriteExistsFor (asset_favorite)': REASON.fragment,
+
   // src/gallery/utils/stack-stand-in.ts
   //   private mode's own: the stack members stackShownBy and standInId choose among (stack-stand-in.ts:38-63)
   'src/gallery/utils/stack-stand-in.ts::liveMembers (asset)': REASON.privateMode,

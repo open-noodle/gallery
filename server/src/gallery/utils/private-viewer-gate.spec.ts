@@ -149,10 +149,9 @@ const ALLOWED: Record<string, string> = {
     REASON.viewerElsewhere,
   'src/gallery/repositories/smart-facet.repository.ts::SmartFacetRepository.getSearchOptionsAvailability -> scope #4':
     REASON.viewerElsewhere,
-  'src/gallery/repositories/smart-facet.repository.ts::SmartFacetRepository.getSearchOptionsAvailability -> scope #5':
-    REASON.viewerElsewhere,
   'src/gallery/repositories/smart-facet.repository.ts::album -> scope': REASON.viewerElsewhere,
   'src/gallery/repositories/smart-facet.repository.ts::exif -> scope': REASON.viewerElsewhere,
+  'src/gallery/repositories/smart-facet.repository.ts::favoriteScope -> scope': REASON.viewerElsewhere,
   'src/gallery/repositories/smart-facet.repository.ts::materializedShared -> scope': REASON.viewerElsewhere,
   'src/gallery/repositories/smart-facet.repository.ts::mediaType -> scope': REASON.viewerElsewhere,
   // Another member's tag is listed only through a photo that is not private; the owner's own come through their arm.

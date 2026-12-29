@@ -155,6 +155,7 @@ class SearchContractTest(private val flow: Flow) {
         "hasAssets" to o.hasAssets, "hasAssetsInAlbum" to o.hasAssetsInAlbum, "hasAssetsNotInAlbum" to o.hasAssetsNotInAlbum,
         "hasCameras" to o.hasCameras, "hasFavorites" to o.hasFavorites, "hasImages" to o.hasImages, "hasPeople" to o.hasPeople,
         "hasPlaces" to o.hasPlaces, "hasRatings" to o.hasRatings, "hasTags" to o.hasTags, "hasVideos" to o.hasVideos,
+        "hasSharedFavorites" to o.hasSharedFavorites,
       ),
     )
     assertEquals("$prefix total", body("$prefix-total").num("total"), options.total)

@@ -81,7 +81,7 @@ class SearchCore(
   warmed: Options? = null,
 ) : AutoCloseable {
   private val work = CoroutineScope(parent.coroutineContext + SupervisorJob(parent.coroutineContext[Job]))
-  private val _state = MutableStateFlow(initial)
+  private val _state = MutableStateFlow(initial.fitted(scope))
   val state: StateFlow<SearchState> = _state.asStateFlow()
 
   private val _options = MutableStateFlow(warmed?.takeIf { initial.isEmpty } ?: Options())
@@ -116,7 +116,7 @@ class SearchCore(
   /** Every change of the state goes through here. */
   fun update(change: (SearchState) -> SearchState) {
     val before = _state.value
-    val after = change(before)
+    val after = change(before).fitted(scope)
     if (after == before) return
     _state.value = after
     staleRetries = 0

@@ -253,6 +253,18 @@ export const seed = async (db: Kysely<DB>, files: string) => {
   await ctx.newSharedSpaceMember({ spaceId: space.id, userId: spaceEditor.id, role: SharedSpaceRole.Editor });
   await ctx.newSharedSpaceMember({ spaceId: space.id, userId: spaceViewer.id, role: SharedSpaceRole.Viewer });
   await ctx.newSharedSpaceMember({ spaceId: space.id, userId: owner.id, role: SharedSpaceRole.Editor });
+  // The owner shares their hearts with the Space, the canary's among them: only the check keeps it out of the others'
+  // Favorites.
+  await db
+    .updateTable('shared_space_member')
+    .set({ shareFavorites: true })
+    .where('spaceId', '=', space.id)
+    .where('userId', '=', owner.id)
+    .execute();
+  await db
+    .insertInto('asset_favorite')
+    .values([secretId, publicId].map((assetId) => ({ assetId, userId: owner.id })))
+    .execute();
   for (const assetId of [secretId, publicId, trashedId, liveStillId]) {
     await ctx.newSharedSpaceAsset({ spaceId: space.id, assetId, addedById: owner.id });
   }
