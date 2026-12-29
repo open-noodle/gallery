@@ -14,8 +14,8 @@ const globalSetup = async () => {
       'ghcr.io/immich-app/postgres:14-vectorchord0.4.3@sha256:dbf18b3ffea4a81434c65b71e20d27203baf903a0275f4341e4c16dfd901fd67',
   )
     .withExposedPorts(5432)
-    // gallery-fork: Docker's 64 MB is too little for the parallel plans of Postgres 19 on the sweep's 400k assets
-    .withSharedMemorySize(1024 ** 3)
+    // gallery-fork: what docker-compose.yml gives the database, so the Space sweep fails when a read needs more (#1639)
+    .withSharedMemorySize(128 * 1024 ** 2)
     .withEnvironment({
       POSTGRES_PASSWORD: 'postgres',
       POSTGRES_USER: 'postgres',

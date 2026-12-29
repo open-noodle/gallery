@@ -1,10 +1,16 @@
 import { Transaction } from 'kysely';
+import { chunk } from 'lodash-es';
+import { JOBS_ASSET_PAGINATION_SIZE } from 'src/constants.js';
+import { JobName } from 'src/enum.js';
 import { DatabaseRepository } from 'src/repositories/database.repository.js';
 import { FaceIdentityRepository } from 'src/repositories/face-identity.repository.js';
 import { FacePersonVerdictRepository } from 'src/repositories/face-person-verdict.repository.js';
 import { FaceRepairDeclineRepository } from 'src/repositories/face-repair-decline.repository.js';
 import { FaceRepairRepository } from 'src/repositories/face-repair.repository.js';
+import { JobRepository } from 'src/repositories/job.repository.js';
+import { LoggingRepository } from 'src/repositories/logging.repository.js';
 import { PersonRepository } from 'src/repositories/person.repository.js';
+import { SharedSpaceRepository } from 'src/repositories/shared-space.repository.js';
 import { DB } from 'src/schema/index.js';
 import { VerdictMaps, VerdictTarget, isSettledForOwner, targetTokens } from 'src/utils/face-repair.js';
 
@@ -14,8 +20,15 @@ export interface FaceAssignmentServiceDependencies {
   facePersonVerdictRepository: FacePersonVerdictRepository;
   faceRepairDeclineRepository: FaceRepairDeclineRepository;
   faceRepairRepository: FaceRepairRepository;
+  jobRepository: JobRepository;
+  logger: LoggingRepository;
   personRepository: PersonRepository;
+  sharedSpaceRepository: SharedSpaceRepository;
 }
+
+// Someone correcting several faces of one photo sends one request per face. BullMQ drops a job whose id is still
+// running, so a match started by the first save could miss the next one; waiting lets one match read them all.
+const SPACE_FACE_MATCH_DELAY_MS = 5000;
 
 export interface AssignFacesInput {
   personGroupId: string;
@@ -50,14 +63,17 @@ export class FaceAssignmentService {
   // torn state FaceIdentityBackfill resolves back to the old person, silently reverting the move (D14).
   //
   // Joins the caller's transaction when given one (e.g. a suggestion claim that must roll back with it),
-  // otherwise opens its own. Returns the ids actually assigned. Feature photos stay the caller's follow-up:
-  // only the caller knows whose representative face it just took away.
+  // otherwise opens its own and queues the spaces' face matching once it has committed. A caller with its own
+  // transaction calls queueSpaceFaceMatches itself after its commit. Returns the ids actually assigned. Feature
+  // photos stay the caller's follow-up: only the caller knows whose representative face it just took away.
   async assignFaces(input: AssignFacesInput, trx?: Transaction<DB>): Promise<string[]> {
     if (input.faceIds.length === 0) {
       return [];
     }
     if (!trx) {
-      return this.deps.databaseRepository.runInTransaction((trx) => this.assignFaces(input, trx));
+      const assignedIds = await this.deps.databaseRepository.runInTransaction((trx) => this.assignFaces(input, trx));
+      await this.queueSpaceFaceMatches(assignedIds);
+      return assignedIds;
     }
 
     const { personGroupId, from, strength } = input;
@@ -87,6 +103,25 @@ export class FaceAssignmentService {
       trx,
     );
     return faceIds;
+  }
+
+  // The people of a space are a projection: until its face matching reads the photo again, the space keeps showing
+  // the person the face was on before (#1227). One job per space and photo, however many faces moved. The faces are
+  // already saved by now, so a failure to queue is logged and does not fail the request.
+  async queueSpaceFaceMatches(assetFaceIds: string[]): Promise<void> {
+    try {
+      const targets = await this.deps.sharedSpaceRepository.getFaceMatchTargets(assetFaceIds);
+      for (const batch of chunk(targets, JOBS_ASSET_PAGINATION_SIZE)) {
+        await this.deps.jobRepository.queueAll(
+          batch.map(({ spaceId, assetId }) => ({
+            name: JobName.SharedSpaceFaceMatch as const,
+            data: { spaceId, assetId, delay: SPACE_FACE_MATCH_DELAY_MS },
+          })),
+        );
+      }
+    } catch (error: Error | any) {
+      this.deps.logger.error(`Failed to queue space face matching: ${error}`, error?.stack);
+    }
   }
 
   // Which of these faces a human has already settled for this target: placed anywhere (a manual identity
