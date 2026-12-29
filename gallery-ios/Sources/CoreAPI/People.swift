@@ -22,6 +22,33 @@ public protocol PeopleServer: Sendable {
   func face(of ref: PersonRef, on asset: RemoteId) async throws -> RemoteId?
   /// Makes one of their faces their picture.
   func setPicture(_ ref: PersonRef, to face: RemoteId) async throws -> Person?
+  /// Somebody other than `ref` who has the name already, hidden ones among them where the web looks for those too.
+  func namesake(of ref: PersonRef, named name: String, in scope: NamesakeScope) async throws -> Person?
+  /// `ref` becomes `other`, who keeps their name; `ref` is gone then. `confirmed` answers `needsConfirmation`.
+  func merge(_ ref: PersonRef, into other: PersonRef, confirmed: Bool) async throws -> MergeAnswer
+}
+
+extension PeopleServer {
+  public func namesake(of ref: PersonRef, named name: String, in scope: NamesakeScope) async throws -> Person? { nil }
+  public func merge(_ ref: PersonRef, into other: PersonRef, confirmed: Bool) async throws -> MergeAnswer { throw AppError.unsupported }
+}
+
+/// What the server says to a merge.
+public enum MergeAnswer: Hashable, Sendable {
+  case merged
+  /// It would merge people of somebody else as well, which the administrator allows only when it is said again.
+  case needsConfirmation
+  case refused(MergeRefusal)
+}
+
+/// Why nothing was merged.
+public enum MergeRefusal: Hashable, Sendable {
+  /// It would merge people of somebody else as well, which the administrator does not allow.
+  case acrossOwners
+  case notAccessible
+  /// Something changed the same people at the same time.
+  case conflict
+  case other
 }
 
 /// One face of somebody, on one photo.

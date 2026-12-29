@@ -204,4 +204,15 @@ struct BarArrangementTests {
     #expect(bar.chosen == [.photos, .library, .cleanup, .search])
     #expect(ShellBar(registered: everything, hasCleanup: true, chosen: bar.chosen).places == [.photos, .library, .cleanup, .search])
   }
+
+  /// Somebody was merged into somebody else: Back leads to who stayed, never to the page of who is gone, in any place.
+  @MainActor @Test func aPageOfWhatIsGoneBecomesThatOfWhatStayed() {
+    let gone = Route.person(RemoteId(high: 1, low: 1)), stays = Route.person(RemoteId(high: 2, low: 2)), other = Route.person(RemoteId(high: 3, low: 3))
+    let model = ShellModel(ShellBar(registered: everything))
+    model.paths = [.library: [.people(), gone, other, gone], .photos: [stays, gone], .search: [other]]
+    model.replace(gone, with: stays)
+    #expect(model.paths[.library] == [.people(), stays, other, stays])
+    #expect(model.paths[.photos] == [stays], "not once more over itself")
+    #expect(model.paths[.search] == [other])
+  }
 }

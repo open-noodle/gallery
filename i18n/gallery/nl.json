@@ -1915,6 +1915,8 @@
   "rotate_right": "Rechtsom draaien",
   "rotated_count": "{count, plural, one {# item} other {# items}} gedraaid",
   "rotated_count_failed": "{count, plural, one {# kon niet worden gedraaid} other {# konden niet worden gedraaid}}",
+  "same_person_body": "Geef je iemand een naam die een andere persoon al heeft, dan vraagt de app nu of het dezelfde persoon is en voegt ze samen als je ja zegt.",
+  "same_person_title": "Eén persoon in plaats van twee",
   "search_action_offline": "Offline. Hiervoor is je server nodig.",
   "search_add_all_ask": "{count, plural, one {# resultaat toevoegen?} other {Alle # resultaten toevoegen?}}",
   "search_add_all_to_album": "{count, plural, one {# aan een album toevoegen…} other {Alle # aan een album toevoegen…}}",

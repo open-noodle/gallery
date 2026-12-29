@@ -13,6 +13,8 @@ public struct PeopleCalls: PeopleServer {
   static let spacePage = 100
   /// The web's picker reads as many.
   static let facePage = 50
+  /// As the web asks for those who have a name already.
+  static let namesakes = 20
   private let caller: ApiCaller
 
   public init(_ caller: ApiCaller) { self.caller = caller }
@@ -118,6 +120,57 @@ public struct PeopleCalls: PeopleServer {
     return p.person(as: ref)
   }
 
+  /// By the name others see, not the viewer's own nickname: the one a merge would give them.
+  public func namesake(of ref: PersonRef, named name: String, in scope: NamesakeScope) async throws -> Person? {
+    if case let .space(space) = scope {
+      let found: [Tolerant<WireSpacePerson>] = try await caller.fetch(
+        ApiRequest(
+          method: "GET", path: ["shared-spaces", space.description, "people"],
+          query: [("name", [name]), ("named", ["true"]), ("limit", [String(Self.namesakes)])]))
+      return found.compactMap(\.value).first { RemoteId($0.id) != ref.id && isSameName($0.name ?? "", name) }.flatMap {
+        var person = $0
+        person.alias = nil
+        return person.person(in: space)
+      }
+    }
+    var query: [(String, [String])] = [("name", [name]), ("withSharedSpaces", ["true"])]
+    if scope == .everybody { query.append(("withHidden", ["true"])) }
+    let found: [Tolerant<WirePerson>] = try await caller.fetch(ApiRequest(method: "GET", path: ["search", "person"], query: query))
+    return found.lazy.compactMap { $0.value?.person() }.first {
+      $0.ref.id != ref.id && isSameName($0.name, name) && (scope == .everybody || $0.ref.space == nil)
+    }
+  }
+
+  public func merge(_ ref: PersonRef, into other: PersonRef, confirmed: Bool) async throws -> MergeAnswer {
+    var body: [String: JSONValue] = confirmed ? ["confirmCrossOwner": .bool(true)] : [:]
+    do {
+      if ref.space != other.space {
+        // The web's endpoint for people who are not all of one place.
+        body["target"] = other.scoped
+        body["sources"] = .array([ref.scoped])
+        try await caller.send(ApiRequest(method: "POST", path: ["people", "same-person"], body: try caller.encode(JSONValue.object(body))))
+        return .merged
+      }
+      body["ids"] = .array([.string(ref.id.description)])
+      let request = ApiRequest(method: "POST", path: other.path + ["merge"], body: try caller.encode(JSONValue.object(body)))
+      if other.space != nil {
+        try await caller.send(request)
+        return .merged
+      }
+      // A merge that was not done is an answer here, no error.
+      let answers: [Tolerant<WireMerged>] = try await caller.fetch(request)
+      return answers.contains { $0.value?.success == false } ? .refused(.other) : .merged
+    } catch let AppError.validation(code) {
+      switch code {
+      case "cross_owner_merge_confirmation_required": return .needsConfirmation
+      case "cross_owner_merge_blocked": return .refused(.acrossOwners)
+      case "merge_not_accessible": return .refused(.notAccessible)
+      case "merge_conflict": return .refused(.conflict)
+      default: throw AppError.validation(code)
+      }
+    }
+  }
+
   /// The one place a change of a person's name or birthday is sent: where `ref.write` says, and nowhere else.
   private func update(_ ref: PersonRef, _ fields: [String: JSONValue]) async throws -> Person? {
     let body = try caller.encode(JSONValue.object(fields))
@@ -164,6 +217,12 @@ extension PersonRef {
   fileprivate var path: [String] {
     space.map { ["shared-spaces", $0.description, "people", id.description] } ?? ["people", id.description]
   }
+
+  /// As `same-person` takes them.
+  fileprivate var scoped: JSONValue {
+    guard let space else { return .object(["type": .string("person"), "id": .string(id.description)]) }
+    return .object(["type": .string("space-person"), "id": .string(id.description), "spaceId": .string(space.description)])
+  }
 }
 
 // MARK: what the server says, as far as it is needed
@@ -196,6 +255,8 @@ struct WireAssetFace: Decodable {
   var person: Named?
   var spacePersonId: String?
 }
+
+struct WireMerged: Decodable { var success: Bool }
 
 struct WireProfile: Decodable {
   var id: String?

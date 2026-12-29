@@ -1,3 +1,4 @@
+import CoreAPI
 import CoreModel
 import Foundation
 import GalleryStrings
@@ -52,6 +53,16 @@ struct PeopleText {
     case .offline, .unreachable, .localNetworkNotAllowed, .unverifiedNetwork: strings(S.people_server_unreachable)
     case .gone, .forbidden, .unsupported: strings(S.person_unavailable_description)
     default: strings(what)
+    }
+  }
+
+  /// Why nothing was merged, in the web's words.
+  func refusal(_ why: MergeRefusal) -> String {
+    switch why {
+    case .acrossOwners: strings(S.merge_people_across_owners_blocked)
+    case .notAccessible: strings(S.merge_error_not_accessible)
+    case .conflict: strings(S.merge_error_conflict)
+    case .other: strings(S.cannot_merge_people)
     }
   }
 

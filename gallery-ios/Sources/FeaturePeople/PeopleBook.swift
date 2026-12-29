@@ -41,6 +41,8 @@ import UITimeline
 /// What other slices do from people. Without one, its control is not shown.
 @MainActor public struct PeopleHooks {
   public var open: ((PersonRef) -> Void)?
+  /// The first is gone and is the second now: whatever leads to them must lead there.
+  public var merged: ((PersonRef, PersonRef) -> Void)?
   public init() {}
 }
 
@@ -56,6 +58,8 @@ import UITimeline
   private(set) var edits: [PersonRef: PersonEdit] = [:]
   /// What a person's own page read.
   private(set) var known: [PersonRef: Person] = [:]
+  /// Who is gone, and whom they became. What was synced has them until the next sync.
+  private(set) var merges: [PersonRef: PersonRef] = [:]
   @ObservationIgnored private var reading: [ListKey: Task<Void, Never>] = [:]
   /// The device's copy of a list, read once per list.
   @ObservationIgnored private var restoring: [ListKey: Task<Void, Never>] = [:]
@@ -125,8 +129,10 @@ import UITimeline
       switch result {
       case let .success(people):
         // Only what changed is drawn again: the page keeps its place, and faces already shown stay.
-        said[key] = ServerSaid(people, readAt: at)
-        await kept?.keep(KeptPeopleList(people, readAt: at), space, filter)
+        // One that was asked for before a merge may still have who is gone.
+        let present = people.filter { merges[$0.ref] == nil }
+        said[key] = ServerSaid(present, readAt: at)
+        await kept?.keep(KeptPeopleList(present, readAt: at), space, filter)
       case let .failure(error):
         var kept = said[key] ?? ServerSaid()
         kept.isRefreshing = false
@@ -190,11 +196,52 @@ import UITimeline
 
   func remember(_ person: Person) { known[person.ref] = person }
 
+  /// Whom they are now, after every merge since.
+  func survivor(_ ref: PersonRef) -> PersonRef {
+    var now = ref
+    while let next = merges[now], next != ref { now = next }
+    return now
+  }
+
   // MARK: Changes
 
   /// Nil when the server did it. Nothing is changed here before it did, and nothing is kept to send later.
   func rename(_ person: Person, _ name: String) async -> AppError? {
     await change(person) { try await self.services.server.rename(person.ref, to: name) } edit: { PersonEdit(at: $0, name: name) }
+  }
+
+  /// Whom the name already belongs to. Nil also where that cannot be asked: the name is saved then, as on the web.
+  func namesake(of person: Person, named name: String, in scope: NamesakeScope) async -> Person? {
+    if name.isEmpty || services.isOffline() { return nil }
+    return try? await services.server.namesake(of: person.ref, named: name, in: scope)
+  }
+
+  /// `person` becomes `other`, whose name and page stay. Nothing is changed here before the server did it.
+  func merge(_ person: Person, into other: Person, confirmed: Bool) async -> Result<MergeAnswer, AppError> {
+    if services.isOffline() { return .failure(.offline) }
+    let gone = person.ref, stays = other.ref
+    let answer: MergeAnswer
+    do {
+      answer = try await services.server.merge(gone, into: stays, confirmed: confirmed)
+    } catch {
+      services.feel(.reject)
+      return .failure(error as? AppError ?? .bug(error))
+    }
+    guard answer == .merged else {
+      if answer != .needsConfirmation { services.feel(.reject) }
+      return .success(answer)
+    }
+    merges[gone] = stays
+    merges[stays] = nil
+    edits[gone] = nil
+    known[gone] = nil
+    known[stays] = best(stays) ?? other
+    for key in said.keys { said[key]?.value?.removeAll { $0.ref == gone } }
+    services.feel(.confirm)
+    again()
+    // How many photos they are on now.
+    Task { if let read = try? await services.server.person(stays) { remember(read) } }
+    return .success(answer)
   }
 
   func setBirthday(_ person: Person, _ day: BirthDay) async -> AppError? {

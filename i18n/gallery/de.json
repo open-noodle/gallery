@@ -1918,6 +1918,8 @@
   "rotate_right": "Nach rechts drehen",
   "rotated_count": "{count, plural, one {# Datei gedreht} other {# Dateien gedreht}}",
   "rotated_count_failed": "{count, plural, one {# konnte nicht gedreht werden} other {# konnten nicht gedreht werden}}",
+  "same_person_body": "Wenn du jemandem einen Namen gibst, den eine andere Person schon hat, fragt die App jetzt, ob es dieselbe Person ist, und führt sie bei „Ja“ zusammen.",
+  "same_person_title": "Eine Person statt zwei",
   "search_action_offline": "Offline. Dafür wird dein Server gebraucht.",
   "search_add_all_ask": "{count, plural, one {# Ergebnis hinzufügen?} other {Alle # Ergebnisse hinzufügen?}}",
   "search_add_all_to_album": "{count, plural, one {# zu einem Album hinzufügen…} other {Alle # zu einem Album hinzufügen…}}",

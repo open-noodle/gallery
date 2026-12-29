@@ -469,6 +469,22 @@ public final class ShellModel {
     paths[self.place, default: []].append(route)
   }
 
+  /// What `old` was about is `new` now: every page of it, in every place, becomes that one, so that no way back leads to what is
+  /// gone. One that then lies on itself is one page. A search of such a page ends.
+  public func replace(_ old: Route, with new: Route) {
+    var now = paths
+    for (place, path) in paths where path.contains(old) {
+      now[place] = path.reduce(into: []) { made, route in
+        let next = route == old ? new : route
+        if next != new || made.last != new { made.append(next) }
+      }
+    }
+    guard now != paths else { return }
+    let changed = Set(now.keys.filter { now[$0] != paths[$0] }.map(\.rawValue))
+    if let open = search, changed.contains(open.place) || open.trail.contains(where: { changed.contains($0.place) }) { search = nil }
+    paths = now
+  }
+
   // MARK: Restoring
 
   public struct Saved: Codable, Equatable, Sendable {

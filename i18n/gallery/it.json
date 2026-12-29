@@ -1913,6 +1913,8 @@
   "rotate_right": "Ruota a destra",
   "rotated_count": "{count, plural, one {# risorsa ruotata} other {# risorse ruotate}}",
   "rotated_count_failed": "{count, plural, one {# non è stata ruotata} other {# non sono state ruotate}}",
+  "same_person_body": "Quando dai a qualcuno un nome che un'altra persona ha già, l'app ora chiede se sono la stessa persona e le unisce se rispondi di sì.",
+  "same_person_title": "Una persona invece di due",
   "search_action_offline": "Offline. Serve il tuo server.",
   "search_add_all_ask": "{count, plural, one {Aggiungere # risultato?} other {Aggiungere tutti i # risultati?}}",
   "search_add_all_to_album": "{count, plural, one {Aggiungi # a un album…} other {Aggiungi tutte le # a un album…}}",

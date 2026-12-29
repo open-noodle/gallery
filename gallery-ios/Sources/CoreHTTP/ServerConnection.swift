@@ -676,11 +676,19 @@ func answering(isOffline: () -> Bool, _ send: () async throws -> Answer) async t
 }
 
 extension AppError {
+  /// `merge-policy.ts` and `merge-error-code.ts` of the server.
+  private static let mergeCodes: Set = [
+    "cross_owner_merge_blocked", "cross_owner_merge_confirmation_required", "merge_not_accessible", "merge_conflict",
+  ]
+
   init(code: Int, body: Data) {
-    let sent = (parsedJSON(body) as? [String: Any])?["message"]
+    let json = parsedJSON(body) as? [String: Any]
+    let sent = json?["message"]
     let message = sent as? String ?? (sent as? [Any]).map { $0.compactMap { $0 as? String }.joined(separator: "\n") }
     switch code {
     case 401: self = .unauthorized
+    // A refused merge of people says why in a code, with a 403 or a 409: `MergeRefusal` and `needsConfirmation` are read from it.
+    case 400...409 where Self.mergeCodes.contains(json?["code"] as? String ?? ""): self = .validation(json?["code"] as? String)
     case 403: self = .forbidden
     // A route this server does not have, as opposed to a thing that is not there.
     case 404 where (message ?? "").hasPrefix("Cannot "): self = .unsupported

@@ -1915,6 +1915,8 @@
   "rotate_right": "Pivoter à droite",
   "rotated_count": "{count, plural, one {# média pivoté} other {# médias pivotés}}",
   "rotated_count_failed": "{count, plural, one {# n'a pas pu être pivoté} other {# n'ont pas pu être pivotés}}",
+  "same_person_body": "Quand vous donnez à quelqu'un un nom qu'une autre personne porte déjà, l'application demande maintenant s'il s'agit de la même personne et les fusionne si vous répondez oui.",
+  "same_person_title": "Une seule personne au lieu de deux",
   "search_action_offline": "Hors ligne. Votre serveur est nécessaire.",
   "search_add_all_ask": "{count, plural, one {Ajouter # résultat ?} other {Ajouter les # résultats ?}}",
   "search_add_all_to_album": "{count, plural, one {Ajouter # à un album…} other {Ajouter les # à un album…}}",

@@ -566,6 +566,12 @@ import UITimeline
       self?.closeViewer()
       self?.main.nav.open(ref.space.map { .spacePerson(ref.id, space: $0) } ?? .person(ref.id))
     }
+    people.hooks.merged = { [weak self, sync = main.core.sync] gone, stays in
+      func route(_ ref: PersonRef) -> Route { ref.space.map { .spacePerson(ref.id, space: $0) } ?? .person(ref.id) }
+      self?.main.nav.replace(route(gone), with: route(stays))
+      // Their photos are the other one's now.
+      sync.request()
+    }
     map.hooks.openPhoto = { [weak self] key, _ in
       guard let self, let list = mapPhotos else { return }
       map.cover(true)
