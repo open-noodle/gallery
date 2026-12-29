@@ -1113,12 +1113,13 @@ export class FaceRepairService extends BaseService {
     // locked, drained or cleared (H5).
     let locked = moveLocked;
     if (lock.length > 0) {
-      const lockedIds = await this.faceAssignmentService.assignFaces({
-        personGroupId,
-        faceIds: lock,
-        strength: 'manual',
-        from: personGroupId,
-      });
+      // In a transaction of our own, so no space is matched again: the faces stay on the person they were on.
+      const lockedIds = await this.databaseRepository.runInTransaction((trx) =>
+        this.faceAssignmentService.assignFaces(
+          { personGroupId, faceIds: lock, strength: 'manual', from: personGroupId },
+          trx,
+        ),
+      );
       // Count rows actually written, not ids requested — a duplicate id or a raced face used to inflate this.
       locked += lockedIds.length;
     }

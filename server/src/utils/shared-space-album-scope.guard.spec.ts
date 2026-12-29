@@ -60,7 +60,7 @@ const EXTRA_FILES = ['src/utils/database.ts'];
 // encode the direct/library/album access path). Detected as bare identifiers so a
 // call, spread, or import all count.
 const SPACE_HELPER =
-  /\b(spaceAssetPathBranches|spaceAssetIdIn|spaceAssetReached|spaceAssetIdSource|spaceAlbumAssetExists|spaceAlbumAssetExistsSql|spaceContributedAssetExists|spaceDirectAssetExists|spaceLibraryAssetExists|accessibleSpaces|accessibleSpaceAlbums|accessibleLibraries|sharedWithViewer|ownedOrSharedWithViewer|albumConfinedToViewer|albumMembership|spaceLinkedAlbumIds)\b/;
+  /\b(spaceAssetPathBranches|spaceAssetIdIn|spaceAssetReached|spaceAssetIdSource|spaceAlbumAssetExists|spaceAlbumAssetExistsSql|linkedAlbumAssetExists|spaceContributedAssetExists|spaceDirectAssetExists|spaceLibraryAssetExists|accessibleSpaces|accessibleSpaceAlbums|accessibleLibraries|sharedWithViewer|ownedOrSharedWithViewer|albumConfinedToViewer|albumMembership|spaceLinkedAlbumIds)\b/;
 
 // The raw join tables. A reference to any of these is also a space read.
 const SPACE_TABLE = /\bshared_space_(asset|library|album)\b/;
@@ -114,6 +114,7 @@ const NON_DECL = new Set([
   // misattributing the enclosing membership/retention fn and defeating its VIS_ALLOWLIST entry.
   'spaceAlbumAssetExists',
   'spaceContributedAssetExists',
+  'linkedAlbumAssetExists',
   // Same reason: `inSharedAlbum(viewerId, 'asset.id'),` as the first element of `eb.or([...])` (viewer-albums.ts).
   'inSharedAlbum',
   // SQL keywords that appear as the first token in raw sql`` template literal lines
@@ -364,6 +365,7 @@ const VIS_ALLOWLIST: Record<string, string> = {
     'anti-join membership check for removals; no asset data',
   'shared-space.repository.ts::getAlbumAssetIdsWithoutOtherSpacePath':
     'anti-join membership check for removals; no asset data',
+  'shared-space.repository.ts::removePersonFacesByLibrary': 'anti-join membership check for removals; no asset data',
 
   // — Remove-path direct-membership check (#751 / S5): reads shared_space_asset to find which of the
   //   selected assets are DIRECT space members, so stack-atomic removal only ever expands from — and

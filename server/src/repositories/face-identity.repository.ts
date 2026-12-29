@@ -17,6 +17,7 @@ import {
   personType,
   setPersonIdentity,
 } from 'src/gallery/utils/person-sidecar.js';
+import { repairSpacePersonCovers } from 'src/gallery/utils/space-person-cover.js';
 import type { PersonStatistics } from 'src/repositories/person.repository.js';
 import { DB } from 'src/schema/index.js';
 import { FaceIdentityFaceSource, FaceIdentityFaceTable } from 'src/schema/tables/face-identity-face.table.js';
@@ -2557,10 +2558,12 @@ export class FaceIdentityRepository {
         .executeTakeFirstOrThrow();
 
       if (person.identityId) {
+        // Not by person.identityId: a merge committed since that read re-pointed the person and deleted the identity (#1550).
         return runner
-          .selectFrom('face_identity')
-          .selectAll()
-          .where('id', '=', person.identityId)
+          .selectFrom('person_identity')
+          .innerJoin('face_identity', 'face_identity.id', 'person_identity.identityId')
+          .selectAll('face_identity')
+          .where('person_identity.personGroupId', '=', person.personGroupId)
           .executeTakeFirstOrThrow();
       }
 
@@ -2703,10 +2706,12 @@ export class FaceIdentityRepository {
         .executeTakeFirstOrThrow();
 
       if (person.identityId) {
+        // Not by person.identityId: a merge committed since that read re-pointed the person and deleted the identity.
         return runner
-          .selectFrom('face_identity')
-          .selectAll()
-          .where('id', '=', person.identityId)
+          .selectFrom('shared_space_person')
+          .innerJoin('face_identity', 'face_identity.id', 'shared_space_person.identityId')
+          .selectAll('face_identity')
+          .where('shared_space_person.id', '=', person.id)
           .executeTakeFirstOrThrow();
       }
 
@@ -3648,6 +3653,8 @@ export class FaceIdentityRepository {
             ]),
           )
           .execute();
+
+        await repairSpacePersonCovers(trx, personIds);
       }),
     );
   }
@@ -4046,6 +4053,79 @@ export class FaceIdentityRepository {
     sourceIdentityIds: string[];
   }): Promise<MergeIdentitiesResult> {
     return this.countMergeConflicts(this.db, input);
+  }
+
+  /**
+  Whether an automatic merge is ruled out for another reason than a profile conflict: the identities differ in type, a
+  hidden person or space person is on one of them, the person of one was deleted (its space person waits for recognition
+  to group those faces again, and a look-alike must not take its typed name), or their faces do not look alike as a whole.
+  */
+  @GenerateSql({ params: [{ targetIdentityId: DummyValue.UUID, sourceIdentityIds: [DummyValue.UUID] }] })
+  async isAutomaticMergeRefused(input: { targetIdentityId: string; sourceIdentityIds: string[] }): Promise<boolean> {
+    const identityIds = [input.targetIdentityId, ...input.sourceIdentityIds];
+    const refused = await this.db
+      .selectFrom('face_identity')
+      .select('face_identity.id')
+      .where('face_identity.id', 'in', identityIds)
+      .where((eb) =>
+        eb.or([
+          eb(
+            'face_identity.type',
+            '!=',
+            eb
+              .selectFrom('face_identity as target')
+              .select('target.type')
+              .where('target.id', '=', input.targetIdentityId),
+          ),
+          eb.exists(
+            eb
+              .selectFrom('person_identity')
+              .innerJoin('person', 'person.personGroupId', 'person_identity.personGroupId')
+              .whereRef('person_identity.identityId', '=', 'face_identity.id')
+              .where('person.isHidden', '=', true),
+          ),
+          eb.exists(
+            eb
+              .selectFrom('shared_space_person')
+              .whereRef('shared_space_person.identityId', '=', 'face_identity.id')
+              .where('shared_space_person.isHidden', '=', true),
+          ),
+          // Nobody has the person, but somebody had: faces only editors placed are all linked by hand.
+          eb.and([
+            eb.not(
+              eb.exists(
+                eb
+                  .selectFrom('person_identity')
+                  .innerJoin('person', 'person.personGroupId', 'person_identity.personGroupId')
+                  .whereRef('person_identity.identityId', '=', 'face_identity.id'),
+              ),
+            ),
+            eb.exists(
+              eb
+                .selectFrom('shared_space_person')
+                .innerJoin('shared_space_person_face', 'shared_space_person_face.personId', 'shared_space_person.id')
+                .innerJoin(
+                  'face_identity_face',
+                  'face_identity_face.assetFaceId',
+                  'shared_space_person_face.assetFaceId',
+                )
+                .whereRef('shared_space_person.identityId', '=', 'face_identity.id')
+                .where('face_identity_face.source', '!=', 'manual'),
+            ),
+          ]),
+        ]),
+      )
+      .limit(1)
+      .executeTakeFirst();
+    if (refused) {
+      return true;
+    }
+    const inconsistent = await this.getEmbeddingInconsistentSourceIdentityIds(
+      this.db,
+      input.targetIdentityId,
+      input.sourceIdentityIds,
+    );
+    return inconsistent.length > 0;
   }
 
   /**

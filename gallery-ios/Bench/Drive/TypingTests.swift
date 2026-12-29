@@ -1,7 +1,7 @@
 import XCTest
 
 /// Typing in the field, in the bench's shell over the bundled library with its stand-in server:
-/// the panel instead of the quick bar while the keyboard is up, the prefix row, a filter added from the panel as a token and
+/// the panel instead of the quick bar while the keyboard is up, the prefixes typed by hand, a filter added from the panel as a token and
 /// taken away by Backspace, Return applying the one exact name or else photos that look like the text, the recent searches,
 /// and the top hit.
 final class TypingTests: XCTestCase {
@@ -60,21 +60,21 @@ final class TypingTests: XCTestCase {
     XCTAssertFalse(app.keyboards.firstMatch.exists, "the keyboard does not open by itself")
     startTyping()
     XCTAssertFalse(id("search-quick-bar").exists, "the panel stands where the bar was")
-    XCTAssertTrue(id("search-prefix-@").exists && id("search-prefix-#").exists && id("search-prefix-/").exists && id("search-prefix->").exists)
+    XCTAssertFalse(labelled("identifier BEGINSWITH 'search-prefix-'").exists, "no row of prefixes over the keyboard")
     id("search-hide-keyboard").tap()
     XCTAssertTrue(id("search-quick-bar").waitToExist(timeout: 5), "the bar is back")
     XCTAssertTrue(app.keyboards.firstMatch.waitToGo(timeout: 5), "the keyboard went")
     XCTAssertTrue(id("search-close").exists, "✕ is back")
   }
 
-  /// Given the prefix row, when @ is tapped, then only people are listed; tapping one adds them as a token, empties the text
+  /// Given typing, when @ is typed, then only people are listed; tapping one adds them as a token, empties the text
   /// and narrows the results; Backspace in the empty text takes the token away again.
   func testAtListsPeopleAndBackspaceTakesTheTokenAway() {
     launch()
     openSearch()
     let all = count.label
     startTyping()
-    id("search-prefix-@").tap()
+    field.typeText("@")
     XCTAssertTrue(panel.waitToExist(timeout: 5), "the panel")
     XCTAssertTrue(labelled("label == 'People'").exists, "the People section")
     let anna = labelled("identifier BEGINSWITH 'typing-people:' AND label BEGINSWITH 'Anna'")

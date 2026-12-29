@@ -1123,8 +1123,11 @@ export class PersonService extends BaseService {
   async deleteFace(auth: AuthDto, id: string, dto: AssetFaceDeleteDto): Promise<void> {
     await this.requireAccess({ auth, permission: Permission.FaceDelete, ids: [id] });
 
+    // Read first: a forced delete cascades to the space people's links to the face.
+    const spacePersonIds = await this.sharedSpaceRepository.getPersonIdsHoldingFace(id);
     await (dto.force ? this.personRepository.deleteAssetFace(id) : this.personRepository.softDeleteAssetFaces(id));
     await this.faceIdentityRepository.unlinkFaces([id]);
+    await this.sharedSpaceRepository.recountPersons(spacePersonIds);
     this.resourceRepository.send({ userIds: [auth.user.id], changed: [Resource.people(), Resource.faces()] });
   }
 

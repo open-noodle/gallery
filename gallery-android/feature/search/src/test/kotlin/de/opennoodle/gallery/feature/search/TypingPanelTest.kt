@@ -63,7 +63,7 @@ import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * Typing's screen (iOS `TypingPanel`, Bench `TypingTests`): the panel in the quick bar's place
- * while the field has the focus, its prefix chips, the rows a filter or a recent comes from, the tokens, Backspace in empty text,
+ * while the field has the focus and there is something to list, the rows a filter or a recent comes from, the tokens, Backspace in empty text,
  * Return, and the lists typing follows only while the panel shows.
  */
 @RunWith(AndroidJUnit4::class)
@@ -105,16 +105,16 @@ class TypingPanelTest {
 
   private fun row(id: String) = compose.onNodeWithTag("typing-$id")
 
-  @Test fun `the field opens typing, the panel and its prefix chips stand where the bar was, and hiding the keyboard brings the bar back`() {
+  @Test fun `the field opens typing, the panel stands where the bar was with no row of prefixes, and hiding the keyboard brings the bar back`() {
     val model = model()
-    show(model, TypingModel(work))
+    show(model, TypingModel(work).apply { restore(SearchRecents(listOf(SearchRecent(query = Query.Text("dogs"))))) })
     compose.onNodeWithTag("search-quick-bar").assertExists()
     compose.onNodeWithTag("search-typing").assertDoesNotExist()
     type()
     compose.onNodeWithTag("search-typing").assertExists()
     compose.onNodeWithTag("search-quick-bar").assertDoesNotExist()
-    for (c in "@#/>") compose.onNodeWithTag("search-prefix-$c").assertExists()
-    compose.onNodeWithText("People").assertExists()
+    compose.onNodeWithText("“dogs”").assertExists()
+    for (c in "@#/>") compose.onNodeWithTag("search-prefix-$c").assertDoesNotExist()
     compose.onNodeWithTag("search-close").assertDoesNotExist()
     compose.onNodeWithTag("search-hide-keyboard").performClick()
     compose.onNodeWithTag("search-typing").assertDoesNotExist()
@@ -122,12 +122,23 @@ class TypingPanelTest {
     compose.onNodeWithTag("search-close").assertExists()
   }
 
+  @Test fun `with nothing to list there is no card, and typing is open all the same`() {
+    val typing = TypingModel(work)
+    show(model(), typing)
+    type()
+    compose.onNodeWithTag("search-hide-keyboard").assertExists()
+    compose.onNodeWithTag("search-typing").assertDoesNotExist()
+    assertTrue(typing.isOpen.value)
+    compose.onNodeWithTag("search-field").performTextInput("kyoto")
+    compose.waitUntil(5_000) { compose.onAllNodes(hasTestTag("search-typing")).fetchSemanticsNodes().isNotEmpty() }
+  }
+
   @Test fun `@ lists only people, one tapped is a token, the text empties, typing stays open, Backspace in empty text takes it away`() {
     val model = model()
     val typing = TypingModel(work)
     show(model, typing)
     type()
-    compose.onNodeWithTag("search-prefix-@").performClick()
+    compose.onNodeWithTag("search-field").performTextInput("@")
     compose.waitUntil(5_000) { typing.text.value == "@" }
     row("people:person:a1").assertExists()
     row("tags:t1").assertDoesNotExist()
@@ -136,7 +147,7 @@ class TypingPanelTest {
     compose.waitUntil(5_000) { model.state.value.filters.people.map { it.name } == listOf("Anna") }
     compose.waitForIdle()
     assertEquals("", typing.text.value)
-    compose.onNodeWithTag("search-typing").assertExists()
+    compose.onNodeWithTag("search-hide-keyboard").assertExists()
     compose.onNodeWithTag("search-token-people-person:a1").assertExists()
     // The first Backspace selects the last token and takes nothing; the second takes it away.
     compose.onNodeWithTag("search-field").performKeyInput { pressKey(Key.Backspace) }
@@ -146,7 +157,7 @@ class TypingPanelTest {
     compose.onNodeWithTag("search-field").performKeyInput { pressKey(Key.Backspace) }
     compose.waitUntil(5_000) { model.state.value.filters.people.isEmpty() }
     compose.onNodeWithTag("search-token-people-person:a1").assertDoesNotExist()
-    compose.onNodeWithTag("search-typing").assertExists()
+    compose.onNodeWithTag("search-hide-keyboard").assertExists()
   }
 
   @Test fun `Backspace in typed text deletes a letter and takes no token`() {
@@ -185,21 +196,17 @@ class TypingPanelTest {
     assertEquals("the place stayed", "Kyoto", model.state.value.filters.place?.city)
   }
 
-  @Test fun `a prefix with nothing exact runs nothing on Return, and a prefix chip replaces the one typed`() {
+  @Test fun `a prefix with nothing exact runs nothing on Return`() {
     val model = model()
     val typing = TypingModel(work)
     show(model, typing)
     type()
-    compose.onNodeWithTag("search-prefix-#").performClick()
-    compose.waitUntil(5_000) { typing.text.value == "#" }
-    compose.onNodeWithTag("search-field").performTextInput("fam")
-    compose.waitUntil(5_000) { typing.text.value == "#fam" }
-    compose.onNodeWithTag("search-prefix-@").performClick()
+    compose.onNodeWithTag("search-field").performTextInput("@fam")
     compose.waitUntil(5_000) { typing.text.value == "@fam" }
     compose.onNodeWithTag("search-field").performImeAction()
     compose.waitForIdle()
     assertEquals(SearchState(), model.state.value)
-    compose.onNodeWithTag("search-typing").assertExists()
+    compose.onNodeWithTag("search-hide-keyboard").assertExists()
   }
 
   @Test fun `a token is selected by a tap and taken away by a second, or by its close`() {
@@ -228,9 +235,9 @@ class TypingPanelTest {
     val model = model(state = SearchState().submit("dogs"))
     show(model, TypingModel(work))
     type()
-    compose.onNodeWithTag("search-typing").assertExists()
+    compose.onNodeWithTag("search-hide-keyboard").assertExists()
     compose.runOnIdle { runBlocking { back.go(flowOf(BackGesture(1f))) } }
-    compose.onNodeWithTag("search-typing").assertDoesNotExist()
+    compose.onNodeWithTag("search-hide-keyboard").assertDoesNotExist()
     compose.onNodeWithTag("search-close").assertExists()
     assertEquals(Query.Text("dogs"), model.state.value.query)
   }

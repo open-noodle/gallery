@@ -4,6 +4,7 @@
   import DeferredPersonThumbnail from '#lib/components/people/deferred-person-thumbnail.svelte';
   import type { ManagedPerson } from '#lib/components/people/people-types.ts';
   import type { ThumbnailLoadQueue } from '#lib/components/people/thumbnail-load-queue.svelte.ts';
+  import { mediaQueryManager } from '#lib/stores/media-query-manager.svelte.ts';
   import { getPetBadgeLabel } from '#lib/utils/pet-species.ts';
   import { Icon } from '@immich/ui';
   import { mdiHeart, mdiPaw } from '@mdi/js';
@@ -35,7 +36,7 @@
   class="relative"
   role="group"
   data-motion-lift-group
-  onmouseenter={() => (showActions = true)}
+  onmouseenter={() => (showActions = !mediaQueryManager.pointerCoarse)}
   onmouseleave={hideActionsUnlessFocused}
   {@attach focusOutside({ onFocusOut: () => (showActions = false) })}
 >

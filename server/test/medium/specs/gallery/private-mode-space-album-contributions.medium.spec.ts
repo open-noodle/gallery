@@ -11,15 +11,18 @@ and treated as a photo that is not in the Space:
 | Remove from the album                        | not found, the row stays                 | removed                               |
 | The picker's count (album add targets)       | not counted                              | counted                               |
 | Which linked albums hold it (remove help)    | none                                     | the album                             |
+| The Space's new-photos count and its last contributor (#1644) | not counted, not the contributor | counted, the contributor |
 
 Mutation-checked: with the check taken out of `contributableAssetsQuery`, the add, "add again" and picker rows fail;
-out of `getContributedAssetIds`, the "add again" and remove rows fail; out of `getAssetLinkedAlbums`, the last row.
+out of `getContributedAssetIds`, the "add again" and remove rows fail; out of `getAssetLinkedAlbums`, the fifth row;
+out of the contribution branch of `getNewAssetCount` or of `getLastContributor`, the last row.
 */
 import { Kysely } from 'kysely';
 import { BulkIdErrorReason } from 'src/dtos/asset-ids.response.dto.js';
 import { AlbumUserRole, SharedSpaceRole } from 'src/enum.js';
 import { SpaceAlbumRepository } from 'src/gallery/repositories/space-album.repository.js';
 import { GalleryAlbumService } from 'src/gallery/services/gallery-album.service.js';
+import { privateViewer } from 'src/gallery/utils/asset-private.js';
 import { AccessRepository } from 'src/repositories/access.repository.js';
 import { AlbumUserRepository } from 'src/repositories/album-user.repository.js';
 import { AlbumRepository } from 'src/repositories/album.repository.js';
@@ -180,5 +183,35 @@ describe('Space album contributions', () => {
     await expect(sut.getAssetLinkedAlbums(owner, spaceId, { assetIds: [secret.id] })).resolves.toEqual([
       { albumId, albumName },
     ]);
+  });
+
+  it("leave it out of the Space's new photos and its last contributor", async () => {
+    const { ctx } = setup(SharedSpaceService);
+    const { user: editor } = await ctx.newUser();
+    const { user: member } = await ctx.newUser();
+    const { user: other } = await ctx.newUser();
+    const { space } = await ctx.newSharedSpace({ createdById: editor.id });
+    await ctx.newSharedSpaceMember({ spaceId: space.id, userId: editor.id, role: SharedSpaceRole.Owner });
+    // Both photos reach the Space only as contributions to its album; the private one is the newer.
+    const { asset: open } = await ctx.newAsset({ ownerId: other.id, createdAt: new Date('2026-01-01T00:00:00.000Z') });
+    const { asset: secret } = await ctx.newAsset({
+      ownerId: member.id,
+      createdAt: new Date('2026-02-01T00:00:00.000Z'),
+    });
+    const { album } = await ctx.newAlbum({ ownerId: editor.id });
+    await ctx.newSharedSpaceAlbum({ spaceId: space.id, albumId: album.id!, addedById: editor.id });
+    for (const assetId of [open.id, secret.id]) {
+      await ctx.newAlbumSpaceAsset({ albumId: album.id!, assetId, spaceId: space.id, addedById: editor.id });
+    }
+    await insertPrivate(database, secret.id);
+    const spaces = ctx.get(SharedSpaceRepository);
+    const since = new Date('2025-01-01T00:00:00.000Z');
+    const locked = privateViewer(await sessionAuth(ctx, editor.id));
+    const unlockedOwner = privateViewer(await sessionAuth(ctx, member.id, { unlocked: true }));
+
+    await expect(spaces.getNewAssetCount(space.id, since, locked)).resolves.toBe(1);
+    await expect(spaces.getLastContributor(space.id, since, locked)).resolves.toMatchObject({ id: other.id });
+    await expect(spaces.getNewAssetCount(space.id, since, unlockedOwner)).resolves.toBe(2);
+    await expect(spaces.getLastContributor(space.id, since, unlockedOwner)).resolves.toMatchObject({ id: member.id });
   });
 });

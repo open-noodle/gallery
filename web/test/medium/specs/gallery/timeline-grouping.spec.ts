@@ -283,6 +283,43 @@ test.describe('timeline grouping', () => {
     }
   });
 
+  test('zooms under the date scrubber and the floating bar', async ({ page, data }) => {
+    data.addTimeline({ years: 2 });
+    await page.setViewportSize({ width: 700, height: 900 });
+    await page.goto(Route.photos());
+    await expect(page.locator('#asset-grid [data-asset]').first()).toBeVisible();
+    const bar = page.getByTestId('timeline-mobile-grouping-control-shell');
+
+    for (const button of ['overview-size-larger', 'overview-size-smaller']) {
+      // The highest layer of what zooms, read on every frame until the copy of the old view is gone.
+      const highest = page.evaluate(
+        () =>
+          new Promise<number>((resolve) => {
+            const layer = (element?: Element | null) => (element && Number(getComputedStyle(element).zIndex)) || 0;
+            let highest = 0;
+            const read = () => {
+              const copy = document.querySelector('#asset-grid ~ div > .gallery-held-view');
+              if (!copy && highest > 0) {
+                resolve(highest);
+                return;
+              }
+              highest = Math.max(
+                highest,
+                layer(copy?.parentElement),
+                copy ? layer(document.querySelector('#asset-grid')) : 0,
+              );
+              requestAnimationFrame(read);
+            };
+            read();
+          }),
+      );
+      await bar.getByTestId(button).click();
+      const layerOf = (element: Element) => Number(getComputedStyle(element).zIndex);
+      expect(await highest).toBeLessThan(await page.locator('[data-id="scrubber"]').evaluate(layerOf));
+      expect(await highest).toBeLessThan(await bar.evaluate(layerOf));
+    }
+  });
+
   test('changes the size with the arrow keys', async ({ page, data }) => {
     data.addTimeline({ years: 1 });
     await page.setViewportSize({ width: 1600, height: 900 });

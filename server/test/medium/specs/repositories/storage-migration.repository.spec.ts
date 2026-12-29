@@ -1,5 +1,6 @@
 import { Kysely } from 'kysely';
 import { AssetFileType, AssetStatus } from 'src/enum.js';
+import { LibraryRepository } from 'src/repositories/library.repository.js';
 import { LoggingRepository } from 'src/repositories/logging.repository.js';
 import { StorageMigrationRepository } from 'src/repositories/storage-migration.repository.js';
 import { DB } from 'src/schema/index.js';
@@ -108,7 +109,7 @@ const seed = async () => {
     path: '/mnt/photos/2024/IMG_1.jpg.xmp',
     isEdited: false,
   });
-  return { sut, uploaded, external };
+  return { sut, library, uploaded, external };
 };
 
 // A migration to S3 sees external libraries only when asked; a migration to disk always sees the ones on S3.
@@ -174,13 +175,31 @@ describe('StorageMigrationRepository external libraries', () => {
       .where('assetId', '=', uploaded.id)
       .executeTakeFirstOrThrow();
 
-    await expect(sut.getExternalLibrary('asset', external.id)).resolves.toEqual({ importPaths: expect.any(Array) });
+    await expect(sut.getExternalLibrary('asset', external.id)).resolves.toEqual({
+      importPaths: expect.any(Array),
+      deletedAt: null,
+    });
     await expect(sut.getExternalLibrary('assetFile', externalFile.id)).resolves.toEqual({
       importPaths: expect.any(Array),
+      deletedAt: null,
     });
     await expect(sut.getExternalLibrary('asset', uploaded.id)).resolves.toBeUndefined();
     await expect(sut.getExternalLibrary('assetFile', uploadedFile.id)).resolves.toBeUndefined();
     await expect(sut.getExternalLibrary('person', external.id)).resolves.toBeUndefined();
+  });
+
+  it('getExternalLibrary says when the library was deleted', async () => {
+    const { sut, library, external } = await seed();
+    const externalFile = await defaultDatabase
+      .selectFrom('asset_file')
+      .select('id')
+      .where('assetId', '=', external.id)
+      .executeTakeFirstOrThrow();
+    await new LibraryRepository(defaultDatabase).softDelete(library.id);
+    const deleted = { importPaths: library.importPaths, deletedAt: expect.any(Date) };
+
+    await expect(sut.getExternalLibrary('asset', external.id)).resolves.toEqual(deleted);
+    await expect(sut.getExternalLibrary('assetFile', externalFile.id)).resolves.toEqual(deleted);
   });
 
   it('counts and estimates only what the streams return', async () => {

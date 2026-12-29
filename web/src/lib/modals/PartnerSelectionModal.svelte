@@ -9,10 +9,11 @@
   import { t } from 'svelte-i18n';
 
   interface Props {
+    excludedUserIds?: string[];
     onClose: (users?: UserResponseDto[]) => void;
   }
 
-  let { onClose }: Props = $props();
+  let { excludedUserIds = [], onClose }: Props = $props();
 
   let availableUsers: UserResponseDto[] = $state([]);
   let selectedUsers: UserResponseDto[] = $state([]);
@@ -22,7 +23,7 @@
       queryClient.query(searchUsersQuery()),
       queryClient.query(getPartnersQuery(PartnerDirection.SharedBy)),
     ]);
-    const excludedIds = new Set([authManager.user.id, ...partners.map(({ id }) => id)]);
+    const excludedIds = new Set([authManager.user.id, ...partners.map(({ id }) => id), ...excludedUserIds]);
     availableUsers = users.filter(({ id }) => !excludedIds.has(id));
   };
 
@@ -60,7 +61,7 @@
         </div>
       {:else}
         <p class="py-5 text-sm">
-          {$t('photo_shared_all_users')}
+          {$t(excludedUserIds.length > 0 ? 'partner_page_no_more_users' : 'photo_shared_all_users')}
         </p>
       {/if}
     {/await}

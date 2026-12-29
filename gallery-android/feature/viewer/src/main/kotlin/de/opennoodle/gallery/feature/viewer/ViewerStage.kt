@@ -2,11 +2,13 @@ package de.opennoodle.gallery.feature.viewer
 
 import android.graphics.Bitmap
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import de.opennoodle.gallery.core.api.AssetDetails
+import de.opennoodle.gallery.core.api.AssetVisibility
 import de.opennoodle.gallery.core.api.Casting
 import de.opennoodle.gallery.core.api.IndexSnapshot
 import de.opennoodle.gallery.core.api.TimelinePort
@@ -22,8 +24,11 @@ import de.opennoodle.gallery.ui.timeline.PhotoPlaces
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import java.util.Collections
+import java.util.WeakHashMap
 
 /**
  * The viewer of one session: which photo is open and from where, kept across process death as ids, and what was got ready while a
@@ -34,14 +39,14 @@ class ViewerStage(
   internal val scope: CoroutineScope,
   private val timelines: TimelinePort,
   internal val pictures: ViewerPictures,
-  internal val clips: ClipSources,
+  private val clips: ClipSources,
   internal val actions: ViewerActions,
   internal val isOnline: StateFlow<Boolean>,
   internal val settings: StateFlow<ViewerSettings>,
   /** The shorter side of the screen in pixels, for the size of a preview. */
   internal val screenSide: () -> Int,
   /** Photos on a television; [Casting.None] in a build without it. */
-  val casting: Casting = Casting.None,
+  casting: Casting = Casting.None,
   /** Changes what the user chose, from the slideshow's own settings. */
   internal val changeSettings: ((ViewerSettings) -> ViewerSettings) -> Unit = {},
   /** Spatial Scene and people's moments in videos. */
@@ -54,7 +59,14 @@ class ViewerStage(
   internal val isMadeAgain: () -> Boolean = { false },
   /** Has the open photo's picture while the window is made again. */
   internal val keptPicture: KeptPicture? = null,
+  /** The locked folder is open: its photos are shown while this is true, and not a moment longer. */
+  private val lockedFolder: StateFlow<Boolean> = MutableStateFlow(false),
 ) {
+  private val television = casting
+
+  /** Nothing locked goes to a television: it plays here while one is connected. */
+  val casting: Casting get() = if (showsLocked) Casting.None else television
+
   /** The open photo; null when the viewer is closed. */
   var opened by mutableStateOf<OpenPhoto?>(null)
     private set
@@ -84,6 +96,8 @@ class ViewerStage(
 
   /** [person]: opened from somebody's page; a video then shows their moments in it at once. */
   fun open(scope: TimelineScope, row: RowKey, places: () -> PhotoPlaces? = { null }, origin: ViewerOrigin = originOf(scope), person: RemoteId? = null) {
+    if (!mayOpen(scope)) return
+    showCell()
     this.places = places
     fromTile = places() != null
     isRestored = false
@@ -94,6 +108,8 @@ class ViewerStage(
   /** What [opened] last was, after the process was ended. Its grid, if any, says where it is through [attach]. */
   fun restore(saved: OpenPhoto?) {
     if (saved == null || opened != null) return
+    // What the window before left of it goes too.
+    if (!mayOpen(saved.scope)) return close()
     fromTile = false
     isRestored = true
     visit++
@@ -108,10 +124,16 @@ class ViewerStage(
   /** At once, without motion: the session ended, or the app shows something else. */
   fun close() {
     opened = null
+    showCell()
     places = { null }
     ready.clear()
     kept?.release()
     keptPicture?.release()
+  }
+
+  /** The cell left empty for the photo is drawn again: before [places] changes, as the viewer that emptied it leaves only after that. */
+  private fun showCell() {
+    places()?.hidden = null
   }
 
   internal fun closed(visit: Int) {
@@ -136,13 +158,14 @@ class ViewerStage(
 
   /** Plays the photos of [scope] one after another, from [from] or from the first. */
   fun play(scope: TimelineScope, from: RowKey? = null) {
+    if (!mayOpen(scope)) return
     showVisit++
     show = OpenShow(scope, from, seed = kotlin.random.Random.nextLong())
   }
 
   /** What [show] last was, after the process was ended. */
   fun restoreShow(saved: OpenShow?) {
-    if (saved == null || show != null) return
+    if (saved == null || show != null || !mayOpen(saved.scope)) return
     showVisit++
     show = saved
   }
@@ -160,6 +183,34 @@ class ViewerStage(
 
   internal fun showEnded(visit: Int) {
     if (visit == showVisit) stopShow()
+  }
+
+  // ---- the locked folder
+
+  /** Photos of the locked folder are on the screen: whoever draws this keeps it as secret as the folder. */
+  val showsLocked by derivedStateOf { opened?.scope == TimelineScope.Locked || show?.scope == TimelineScope.Locked }
+
+  /** Also after the process died: the folder is closed then. */
+  internal fun mayOpen(scope: TimelineScope) = scope != TimelineScope.Locked || lockedFolder.value
+
+  /** To be silent as soon as the folder closes: they go only with the next frame. */
+  private val lockedClips = Collections.newSetFromMap(WeakHashMap<Clip, Boolean>())
+
+  /** [given]: the one the window before left. */
+  internal fun clip(photo: AssetDetails, original: Boolean, given: Clip? = null): Clip? =
+    (given ?: clips.open(photo, original))?.also { if (photo.visibility == AssetVisibility.Locked) lockedClips += it }
+
+  init {
+    // Its list does not empty when the folder closes, it begins to load: that alone would leave the photo there.
+    this.scope.launch {
+      lockedFolder.collect { isOpen ->
+        if (isOpen || !showsLocked) return@collect
+        lockedClips.forEach { it.play(false) }
+        lockedClips.clear()
+        stopShow()
+        close()
+      }
+    }
   }
 
   // ---- what a finger on a tile prepares
@@ -211,24 +262,39 @@ internal class ViewerSession(val source: TimelineSource, private val scope: Coro
   val stacks = mutableStateMapOf<RowKey, List<AssetDetails>>()
   private val asking = HashSet<RowKey>()
 
+  /** Told of another list just before it is there, for what has to change in the same frame. */
+  var onList: (IndexSnapshot) -> Unit = {}
+
   suspend fun follow() {
     source.state.collect { state ->
       when (state) {
         is TimelineState.Ready -> {
           val before = snapshot
+          if (before != null) onList(state.snapshot)
           snapshot = state.snapshot
           failed = false
           // Flags changed with the list: what is known of the shown photos is read again.
-          if (before != null && before.version != state.snapshot.version) {
-            val shown = details.keys.toList()
-            details.clear()
-            asking.clear()
-            need(shown)
-          }
+          if (before != null && before.version != state.snapshot.version) again(state.snapshot.version)
         }
         is TimelineState.Failed -> failed = true
         TimelineState.Loading -> Unit
       }
+    }
+  }
+
+  /**
+   * Reads all that is known again, for the list of [version]. Until then it stays: without it the open details would go for a moment and come
+   * back at their top, and a video would start anew.
+   */
+  private fun again(version: Long) {
+    val known = details.keys.toList()
+    asking.clear()
+    if (known.isEmpty()) return
+    scope.launch {
+      val read = source.details(known).associateBy { it.ref.row }
+      // A newer list reads them itself.
+      if (snapshot?.version != version) return@launch
+      for (row in known) read[row]?.let { details[row] = it } ?: details.remove(row)
     }
   }
 

@@ -655,6 +655,17 @@ export const ALLOWED: Record<string, string> = {
   //   check; it only removes rows
   'src/gallery/utils/shared-favorites.ts::sharedFavoriteExistsFor (asset_favorite)': REASON.fragment,
 
+  // src/gallery/utils/space-person-cover.ts
+  //   the cover repair (#1684): repairInvalidRepresentativeFaces (@OnJob, a merge) and the recounts every removal ends
+  //   with pick and store an automatic cover, private photos like any other; a viewer who may not see the stored cover
+  //   gets a stand-in at read time (person-private.ts)
+  'src/gallery/utils/space-person-cover.ts::<module> (face_identity_face, face_person_verdict, shared_space_person, shared_space_person_face)':
+    REASON.processing,
+  'src/gallery/utils/space-person-cover.ts::getWrongSpacePersonCovers (face_search, shared_space_person, shared_space_person_face)':
+    REASON.processing,
+  'src/gallery/utils/space-person-cover.ts::repairSpacePersonCovers (shared_space_person)': REASON.processing,
+  'src/gallery/utils/space-person-cover.ts::spaceFaces (asset, asset_face)': REASON.processing,
+
   // src/gallery/utils/stack-stand-in.ts
   //   private mode's own: the stack members stackShownBy and standInId choose among (stack-stand-in.ts:38-63)
   'src/gallery/utils/stack-stand-in.ts::liveMembers (asset)': REASON.privateMode,
@@ -1160,6 +1171,10 @@ export const ALLOWED: Record<string, string> = {
   //   FaceMatchPage)
   'src/repositories/face-identity.repository.ts::FaceIdentityRepository.getSpacePersonByIdentity (shared_space_person)':
     REASON.processing,
+  //   the automatic-merge rules, asked by identity reconciliation and Space people dedup (SharedSpaceService, jobs):
+  //   a yes or no, no photo returned
+  'src/repositories/face-identity.repository.ts::FaceIdentityRepository.isAutomaticMergeRefused (face_identity, face_identity_face, person, shared_space_person, shared_space_person_face)':
+    REASON.processing,
   //   repairRemainingPersonalIdentityFaceLinks (FaceIdentityMaintenanceService.handleFaceIdentityBackfill (@OnJob
   //   FaceIdentityBackfill)) and IdentityMergePropagationService.executePlanInTransaction (a merge on checked person
   //   ids): writes identity links, returns nothing
@@ -1663,6 +1678,10 @@ export const ALLOWED: Record<string, string> = {
   //   facing entry points gate their ids first (removeAssets: withoutPrivateHidden; face ids: isFaceAssignableInSpace)
   'src/repositories/shared-space.repository.ts::SharedSpaceRepository.getFaceIdsForPerson (shared_space_person_face)':
     REASON.write,
+  //   FaceAssignmentService.queueSpaceFaceMatches, after faces move between people: queues one face-matching job per
+  //   Space and photo, returns nothing
+  'src/repositories/shared-space.repository.ts::SharedSpaceRepository.getFaceMatchTargets (asset, asset_face, shared_space, shared_space_asset)':
+    REASON.processing,
   //   Space face matching, dedup, suggestion scans, identity reconciliation, metadata backfill, recounts and the admin
   //   people reset (SharedSpaceService/FaceSuggestionService/PersonService/FaceIdentityMaintenanceService
   //   @OnJob/@OnEvent handlers and helpers called only from them): private photos are processed like any other; every
@@ -1835,7 +1854,7 @@ export const ALLOWED: Record<string, string> = {
   //   facing entry points gate their ids first (removeAssets: withoutPrivateHidden; face ids: isFaceAssignableInSpace)
   'src/repositories/shared-space.repository.ts::SharedSpaceRepository.removePersonFacesByAssetIds (asset_face, shared_space_person, shared_space_person_face)':
     REASON.write,
-  'src/repositories/shared-space.repository.ts::SharedSpaceRepository.removePersonFacesByLibrary (asset, asset_face, shared_space_person, shared_space_person_face)':
+  'src/repositories/shared-space.repository.ts::SharedSpaceRepository.removePersonFacesByLibrary (asset, asset_face, shared_space_asset, shared_space_person, shared_space_person_face)':
     REASON.write,
   //   Space face matching, dedup, suggestion scans, identity reconciliation, metadata backfill, recounts and the admin
   //   people reset (SharedSpaceService/FaceSuggestionService/PersonService/FaceIdentityMaintenanceService
@@ -1843,8 +1862,6 @@ export const ALLOWED: Record<string, string> = {
   //   read of the result (Space people, faces, counts, covers) applies the check (spacePersonNotOnlyPrivate,
   //   hiddenSpacePersonCounts, stand-ins)
   //   also on a person merge (IdentityMergePropagationService), which stores the repaired choice only
-  'src/repositories/shared-space.repository.ts::SharedSpaceRepository.repairInvalidRepresentativeFaces (shared_space_person)':
-    REASON.processing,
   'src/repositories/shared-space.repository.ts::SharedSpaceRepository.repairOrphanedRepresentativeFaces (face_search, shared_space_person, shared_space_person_face)':
     REASON.processing,
   //   Space bookkeeping on removal, unlink, delete, merge and person edits: acts on every face/photo of the person or

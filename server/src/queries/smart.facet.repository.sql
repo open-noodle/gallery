@@ -1177,6 +1177,22 @@ commit
 
 -- SmartFacetRepository.getSearchOptions
 SET
+  LOCAL max_parallel_workers_per_gather = 0
+SET
+  LOCAL max_parallel_workers_per_gather = 0
+SET
+  LOCAL max_parallel_workers_per_gather = 0
+SET
+  LOCAL max_parallel_workers_per_gather = 0
+SET
+  LOCAL max_parallel_workers_per_gather = 0
+SET
+  LOCAL max_parallel_workers_per_gather = 0
+SET
+  LOCAL max_parallel_workers_per_gather = 0
+SET
+  LOCAL max_parallel_workers_per_gather = 0
+SET
   LOCAL work_mem = '64MB'
 WITH
   filtered_assets AS (
@@ -1497,6 +1513,20 @@ ORDER BY
   ),
   primary_profiles."profileId"
 begin
+begin
+begin
+begin
+begin
+begin
+begin
+begin
+commit
+commit
+commit
+commit
+commit
+commit
+commit
 commit
 select
   "asset"."type",

@@ -261,6 +261,43 @@ describe('FilteredTimelineController', () => {
     });
   });
 
+  describe('similar photos', () => {
+    it('searches by the photo in the URL, by relevance, and keeps it when a filter changes', async () => {
+      navigate('/photos?similar=asset-1');
+      const sut = createController();
+      expect(sut.showSearchResults).toBe(true);
+      expect(sut.filters.sortOrder).toBe('relevance');
+
+      sdkMock.searchSmartFacets.mockResolvedValueOnce(facets(2));
+      await sut.loadSmartFacets(sut.filters);
+      const [{ smartSearchFacetsDto }] = sdkMock.searchSmartFacets.mock.calls.at(-1)!;
+      expect(smartSearchFacetsDto).toMatchObject({ queryAssetId: 'asset-1', withSharedSpaces: true });
+      expect(smartSearchFacetsDto).not.toHaveProperty('query');
+
+      sut.onFiltersChange({ ...sut.filters, isFavorite: true });
+      const url = new URL(gotoMock.mock.calls[0][0], 'https://gallery.test');
+      expect(Object.fromEntries(url.searchParams)).toEqual({ similar: 'asset-1', favorite: 'true' });
+    });
+
+    it('closing the search keeps the filters and returns to the timeline', () => {
+      navigate('/photos?similar=asset-1&favorite=true');
+      const sut = createController();
+      sut.clearSearch();
+      navigate(gotoMock.mock.calls[0][0]);
+      expect(sut.showSearchResults).toBe(false);
+      expect(sut.filters).toMatchObject({ isFavorite: true, sortOrder: 'desc' });
+      expect(mockPage.url.searchParams.has('similar')).toBe(false);
+    });
+
+    it('a typed search replaces the photo', () => {
+      navigate('/photos?similar=asset-1');
+      const sut = createController();
+      navigate('/photos?q=dog');
+      expect(sut.similarTo).toBeUndefined();
+      expect(sut.query).toBe('dog');
+    });
+  });
+
   // 4
   describe('loadSmartFacets', () => {
     beforeEach(() => navigate('/photos?q=cat'));

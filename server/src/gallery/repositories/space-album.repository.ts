@@ -5,6 +5,7 @@ import { Chunked, ChunkedSet, DATABASE_PARAMETER_CHUNK_SIZE, DummyValue, Generat
 import { AlbumUserRole } from 'src/enum.js';
 import { notPrivateFor, type PrivateViewer } from 'src/gallery/utils/asset-private.js';
 import { albumCoverFor, albumStandIn, coverHidden } from 'src/gallery/utils/cover-stand-in.js';
+import { WithoutParallelWorkers } from 'src/gallery/utils/database.js';
 import { DB } from 'src/schema/index.js';
 import { anyUuid } from 'src/utils/database.js';
 import { albumMembership } from 'src/utils/shared-space-album-scope.js';
@@ -43,6 +44,7 @@ export class SpaceAlbumRepository {
   Private mode: the count, the dates and the cover are the viewer's (`privateViewer`; left out, the strict form).
   */
   @GenerateSql({ params: [DummyValue.UUID] })
+  @WithoutParallelWorkers
   async getOwnedNames(ownerId: string, privateViewer?: PrivateViewer) {
     return this.db
       .selectFrom('album')
@@ -119,6 +121,7 @@ export class SpaceAlbumRepository {
   `getOwnedNames` is a downstream responsibility.
   */
   @GenerateSql({ params: [DummyValue.UUID] })
+  @WithoutParallelWorkers
   async getSharedNames(userId: string, privateViewer?: PrivateViewer) {
     return this.db
       .selectFrom('album')

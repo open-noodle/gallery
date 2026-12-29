@@ -48,6 +48,9 @@ where
   )
 
 -- SpaceAlbumRepository.getOwnedNames
+begin
+SET
+  LOCAL max_parallel_workers_per_gather = 0
 select
   "album"."id",
   "album"."albumName",
@@ -136,6 +139,7 @@ where
       and "album_user"."role" = $3
   )
   and "album"."deletedAt" is null
+commit
 
 -- SpaceAlbumRepository.getOwnedAlbumIdsForAssets
 select
@@ -160,6 +164,9 @@ group by
   "album_asset"."assetId"
 
 -- SpaceAlbumRepository.getSharedNames
+begin
+SET
+  LOCAL max_parallel_workers_per_gather = 0
 select
   "album"."id",
   "album"."albumName",
@@ -257,6 +264,7 @@ where
     )
   )
   and "album"."deletedAt" is null
+commit
 
 -- SpaceAlbumRepository.getContributedAssetIds
 select

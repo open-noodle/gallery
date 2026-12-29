@@ -146,6 +146,8 @@ import UITimeline
   public var editDate: (@MainActor (ViewerRow, PhotoDetails?) -> ViewerDetailsButton?)?
   /// Told when the details show a photo, so that what only the server knows is read then.
   public var detailsShown: (@MainActor (ViewerRow) -> Void)?
+  /// Told when the details are about to go, or another photo's come: what is being written in them is saved now.
+  public var detailsLeft: (@MainActor () -> Void)?
   /// Laid over a photo and zoomed with it, such as the text the server read in it.
   public var overlay: (@MainActor (ViewerRow) -> UIView?)?
   /// Draws the photo in its place while the user asks for it, above what is laid over it, zoomed with it.

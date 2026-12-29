@@ -15,6 +15,8 @@ export const SEARCH_FILTER_DEBOUNCE_MS = 250;
 
 type SmartSearchParamsArgs = {
   query: string;
+  /** Search by resemblance to this photo, when there is no `query`. */
+  queryAssetId?: string;
   filters: FilterState;
   spaceId?: string;
   withSharedSpaces?: boolean;
@@ -76,8 +78,8 @@ export const QUERY_MODE_FILTER_HANDLING = {
 } satisfies Record<keyof FilterState, 'sent' | 'derived' | 'unsupported'>;
 
 export function buildSmartSearchParams(args: SmartSearchParamsArgs): SmartSearchDto {
-  const { query, filters, spaceId, withSharedSpaces, language, albumIds: scopeAlbumIds } = args;
-  const params: SmartSearchDto = { query };
+  const { query, queryAssetId, filters, spaceId, withSharedSpaces, language, albumIds: scopeAlbumIds } = args;
+  const params: SmartSearchDto = !query && queryAssetId ? { queryAssetId } : { query };
   if (language) {
     params.language = language;
   }

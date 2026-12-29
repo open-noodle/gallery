@@ -1,4 +1,5 @@
 import CoreAPI
+import CoreGraphics
 import CoreModel
 import GalleryStrings
 import SwiftUI
@@ -296,7 +297,7 @@ struct UploadsScreen: View {
     List {
       Section(tr(S.uploading)) {
         if running.isEmpty { Text(tr(S.backup_nothing_left)).foregroundStyle(.secondary) }
-        SteadyUploads(running: running)
+        SteadyUploads(running: running, thumbnail: model.ports.thumbnail)
       }
       if let totals = model.situation.status?.totals, totals.troubled > 0 {
         Section {
@@ -362,7 +363,9 @@ struct PhotosScreen: View {
         if let photos {
           if photos.isEmpty, isEnded { Text(tr(S.backup_nothing_left)).foregroundStyle(.secondary) }
           ForEach(photos, id: \.device) { photo in
-            Button { openPhoto(photo) } label: { PhotoRow(photo: photo, showsChecksum: group != .trash) }
+            Button { openPhoto(photo) } label: {
+              PhotoRow(photo: photo, showsChecksum: group != .trash, thumbnail: model.ports.thumbnail)
+            }
               .foregroundStyle(.primary)
               .onAppear { if photo.device == photos.last?.device { Task { await more() } } }
               .swipeActions(edge: .trailing) {
@@ -454,9 +457,14 @@ struct PhotosScreen: View {
 private struct PhotoRow: View {
   let photo: StandingPhoto
   var showsChecksum = true
+  let thumbnail: @Sendable (RowKey, Int) async -> CGImage?
   @Environment(\.strings) private var tr
 
   var body: some View {
+    PictureRow(row: photo.row, load: thumbnail) { lines }.accessibilityElement(children: .combine)
+  }
+
+  private var lines: some View {
     VStack(alignment: .leading, spacing: 2) {
       Text(photo.name).lineLimit(1).truncationMode(.middle)
       Text(([Moments(tr: tr).dayAndTime(photo.createdAt)] + photo.albums).joined(separator: " · "))
@@ -472,7 +480,6 @@ private struct PhotoRow: View {
           .environment(\.layoutDirection, .leftToRight)
       }
     }
-    .accessibilityElement(children: .combine)
   }
 
   private func isQuiet(_ reason: PhotoReason) -> Bool {

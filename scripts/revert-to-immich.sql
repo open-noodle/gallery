@@ -1208,7 +1208,9 @@ BEGIN
 END $$;
 
 -- Post-tag upstream migrations this branch carries: none. `upstream.version` is 4.0.1, which
--- ships every upstream migration in this tree, and FUTO Backups 1.47.0 as this branch does.
+-- ships every upstream migration in this tree. Gallery does not ship FUTO Backups, whose tables
+-- (futo_backups_*) have their own ledger: stock Immich creates them, or finds the ones an earlier
+-- Gallery release (v5.11.0 to v6.0.1) created, at 1.47.0 or older.
 --
 -- The 4.0.0 -> 4.0.1 bump removed nothing: 4.0.1 adds no migrations.
 -- The 3.4.2 -> 4.0.0 bump removed thirteen entries, now shipped by the tag:

@@ -1356,6 +1356,7 @@ export class AssetRepository {
       .set((eb) => ({ isOffline: true, deletedAt: eb.fn.coalesce('deletedAt', eb.val(createdBefore)) }))
       .where('id', '=', anyUuid(ids))
       .where('createdAt', '<', createdBefore)
+      .where('originalPath', 'like', '/%') // gallery-fork: a photo a migration moved to S3 meanwhile is not missing
       .execute();
   }
 

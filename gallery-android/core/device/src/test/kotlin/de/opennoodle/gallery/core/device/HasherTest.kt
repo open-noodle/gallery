@@ -240,6 +240,20 @@ class HasherTest {
     settled { it.hashed == 9 }
   }
 
+  /** All empty files have one checksum, and the server takes none of them. */
+  @Test
+  fun `an empty file gets no checksum, and is hashed once it has bytes`() = hashing(prepare = {
+    phone.add("empty.jpg", content = "")
+    phone.add("good.jpg")
+  }) {
+    settled { it.hashed == 1 && it.failed == mapOf(HashFailure.Unreadable to 1) }
+    assertNull(checksum("empty.jpg"))
+    rig.phone.edit(rig.phone.files.single { it.name == "empty.jpg" }, "bytes at last")
+    rig.scanned()
+    settled { it.hashed == 2 }
+    assertEquals(hex("bytes at last"), checksum("empty.jpg"))
+  }
+
   @Test
   fun `a failed file is tried again when its time has come, with nothing else happening`() = hashing(prepare = {
     phone.add("a.jpg")

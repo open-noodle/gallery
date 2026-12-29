@@ -39,6 +39,7 @@ import {
 } from 'src/gallery/utils/person-private.js';
 import { personIdentityId, personIsPet, personSpecies, personType } from 'src/gallery/utils/person-sidecar.js';
 import { notPrivateWhere } from 'src/gallery/utils/private-where.js';
+import { getWrongSpacePersonCovers, repairSpacePersonCovers } from 'src/gallery/utils/space-person-cover.js';
 import { probes } from 'src/repositories/database.repository.js';
 import type { AssetSearchBuilderOptions } from 'src/repositories/search.repository.js';
 import { DB } from 'src/schema/index.js';
@@ -64,6 +65,7 @@ import { retargetVerdictSpacePersonId } from 'src/utils/face-verdict-merge.js';
 import { without } from 'src/utils/filter-suggestions.js';
 import {
   albumMembership,
+  linkedAlbumAssetExists,
   sharedWithViewer,
   spaceAlbumAssetExists,
   spaceAssetIdSource,
@@ -200,7 +202,7 @@ type SpacePersonMatch = {
   type?: string;
 };
 
-type SpacePersonWithEmbedding = {
+export type SpacePersonWithEmbedding = {
   id: string;
   name: string;
   type: string;
@@ -2192,6 +2194,25 @@ export class SharedSpaceRepository {
               .where('asset.visibility', 'in', visibleSpaceAssetVisibilities)
               .where(notPrivateWhere(privateViewer)),
           )
+          .union(
+            this.db
+              .selectFrom('asset')
+              .select('asset.id')
+              // Contributions (#764) go by upload time, not album_space_asset.addedAt: only a photo already in the
+              // space can be contributed, so contributing one does not make it new.
+              .where((eb) =>
+                spaceContributedAssetExists(eb, {
+                  correlateAssetId: 'asset.id',
+                  scope: { spaceId },
+                  albumTimelineGate: 'space-tab',
+                }),
+              )
+              .where('asset.createdAt', '>', since)
+              .where('asset.deletedAt', 'is', null)
+              .where('asset.isOffline', '=', false)
+              .where('asset.visibility', 'in', visibleSpaceAssetVisibilities)
+              .where(notPrivateWhere(privateViewer)),
+          )
           .as('combined'),
       )
       .select((eb) => eb.fn.countAll().as('count'))
@@ -2238,6 +2259,25 @@ export class SharedSpaceRepository {
           .select(['asset.ownerId as userId', 'asset.createdAt as ts'])
           .where('shared_space_album.spaceId', '=', spaceId)
           .where('shared_space_album.showInTimeline', '=', true)
+          .where('asset.createdAt', '>', since)
+          .where('asset.deletedAt', 'is', null)
+          .where('asset.isOffline', '=', false)
+          .where('asset.visibility', 'in', visibleSpaceAssetVisibilities)
+          .where(notPrivateWhere(privateViewer)),
+      )
+      .union(
+        this.db
+          .selectFrom('asset')
+          .select(['asset.ownerId as userId', 'asset.createdAt as ts'])
+          // Contributions (#764) go by upload time, not album_space_asset.addedAt: only a photo already in the
+          // space can be contributed, so contributing one does not make it new.
+          .where((eb) =>
+            spaceContributedAssetExists(eb, {
+              correlateAssetId: 'asset.id',
+              scope: { spaceId },
+              albumTimelineGate: 'space-tab',
+            }),
+          )
           .where('asset.createdAt', '>', since)
           .where('asset.deletedAt', 'is', null)
           .where('asset.isOffline', '=', false)
@@ -3972,30 +4012,12 @@ export class SharedSpaceRepository {
   }
 
   async repairInvalidRepresentativeFaces(spaceId: string, db: Kysely<DB> | Transaction<DB> = this.db): Promise<void> {
-    const people = await db
-      .selectFrom('shared_space_person')
-      .select(['id', 'representativeFaceId', 'representativeFaceSource'])
-      .where('spaceId', '=', spaceId)
-      .where('representativeFaceSource', '=', 'manual')
-      .execute();
-
-    for (const person of people) {
-      const valid =
-        !!person.representativeFaceId &&
-        (await this.isSpacePersonRepresentativeFaceValid(person.id, person.representativeFaceId, db));
-      if (valid) {
-        continue;
-      }
-
-      await db
-        .updateTable('shared_space_person')
-        .set({
-          representativeFaceSource: 'auto',
-          representativeFaceId: await this.getFirstValidRepresentativeFaceForPerson(person.id, db),
-        })
-        .where('id', '=', person.id)
-        .execute();
-    }
+    const people = await getWrongSpacePersonCovers(db, { spaceId });
+    // The recount repairs the covers, with its lock order and deadlock retry.
+    await this.recountPersons(
+      people.map(({ id }) => id),
+      db,
+    );
   }
 
   @GenerateSql({ params: [DummyValue.UUID] })
@@ -4091,11 +4113,28 @@ export class SharedSpaceRepository {
 
   @GenerateSql({ params: [DummyValue.UUID, DummyValue.UUID] })
   async removePersonFacesByLibrary(spaceId: string, libraryId: string) {
+    const albumPath = { correlateAssetId: 'asset.id', scope: { spaceId }, albumTimelineGate: 'none' } as const;
     const assetFaceSubquery = this.db
       .selectFrom('asset_face')
       .innerJoin('asset', 'asset.id', 'asset_face.assetId')
       .select('asset_face.id')
-      .where('asset.libraryId', '=', libraryId);
+      .where('asset.libraryId', '=', libraryId)
+      // A photo still in the space directly or through a linked album keeps its faces, as in
+      // getAssetIdsWithoutOtherSpacePath. No library arm: an asset belongs to one library, the one being unlinked.
+      .where((eb) =>
+        eb.not(
+          eb.exists(
+            eb
+              .selectFrom('shared_space_asset')
+              .whereRef('shared_space_asset.assetId', '=', 'asset.id')
+              .where('shared_space_asset.spaceId', '=', spaceId),
+          ),
+        ),
+      )
+      // The two album arms stay separate conditions: under one NOT (a OR b) Postgres cannot plan anti-joins, and
+      // checks a large library photo by photo.
+      .where((eb) => eb.not(linkedAlbumAssetExists(eb, albumPath)))
+      .where((eb) => eb.not(spaceContributedAssetExists(eb, albumPath)));
 
     const spacePersonSubquery = this.db
       .selectFrom('shared_space_person')
@@ -4110,9 +4149,9 @@ export class SharedSpaceRepository {
       .where('personId', 'in', spacePersonSubquery)
       .execute();
 
-    // Reached from unlinkLibrary / AlbumDelete / AlbumAssetsRemove — during the unmap itself. The
-    // asset_face cascade deletes these same junction rows, so the two can cycle (#864). A single
-    // statement is its own transaction, so re-running it is all the recovery needed.
+    // Reached from unlinkLibrary, during the unmap itself. The asset_face cascade deletes these same
+    // junction rows, so the two can cycle (#864). A single statement is its own transaction, so
+    // re-running it is all the recovery needed.
     await retryOnDeadlock(() =>
       this.db
         .deleteFrom('shared_space_person_face')
@@ -4508,6 +4547,8 @@ export class SharedSpaceRepository {
       }))
       .where('id', 'in', personIds)
       .execute();
+
+    await repairSpacePersonCovers(db, personIds);
   }
 
   // ==========================================
@@ -4998,6 +5039,41 @@ export class SharedSpaceRepository {
           .as('combined'),
       )
       .select('combined.spaceId')
+      .execute();
+  }
+
+  /** Every (space, photo) pair whose face matching depends on one of these faces, for spaces with recognition on. */
+  @GenerateSql({ params: [[DummyValue.UUID]] })
+  getFaceMatchTargets(assetFaceIds: string[]): Promise<{ spaceId: string; assetId: string }[]> {
+    return this.db
+      .selectFrom('asset')
+      .innerJoin('shared_space', (join) => join.on('shared_space.faceRecognitionEnabled', '=', true))
+      .select(['shared_space.id as spaceId', 'asset.id as assetId'])
+      .where('asset.id', 'in', (eb) =>
+        eb.selectFrom('asset_face').select('asset_face.assetId').where('asset_face.id', '=', anyUuid(assetFaceIds)),
+      )
+      .where('asset.visibility', 'in', visibleSpaceAssetVisibilities)
+      .where((eb) =>
+        eb.or([
+          eb.exists(
+            eb
+              .selectFrom('shared_space_asset')
+              .whereRef('shared_space_asset.assetId', '=', 'asset.id')
+              .whereRef('shared_space_asset.spaceId', '=', 'shared_space.id'),
+          ),
+          eb.exists(
+            eb
+              .selectFrom('shared_space_library')
+              .whereRef('shared_space_library.libraryId', '=', 'asset.libraryId')
+              .whereRef('shared_space_library.spaceId', '=', 'shared_space.id'),
+          ),
+          spaceAlbumAssetExists(eb, {
+            correlateAssetId: 'asset.id',
+            scope: { spaceIdRef: 'shared_space.id' },
+            albumTimelineGate: 'none',
+          }),
+        ]),
+      )
       .execute();
   }
 

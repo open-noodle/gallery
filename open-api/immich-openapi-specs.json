@@ -1788,6 +1788,53 @@
         ]
       }
     },
+    "/admin/futo-backups/status": {
+      "get": {
+        "description": "Returns whether FUTO Backups, which Gallery no longer includes, was used on this server.",
+        "operationId": "getFutoBackupsStatus",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FutoBackupsStatusResponseDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Get FUTO Backups status",
+        "tags": [
+          "Maintenance (admin)"
+        ],
+        "x-immich-admin-only": true,
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v1"
+          },
+          {
+            "state": "Beta",
+            "version": "v1"
+          }
+        ],
+        "x-immich-permission": "systemConfig.read",
+        "x-immich-state": "Beta"
+      }
+    },
     "/admin/integrity/report": {
       "get": {
         "description": "Get all flagged items by integrity report type",
@@ -39897,6 +39944,18 @@
             "type": "boolean"
           }
         },
+        "type": "object"
+      },
+      "FutoBackupsStatusResponseDto": {
+        "properties": {
+          "wasUsed": {
+            "description": "Whether a FUTO Backups backup was set up on this server by an earlier release",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "wasUsed"
+        ],
         "type": "object"
       },
       "HlsVideoResolution": {

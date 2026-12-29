@@ -429,6 +429,7 @@ export class QueueMaintenanceRepository {
             : 'shared-space-face-match';
         return {
           jobId: `${prefix}/${item.data.spaceId}/${item.data.assetId}`,
+          delay: item.data.delay,
           removeOnComplete: true,
         };
       }

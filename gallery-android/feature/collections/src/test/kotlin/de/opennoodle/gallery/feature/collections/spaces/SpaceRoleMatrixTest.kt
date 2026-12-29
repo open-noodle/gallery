@@ -51,7 +51,7 @@ class SpaceRoleMatrixTest {
   enum class Setting(val editors: Boolean?) { NoSetting(null), EditorsMay(true), EditorsMayNot(false) }
 
   private val controls = listOf(
-    "space-add", "menu-preferences", "menu-members", "menu-albums", "menu-edit", "menu-cover", "menu-leave", "menu-delete",
+    "space-view-people", "space-add", "menu-preferences", "menu-members", "menu-albums", "menu-edit", "menu-cover", "menu-leave", "menu-delete",
     "add-member", "change-role", "remove-member", "permissions", "timeline", "person-names", "favorites",
   )
 
@@ -75,7 +75,7 @@ class SpaceRoleMatrixTest {
       "space-add", "menu-edit", "menu-cover" -> needsServer(writer)
       // Their own, whatever their role: nobody's but theirs.
       "menu-preferences", "timeline", "person-names", "favorites" -> needsServer(member)
-      "menu-members", "menu-albums" -> if (member) "on" else "-"
+      "space-view-people", "menu-members", "menu-albums" -> if (member) "on" else "-"
       "menu-leave" -> needsServer(member && !owner)
       "menu-delete" -> needsServer(owner)
       "add-member", "change-role" -> managed(owner || editorsMay)
@@ -116,6 +116,7 @@ class SpaceRoleMatrixTest {
     page = Page.Space
     shown = space to online
     compose.waitForIdle()
+    seen["space-view-people"] = stateOf("space-view-people")
     seen["space-add"] = stateOf("space-add")
     if (stateOf("space-menu") != "-") {
       compose.onNodeWithTag("space-menu").performClick()

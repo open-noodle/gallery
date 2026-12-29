@@ -4918,6 +4918,11 @@ describe(PersonService.name, () => {
   });
 
   describe('deleteFace', () => {
+    beforeEach(() => {
+      mocks.sharedSpace.getPersonIdsHoldingFace.mockResolvedValue([]);
+      mocks.sharedSpace.recountPersons.mockResolvedValue();
+    });
+
     it('should force delete a face', async () => {
       const auth = AuthFactory.create();
       const faceId = newUuid();
