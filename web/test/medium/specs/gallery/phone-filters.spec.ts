@@ -117,7 +117,7 @@ test.describe('phone', () => {
         expect(await page.evaluate(() => localStorage.getItem('gallery-filter-collapsed'))).toBe('false');
       });
 
-      test('the bottom bar holds the filters button, Years / Months / All and the magnifier, and the top holds none', async ({
+      test('the bottom bar holds the filters button, Years / Months / All and the size buttons, and the top holds none', async ({
         page,
         data,
       }) => {
@@ -125,63 +125,19 @@ test.describe('phone', () => {
         const shell = page.getByTestId('timeline-mobile-grouping-control-shell');
         const filters = shell.getByTestId('filter-toggle-btn');
         const pill = shell.getByTestId('timeline-grouping-control');
-        const search = shell.getByTestId('scoped-search-button');
-        const [f, p, m] = await Promise.all([filters.boundingBox(), pill.boundingBox(), search.boundingBox()]);
+        const size = shell.getByTestId('overview-size-control');
+        const [f, p, z] = await Promise.all([filters.boundingBox(), pill.boundingBox(), size.boundingBox()]);
         expect(f!.x + f!.width).toBeLessThanOrEqual(p!.x);
-        expect(p!.x + p!.width).toBeLessThanOrEqual(m!.x);
-        // Same height, same row: 44 px, a comfortable touch.
+        expect(p!.x + p!.width).toBeLessThanOrEqual(z!.x);
+        // 44 px, a comfortable touch.
         expect(Math.round(p!.height)).toBe(44);
+        expect(Math.round(f!.height)).toBe(44);
         // The three fit in the window.
         expect(f!.x).toBeGreaterThanOrEqual(0);
-        expect(m!.x + m!.width).toBeLessThanOrEqual(390);
-        expect(Math.round(f!.height)).toBe(Math.round(p!.height));
-        expect(Math.round(m!.height)).toBe(Math.round(p!.height));
-        expect(Math.abs(f!.y - p!.y)).toBeLessThan(1);
-        // No room left for the size buttons: pinch does it.
-        await expect(page.getByTestId('overview-size-control')).toBeHidden();
-        // Nowhere else on the page.
+        expect(z!.x + z!.width).toBeLessThanOrEqual(390);
+        // Nowhere else on the page, and no search of its own: the bar at the top is the only one.
         await expect(page.getByTestId('filter-toggle-btn')).toHaveCount(1);
-        await expect(page.getByTestId('scoped-search-button')).toHaveCount(1);
-      });
-
-      test('the magnifier opens a full page search at once, Escape and the cross close it', async ({ page, data }) => {
-        await open(page, setup(data));
-        await press(page.getByTestId('scoped-search-button'), page);
-        const input = page.getByTestId('scoped-search-input');
-        // Focus is given in the touch itself: nothing to wait for.
-        await expect(input).toBeFocused();
-        expect(
-          await input.evaluate((element) => Number(getComputedStyle(element).fontSize.slice(0, -2))),
-        ).toBeGreaterThanOrEqual(16);
-        // The search takes the whole page, edge to edge, with the field at the very top.
-        expect(await page.getByTestId('scoped-search').boundingBox()).toEqual({ x: 0, y: 0, width: 390, height: 844 });
-        const row = (await input.locator('..').boundingBox())!;
-        expect(row.y).toBe(0);
-        expect(row.width).toBe(390);
-        // Nothing of the page shows or can be touched, its bars at the top and bottom included.
-        for (const y of [30, 400, 800]) {
-          expect(
-            await page.evaluate(
-              (y) => !!document.elementFromPoint(195, y)?.closest('[data-testid="scoped-search"]'),
-              y,
-            ),
-          ).toBe(true);
-        }
-        await expect(page.getByTestId('timeline-mobile-grouping-control-shell')).toHaveCount(0);
-        await page.keyboard.press('Escape');
-        await expect(input).not.toBeFocused();
-        await expect(page.getByTestId('timeline-mobile-grouping-control-shell')).toBeVisible();
-
-        await press(page.getByTestId('scoped-search-button'), page);
-        await expect(input).toBeFocused();
-        await press(page.getByTestId('scoped-search-close'), page);
-        await expect(page.getByTestId('timeline-mobile-grouping-control-shell')).toBeVisible();
-
-        // The keyboard lowered: the field goes with it.
-        await press(page.getByTestId('scoped-search-button'), page);
-        await expect(input).toBeFocused();
-        await input.evaluate((element) => (element as HTMLInputElement).blur());
-        await expect(page.getByTestId('timeline-mobile-grouping-control-shell')).toBeVisible();
+        await expect(shell.getByTestId('scoped-search-button')).toHaveCount(0);
       });
 
       test('several filters stay on one row that scrolls, with the count and Clear all reachable', async ({
@@ -284,9 +240,6 @@ test.describe('tablet', () => {
     await expect(page.getByTestId('filter-toggle-btn')).toHaveCount(1);
     await expect(
       page.getByTestId('timeline-mobile-grouping-control-shell').getByTestId('filter-toggle-btn'),
-    ).toHaveCount(0);
-    await expect(
-      page.getByTestId('timeline-mobile-grouping-control-shell').getByTestId('scoped-search-button'),
     ).toHaveCount(0);
     await expect(
       page.getByTestId('timeline-mobile-grouping-control-shell').getByTestId('overview-size-control'),

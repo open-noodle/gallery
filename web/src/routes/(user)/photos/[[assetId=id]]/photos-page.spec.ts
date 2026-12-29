@@ -1106,18 +1106,50 @@ describe('Photos page search URL state', () => {
     expect(page.getByTestId('timeline-desktop-grouping-control').query()).toBeNull();
   });
 
-  // On the whole library the magnifier beside Years / Months / All would repeat the search bar at the top.
-  it.each(['https://gallery.test/photos', 'https://gallery.test/photos?q=nature'])(
-    'has no search button of its own on %s',
-    async (url) => {
-      mockPage.url = new URL(url);
+  // #1051: same affordance as the album and space timelines — one rule, "the icon is wherever
+  // scoped search works", rather than a per-page allowlist that drifts.
+  describe('scoped search button', () => {
+    it('sits beside the grouping control on the photos timeline', async () => {
+      mockPage.url = new URL('https://gallery.test/photos');
 
       await renderPage();
 
-      await expect.element(page.getByTestId('filter-panel-stub')).toBeInTheDocument();
+      expect(
+        (await expect.element(page.getByTestId('scoped-search-button')).toBeInTheDocument(),
+        page.getByTestId('scoped-search-button').element()),
+      ).toBeInTheDocument();
+    });
+
+    it('opens the page-scoped search palette when clicked', async () => {
+      mockPage.url = new URL('https://gallery.test/photos');
+
+      await renderPage();
+      await userEvent.click(page.getByTestId('scoped-search-button'));
+
+      expect(mockOpenSearchPalette).toHaveBeenCalledOnce();
+    });
+
+    it('is hidden while photos selection mode is active', async () => {
+      mockPage.url = new URL('https://gallery.test/photos');
+      mockAssetMultiSelectManager.selectionActive = true;
+
+      await renderPage();
+
       expect(page.getByTestId('scoped-search-button').query()).toBeNull();
-    },
-  );
+    });
+
+    it('stays available while search results are showing, unlike the grouping pill', async () => {
+      mockPage.url = new URL('https://gallery.test/photos?q=nature');
+
+      await renderPage();
+
+      expect(
+        (await expect.element(page.getByTestId('scoped-search-button')).toBeInTheDocument(),
+        page.getByTestId('scoped-search-button').element()),
+      ).toBeInTheDocument();
+      expect(page.getByTestId('timeline-desktop-grouping-control').query()).toBeNull();
+    });
+  });
 
   it('ignores photos bucket activation while selection mode is active', async () => {
     mockPage.url = new URL('https://gallery.test/photos');

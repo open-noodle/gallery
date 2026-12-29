@@ -426,8 +426,6 @@ the batch touches high-risk surfaces:
 
 - `make gallery-branding-check` for branding, release, and Docker surfaces.
 - `make gallery-ml-smoke` for ML and Docker surfaces.
-- `gh workflow run gallery-mobile-smoke.yml --ref rebase/upstream-batch-NN` for
-  mobile or mobile-branding surfaces.
 - `gh workflow run gallery-ml-smoke.yml --ref rebase/upstream-batch-NN` for ML
   and Docker surfaces.
 

@@ -49,10 +49,14 @@ import de.opennoodle.gallery.feature.collections.spaces.SpaceModel
 import de.opennoodle.gallery.feature.collections.spaces.SpacePage
 import de.opennoodle.gallery.feature.collections.spaces.spaceAlbumPhotos
 
-/** What the pages of albums and spaces may lead to. A photo opens where the viewer is there. */
-fun collectionHooks(core: AppCore, scope: CoroutineScope, navigate: ((Navigation) -> Navigation) -> Unit) = CollectionHooks(
+/** A photo of an album's page, or of the page of an album [within] a space, which may be no album of the viewer's. */
+internal fun photoRoute(id: RemoteId, album: RemoteId?, within: Route.SpaceAlbum?) =
+  if (within == null) Route.Asset(id, album) else Route.Asset(id, within.album, within.space)
+
+/** What the pages of albums and spaces may lead to. A photo opens where the viewer is there, on the page of [spaceAlbum] among its photos. */
+fun collectionHooks(core: AppCore, scope: CoroutineScope, spaceAlbum: Route.SpaceAlbum?, navigate: ((Navigation) -> Navigation) -> Unit) = CollectionHooks(
   open = { route -> navigate { it.push(route) } },
-  openPhoto = { id: RemoteId, album: RemoteId? -> navigate { it.push(Route.Asset(id, album)) } }.takeIf { Registry.canOpen(Route.Asset(RemoteId(0, 0))) },
+  openPhoto = { id: RemoteId, album: RemoteId? -> navigate { it.push(photoRoute(id, album, spaceAlbum)) } }.takeIf { Registry.canOpen(Route.Asset(RemoteId(0, 0))) },
   spacePick = { core.appSettings.state.value.spacePick },
   canOpen = Registry::canOpen,
   linkPhotos = { facts: List<AssetFacts>, space: RemoteId? ->
@@ -78,7 +82,8 @@ fun CollectionsDestination(route: Route, id: Int, core: AppCore, model: MainView
   val context = known ?: return
   val scope = rememberCoroutineScope()
   // The dock's Search searches these pages: they have no search button of their own.
-  val hooks = remember(core, model, scope) { collectionHooks(core, scope, model::navigate) }
+  val spaceAlbum = route as? Route.SpaceAlbum
+  val hooks = remember(core, model, scope, spaceAlbum) { collectionHooks(core, scope, spaceAlbum, model::navigate) }
   val port = pagePort(core)
   val pictures = core.collectionPictures
   @Composable

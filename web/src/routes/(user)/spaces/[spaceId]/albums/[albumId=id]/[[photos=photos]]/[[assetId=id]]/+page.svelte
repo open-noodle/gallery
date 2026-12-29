@@ -9,10 +9,9 @@
   import FilterToggleButton from '#lib/components/filter-panel/filter-toggle-button.svelte';
   import { PhoneBar, setPhoneBar } from '#lib/components/filter-panel/phone-bar.svelte.ts';
   import PhoneFloatingBar from '#lib/components/filter-panel/phone-floating-bar.svelte';
-  import PhoneSearchField from '#lib/components/filter-panel/phone-search-field.svelte';
   import { usePhoneViewport } from '#lib/components/filter-panel/phone-viewport.svelte.ts';
   import UserPageLayout from '#lib/components/layouts/UserPageLayout.svelte';
-  import ScopedSearch from '#lib/components/search/scoped-search.svelte';
+  import ScopedSearchButton from '#lib/components/search/scoped-search-button.svelte';
   import SmartSearchResults from '#lib/components/search/smart-search-results.svelte';
   import ControlAppBar from '#lib/components/shared-components/ControlAppBar.svelte';
   import ButtonContextMenu from '#lib/components/shared-components/context-menu/ButtonContextMenu.svelte';
@@ -27,6 +26,7 @@
   import AlbumStackMenuOptions from '#lib/gallery/stack/AlbumStackMenuOptions.svelte';
   import { AssetMultiSelectManager, assetMultiSelectManager } from '#lib/managers/asset-multi-select-manager.svelte.ts';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
+  import { globalSearchManager } from '#lib/managers/global-search-manager.svelte.ts';
   import { TimelineManager } from '#lib/managers/timeline-manager/timeline-manager.svelte.ts';
   import type { TimelineAsset } from '#lib/managers/timeline-manager/types.ts';
   import SharedLinkCreateModal from '#lib/modals/SharedLinkCreateModal.svelte';
@@ -116,6 +116,12 @@
     ),
   );
   const canManage = $derived(isSpaceEditor || isAlbumEditor);
+  // #996: only people added to the album itself may comment (ActivityAccess.checkCreateAccess), so only they get the
+  // comments and likes in the viewer, by the album page's own rule. Not `album.shared`: a share link sets it too, and
+  // it stays true for a Space member who is not in the album.
+  const hasAlbumActivity = $derived(
+    album.albumUsers.length > 1 && album.albumUsers.some(({ user }) => user.id === authManager.user.id),
+  );
 
   // Match the regular album flow: an abandoned empty + unnamed album (created here and left without a
   // title or any photos) is cleaned up on navigate-away. Deleting it also drops the shared_space_album
@@ -147,21 +153,11 @@
     void mode;
     phoneOpen = false;
   });
-  // The phone's floating bar takes the filter button and the magnifier (the row above keeps them from 640 px up).
+  // The phone's floating bar takes the filter button (the row above keeps it from 640 px up).
   const phoneBar = new PhoneBar(() => ({
     filters:
       mode === 'browse' && !browseEmpty && !assetMultiSelectManager.selectionActive
         ? { active: filtered.activeFilterCount > 0, onOpen: () => (phoneOpen = true) }
-        : undefined,
-    search:
-      mode === 'browse' && !assetMultiSelectManager.selectionActive
-        ? {
-            placeholder: $t('search_in_scope', { values: { name: album.albumName } }),
-            query: filtered.query,
-            loadSuggestions: filtered.loadScopedSuggestions,
-            onSubmit: filtered.submitSearch,
-            onPick: filtered.applyScopedSuggestion,
-          }
         : undefined,
   }));
   setPhoneBar(phoneBar);
@@ -283,17 +279,6 @@
   const { AddAssets, Upload } = $derived(getAlbumAssetsActions($t, album, pickerMultiSelectManager.assets));
 </script>
 
-<!-- Also above the results of a text search: searching keeps the page as it is. -->
-{#snippet albumHeader()}
-  <section class="pt-2">
-    <AlbumTitle id={album.id} albumName={album.albumName} isEditor={isAlbumEditor} />
-    {#if album.assetCount > 0}
-      <AlbumSummary {album} />
-    {/if}
-    <AlbumDescription id={album.id} isEditor={isAlbumEditor} description={album.description} />
-  </section>
-{/snippet}
-
 <!-- Header shows the space (context/breadcrumb); the album name lives in the editable AlbumTitle in the
      timeline below, mirroring the regular album page (which has no page-header title). -->
 <AlbumStackEvents albumId={album.id} {timelineManager} />
@@ -402,21 +387,13 @@
                 onExpand={() => (filtered.filterCollapsed = false)}
               />
             {/if}
-            <!-- Text results are sorted by relevance: nothing to group. -->
-            {#if !filtered.showSearchResults}
-              <div class="hidden md:flex md:items-center" data-testid="timeline-desktop-grouping-control">
-                <TimelineGroupingControl grouping={filtered.grouping} onGroupingChange={filtered.onGroupingChange} />
-              </div>
-            {/if}
-            <!-- #1051: the "search here" field, grown in place from the magnifier. -->
+            <div class="hidden md:flex md:items-center" data-testid="timeline-desktop-grouping-control">
+              <TimelineGroupingControl grouping={filtered.grouping} onGroupingChange={filtered.onGroupingChange} />
+            </div>
+            <!-- #1051: the "search here" affordance, desktop-only to match the grouping pill beside it.
+                 Below md the nav bar's own magnifier opens the same page-scoped palette. -->
             <div class="hidden md:flex md:items-center" data-testid="space-album-toolbar-search">
-              <ScopedSearch
-                placeholder={$t('search_in_scope', { values: { name: album.albumName } })}
-                query={filtered.query}
-                loadSuggestions={filtered.loadScopedSuggestions}
-                onSubmit={filtered.submitSearch}
-                onPick={filtered.applyScopedSuggestion}
-              />
+              <ScopedSearchButton onclick={() => globalSearchManager.open()} />
             </div>
           </div>
         {/if}
@@ -427,6 +404,7 @@
               embedded={phone.current}
               filters={filtered.filters}
               resultCount={filtered.resultCount}
+              showCount={!filtered.showSearchResults}
               personNames={filtered.personNames}
               tagNames={filtered.tagNames}
               onRemoveFilter={filtered.onRemoveFilter}
@@ -441,7 +419,6 @@
           <div class="mb-4 h-7 shrink-0" aria-hidden="true"></div>
         {/if}
 
-        <PhoneSearchField bar={phoneBar} />
         {#if filtered.showSearchResults}
           <!-- Text results replace the timeline, and with it its floating bar: the bar stays, without the pill. -->
           {#if !assetMultiSelectManager.selectionActive}
@@ -458,7 +435,6 @@
             space={{ id: space.id, canWrite: isSpaceEditor }}
             isShared={album.shared}
             total={filtered.smartFacetTotal}
-            header={albumHeader}
             onClear={filtered.clearSearchAndFilters}
           />
         {:else}
@@ -472,6 +448,8 @@
             isSelectionMode={false}
             singleSelect={false}
             space={{ id: space.id, canWrite: isSpaceEditor }}
+            album={hasAlbumActivity ? album : undefined}
+            isShared={hasAlbumActivity}
             withStacked
             {...filtered.timelineProps}
           >
@@ -479,7 +457,13 @@
                  album so it can be named). Album-editor-gated (owner or album editor), mirroring the regular
                  album page and the server's Permission.AlbumUpdate; a Space role alone does not grant it. Unlike that
                  page, the header + period control already sit above, so it needs almost no top padding. -->
-            {@render albumHeader()}
+            <section class="pt-2">
+              <AlbumTitle id={album.id} albumName={album.albumName} isEditor={isAlbumEditor} />
+              {#if album.assetCount > 0}
+                <AlbumSummary {album} />
+              {/if}
+              <AlbumDescription id={album.id} isEditor={isAlbumEditor} description={album.description} />
+            </section>
 
             {#snippet empty()}
               {#if showBrowseFilteredEmpty}

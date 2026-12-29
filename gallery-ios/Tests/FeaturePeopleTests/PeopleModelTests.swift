@@ -114,6 +114,75 @@ import Testing
     #expect(stock.asked.filter == .all, "a stock server has no pets to filter by")
   }
 
+  static let rex = Person(PersonRef(RemoteId(high: 4, low: 4)), name: "", photos: 1, isPet: true)
+
+  /// Everybody's list read, and the pets' where the page looks for them.
+  private func looked(_ model: PeopleModel) async {
+    model.appear()
+    await settle { model.list.origin == .server && !model.list.isRefreshing }
+    guard model.looksForPets else { return }
+    model.lookForPets()
+    await settle { !model.book.list(model.space, .pets).isRefreshing }
+  }
+
+  @Test func peopleAndPetsAreToldApartWhileThereIsAPetOrAChoiceToUndo() async {
+    let server = Server()
+    server.state.withLock { $0.everybody = .success([Self.ann]) }
+    let model = PeopleModel(book(server))
+    #expect(!model.canFilter, "not known yet")
+    // Asked for pets this server answers with everybody, as an older one does.
+    await looked(model)
+    #expect(server.calls == ["everybody all", "everybody pets"])
+    #expect(!model.canFilter, "nobody of them is a pet")
+    for chosen in [PeopleFilter.pets, .people] {
+      model.filter(chosen)
+      #expect(model.canFilter && !model.looksForPets, "\(chosen) can be left again")
+      model.filter(.all)
+      #expect(!model.canFilter)
+    }
+  }
+
+  @Test func aPetInTheListIsEnoughAndNothingMoreIsAsked() async {
+    let server = Server()
+    server.state.withLock { $0.everybody = .success([Self.ann, Self.rex]) }
+    let model = PeopleModel(book(server))
+    await looked(model)
+    #expect(model.canFilter && !model.looksForPets)
+    #expect(server.calls == ["everybody all"])
+  }
+
+  @Test func aPetOnlyThePetsListHasIsFoundOnASpacesPageToo() async {
+    for space in [nil, RemoteId(high: 3, low: 3)] {
+      let server = Server()
+      server.state.withLock { $0.everybody = .success([Self.ann]); $0.space = .success([Self.ann]) }
+      let model = PeopleModel(book(server), space: space)
+      model.appear()
+      await settle { model.looksForPets }
+      #expect(!model.canFilter)
+      server.state.withLock { $0.everybody = .success([Self.rex]); $0.space = .success([Self.rex]) }
+      model.lookForPets()
+      await settle { model.canFilter }
+      #expect(model.canFilter)
+    }
+  }
+
+  @Test func petsAreNotLookedForWithoutSpacesNorBeforeTheServerSaidWhoThereIs() async {
+    let server = Server()
+    let flags = Flags()
+    flags.offline = true
+    let away = PeopleModel(book(server, own: [Self.ann], flags: flags))
+    away.appear()
+    await settle { away.list.origin == .device }
+    #expect(!away.looksForPets && !away.canFilter)
+    flags.offline = false
+    flags.spaces = false
+    server.state.withLock { $0.everybody = .success([Self.ann]) }
+    let stock = PeopleModel(book(server, flags: flags))
+    await looked(stock)
+    #expect(!stock.looksForPets && !stock.canFilter)
+    #expect(server.calls == ["everybody all"])
+  }
+
   @Test func withoutTheServerTheViewersOwnAreShownAndNothingIsAsked() async {
     let server = Server()
     let flags = Flags()

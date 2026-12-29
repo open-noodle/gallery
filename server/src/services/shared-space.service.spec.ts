@@ -4255,8 +4255,36 @@ describe(SharedSpaceService.name, () => {
         personalProfileConflictCount: 0,
         spaceProfileConflictCount: 1,
       });
-      // Both rows are manually named, so the tie falls to face count: the target row (5 faces)
+      // Both rows are manually named, and alike, so the tie falls to face count: the target row (5 faces)
       // outweighs the source row (2 faces) and survives.
+      mocks.faceIdentity.getSpaceMergeConflictPairs.mockResolvedValue([
+        {
+          spaceId: 'space-1',
+          sourceId: 'space-person-dup',
+          sourceName: 'Robert',
+          sourceNameSource: 'manual',
+          sourceFaceCount: 2,
+          targetId: 'space-person-1',
+          targetName: 'Robert',
+          targetNameSource: 'manual',
+          targetFaceCount: 5,
+        },
+      ]);
+
+      await sut.handleSharedSpaceIdentityReconciliation({ spaceId: 'space-1', userId: 'member-1' });
+
+      expect(mocks.sharedSpace.reassignPersonFacesSafe).toHaveBeenCalledWith('space-person-dup', 'space-person-1');
+      expect(mocks.sharedSpace.deletePerson).toHaveBeenCalledWith('space-person-dup');
+      expect(mocks.sharedSpace.recountPersons).toHaveBeenCalledWith(['space-person-1']);
+      expect(mocks.faceIdentity.mergeIdentities).toHaveBeenCalled();
+    });
+
+    it('should not fold or join two people that editors named apart', async () => {
+      setupStrictReconciliationFixture(mocks);
+      mocks.faceIdentity.getMergeConflicts.mockResolvedValue({
+        personalProfileConflictCount: 0,
+        spaceProfileConflictCount: 1,
+      });
       mocks.faceIdentity.getSpaceMergeConflictPairs.mockResolvedValue([
         {
           spaceId: 'space-1',
@@ -4273,10 +4301,9 @@ describe(SharedSpaceService.name, () => {
 
       await sut.handleSharedSpaceIdentityReconciliation({ spaceId: 'space-1', userId: 'member-1' });
 
-      expect(mocks.sharedSpace.reassignPersonFacesSafe).toHaveBeenCalledWith('space-person-dup', 'space-person-1');
-      expect(mocks.sharedSpace.deletePerson).toHaveBeenCalledWith('space-person-dup');
-      expect(mocks.sharedSpace.recountPersons).toHaveBeenCalledWith(['space-person-1']);
-      expect(mocks.faceIdentity.mergeIdentities).toHaveBeenCalled();
+      expect(mocks.sharedSpace.reassignPersonFacesSafe).not.toHaveBeenCalled();
+      expect(mocks.sharedSpace.deletePerson).not.toHaveBeenCalled();
+      expect(mocks.faceIdentity.mergeIdentities).not.toHaveBeenCalled();
     });
 
     it('should still skip without collapsing when the conflict is a personal-profile conflict', async () => {
@@ -12363,6 +12390,11 @@ describe(SharedSpaceService.name, () => {
 
   describe('handleSharedSpacePersonDedup', () => {
     beforeEach(() => {
+      // No owner has both people. Two people of one space always count as a space conflict.
+      mocks.faceIdentity.getMergeConflicts.mockResolvedValue({
+        personalProfileConflictCount: 0,
+        spaceProfileConflictCount: 1,
+      });
       mocks.sharedSpace.recountPersons.mockResolvedValue(void 0 as any);
       mocks.sharedSpace.deleteOrphanedPersons.mockResolvedValue(void 0 as any);
       (mocks.sharedSpace as any).repairInvalidRepresentativeFaces = vi.fn().mockResolvedValue(void 0 as any);
@@ -12391,6 +12423,42 @@ describe(SharedSpaceService.name, () => {
 
       const result = await sut.handleSharedSpacePersonDedup({ spaceId });
       expect(result).toBe(JobStatus.Success);
+    });
+
+    it('moves nothing when one owner has both people, and queues no further pass (#1227)', async () => {
+      const spaceId = newUuid();
+      const [personA, personB] = ['identity-a', 'identity-b'].map((identityId) => ({
+        id: newUuid(),
+        name: identityId,
+        type: 'person',
+        isHidden: false,
+        faceCount: 1,
+        identityId,
+        representativeFaceId: null,
+        embedding: '[0.1,0.2]',
+      }));
+      mocks.sharedSpace.getById.mockResolvedValue(factory.sharedSpace({ id: spaceId, faceRecognitionEnabled: true }));
+      mocks.sharedSpace.getSpacePersonsWithEmbeddings.mockResolvedValue([personA, personB] as any);
+      mocks.sharedSpace.findClosestSpacePerson.mockImplementation(
+        (_spaceId: string, _embedding: string, options: { excludePersonIds?: string[] }) => {
+          const other = options.excludePersonIds?.includes(personA.id) ? personB : personA;
+          return Promise.resolve([{ personId: other.id, name: other.name, distance: 0.1 }]);
+        },
+      );
+      mocks.sharedSpace.deleteOrphanedPersons.mockResolvedValue(void 0 as any);
+      mocks.faceIdentity.getMergeConflicts.mockResolvedValue({
+        personalProfileConflictCount: 1,
+        spaceProfileConflictCount: 1,
+      });
+
+      const result = await sut.handleSharedSpacePersonDedup({ spaceId });
+
+      expect(result).toBe(JobStatus.Success);
+      expect(mocks.sharedSpace.reassignPersonFacesSafe).not.toHaveBeenCalled();
+      expect(mocks.sharedSpace.migrateAliases).not.toHaveBeenCalled();
+      expect(mocks.sharedSpace.deletePerson).not.toHaveBeenCalled();
+      expect(mocks.faceIdentity.mergeIdentities).not.toHaveBeenCalled();
+      expect(mocks.job.queue).not.toHaveBeenCalled();
     });
 
     it('should merge two people of the same type when embedding match found', async () => {
@@ -12624,9 +12692,18 @@ describe(SharedSpaceService.name, () => {
           embedding: '[1,2,3]',
         },
       ] as any);
-      mocks.sharedSpace.findClosestSpacePerson.mockResolvedValue([
-        { personId: 'source-space-person', name: '', distance: 0.2, identityId: 'source-identity', type: 'person' },
-      ]);
+      mocks.sharedSpace.findClosestSpacePerson.mockImplementation((_spaceId, _embedding, { excludePersonIds = [] }) =>
+        Promise.resolve(
+          [
+            { personId: 'target-space-person', name: '', distance: 0.2, identityId: 'target-identity', type: 'person' },
+            { personId: 'source-space-person', name: '', distance: 0.2, identityId: 'source-identity', type: 'person' },
+          ].filter(({ personId }) => !excludePersonIds.includes(personId)),
+        ),
+      );
+      mocks.faceIdentity.getSpaceMergeConflictPairs.mockResolvedValueOnce([
+        { spaceId, sourceId: 'source-space-person', targetId: 'target-space-person' },
+      ] as any);
+      mocks.faceIdentity.getSpaceMergeConflictPairs.mockResolvedValue([]);
       mocks.sharedSpace.getPersonById.mockResolvedValue({
         id: 'target-space-person',
         spaceId,
@@ -12653,6 +12730,10 @@ describe(SharedSpaceService.name, () => {
         sourceIdentityIds: ['source-identity'],
         source: 'shared-space-evidence',
       });
+      // While the source is still in the space, mergeIdentities refuses the pair (#1682).
+      expect(mocks.sharedSpace.deletePerson.mock.invocationCallOrder[0]).toBeLessThan(
+        mocks.faceIdentity.mergeIdentities.mock.invocationCallOrder[0],
+      );
     });
 
     it('should skip identity-backed dedup when more than one compatible space match exists', async () => {

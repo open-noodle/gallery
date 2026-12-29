@@ -41,6 +41,8 @@ was clicked grows into the next view, and going back the view shrinks into its c
   instead. Cards whose photos are slow to be named open without them after 0.6 seconds.
 - Opening All needs the list of days and the photos of the opened month. The view before already knows its months, so
   both are asked for at once (`early-months.ts`).
+- It zooms over the page but under what floats on it: the date rail, the phone's bottom bar and the bar at the top stay
+  in sight.
 - The scrolling element zooms, not the page inside it: months above that finish loading change how far that page is
   scrolled.
 - The memories stay still where both views show them.

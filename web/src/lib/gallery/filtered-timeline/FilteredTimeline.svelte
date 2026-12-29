@@ -7,21 +7,24 @@
   import FilterToolbar from '#lib/components/filter-panel/filter-toolbar.svelte';
   import { PhoneBar, setPhoneBar } from '#lib/components/filter-panel/phone-bar.svelte.ts';
   import PhoneFloatingBar from '#lib/components/filter-panel/phone-floating-bar.svelte';
-  import PhoneSearchField from '#lib/components/filter-panel/phone-search-field.svelte';
   import { usePhoneViewport } from '#lib/components/filter-panel/phone-viewport.svelte.ts';
+  import SearchAddAllButton from '#lib/components/search/SearchAddAllButton.svelte';
   import SmartSearchResults from '#lib/components/search/smart-search-results.svelte';
   import FilteredEmptyState from '#lib/gallery/filtered-timeline/FilteredEmptyState.svelte';
   import LibraryViewFilter from '#lib/gallery/library-view/LibraryViewFilter.svelte';
   import { libraryViewChips } from '#lib/gallery/library-view/library-view.svelte.ts';
   import { assetMultiSelectManager } from '#lib/managers/asset-multi-select-manager.svelte.ts';
+  import { globalSearchManager } from '#lib/managers/global-search-manager.svelte.ts';
   import { lang } from '#lib/stores/preferences.store.ts';
+  import { getAssetMediaUrl } from '#lib/utils.ts';
+  import { AssetMediaSize } from '@immich/sdk';
   import type { ComponentProps, Snippet } from 'svelte';
   import { t } from 'svelte-i18n';
   import TimelineHold from './TimelineHold.svelte';
   import type { AssetPickerFilters } from './asset-picker-filters.svelte';
   import type { FilteredTimelineController } from './filtered-timeline-controller.svelte';
 
-  type ResultsProps = Pick<ComponentProps<typeof SmartSearchResults>, 'isShared' | 'space' | 'onScroll' | 'header'>;
+  type ResultsProps = Pick<ComponentProps<typeof SmartSearchResults>, 'isShared' | 'space' | 'onScroll'>;
 
   interface Props {
     controller: FilteredTimelineController;
@@ -34,8 +37,10 @@
     resultCount?: boolean;
     /** The page-scoped "search here" button (#1051). */
     searchButton?: boolean;
-    /** Name of the album or space the in-place search is limited to; omit on Photos (magnifier on a phone only). */
-    searchScope?: string;
+    /** The route is itself a filter (a person): "Add all N to…" shows without any active filter too. */
+    implicitFilter?: boolean;
+    /** A page with a title: on a phone, the place of the chosen filters is kept while none is chosen. */
+    reserveFilters?: boolean;
     /** Remount the timeline when assets go to a space hidden from my timeline (#1041). */
     reloadOnHiddenSpaceAdd?: boolean;
     testId?: string;
@@ -59,7 +64,8 @@
     chrome = true,
     resultCount = true,
     searchButton = true,
-    searchScope,
+    implicitFilter = false,
+    reserveFilters = false,
     reloadOnHiddenSpaceAdd = false,
     testId,
     surface = false,
@@ -88,27 +94,26 @@
   let pickerCollapsed = $state<boolean>();
   const selecting = $derived(assetMultiSelectManager.selectionActive);
   const pickerOpen = $derived(!!picker && picking);
+  const pinnedChips = $derived(controller.libraryViewActive ? libraryViewChips() : []);
   // Hidden, never unmounted, while the filters match nothing: leaving unmounts the `<Timeline>`, which resets
   // its manager, so the page would read as not loaded, mount the timeline again and loop on a blank screen.
   const filteredEmpty = $derived(
     controller.isLoadedEmpty && (pickerOpen ? (picker?.activeCount ?? 0) : controller.activeFilterCount) > 0,
   );
   const ownEmptyState = $derived(filteredEmpty && (!emptyInTimeline || pickerOpen));
-  const pinnedChips = $derived(controller.libraryViewActive ? libraryViewChips() : []);
-  const scopedSearch = $derived({
-    placeholder: searchScope ? $t('search_in_scope', { values: { name: searchScope } }) : $t('search_in_photos'),
-    query: controller.query,
-    loadSuggestions: controller.loadScopedSuggestions,
-    onSubmit: controller.submitSearch,
-    onPick: controller.applyScopedSuggestion,
-  });
-  // The phone's floating bar takes the filter button and the magnifier (the toolbar keeps them from 640 px up).
+  const showFiltersBar = $derived(controller.hasActiveFilters || pinnedChips.length > 0);
+  const showAddAll = $derived(
+    implicitFilter && !selecting && !!controller.onAddAllToCollection && controller.totalAssetCount > 0,
+  );
+  const showFilterButton = $derived(
+    controller.filterCollapsed && controller.isBrowse && !controller.isTimelineEmpty && !selecting,
+  );
+  // The phone's floating bar takes the filter button (the toolbar keeps it from 640 px up).
   const phoneBar = new PhoneBar(() => ({
     filters:
       chrome && !picking && controller.isBrowse && (!controller.isTimelineEmpty || filteredEmpty) && !selecting
         ? { active: controller.activeFilterCount > 0 || controller.libraryViewActive, onOpen: () => (phoneOpen = true) }
         : undefined,
-    search: searchButton && chrome && !picking && controller.isBrowse && !selecting ? scopedSearch : undefined,
   }));
   setPhoneBar(phoneBar);
 </script>
@@ -156,13 +161,24 @@
   {/if}
 {/snippet}
 
+{#snippet addAllButton()}
+  <!-- Desktop only, like the grouping pill it sits beside: the label wraps beside an open panel on a phone. Alone
+       with the pill, the whole toolbar is desktop only: an empty row would push the page down on a phone. -->
+  <div class="hidden md:block">
+    <SearchAddAllButton total={controller.resultCount ?? 0} onclick={() => controller.onAddAllToCollection?.()} />
+  </div>
+{/snippet}
+
 {#snippet filtersBar()}
   <ActiveFiltersBar
     embedded
     filters={controller.filters}
-    searchQuery={controller.query}
+    searchQuery={controller.similarTo ? $t('search_mode_similar_to') : controller.query}
+    searchThumbnailUrl={controller.similarTo &&
+      getAssetMediaUrl({ id: controller.similarTo, size: AssetMediaSize.Thumbnail })}
     onClearSearch={controller.clearSearch}
     resultCount={resultCount ? controller.resultCount : undefined}
+    showCount={!controller.showSearchResults}
     personNames={controller.personNames}
     tagNames={controller.tagNames}
     albumNames={controller.albumNames}
@@ -176,7 +192,6 @@
 
 {#snippet content()}
   <div class="flex h-full" data-testid={testId}>
-    <PhoneSearchField bar={phoneBar} />
     <!-- Text results, or the no-match screen, replace the timeline and with it its floating bar: the bar stays,
          without the pill for text results: they are sorted by relevance. -->
     {#if (controller.showSearchResults || ownEmptyState) && !pickerOpen && !selecting}
@@ -226,27 +241,20 @@
         </div>
       {:else if chrome}
         <FilterToolbar
-          class={surface ? 'mb-2 max-md:pt-4 max-sm:pt-6' : 'mb-2'}
+          class={`${surface ? 'mb-2 max-md:pt-4 max-sm:pt-6' : 'mb-2'} ${showFiltersBar || showFilterButton || reserveFilters ? '' : 'hidden md:flex'}`}
           grouping={controller.grouping}
           onGroupingChange={controller.onGroupingChange}
           showGrouping={controller.isBrowse && !controller.showSearchResults && !selecting}
-          showFilters={controller.hasActiveFilters || pinnedChips.length > 0}
+          showFilters={showFiltersBar || showAddAll}
           filtersActive={controller.hasActiveFilters}
-          filters={filtersBar}
-          reserveFilters={searchScope !== undefined}
-          showFilterButton={!phone.current &&
-            controller.filterCollapsed &&
-            controller.isBrowse &&
-            !controller.isTimelineEmpty &&
-            !selecting}
+          filters={showFiltersBar ? filtersBar : showAddAll ? addAllButton : undefined}
+          {reserveFilters}
+          showFilterButton={!phone.current && showFilterButton}
           filterActive={controller.activeFilterCount > 0 || controller.libraryViewActive}
           onExpandFilters={() => (controller.filterCollapsed = false)}
-          showSearchButton={searchButton &&
-            searchScope !== undefined &&
-            controller.isBrowse &&
-            !selecting &&
-            !phone.current}
-          {scopedSearch}
+          showPhotoSize={controller.showSearchResults && !selecting}
+          showSearchButton={searchButton && controller.isBrowse && !selecting}
+          onSearch={searchButton ? () => globalSearchManager.open() : undefined}
         />
       {/if}
       <!-- A filter change rebuilds what is below: the old view stays up until the new one has loaded. -->
@@ -261,6 +269,7 @@
             bind:results={controller.searchResults}
             reloadToken={controller.searchReloadToken}
             searchQuery={controller.query}
+            queryAssetId={controller.similarTo}
             filters={controller.filters}
             language={$lang}
             {...controller.config.scope()}

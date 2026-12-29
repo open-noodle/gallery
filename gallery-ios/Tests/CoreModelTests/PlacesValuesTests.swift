@@ -121,6 +121,14 @@ struct PlacesValuesTests {
     #expect(plainDecimal(-12.5) == "-12.5" && plainDecimal(3) == "3.0" && plainDecimal(-0.00000001) == "0.0")
     #expect(appleMapsLink(Coordinate(latitude: 0.00001, longitude: -122.4194))?.absoluteString
       == "https://maps.apple.com/?ll=0.00001,-122.4194&q=0.00001,-122.4194&z=16")
+    #expect(googleMapsLink(Coordinate(latitude: 0.00001, longitude: -122.4194))?.absoluteString
+      == "https://www.google.com/maps/search/?api=1&query=0.00001%2C-122.4194")
+  }
+
+  @Test func aPlaceOpensInTheChosenMapsApp() {
+    let at = Coordinate(latitude: 38.7, longitude: -9.1)
+    #expect(MapsApp.apple.link(at) == appleMapsLink(at) && MapsApp.apple.link(at)?.host() == "maps.apple.com")
+    #expect(MapsApp.google.link(at) == googleMapsLink(at) && MapsApp.google.link(at)?.host() == "www.google.com")
   }
 
   // MARK: places

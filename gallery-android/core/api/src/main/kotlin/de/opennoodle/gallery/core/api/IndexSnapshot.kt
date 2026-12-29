@@ -8,13 +8,13 @@ import kotlinx.serialization.Serializable
 enum class LibraryView { Both, Personal, Spaces }
 
 /**
- * [days] of a snapshot fall, except in [OldestFirst]. In [LastAddedFirst] they are the days of the upload, in [LastTrashedFirst]
+ * [days] of a snapshot fall, except in [OldestFirst], and in [Ranked], where they are in no order. In [LastAddedFirst] they are the days of the upload, in [LastTrashedFirst]
  * those it went to the trash.
  */
 enum class TimelineOrder {
   NewestFirst, OldestFirst, LastAddedFirst, LastTrashedFirst,
 
-  /** A search's answer by relevance: one group in the server's order, without dates, headings or scrubber. */
+  /** A search's answer by relevance: one group in the server's order, without headings. Its days are for a screen reader. */
   Ranked,
 }
 

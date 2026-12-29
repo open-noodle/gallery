@@ -147,7 +147,7 @@ class Tiles<B : Any>(
   /** How often the index changed. */
   private var index = 0
 
-  /** Takes at most [most] finished pictures. True when there are more. */
+  /** Takes at most [most] finished pictures. True when another frame is needed: there are more, or those taken now are still to be drawn. */
   fun endFrame(most: Int): Boolean {
     frame++
     if (toResolve.isNotEmpty()) resolve(toResolve.toList()).also { toResolve.clear() }
@@ -175,7 +175,7 @@ class Tiles<B : Any>(
     cancelForgotten()
     if (taken > 0) trim()
     if (entries.size > MOST_ENTRIES) dropEntries()
-    return done.isNotEmpty()
+    return taken > 0 || done.isNotEmpty()
   }
 
   /** The server is back: what failed is tried again as it is asked for. */

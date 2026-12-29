@@ -393,10 +393,11 @@ describe('Recently Added page query mode', () => {
     expect(sdkMock.searchSmartFacets).not.toHaveBeenCalled();
   });
 
-  it('the header count uses the search total in query mode, not timelineManager.assetCount', async () => {
+  it('leaves the count to the search results in query mode', async () => {
     await renderPage();
 
-    await expect.element(page.getByTestId('user-page-layout')).toHaveAttribute('data-description', '12 items');
+    await expect.element(page.getByTestId('smart-search-results')).toHaveAttribute('data-total', '12');
+    await expect.element(page.getByTestId('user-page-layout')).not.toHaveAttribute('data-description', '12 items');
   });
 
   it('a failed facet fetch falls back to the previous facets (count survives)', async () => {

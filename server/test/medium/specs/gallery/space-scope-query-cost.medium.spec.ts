@@ -193,6 +193,9 @@ describe('space scope query cost (#1466)', () => {
     const statements: string[] = [];
     for (const node of recorder.statements) {
       const query = db.getExecutor().compileQuery(node, { queryId: 'explain' });
+      if (query.sql.startsWith('SET LOCAL')) {
+        continue;
+      }
       const { rows } = await db.executeQuery<{ 'QUERY PLAN': Array<{ Plan: PlanNode }> }>(
         CompiledQuery.raw(`EXPLAIN (ANALYZE, FORMAT JSON) ${query.sql}`, [...query.parameters]),
       );

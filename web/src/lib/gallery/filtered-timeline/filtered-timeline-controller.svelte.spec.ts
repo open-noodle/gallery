@@ -261,6 +261,43 @@ describe('FilteredTimelineController', () => {
     });
   });
 
+  describe('similar photos', () => {
+    it('searches by the photo in the URL, by relevance, and keeps it when a filter changes', async () => {
+      navigate('/photos?similar=asset-1');
+      const sut = createController();
+      expect(sut.showSearchResults).toBe(true);
+      expect(sut.filters.sortOrder).toBe('relevance');
+
+      sdkMock.searchSmartFacets.mockResolvedValueOnce(facets(2));
+      await sut.loadSmartFacets(sut.filters);
+      const [{ smartSearchFacetsDto }] = sdkMock.searchSmartFacets.mock.calls.at(-1)!;
+      expect(smartSearchFacetsDto).toMatchObject({ queryAssetId: 'asset-1', withSharedSpaces: true });
+      expect(smartSearchFacetsDto).not.toHaveProperty('query');
+
+      sut.onFiltersChange({ ...sut.filters, isFavorite: true });
+      const url = new URL(gotoMock.mock.calls[0][0], 'https://gallery.test');
+      expect(Object.fromEntries(url.searchParams)).toEqual({ similar: 'asset-1', favorite: 'true' });
+    });
+
+    it('closing the search keeps the filters and returns to the timeline', () => {
+      navigate('/photos?similar=asset-1&favorite=true');
+      const sut = createController();
+      sut.clearSearch();
+      navigate(gotoMock.mock.calls[0][0]);
+      expect(sut.showSearchResults).toBe(false);
+      expect(sut.filters).toMatchObject({ isFavorite: true, sortOrder: 'desc' });
+      expect(mockPage.url.searchParams.has('similar')).toBe(false);
+    });
+
+    it('a typed search replaces the photo', () => {
+      navigate('/photos?similar=asset-1');
+      const sut = createController();
+      navigate('/photos?q=dog');
+      expect(sut.similarTo).toBeUndefined();
+      expect(sut.query).toBe('dog');
+    });
+  });
+
   // 4
   describe('loadSmartFacets', () => {
     beforeEach(() => navigate('/photos?q=cat'));
@@ -409,64 +446,6 @@ describe('FilteredTimelineController', () => {
       sut.onClearAll();
       expect(sut.filters.isFavorite).toBeUndefined();
       expect(gotoMock).not.toHaveBeenCalled();
-    });
-  });
-
-  describe('in-place search', () => {
-    const scopedOptions = () => ({
-      ...emptySuggestions(),
-      people: [
-        { id: 'p1', name: 'Alice', thumbnailUrl: '/a.jpg' },
-        { id: 'p2', name: '' },
-      ],
-      countries: ['France', 'Spain'],
-      tags: [{ id: 't1', name: 'Beach' }],
-    });
-
-    it("suggests only the page's own people, countries and tags, and not what is already applied", async () => {
-      browseConfig.suggestionsProvider = vi.fn(() => Promise.resolve(scopedOptions()));
-      const sut = createController();
-      sut.filters = { ...sut.filters, country: 'Spain' };
-
-      expect(await sut.loadScopedSuggestions()).toEqual([
-        { kind: 'person', id: 'p1', label: 'Alice', thumbnailUrl: '/a.jpg' },
-        { kind: 'place', id: 'France', label: 'France' },
-        { kind: 'tag', id: 't1', label: 'Beach' },
-      ]);
-    });
-
-    it('asks the browse config, never the library-wide search', async () => {
-      browseConfig.suggestionsProvider = vi.fn(() => Promise.resolve(scopedOptions()));
-      const sut = createController();
-
-      await sut.loadScopedSuggestions();
-
-      expect(browseConfig.suggestionsProvider).toHaveBeenCalledWith(sut.filters);
-      expect(sdkMock.searchSmart).not.toHaveBeenCalled();
-    });
-
-    it('goes to ?q= on the current page, keeping the filters', () => {
-      navigate('/albums/a1?favorite=true');
-      const sut = createController();
-
-      void sut.submitSearch('sunset');
-
-      expect(gotoMock).toHaveBeenCalledWith(expect.stringMatching(/^\/albums\/a1\?.*q=sunset/));
-      expect(gotoMock.mock.calls[0][0]).toContain('favorite=true');
-    });
-
-    it('applies a picked person, tag or country as a filter', () => {
-      const sut = createController();
-
-      sut.applyScopedSuggestion({ kind: 'person', id: 'p1', label: 'Alice' });
-      sut.applyScopedSuggestion({ kind: 'tag', id: 't1', label: 'Beach' });
-      sut.applyScopedSuggestion({ kind: 'place', id: 'France', label: 'France' });
-
-      expect(sut.filters.personIds).toEqual(['p1']);
-      expect(sut.filters.tagIds).toEqual(['t1']);
-      expect(sut.filters.country).toBe('France');
-      expect(sut.personNames.get('p1')).toBe('Alice');
-      expect(sut.tagNames.get('t1')).toBe('Beach');
     });
   });
 

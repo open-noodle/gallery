@@ -2,6 +2,7 @@
   import type { TimelineGrouping, TimelineTemporalAnchor } from '#lib/managers/timeline-manager/types.ts';
   import type { ActivatableTimelineBucket } from '#lib/utils/timeline-zoom-navigation.ts';
   import type { Snippet } from 'svelte';
+  import { timelineStub } from './timeline-stub.test-helpers';
 
   interface Props {
     timelineManager?: Record<string, unknown>;
@@ -36,10 +37,11 @@
 
   $effect(() => {
     const nextTimelineManager = {
-      months: [{ yearMonth: { year: 2015, month: 8 }, assetsCount: 1 }],
+      months: timelineStub.assetCount === 0 ? [] : [{ yearMonth: { year: 2015, month: 8 }, assetsCount: 1 }],
       timelineBuckets: [{ grouping, date: { year: 2015, month: 8 }, count: 1, timeBucket: '2015-08-01' }],
-      assetCount: 1,
-      isInitialized: false,
+      assetCount: timelineStub.assetCount,
+      isInitialized: timelineStub.assetCount === 0,
+      isEmptyForOptions: () => false,
       removeAssets: () => undefined,
       update: () => undefined,
     };
