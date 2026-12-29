@@ -11,11 +11,15 @@ import de.opennoodle.gallery.core.api.AccountData
 import de.opennoodle.gallery.core.api.ActionContext
 import de.opennoodle.gallery.core.api.AssetDetails
 import de.opennoodle.gallery.core.api.AssetMutationsPort
+import de.opennoodle.gallery.core.api.Mutation
 import de.opennoodle.gallery.core.api.ServerLink
 import de.opennoodle.gallery.core.api.SessionEndHook
 import de.opennoodle.gallery.core.api.ShareQuality
 import de.opennoodle.gallery.core.api.TimelinePort
 import de.opennoodle.gallery.core.api.TimelineScope
+import de.opennoodle.gallery.core.api.ViewerAction
+import de.opennoodle.gallery.core.api.ViewerButton
+import de.opennoodle.gallery.core.api.ViewerOrigin
 import de.opennoodle.gallery.core.api.clears
 import de.opennoodle.gallery.core.api.withoutDevice
 import de.opennoodle.gallery.core.db.DatabaseLockedPhotos
@@ -38,6 +42,12 @@ import de.opennoodle.gallery.feature.locked.LockedModel
 import de.opennoodle.gallery.feature.locked.LockedPhotos
 import de.opennoodle.gallery.feature.locked.LockedPictures
 import de.opennoodle.gallery.feature.locked.LockedTransfers
+import de.opennoodle.gallery.feature.viewer.ActOutcome
+import de.opennoodle.gallery.feature.viewer.ViewerAct
+import de.opennoodle.gallery.feature.viewer.ViewerActions
+import de.opennoodle.gallery.ui.design.strings.S
+import de.opennoodle.gallery.ui.design.strings.StringKey
+import de.opennoodle.gallery.ui.design.strings.Strings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
@@ -173,6 +183,44 @@ class AppLockedTransfers(
 
   private companion object {
     val KEPT = 10.minutes
+  }
+}
+
+/** [base], but for a photo of the locked folder, which goes the ways of the folder's own page ([LockedPhotos]) and no others. */
+internal class LockedViewerActions(
+  private val base: ViewerActions,
+  private val folder: LockedFolder,
+  private val mutations: AssetMutationsPort,
+  private val transfers: LockedTransfers,
+  private val strings: () -> Strings,
+) : ViewerActions by base {
+  override fun handles(action: ViewerAction) = action == ViewerAction.RemoveFromLockedFolder || base.handles(action)
+
+  override suspend fun act(act: ViewerAct, photo: AssetDetails, origin: ViewerOrigin, scope: TimelineScope?): ActOutcome =
+    if (origin == ViewerOrigin.Locked) locked(act, photo) else base.act(act, photo, origin, scope)
+
+  override suspend fun act(act: ViewerAct, photo: AssetDetails, origin: ViewerOrigin): ActOutcome = act(act, photo, origin, null)
+
+  private suspend fun locked(act: ViewerAct, photo: AssetDetails): ActOutcome {
+    val asset = listOfNotNull(photo.ref.remote)
+    return when (act) {
+      ViewerAct.Bar(ViewerButton.Share) -> transfers.share(listOf(photo))?.let { ActOutcome.Failed(it) } ?: ActOutcome.Done
+      ViewerAct.Menu(ViewerAction.RemoveFromLockedFolder) -> change(Mutation.Unlock(asset), S.remove_from_lock_folder_action_prompt)
+      // There is no trash for them.
+      ViewerAct.Menu(ViewerAction.Delete) -> change(Mutation.DeleteForever(asset), S.assets_permanently_deleted_count)
+      // Whatever is new is not offered there, and does nothing until somebody has looked at it.
+      else -> ActOutcome.Done
+    }
+  }
+
+  private suspend fun change(mutation: Mutation, told: StringKey): ActOutcome {
+    val result = mutations.start(mutation).also(folder::during).await()
+    result.error?.let {
+      // The server may have closed the folder.
+      folder.check()
+      return ActOutcome.Failed(it)
+    }
+    return ActOutcome.Told(strings().get(told, "count" to 1), result.undo?.let { back -> { mutations.start(back).await().error } })
   }
 }
 

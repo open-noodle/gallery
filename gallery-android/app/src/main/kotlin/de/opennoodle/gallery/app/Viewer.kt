@@ -127,9 +127,10 @@ fun rememberViewer(core: AppCore, model: MainViewModel, activity: Activity, adds
     val metrics = activity.resources.displayMetrics
     ViewerStage(
       scope, core.pageTimelines.viewing(), AppViewerPictures(core), ExoClips(activity.applicationContext, SessionClips(activity.applicationContext, core)::sourceOf),
-      AddingViewerActions(AppViewerActions(core, model, activity) { strings }, adds), online, settings, { min(metrics.widthPixels, metrics.heightPixels) },
+      LockedViewerActions(AddingViewerActions(AppViewerActions(core, model, activity) { strings }, adds), core.locked.folder, core.mutations, core.lockedTransfers) { strings },
+      online, settings, { min(metrics.widthPixels, metrics.heightPixels) },
       core.casting, { edit -> core.appSettings.change { it.copy(viewer = edit(it.viewer)) } }, AppViewerExtras(core),
-      PhotoTexts(core.collections::photoText), model.keptClip, activity::isChangingConfigurations, model.keptPicture,
+      PhotoTexts(core.collections::photoText), model.keptClip, activity::isChangingConfigurations, model.keptPicture, core.locked.folder.isOpen,
     )
   }
   // The slideshow too: where it was, and whether it was paused.

@@ -31,6 +31,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -40,6 +41,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -74,6 +76,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.opennoodle.gallery.core.api.Age
 import de.opennoodle.gallery.core.api.AssetDetails
 import de.opennoodle.gallery.core.api.AssetKind
+import de.opennoodle.gallery.core.api.AssetVisibility
 import de.opennoodle.gallery.core.api.Mutation
 import de.opennoodle.gallery.core.api.Person
 import de.opennoodle.gallery.core.api.PhotoExif
@@ -108,9 +111,18 @@ import java.time.format.DateTimeFormatter
  * The details of [photo]: when and where, what with, who is on it, what the user wrote, rated and tagged, where else it is.
  * What was synced shows offline; what needs the server says so. Only the owner changes anything.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PhotoDetails(photo: AssetDetails, source: DetailsSource) {
+  val isLocked = photo.visibility == AssetVisibility.Locked
+  CompositionLocalProvider(LocalCopies provides !isLocked) { Details(photo, if (isLocked) remember(source) { LockedDetails(source) } else source) }
+}
+
+/** Whether a long press copies: the clipboard outlasts the locked folder, and other apps read it. */
+private val LocalCopies = staticCompositionLocalOf { true }
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun Details(photo: AssetDetails, source: DetailsSource) {
   val context by source.context.collectAsStateWithLifecycle()
   val asset = photo.ref.remote
   val info by remember(source, asset) { asset?.let(source::info) ?: flowOf(null) }.collectAsStateWithLifecycle(null)
@@ -168,7 +180,7 @@ fun PhotoDetails(photo: AssetDetails, source: DetailsSource) {
         change(Mutation.RemoveTag(listOf(asset!!), tag.id)) { if (it) tagsChanged++ }
       }, onSearch = if (source.canSearchTags) source::searchTag else null) { editing = EDIT_TAGS }
       Section.AppearsIn -> AppearsIn(info!!, source)
-      Section.Troubleshoot -> Group(Modifier.padding(top = 18.dp)) {
+      Section.Troubleshoot -> if (source.canOpen(Route.Troubleshoot(photo.ref.row))) Group(Modifier.padding(top = 18.dp)) {
         ActionRow(Icons.Wrench, tr(S.troubleshoot), "details-troubleshoot") { source.open(Route.Troubleshoot(photo.ref.row)) }
       }
     }
@@ -197,6 +209,7 @@ private const val EDIT_TAGS = "tags"
 /** A value that a long press copies (`sheet_tile.widget.dart`); TalkBack offers it as the long press action. */
 @Composable
 private fun Modifier.copies(text: String): Modifier {
+  if (!LocalCopies.current) return this
   val clipboard = LocalClipboard.current
   val haptics = LocalHaptics.current
   val scope = rememberCoroutineScope()

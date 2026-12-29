@@ -326,7 +326,10 @@ class Scene(
   val clips = MomentClips()
   val extras = FakeExtras()
   val texts = FakeTexts()
-  val stage = ViewerStage(scope, timelines, pictures, given ?: clips, actions, online, settings, { side }, casting, { edit -> settings.value = edit(settings.value) }, extras, texts, kept, isMadeAgain, keptPicture)
+
+  /** Whether the locked folder is open. */
+  val locked = MutableStateFlow(false)
+  val stage = ViewerStage(scope, timelines, pictures, given ?: clips, actions, online, settings, { side }, casting, { edit -> settings.value = edit(settings.value) }, extras, texts, kept, isMadeAgain, keptPicture, locked)
   var covers = false
   val places = FakePlaces { timelines.photos.keys.sortedBy { it.low } }
 }

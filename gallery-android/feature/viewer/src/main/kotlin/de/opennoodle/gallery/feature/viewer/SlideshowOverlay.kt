@@ -333,7 +333,8 @@ private fun ShowContent(
           clock.pause()
           host.sync()
         }
-        Lifecycle.Event.ON_START -> if (resume) {
+        // As the viewer's video: not once the locked folder closed.
+        Lifecycle.Event.ON_START -> if (resume && stage.mayOpen(open.scope)) {
           resume = false
           clock.resume()
           host.sync()
