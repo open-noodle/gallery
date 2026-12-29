@@ -106,7 +106,7 @@
     implicitFilter && !selecting && !!controller.onAddAllToCollection && controller.totalAssetCount > 0,
   );
   const showFilterButton = $derived(
-    controller.filterCollapsed && controller.isBrowse && !controller.isTimelineEmpty && !selecting,
+    !phone.current && controller.filterCollapsed && controller.isBrowse && !controller.isTimelineEmpty && !selecting,
   );
   // The phone's floating bar takes the filter button (the toolbar keeps it from 640 px up).
   const phoneBar = new PhoneBar(() => ({
@@ -207,11 +207,11 @@
         </FilterDrawer>
       {/if}
     {:else if chrome && surface}
-      <!-- No UserPageLayout card to blend into here: give the panel the app's surface radius, an inset from the
-           window edge below, and the toolbar's own py-2 above, so its top lines up with the top of the
-           Years / Months / All pill. -->
+      <!-- No UserPageLayout card to blend into here: give the panel the app's surface radius and an
+           inset from the window edge, so it reads as a floating panel. Its top lines up with the Years / Months / All pill.
+           The panel's own two boxes are rounded: clipping them here leaves see-through corners in Chrome on a 2x screen. -->
       <div class="h-full shrink-0 pt-2 pb-4 max-md:pt-4">
-        <div class="h-full overflow-hidden rounded-lg" data-testid="album-filter-panel-surface">
+        <div class="h-full *:*:rounded-lg *:rounded-lg" data-testid="album-filter-panel-surface">
           {@render panel(false)}
         </div>
       </div>
@@ -249,7 +249,7 @@
           filtersActive={controller.hasActiveFilters}
           filters={showFiltersBar ? filtersBar : showAddAll ? addAllButton : undefined}
           {reserveFilters}
-          showFilterButton={!phone.current && showFilterButton}
+          {showFilterButton}
           filterActive={controller.activeFilterCount > 0 || controller.libraryViewActive}
           onExpandFilters={() => (controller.filterCollapsed = false)}
           showPhotoSize={controller.showSearchResults && !selecting}
