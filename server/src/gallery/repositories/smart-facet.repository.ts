@@ -13,7 +13,7 @@ import {
 } from 'src/gallery/repositories/filter-suggestion.repository.js';
 import { isAiStarredCondition } from 'src/gallery/utils/ai-star.js';
 import { ASPECT_CLASSES } from 'src/gallery/utils/aspect-class-sql.js';
-import { personIdentityId, personIsPet } from 'src/gallery/utils/person-sidecar.js';
+import { personIsPet } from 'src/gallery/utils/person-sidecar.js';
 import { SEARCH_OPTIONS_PROBE, isSearchOptionsProbeTimeout } from 'src/gallery/utils/search-options-probe.js';
 import { isActiveDistanceThreshold } from 'src/gallery/utils/smart-search.js';
 import { withTimeBucketAssetFilters } from 'src/gallery/utils/time-bucket-filter.js';
@@ -260,7 +260,8 @@ const liveFace = (alias: string) =>
 const identityProfile = (identityId: unknown, callerId: string, spaceIds: string[], named: boolean) => sql<SqlBool>`(
   EXISTS (
     SELECT 1 FROM person
-    WHERE person."ownerId" = ${callerId} AND NOT person."isHidden" AND ${personIdentityId()} = ${identityId}
+    INNER JOIN person_identity ON person_identity."personGroupId" = person."personGroupId"
+    WHERE person."ownerId" = ${callerId} AND NOT person."isHidden" AND person_identity."identityId" = ${identityId}
       ${named ? sql`AND NULLIF(person.name, '') IS NOT NULL` : sql``}
   )
   OR EXISTS (

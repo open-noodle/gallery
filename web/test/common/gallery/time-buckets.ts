@@ -1,6 +1,7 @@
 import type { MockData } from '#test/common/data.ts';
 import type { Handlers } from '#test/common/types.ts';
-import { TimeBucketSize, type TimeBucketAssetResponseDto } from '@immich/sdk';
+import { AssetTypeEnum, TimeBucketSize, type TimeBucketAssetResponseDto } from '@immich/sdk';
+import { sortBy } from 'lodash-es';
 
 // Gallery's timeline groups by year, month or day (`bucketSize`); upstream's mock always groups by month. Month
 // requests go straight to upstream's implementation; year and day buckets are built from its monthly answers.
@@ -74,27 +75,23 @@ export const galleryTimeBucketHandlers = (data: MockData): Handlers => ({
     return { json: pick(bucket, (index) => bucketKey(bucket.fileCreatedAt[index], size) === key) };
   },
 
-  // Representative cover per requested bucket: its first asset in the same filtered scope.
-  getTimeBucketCovers: ({ params }) => {
+  // Every asset of each requested bucket, oldest first.
+  getTimeBucketHighlights: ({ params }) => {
     const size = params?.bucketSize ?? TimeBucketSize.Month;
-    const requested = new Set((params?.timeBuckets ?? []).map((timeBucket) => bucketKey(timeBucket, size)));
-    const covers = new Map<string, { id: string; ratio: number; thumbhash: string | null }>();
-    for (const asset of data.timelineAssets(params)) {
-      const key = bucketKey(asset.fileCreatedAt, size);
-      if (requested.has(key) && !covers.has(key)) {
-        covers.set(key, {
-          id: asset.id,
-          ratio: asset.width && asset.height ? asset.width / asset.height : 1,
-          thumbhash: asset.thumbhash,
-        });
-      }
-    }
+    const assets = sortBy(data.timelineAssets(params), 'fileCreatedAt');
     return {
-      json: Array.from(covers, ([key, cover]) => ({
-        timeBucket: `${key}T00:00:00.000Z`,
-        representativeAssetId: cover.id,
-        representativeRatio: cover.ratio,
-        representativeThumbhash: cover.thumbhash,
+      json: (params?.timeBuckets ?? []).map((timeBucket) => ({
+        timeBucket,
+        places: [],
+        assets: assets
+          .filter((asset) => bucketKey(asset.fileCreatedAt, size) === bucketKey(timeBucket, size))
+          .map((asset) => ({
+            id: asset.id,
+            date: datePart(asset.fileCreatedAt),
+            ratio: asset.width && asset.height ? asset.width / asset.height : 1,
+            thumbhash: asset.thumbhash,
+            isVideo: asset.type === AssetTypeEnum.Video,
+          })),
       })),
     };
   },

@@ -153,6 +153,7 @@
           onGroupingChange={controller.onGroupingChange}
           showGrouping={controller.isBrowse && !controller.showSearchResults && !selecting}
           showFilters={controller.hasActiveFilters || pinnedChips.length > 0}
+          filtersActive={controller.hasActiveFilters}
           filters={filtersBar}
           showFilterButton={controller.filterCollapsed &&
             controller.isBrowse &&

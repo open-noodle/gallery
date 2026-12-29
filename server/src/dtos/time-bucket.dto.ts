@@ -3,7 +3,10 @@ import z from 'zod';
 import { BBoxSchema } from 'src/dtos/bbox.dto.js';
 import { AssetOrderBySchema, AssetOrderSchema, AssetVisibilitySchema } from 'src/enum.js';
 import { AiStarTimeBucketExtension } from 'src/gallery/dtos/ai-star.dto.js';
-import { GalleryTimeBucketQueryExtension } from 'src/gallery/dtos/time-bucket.dto.js';
+import {
+  GalleryTimeBucketQueryExtension,
+  TimeBucketHighlightsQueryExtension,
+} from 'src/gallery/dtos/time-bucket.dto.js';
 import { stringToBool } from 'src/validation.js';
 
 const TimeBucketQueryBaseSchema = z
@@ -151,5 +154,9 @@ export class TimeBucketAssetResponseDto extends createZodDto({
 export class TimeBucketsResponseDto extends createZodDto(TimeBucketsResponseSchema) {}
 
 export class TimeBucketCoverDto extends createZodDto(TimeBucketCoverSchema) {}
+
+export class TimeBucketHighlightsDto extends createZodDto(
+  TimeBucketCoverSchema.extend(TimeBucketHighlightsQueryExtension).meta({ id: 'TimeBucketHighlightsDto' }),
+) {}
 
 export * from 'src/gallery/dtos/time-bucket.dto.js';

@@ -1155,11 +1155,12 @@ from
 where
   "libraryId" = $1
   and "isExternal" = $2
-  and "originalPath" > $3
+  and "originalPath" like $3
+  and "originalPath" > $4
 order by
   "originalPath"
 limit
-  $4
+  $5
 
 -- AssetRepository.setOffline
 update "asset"

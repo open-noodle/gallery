@@ -13,6 +13,7 @@ import { BadRequestException } from '@nestjs/common';
 import { Kysely, sql } from 'kysely';
 import { AlbumUserRole, AssetType, AssetVisibility, SharedLinkType, TimeBucketSize } from 'src/enum.js';
 import { FilterSuggestionRepository } from 'src/gallery/repositories/filter-suggestion.repository.js';
+import { GalleryAssetRepository } from 'src/gallery/repositories/gallery-asset.repository.js';
 import { GalleryPersonRepository } from 'src/gallery/repositories/gallery-person.repository.js';
 import { SmartFacetRepository } from 'src/gallery/repositories/smart-facet.repository.js';
 import { AccessRepository } from 'src/repositories/access.repository.js';
@@ -133,6 +134,7 @@ const seed = async () => {
       DatabaseRepository,
       FaceIdentityRepository,
       FilterSuggestionRepository,
+      GalleryAssetRepository,
       GalleryPersonRepository,
       PartnerRepository,
       PersonRepository,
@@ -324,12 +326,17 @@ const timeline = async (auth: Auth, scope: Scope, filter: Filter) => {
     ...filter,
   };
   const found: string[] = [];
-  for (const { timeBucket, count } of await sut.getTimeBuckets(auth, dto)) {
+  const buckets = await sut.getTimeBuckets(auth, dto);
+  for (const { timeBucket, count } of buckets) {
     const { id } = JSON.parse(await sut.getTimeBucket(auth, { ...dto, timeBucket })) as { id: string[] };
     // Paging relies on it: a page holds exactly what its bucket announced.
     expect(id).toHaveLength(count);
     found.push(...id);
   }
+  // The Years and Months cards show the same photos. The library is small enough for them to show all.
+  const timeBuckets = buckets.map(({ timeBucket }) => timeBucket);
+  const cards = await sut.getTimeBucketHighlights(auth, { ...dto, timeBuckets, limit: 100 });
+  expect(toLabels(cards.flatMap(({ assets }) => assets.map(({ id }) => id)))).toEqual(toLabels(found));
   return toLabels(found);
 };
 
