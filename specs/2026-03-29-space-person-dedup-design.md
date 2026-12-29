@@ -10,6 +10,12 @@ Three duplicate scenarios:
 - **(b)** Same owner, different `personId` records for the same physical person (unmerged in personal library)
 - **(c)** Different owners, different `personId` records for the same physical person
 
+> **Changed 2026-12-29 (#1227): dedup no longer joins scenario (b).** Two person records of one owner now stay two space
+> people. Looks cannot tell "recognition split one person in two" from "these are two people who look alike", and joining
+> the second kind undid the owner's own corrections for every member. This is the "same-owner personal profile conflicts"
+> rule of `2026-05-05-accessible-identity-merge-cases-design.md`. The owner's own merge still joins the space people.
+> Scenarios (a) and (c) are unchanged, and so is a space person without an identity.
+
 ## Solution Overview
 
 Two layers of automatic deduplication plus a manual trigger for existing duplicates:
