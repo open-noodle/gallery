@@ -955,7 +955,7 @@ export class MetadataService extends BaseService {
       id: string;
       ownerId: string;
       clusterGroupId: string;
-      faces: { id: string; sourceType: SourceType }[];
+      faces: { id: string; sourceType: SourceType; personGroupId: string | null }[];
       originalPath: string;
     },
     tags: ImmichTags,
@@ -1044,8 +1044,15 @@ export class MetadataService extends BaseService {
     }
 
     if (facesToRemove.length > 0 || facesToAdd.length > 0) {
-      await recountSpacePeopleAfter(this.sharedSpaceRepository, facesToRemove, () =>
-        this.personRepository.refreshFaces(facesToAdd, facesToRemove),
+      // Somebody who is still named is counted by the match that follows.
+      const named = new Set<string | null>(facesToAdd.map((face) => face.personGroupId));
+      const facesNoLongerNamed = asset.faces
+        .filter((face) => face.sourceType === SourceType.Exif && !named.has(face.personGroupId))
+        .map((face) => face.id);
+      await recountSpacePeopleAfter(
+        { sharedSpaceRepository: this.sharedSpaceRepository, logger: this.logger },
+        facesNoLongerNamed,
+        () => this.personRepository.refreshFaces(facesToAdd, facesToRemove),
       );
     }
 

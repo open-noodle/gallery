@@ -366,8 +366,10 @@ export class VideoFaceService extends BaseService {
   }
 
   private moveSightings(move: Parameters<VideoFaceRepository['moveSightings']>[0]) {
-    return recountSpacePeopleAfter(this.sharedSpaceRepository, move.deleteFaceIds, () =>
-      this.videoFaceRepository.moveSightings(move),
+    return recountSpacePeopleAfter(
+      { sharedSpaceRepository: this.sharedSpaceRepository, logger: this.logger },
+      move.deleteFaceIds,
+      () => this.videoFaceRepository.moveSightings(move),
     );
   }
 

@@ -545,9 +545,7 @@ export class VideoFaceDetector {
     );
     changes.deleteIds = removed.map((face) => face.id);
 
-    await recountSpacePeopleAfter(this.deps.sharedSpaceRepository, changes.deleteIds, () =>
-      this.deps.videoFaceRepository.apply(changes),
-    );
+    await recountSpacePeopleAfter(this.deps, changes.deleteIds, () => this.deps.videoFaceRepository.apply(changes));
     if (changes.deleteIds.length > 0) {
       await this.deps.faceIdentityRepository.unlinkFaces(changes.deleteIds);
     }

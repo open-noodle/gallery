@@ -4,7 +4,7 @@ imported from a file whose metadata changed, and faces of a video that are combi
 */
 import { Kysely } from 'kysely';
 import { Stats } from 'node:fs';
-import { AssetFileType, AssetType, SharedSpaceRole, SourceType } from 'src/enum.js';
+import { AssetFileType, AssetType, JobName, JobStatus, SharedSpaceRole, SourceType } from 'src/enum.js';
 import { VideoFaceRepository } from 'src/gallery/repositories/video-face.repository.js';
 import { VideoFaceService } from 'src/gallery/services/video-face.service.js';
 import { AccessRepository } from 'src/repositories/access.repository.js';
@@ -121,7 +121,7 @@ const setup = async () => {
         return list.map(({ name, assetCount, faceCount }) => ({ name, assetCount, faceCount }));
       }),
     );
-  return { ctx, owner, share, newFace, seen };
+  return { ctx, owner, spaces, spaceIds, share, newFace, seen };
 };
 
 /** The metadata of a file that names one face. */
@@ -183,6 +183,61 @@ describe('photo counts of space people when faces are deleted by a job or in a v
 
     const one = [{ name: 'Anna', assetCount: 1, faceCount: 1 }];
     expect(await seen()).toEqual([one, one]);
+  });
+
+  it('still has a cover after an editor chose one and the file is read again with the same name', async () => {
+    const { ctx, owner, spaces, spaceIds, share } = await setup();
+    ctx.getMock(StorageRepository).stat.mockResolvedValue({
+      size: 1,
+      mtime: new Date(1),
+      mtimeMs: 1,
+      birthtimeMs: 1,
+    } as Stats);
+    const metadata = ctx.getService(MetadataService);
+    vi.spyOn(ctx.get(MetadataRepository), 'readTags').mockResolvedValue(named('Anna'));
+    const { asset } = await ctx.newAsset({ ownerId: owner.id, originalPath: `/photos/${factory.uuid()}.jpg` });
+    await ctx.newExif({ assetId: asset.id, description: '' });
+    await metadata.handleMetadataExtraction({ id: asset.id });
+    await share(asset.id);
+    const inSpace = ctx.database
+      .selectFrom('shared_space_person')
+      .select(['representativeFaceId', 'representativeFaceSource', 'faceCount'])
+      .where('spaceId', '=', spaceIds[0]);
+    await ctx.database
+      .updateTable('shared_space_person')
+      .set({ representativeFaceSource: 'manual' })
+      .where('spaceId', '=', spaceIds[0])
+      .execute();
+
+    await metadata.handleMetadataExtraction({ id: asset.id });
+    await spaces.handleSharedSpaceFaceMatch({ spaceId: spaceIds[0], assetId: asset.id });
+
+    const [face] = await ctx.database.selectFrom('asset_face').select('id').where('assetId', '=', asset.id).execute();
+    expect(await inSpace.execute()).toEqual([
+      { representativeFaceId: face.id, representativeFaceSource: expect.any(String), faceCount: 1 },
+    ]);
+  });
+
+  it('still queues recognition for the new faces when counting fails', async () => {
+    const { ctx, owner, share, newFace } = await setup();
+    const { person } = await ctx.newPerson({ ownerId: owner.id, name: 'Anna' });
+    const { asset } = await ctx.newAsset({ ownerId: owner.id });
+    await ctx.newExif({ assetId: asset.id, description: '' });
+    await ctx.newAssetFile({ assetId: asset.id, type: AssetFileType.Preview, isEdited: false, path: 'preview.jpg' });
+    await newFace(asset.id, person);
+    await share(asset.id);
+    vi.spyOn(ctx.get(SharedSpaceRepository), 'recountPersons').mockRejectedValueOnce(new Error('deadlock detected'));
+    ctx.getMock(MachineLearningRepository).detectFaces.mockResolvedValue({
+      imageHeight: 1000,
+      imageWidth: 1000,
+      faces: [{ boundingBox: { x1: 800, y1: 800, x2: 900, y2: 900 }, embedding: newEmbedding(), score: 1 }],
+    });
+
+    await expect(ctx.getService(PersonService).handleDetectFaces({ id: asset.id })).resolves.toBe(JobStatus.Success);
+
+    expect(ctx.getMock(JobRepository).queueAll).toHaveBeenCalledWith(
+      expect.arrayContaining([expect.objectContaining({ name: JobName.FacialRecognition })]),
+    );
   });
 
   it('lowers the face count when two faces of a video are combined', async () => {

@@ -363,7 +363,7 @@ export class VideoPetDetector {
     );
     changes.deleteIds = removed.map((face) => face.id);
 
-    await recountSpacePeopleAfter(this.deps.sharedSpaceRepository, changes.deleteIds, () =>
+    await recountSpacePeopleAfter(this.deps, changes.deleteIds, () =>
       this.deps.petFaceRepository.applyVideoPets(changes),
     );
     if (changes.deleteIds.length > 0) {

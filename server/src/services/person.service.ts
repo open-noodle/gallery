@@ -643,8 +643,10 @@ export class PersonService extends BaseService {
     const faceIdsToRemove = [...mlFaceIds];
 
     if (facesToAdd.length > 0 || faceIdsToRemove.length > 0 || embeddings.length > 0) {
-      await recountSpacePeopleAfter(this.sharedSpaceRepository, faceIdsToRemove, () =>
-        this.personRepository.refreshFaces(facesToAdd, faceIdsToRemove, embeddings),
+      await recountSpacePeopleAfter(
+        { sharedSpaceRepository: this.sharedSpaceRepository, logger: this.logger },
+        faceIdsToRemove,
+        () => this.personRepository.refreshFaces(facesToAdd, faceIdsToRemove, embeddings),
       );
     }
 
