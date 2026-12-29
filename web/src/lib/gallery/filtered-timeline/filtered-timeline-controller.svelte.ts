@@ -7,6 +7,7 @@ import {
   type FilterState,
   type FilterSuggestionsResponse,
 } from '#lib/components/filter-panel/filter-panel.ts';
+import { filterPanelStartsClosed } from '#lib/gallery/stores/preferences.store.ts';
 import { getTimelineTopVisibleAnchor } from '#lib/gallery/timeline/timeline-anchor.ts';
 import { assetMultiSelectManager } from '#lib/managers/asset-multi-select-manager.svelte.ts';
 import {
@@ -235,6 +236,17 @@ export class FilteredTimelineController {
       });
     }
     $effect(() => this.#onUrlChange());
+    // Another album or space in the same route component is a new arrival for "start closed" too.
+    let entity = config.entityKey?.();
+    $effect(() => {
+      const next = config.entityKey?.();
+      if (next !== entity) {
+        entity = next;
+        if (get(filterPanelStartsClosed)) {
+          this.filterCollapsed = true;
+        }
+      }
+    });
   }
 
   /** Remount key for the panel: a mode or query switch swaps its whole suggestions provider. */

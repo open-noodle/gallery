@@ -1489,6 +1489,8 @@
   "filter_no_matching_tags": "No matching tags",
   "filter_no_tags_available": "No tags available",
   "filter_not_favorite": "Not favorite",
+  "filter_panel_starts_closed": "Always start with the filter panel closed",
+  "filter_panel_starts_closed_description": "Each page with filters opens with its panel closed. Off, the panel stays as you left it.",
   "filter_people_by": "Filter people by",
   "filter_remove_chip": "Remove {label} filter",
   "filter_result_count": "{count, plural, one {# result} other {# results}}",

@@ -1489,6 +1489,8 @@
   "filter_no_matching_tags": "Keine passenden Tags",
   "filter_no_tags_available": "Keine Tags verfügbar",
   "filter_not_favorite": "Kein Favorit",
+  "filter_panel_starts_closed": "Filterleiste beim Öffnen immer geschlossen",
+  "filter_panel_starts_closed_description": "Jede Seite mit Filtern öffnet sich mit geschlossener Filterleiste. Ausgeschaltet bleibt die Leiste so, wie du sie verlassen hast.",
   "filter_people_by": "Personen filtern nach",
   "filter_remove_chip": "Filter {label} entfernen",
   "filter_result_count": "{count, plural, one {# Ergebnis} other {# Ergebnisse}}",

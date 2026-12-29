@@ -1488,6 +1488,8 @@
   "filter_no_matching_tags": "Geen overeenkomende tags",
   "filter_no_tags_available": "Geen tags beschikbaar",
   "filter_not_favorite": "Geen favoriet",
+  "filter_panel_starts_closed": "Altijd beginnen met gesloten filterpaneel",
+  "filter_panel_starts_closed_description": "Elke pagina met filters opent met een gesloten paneel. Uitgeschakeld blijft het paneel zoals je het achterliet.",
   "filter_people_by": "Personen filteren op",
   "filter_remove_chip": "Filter {label} verwijderen",
   "filter_result_count": "{count, plural, one {# resultaat} other {# resultaten}}",

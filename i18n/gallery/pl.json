@@ -1487,6 +1487,8 @@
   "filter_no_matching_tags": "Brak pasujących etykiet",
   "filter_no_tags_available": "Brak dostępnych etykiet",
   "filter_not_favorite": "Nieulubione",
+  "filter_panel_starts_closed": "Zawsze zaczynaj z zamkniętym panelem filtrów",
+  "filter_panel_starts_closed_description": "Każda strona z filtrami otwiera się z zamkniętym panelem. Gdy wyłączone, panel pozostaje taki, jak go zostawiono.",
   "filter_people_by": "Filtruj osoby według",
   "filter_remove_chip": "Usuń filtr {label}",
   "filter_result_count": "{count, plural, one {# wynik} few {# wyniki} many {# wyników} other {# wyników}}",
