@@ -73,14 +73,38 @@ The cards below appear only when there is something to know or to do. They are d
 
 **Backup options** sit at the bottom of the Backup page.
 
-| Option                    | iPhone and iPad                                                                                                                                       | Android                                                                                                          |
-| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| Back up over mobile data  | **Use cellular data to backup photos** and **…videos**, separately. Otherwise only over Wi-Fi; personal hotspots and Low Data Mode count as cellular. | **Photos on mobile data** and **Videos on mobile data**.                                                         |
-| Only while charging       | Not available. While Low Power Mode is on, a card says that iOS runs nearly nothing in the background.                                                | **Only while charging** (applies in the background).                                                             |
-| Wait after taking a photo | Not available.                                                                                                                                        | **5 s**, **30 s** (the default), **2 min** or **10 min**: gives you time to delete a shot before it is uploaded. |
-| Sync albums               | Makes an album on the server for each album you back up, and keeps the photos in it.                                                                  | The same.                                                                                                        |
-| Organize into albums      | Chooses which server album each phone album goes into.                                                                                                | The same.                                                                                                        |
-| Notifications             | In the app's [Notifications settings](/features/native-apps/settings#notifications).                                                                  | **Notifications**: when backup has stopped, and the notification channels.                                       |
+| Option                     | iPhone and iPad                                                                                                                                       | Android                                                                                                          |
+| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| Back up over mobile data   | **Use cellular data to backup photos** and **…videos**, separately. Otherwise only over Wi-Fi; personal hotspots and Low Data Mode count as cellular. | **Photos on mobile data** and **Videos on mobile data**.                                                         |
+| Only while charging        | Not available. While Low Power Mode is on, a card says that iOS runs nearly nothing in the background.                                                | **Only while charging** (applies in the background).                                                             |
+| Wait after taking a photo  | Not available.                                                                                                                                        | **5 s**, **30 s** (the default), **2 min** or **10 min**: gives you time to delete a shot before it is uploaded. |
+| Sync albums                | Makes an album on the server for each album you back up, and keeps the photos in it.                                                                  | The same.                                                                                                        |
+| Organize into albums       | Chooses which server album each phone album goes into.                                                                                                | The same.                                                                                                        |
+| Skip photos shared with me | [Leaves out photos that a partner or a space already shows you](#photos-others-share-with-you). Off by default.                                       | The same.                                                                                                        |
+| Notifications              | In the app's [Notifications settings](/features/native-apps/settings#notifications).                                                                  | **Notifications**: when backup has stopped, and the notification channels.                                       |
+
+### Photos others share with you
+
+If a partner or a member of one of your spaces has the same photos as you, your timeline shows their copy and yours. Turn on
+**Skip photos shared with me** and your phone no longer uploads its own copy of a photo that already shows in your timeline
+because somebody shares it.
+
+- It covers partners and spaces that you show in your timeline. Photos that are archived, in the trash or hidden from your
+  timeline do not count, and a photo you already have a copy of stays as it is.
+- It must be the same file. A copy that a chat app made smaller is a different photo.
+- The Backup page lists these photos under **Shared with you**. **Back up after all** uploads your own copy of one.
+- When a photo is no longer shared with you, your phone uploads its own copy, if the photo is still on the phone.
+- On iPhone and iPad with iOS 27 or later, this turns off the upload extension, which cannot tell what is shared. New photos go
+  when Gallery itself runs, in the background or when you open it.
+
+:::warning
+
+These photos are not backed up for you. They belong to the person who shares them. If that person deletes one and it is no
+longer on your phone, it is gone.
+
+:::
+
+The setting applies to this phone and to photos not uploaded yet. It does not remove copies you already have.
 
 ## When backup runs
 
@@ -94,8 +118,8 @@ iOS decides when apps may work in the background, so Gallery uses every way iOS 
 - **In the background**, iOS wakes Gallery now and then for a short run, more often when you use the app often, and
   sometimes for a longer run.
 - **From iOS 27**, iOS also sends new photos while Gallery is closed, using an upload extension. This needs a current
-  Gallery server, full access to your photo library and an https address; the Backup page says whether it is on. If any
-  condition is missing, the background runs above carry on as before.
+  Gallery server, full access to your photo library and an https address, and **Skip photos shared with me** must be off; the
+  Backup page says whether it is on. If any condition is missing, the background runs above carry on as before.
 - **iCloud Photos:** photos that are only in iCloud are fetched one at a time, keeping at least 2 GB free on the phone.
 
 If you have not opened the app for a while and backup is behind, open it and keep it open for a bit, or tap **Back up

@@ -17,7 +17,7 @@ Partner sharing does _not_ include:
 :::note
 
 - Partner sharing is one-way. To view your partner's assets, they must also share them with you.
-- Partner sharing may result in displaying duplicate assets on the main timeline, as duplicates are only detected on a per-user basis.
+- Partner sharing may result in displaying duplicate assets on the main timeline, as duplicates are only detected on a per-user basis. The [native apps](/features/native-apps/backup#photos-others-share-with-you) can skip backing up photos that are already shared with you.
 
 :::
 

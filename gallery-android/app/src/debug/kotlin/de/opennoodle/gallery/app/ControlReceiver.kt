@@ -87,7 +87,7 @@ class ControlReceiver : BroadcastReceiver() {
     put("checked", status.checkedAt)
     put("stopped", core.backup.stopped.value?.toString())
     put("uploading", status.uploading.size)
-    status.totals?.let { put("total", it.total); put("backedUp", it.backedUp); put("waiting", it.waiting); put("confirming", it.confirming); put("hashing", it.hashing); put("failing", "${it.failing}") }
+    status.totals?.let { put("total", it.total); put("backedUp", it.backedUp); put("waiting", it.waiting); put("confirming", it.confirming); put("hashing", it.hashing); put("shared", it.shared); put("failing", "${it.failing}") }
     put("link", core.connection.link.value?.toString())
     put("running", report.running.joinToString())
     putJsonArray("scheduled") { report.scheduled.forEach { add("${it.kind} ${it.terms} ${it.at}") } }

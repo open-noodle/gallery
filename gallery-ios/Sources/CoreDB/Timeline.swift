@@ -136,6 +136,33 @@ public struct MainTimeline: DatabaseTimeline {
     CROSS JOIN remote_asset r ON r.library_id = sl.library_id
     """
 
+  /// Whether an asset `r`, with its stack `s`, is somebody else's and shows in the viewer's (?1) timeline: what `SpacePaths.shows`
+  /// says over the three paths above, asked of one asset. SharedBackupTests hold the two to the same answer.
+  static let showsOfOthers = """
+    r.owner_id <> ?1 AND r.deleted_at IS NULL AND r.visibility = 'timeline' AND \(coverOrFlat) AND (
+      r.owner_id IN \(owners)
+      OR EXISTS (
+        SELECT 1 FROM shared_space_asset sa INDEXED BY shared_space_asset_asset
+        CROSS JOIN shared_space_member m ON m.space_id = sa.space_id AND m.user_id = ?1
+        WHERE sa.asset_id = r.id AND m.show_in_timeline = 1
+      )
+      OR EXISTS (
+        SELECT 1 FROM shared_space_album_asset aa INDEXED BY shared_space_album_asset_asset
+        CROSS JOIN shared_space_album_link l ON l.album_id = aa.album_id
+        CROSS JOIN shared_space_member m ON m.space_id = l.space_id AND m.user_id = ?1
+        WHERE aa.asset_id = r.id AND m.show_in_timeline = 1 AND NOT EXISTS (
+          SELECT 1 FROM shared_space_album_hidden h
+          WHERE h.space_id = l.space_id AND h.album_id = l.album_id AND h.user_id = ?1
+        )
+      )
+      OR EXISTS (
+        SELECT 1 FROM shared_space_library sl INDEXED BY shared_space_library_library
+        CROSS JOIN shared_space_member m ON m.space_id = sl.space_id AND m.user_id = ?1
+        WHERE sl.library_id = r.library_id AND m.show_in_timeline = 1
+      )
+    )
+    """
+
   /// Any path at all, into anyone's space: what the personal view leaves out.
   static let anyPaths = """
     SELECT r.row_key FROM shared_space_asset sa INDEXED BY shared_space_asset_asset

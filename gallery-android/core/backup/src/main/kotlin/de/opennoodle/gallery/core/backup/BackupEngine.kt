@@ -608,7 +608,10 @@ class BackupEngine(
       return checkNotNull(why)
     }
 
-    /** Nobody wants it any more, or its file is another one. That its album was deselected is no reason. */
+    /**
+     * Nobody wants it any more, or its file is another one. That its album was deselected is no reason; that others share it is,
+     * for who chose to leave such out.
+     */
     private suspend fun reasonToStop(job: UploadJob): GaveUp? {
       val key = (job.source as? Source.Device)?.key
       val asked = journal.manual(account).any { it.source == job.source && !it.failed }
@@ -619,6 +622,7 @@ class BackupEngine(
         reason == GlobalReason.Off || reason == GlobalReason.Paused || reason == GlobalReason.NoUnmeteredNetwork -> GaveUp.Withdrawn
         key != null && item == null -> GaveUp.Gone
         item != null && (item.size != job.version.size || item.modifiedAt != job.version.modifiedAt) -> GaveUp.Changed
+        !asked && item != null && facts.files(session, listOf(item.device)).any { it.isShared } -> GaveUp.Withdrawn
         else -> null
       }
     }
@@ -866,6 +870,12 @@ class BackupEngine(
   }
 
   suspend fun choose(account: AccountKey, settings: BackupSettings) = journal.choose(account, settings, clock())
+
+  /** Whether photos that others already share with the user are left out. Off until they say so. */
+  fun skipsShared(account: AccountKey): Flow<Boolean> = facts.skipsShared(account)
+
+  /** Takes effect at once, on what is on its way too. */
+  suspend fun skipShared(account: AccountKey, skip: Boolean) = facts.skipShared(account, skip)
 
   private val retried = MutableStateFlow(0)
 

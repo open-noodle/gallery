@@ -211,6 +211,7 @@ struct StatusView: View {
     case .oldSystem: tr(S.backup_closed_old_system)
     case .oldServer: tr(S.backup_closed_old_server)
     case .cannotSendHere: tr(S.backup_closed_cannot_send)
+    case .skipsShared: tr(S.backup_closed_skips_shared)
     }
   }
 

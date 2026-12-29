@@ -421,6 +421,7 @@ private fun Groups(situation: Situation, said: Said, modifier: Modifier, actions
   val ready = totals.waiting - failing - totals.hashing
   val none = listOf(
     failing + totals.unreadable, totals.needsAttention, totals.waiting - failing, totals.confirming, totals.keptAsDuplicate, totals.inServerTrash, totals.notSupported, totals.leftOut, totals.keptOff,
+    totals.shared,
   ).all { it == 0 }
   if (none) return
   Group(modifier.testTag("groups")) {
@@ -432,6 +433,7 @@ private fun Groups(situation: Situation, said: Said, modifier: Modifier, actions
     CountRow(StatusIcons.Copy, S.backup_group_kept, tr(S.backup_group_kept_sub), totals.keptAsDuplicate, null, BackupGroup.KeptAsDuplicate, actions)
     CountRow(StatusIcons.Trash, S.backup_group_trash, tr(S.backup_group_trash_sub), totals.inServerTrash, null, BackupGroup.InServerTrash, actions)
     CountRow(Icons.CloudOff, S.backup_group_kept_off, tr(S.backup_group_kept_off_sub), totals.keptOff, null, BackupGroup.KeptOff, actions)
+    CountRow(Icons.Spaces, S.backup_group_shared, tr(S.backup_group_shared_sub), totals.shared, null, BackupGroup.Shared, actions)
     CountRow(StatusIcons.Block, S.backup_group_unsupported, tr(S.backup_group_outside), totals.notSupported, null, BackupGroup.NotSupported, actions)
     CountRow(Icons.Close, S.backup_group_left_out, tr(S.backup_group_outside), totals.leftOut, null, BackupGroup.LeftOut, actions)
   }

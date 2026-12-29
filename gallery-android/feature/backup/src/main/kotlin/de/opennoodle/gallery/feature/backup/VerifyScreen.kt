@@ -230,6 +230,7 @@ private val VerifyGroup.words: ResultWords
     VerifyGroup.NeedsAttention -> ResultWords(Icons.Important, S.backup_group_attention, S.backup_group_attention_sub, Tone.Warn)
     VerifyGroup.InServerTrash -> ResultWords(StatusIcons.Trash, S.backup_group_trash, S.backup_group_trash_sub, Tone.Warn)
     VerifyGroup.KeptAsDuplicate -> ResultWords(StatusIcons.Copy, S.backup_group_kept, S.backup_group_kept_sub, null)
+    VerifyGroup.Shared -> ResultWords(Icons.Spaces, S.backup_group_shared, S.backup_group_shared_sub, null)
     VerifyGroup.NotHashed -> ResultWords(StatusIcons.Hourglass, S.backup_why_preparing, S.backup_result_unhashed_sub, null)
     VerifyGroup.Unreadable -> ResultWords(StatusIcons.Failed, S.backup_result_unreadable, S.backup_result_unreadable_sub, Tone.Bad)
     VerifyGroup.NotSupported -> ResultWords(StatusIcons.Block, S.backup_group_unsupported, S.backup_group_outside, null)
@@ -237,13 +238,13 @@ private val VerifyGroup.words: ResultWords
 
 private val ORDER = listOf(
   VerifyGroup.BackedUp, VerifyGroup.BackedUpNotCheckable, VerifyGroup.Missing, VerifyGroup.Unreadable, VerifyGroup.NotHashed, VerifyGroup.NeedsAttention, VerifyGroup.KeptAsDuplicate,
-  VerifyGroup.InServerTrash, VerifyGroup.NotSupported,
+  VerifyGroup.InServerTrash, VerifyGroup.Shared, VerifyGroup.NotSupported,
 )
 
 /** How many of those that should be there are, as the server itself said. */
 internal fun VerifyResult.safe(): Pair<Int, Int> {
   fun of(group: VerifyGroup) = counts[group] ?: 0
-  return of(VerifyGroup.BackedUp) + of(VerifyGroup.BackedUpNotCheckable) to counts.values.sum() - of(VerifyGroup.NotSupported)
+  return of(VerifyGroup.BackedUp) + of(VerifyGroup.BackedUpNotCheckable) to counts.values.sum() - of(VerifyGroup.NotSupported) - of(VerifyGroup.Shared)
 }
 
 @Composable

@@ -44,7 +44,7 @@ sealed interface BackupWork {
 
 /**
  * Files of the albums selected for backup. [total] = [backedUp] + [inServerTrash] + [waiting] + [unreadable]; [unsupported]
- * are outside it. [hashing] are those of [waiting] without a checksum yet. What only the upload journal knows (accepted,
+ * and [shared] are outside it. [hashing] are those of [waiting] without a checksum yet. What only the upload journal knows (accepted,
  * resolved duplicates) still counts as waiting here.
  */
 data class BackupCounts(
@@ -55,6 +55,8 @@ data class BackupCounts(
   val hashing: Int,
   val unreadable: Int,
   val unsupported: Int,
+  /** Left out because others share them with the user, who chose so ([BackupFacts.skipShared]). */
+  val shared: Int = 0,
 )
 
 sealed interface BackupSummary {
@@ -81,11 +83,14 @@ class SyncedAsset(val id: RemoteId, val owner: RemoteId, val sha1: ByteArray, va
 
 enum class FileHash { Hashed, Pending, Unreadable }
 
-/** A file of an album selected for backup, whatever the server has. */
-class SelectedFile(val item: BackupItem, val copy: ServerCopy, val isSupported: Boolean, val hash: FileHash)
+/**
+ * A file of an album selected for backup, whatever the server has. [isShared]: the server has none of the user's own, others share
+ * it with them, and they chose to leave such out ([BackupFacts.skipShared]).
+ */
+class SelectedFile(val item: BackupItem, val copy: ServerCopy, val isSupported: Boolean, val hash: FileHash, val isShared: Boolean = false)
 
 /** Those of the files of the albums selected for backup that a list is about. As [BackupCounts] counts them. */
-enum class SelectedPart { All, Waiting, InServerTrash, Unreadable, Unsupported }
+enum class SelectedPart { All, Waiting, InServerTrash, Unreadable, Unsupported, Shared }
 
 /** [version] null: whatever version it has now. */
 class MarkedFile(val key: DeviceKey, val version: FileVersion? = null)
@@ -96,8 +101,8 @@ class JournalMarks(val sha1s: List<ByteArray> = emptyList(), val files: List<Mar
 /** What the core counts a [MarkedFile] as. */
 enum class FileMark { Other, Waiting, Unreadable }
 
-/** For each of [JournalMarks]: how many files that count as waiting have these bytes, and what the file counts as. */
-class MarkedCounts(val bySha1: List<Int>, val byFile: List<FileMark>)
+/** For each of [JournalMarks]: how many files that count as waiting, or as [shared], have these bytes, and what the file counts as. */
+class MarkedCounts(val bySha1: List<Int>, val byFile: List<FileMark>, val shared: List<Int> = bySha1.map { 0 })
 
 /**
  * What the core knows that decides about uploads. Not for screens: the uploader joins it with its journal. Everything about the
@@ -137,6 +142,14 @@ interface BackupFacts {
 
   /** The file extensions the server takes, or null for all. */
   suspend fun acceptTypes(account: AccountKey, extensions: Set<String>?)
+
+  /**
+   * Whether backup leaves out photos that others already share with the user: those of partners and spaces that show in the user's
+   * timeline. Off until they say so. Kept beside the album choices, because it says as they do which photos are backed up.
+   */
+  fun skipsShared(account: AccountKey): Flow<Boolean>
+
+  suspend fun skipShared(account: AccountKey, skip: Boolean)
 
   /**
    * Files of the selected albums, hashed, whose exact bytes an asset of the user's own had and which the server keeps no more: the

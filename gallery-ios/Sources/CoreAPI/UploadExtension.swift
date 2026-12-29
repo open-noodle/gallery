@@ -26,4 +26,6 @@ public enum UploadExtensionState: Hashable, Sendable {
   case oldServer
   /// Only over https, without client certificate or a password in the address; the share extension's rule.
   case cannotSendHere
+  /// The user leaves out what others share with them, and the extension cannot know what that is.
+  case skipsShared
 }

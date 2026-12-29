@@ -4,7 +4,8 @@ import Foundation
 
 extension Sql {
   /// The plan, derived: selected photos that can be read and that the server has in no form, and Live Photos whose video it
-  /// lacks, newest first. A trashed, archived or locked copy is a copy. `hashedOnly` leaves out what still has to be hashed.
+  /// lacks, newest first. A trashed, archived or locked copy is a copy, and so is what others share with the user where they chose
+  /// so (`skipShared`). `hashedOnly` leaves out what still has to be hashed.
   public func backupWork(
     _ session: Session, after: BackupCursor? = nil, limit: Int, hashedOnly: Bool = true
   ) throws -> BackupWork {
@@ -22,7 +23,8 @@ extension Sql {
     let counts = try single(countsStatement, session.account.userId, accountId(session.account)) { row in
       var counts = BackupCounts()
       counts.unsupported = row.int(8)
-      counts.total = row.int(0) - counts.unsupported
+      counts.shared = row.int(10)
+      counts.total = row.int(0) - counts.unsupported - counts.shared
       counts.backedUp = row.int(1)
       counts.inherited = row.int(2)
       counts.inServerTrash = row.int(3)
@@ -143,10 +145,24 @@ let withoutVideo = """
   THEN (SELECT min(r.id) FROM \(onServer) AND r.deleted_at IS NULL) END
   """
 
+/// The account chose to leave out what others share with it, and somebody else's asset with these bytes shows in its timeline.
+/// Nobody backs that up but its owner: it is no copy of the user's, and once it shows no more the photo is work like any other. Of
+/// a Live Photo the other asset has a video too, or the video would be nowhere. Only asked of photos without a copy of the user's own.
+let shared = """
+  (
+    (SELECT skip_shared FROM account WHERE id = ?2) = 1 AND EXISTS (
+      SELECT 1 FROM remote_asset r LEFT JOIN stack s ON s.id = r.stack_id
+      WHERE r.checksum = d.checksum AND r.mark = \(mark)
+      AND (d.playback_style <> 'livePhoto' OR r.live_photo_video_id IS NOT NULL)
+      AND \(MainTimeline.showsOfOthers)
+    )
+  )
+  """
+
 /// Whether a photo is work at all.
 let isWorkCondition = """
   d.available = 1 AND d.state <> 'unreadable'
-  AND (NOT EXISTS (SELECT 1 FROM \(onServer)) OR \(withoutVideo) IS NOT NULL)
+  AND (NOT EXISTS (SELECT 1 FROM \(onServer)) AND NOT \(shared) OR \(withoutVideo) IS NOT NULL)
   AND \(selectedForBackup)
   AND NOT \(unsupported)
   """
@@ -167,7 +183,7 @@ let countsStatement = """
   WITH photos AS MATERIALIZED (
     SELECT d.state AS state, d.in_cloud AS in_cloud, d.inherited AS inherited, \(unsupported) AS unsupported, (
       SELECT max(CASE WHEN r.deleted_at IS NULL THEN 2 ELSE 1 END) FROM \(onServer)
-    ) AS server, \(withoutVideo) IS NOT NULL AS lacks_video
+    ) AS server, \(withoutVideo) IS NOT NULL AS lacks_video, \(shared) AS shared
     FROM device_asset d INDEXED BY device_asset_backup
     WHERE d.available = 1 AND \(selectedForBackupAsSets)
   )
@@ -176,10 +192,11 @@ let countsStatement = """
     count(*) FILTER (WHERE server = 2 AND NOT lacks_video AND inherited = 1),
     count(*) FILTER (WHERE server = 1),
     count(*) FILTER (WHERE server = 2 AND lacks_video),
-    count(*) FILTER (WHERE server IS NULL AND NOT unsupported AND state <> 'unreadable'),
-    count(*) FILTER (WHERE server IS NULL AND NOT unsupported AND state <> 'unreadable' AND in_cloud = 1),
+    count(*) FILTER (WHERE server IS NULL AND NOT unsupported AND state <> 'unreadable' AND NOT shared),
+    count(*) FILTER (WHERE server IS NULL AND NOT unsupported AND state <> 'unreadable' AND NOT shared AND in_cloud = 1),
     count(*) FILTER (WHERE server IS NULL AND NOT unsupported AND state = 'pending' AND in_cloud = 0),
     count(*) FILTER (WHERE server IS NULL AND unsupported),
-    count(*) FILTER (WHERE server IS NULL AND NOT unsupported AND state = 'unreadable')
+    count(*) FILTER (WHERE server IS NULL AND NOT unsupported AND state = 'unreadable'),
+    count(*) FILTER (WHERE server IS NULL AND NOT unsupported AND shared)
   FROM photos
   """

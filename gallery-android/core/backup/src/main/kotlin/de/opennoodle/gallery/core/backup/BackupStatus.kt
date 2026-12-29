@@ -14,7 +14,7 @@ import de.opennoodle.gallery.core.api.SyncStatus
 import de.opennoodle.gallery.core.model.Session
 
 /**
- * Files of the albums selected for backup, by [Standing]. [total] is the sum of all but [notSupported], [leftOut], [keptOff], [hashing]
+ * Files of the albums selected for backup, by [Standing]. [total] is the sum of all but [notSupported], [leftOut], [keptOff], [shared], [hashing]
  * and [failing]; the last two are some of [waiting].
  */
 data class BackupTotals(
@@ -38,6 +38,8 @@ data class BackupTotals(
   val deletedOnServer: Int = 0,
   /** Of [deletedOnServer], those the server deleted for good: in [total], not uploaded until the user answers, and in no other count. */
   val heldForAnswer: Int = 0,
+  /** Not backed up, because others share them with the user, who chose to leave such out ([BackupFacts.skipShared]). */
+  val shared: Int = 0,
 )
 
 /**
@@ -78,7 +80,9 @@ internal suspend fun backupTotals(session: Session, facts: BackupFacts, journal:
   val attempts = journal.attempts(session.account).filter { it.source is Source.Device && it.sha1 !in acceptedSha1s && (it.ignored || it.isFailing(now)) }
   val marks = JournalMarks(accepted.map { it.sha1.bytes }, attempts.map { it.mark() })
   val (counts, marked) = facts.marked(session, marks) ?: return null
-  fun of(fact: JournalFact) = accepted.indices.filter { accepted[it].fact == fact }.sumOf { marked.bySha1[it] }
+  // What the server took, or keeps another asset for, is the user's own now, whoever else shares it.
+  fun of(fact: JournalFact) = accepted.indices.filter { accepted[it].fact == fact }.sumOf { marked.bySha1[it] + marked.shared[it] }
+  val takenOfShared = marked.shared.sum()
   val known = JournalFact.entries.filter { it != JournalFact.None }.associateWith(::of)
   val leftOut = attempts.indices.filter { attempts[it].ignored }.groupingBy { marked.byFile[it] }.eachCount()
   val leftWaiting = leftOut[FileMark.Waiting] ?: 0
@@ -90,15 +94,16 @@ internal suspend fun backupTotals(session: Session, facts: BackupFacts, journal:
   val heldKeys = offered.filterNot { it.isInTrash }.map { it.device }
   val failingKeys = attempts.filter { !it.ignored }.mapNotNullTo(HashSet()) { (it.source as? Source.Device)?.key }
   val held = if (heldKeys.isEmpty()) 0 else facts.files(session, heldKeys).count {
-    it.copy == ServerCopy.None && it.isSupported && it.hash == FileHash.Hashed && it.item.device !in failingKeys
+    it.copy == ServerCopy.None && it.isSupported && !it.isShared && it.hash == FileHash.Hashed && it.item.device !in failingKeys
   }
   return BackupTotals(
-    total = counts.total - leftWaiting - leftUnreadable, backedUp = counts.backedUp, inServerTrash = counts.inServerTrash, confirming = known.getValue(JournalFact.Accepted),
+    total = counts.total + takenOfShared - leftWaiting - leftUnreadable, backedUp = counts.backedUp, inServerTrash = counts.inServerTrash, confirming = known.getValue(JournalFact.Accepted),
     keptAsDuplicate = known.getValue(JournalFact.KeptDuplicate), needsAttention = known.getValue(JournalFact.TrashedDuplicate),
     // Never below zero (immich-26215): both come from one moment of the core.
-    waiting = counts.waiting - known.values.sum() - leftWaiting - held, unreadable = counts.unreadable - leftUnreadable, notSupported = counts.unsupported, hashing = counts.hashing,
+    waiting = counts.waiting - (known.values.sum() - takenOfShared) - leftWaiting - held, unreadable = counts.unreadable - leftUnreadable, notSupported = counts.unsupported, hashing = counts.hashing,
     failing = attempts.filterIndexed { i, attempt -> !attempt.ignored && marked.byFile[i] == FileMark.Waiting }.groupingBy { it.error!! }.eachCount(),
     leftOut = leftWaiting + leftUnreadable - keptOff, keptOff = keptOff, deletedOnServer = offered.size, heldForAnswer = held,
+    shared = counts.shared - takenOfShared,
   )
 }
 

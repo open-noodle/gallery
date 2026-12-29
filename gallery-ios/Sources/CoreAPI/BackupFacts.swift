@@ -55,13 +55,16 @@ public struct SelectedPhoto: Sendable {
   public let lacksVideo: Bool
   public let isSupported: Bool
   public let hash: PhotoHash
+  /// The server has none of the user's own, and it is left out because others share it with them (`BackupFacts.skipShared`).
+  public let isShared: Bool
 
-  public init(item: BackupItem, copy: ServerCopy, lacksVideo: Bool, isSupported: Bool, hash: PhotoHash) {
+  public init(item: BackupItem, copy: ServerCopy, lacksVideo: Bool, isSupported: Bool, hash: PhotoHash, isShared: Bool = false) {
     self.item = item
     self.copy = copy
     self.lacksVideo = lacksVideo
     self.isSupported = isSupported
     self.hash = hash
+    self.isShared = isShared
   }
 }
 
@@ -69,6 +72,8 @@ public struct SelectedPhoto: Sendable {
 public struct WaitingCounts: Hashable, Sendable {
   public var all = 0
   public var inCloud = 0
+  /// Not of `all`: those that would wait, were they not shared with the user (`BackupCounts.shared`).
+  public var shared = 0
   public init() {}
 }
 
@@ -126,6 +131,13 @@ public protocol BackupFacts: Sendable {
 
   /// The file extensions the server takes, lower case with the dot, or nil for all.
   func acceptTypes(_ account: AccountKey, _ extensions: Set<String>?) async throws
+
+  /// Whether backup leaves out photos that others already share with the user: those of partners and spaces that show in the
+  /// user's timeline. Off until they say so. Kept beside the album choices, because it says as they do which photos are backed
+  /// up. Emits at once and after changes.
+  func skipsShared(_ account: AccountKey) -> AsyncThrowingStream<Bool, any Error>
+
+  func skipShared(_ account: AccountKey, _ skip: Bool) async throws
 
   /// Photos selected for backup, hashed, whose exact bytes an asset of the user's had and that the server keeps no more: the
   /// asset is in its trash, or a sync deleted it, and no other asset of the user's has them untrashed. The newest first. Nil

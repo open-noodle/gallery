@@ -342,6 +342,10 @@ private class BackupWork(private val graph: AppGraph, private val core: AppCore,
     }
   }
 
+  fun skipShared(on: Boolean) {
+    graph.scope.launch { core.backup.skipShared(core.account() ?: return@launch, on) }
+  }
+
   fun tryNow() {
     graph.scope.launch {
       core.device.refresh()
@@ -593,7 +597,7 @@ private fun Verify(core: AppCore, situation: Situation, work: BackupWork, graph:
   }
   val totals = situation.status?.totals
   VerifyScreen(
-    VerifyPage(state, (totals?.total ?: 0) + (totals?.notSupported ?: 0) + (totals?.leftOut ?: 0), situation.link?.isAvailable == false, situation.now, situation.status?.verifiedAt), actions,
+    VerifyPage(state, (totals?.total ?: 0) + (totals?.notSupported ?: 0) + (totals?.leftOut ?: 0) + (totals?.shared ?: 0), situation.link?.isAvailable == false, situation.now, situation.status?.verifiedAt), actions,
   )
 }
 
@@ -611,6 +615,11 @@ private fun rememberPhotoActions(group: BackupGroup?, graph: AppGraph, core: App
 
       override fun leaveOut(photo: BackupPhoto) {
         graph.scope.launch { core.backup.leaveOut(listOf(photo.item)) }
+      }
+
+      override fun upload(photo: BackupPhoto) {
+        mark(setOf(photo.item.row), true)
+        graph.scope.launch { core.backup.request(listOf(photo.item.device)) }
       }
 
       override fun restore(photo: BackupPhoto) {
@@ -636,7 +645,7 @@ private fun Photos(group: BackupGroup, situation: Situation, graph: AppGraph, co
   val actions = rememberPhotoActions(group, graph, core, leave) { rows, on -> busy = if (on) busy + rows else busy - rows }
   val totals = situation.status?.totals
   // What was tried again is in another list by then, or came back.
-  LaunchedEffect(totals, situation.status?.running) { if (situation.status?.running == false && group == BackupGroup.Failed) busy = emptySet() }
+  LaunchedEffect(totals, situation.status?.running) { if (situation.status?.running == false && group in setOf(BackupGroup.Failed, BackupGroup.Shared)) busy = emptySet() }
   val lead = if (group == BackupGroup.Waiting) {
     val strings = LocalStrings.current
     val said = say(situation)
@@ -645,7 +654,9 @@ private fun Photos(group: BackupGroup, situation: Situation, graph: AppGraph, co
   } else {
     null
   }
-  PhotosScreen(PhotosState(group, totals, situation.albums.orEmpty(), situation.now, situation.link?.isAvailable == false, lead, busy), actions)
+  // An upload that was asked for and failed changes no total: the end of the run says it.
+  val version = if (group == BackupGroup.Shared) totals to situation.status?.running else totals
+  PhotosScreen(PhotosState(group, version, situation.albums.orEmpty(), situation.now, situation.link?.isAvailable == false, lead, busy), actions)
 }
 
 @Composable
@@ -676,6 +687,7 @@ fun BackupSettingsSection(route: Route, onBack: (() -> Unit)?, graph: AppGraph, 
       override fun openAlbums() = work.open(Route.BackupAlbums)
       override fun setSyncAlbums(on: Boolean) = work.syncAlbums(on)
       override fun organizeNow() = core.screens.organize.start()
+      override fun setSkipShared(on: Boolean) = work.skipShared(on)
       override fun allowNotifications() = permissions.notifications { }
       override fun openChannel(channel: NoticeChannel) = activity.openSettings(SettingsLinks.channel(activity.packageName, channel))
       override fun back() {
@@ -689,11 +701,12 @@ fun BackupSettingsSection(route: Route, onBack: (() -> Unit)?, graph: AppGraph, 
   }
   val situation by core.screens.situation.collectAsStateWithLifecycle()
   val organizing by core.screens.organize.state.collectAsStateWithLifecycle()
+  val skipShared by core.screens.skipShared.collectAsStateWithLifecycle()
   OptionsScreen(
-    chosen?.let {
+    chosen?.takeIf { skipShared != null }?.let {
       BackupOptions(
         it.enabled, it.rules.photosOnMobileData, it.rules.videosOnMobileData, BackgroundRules(it.chargingOnly, it.delaySeconds, BackupSettings.DELAYS), albumsLine(situation),
-        settings.staleNotice, notifications, it.syncAlbums, organizing,
+        settings.staleNotice, notifications, it.syncAlbums, organizing, skipShared == true,
       )
     },
     actions, hasBack = onBack != null,

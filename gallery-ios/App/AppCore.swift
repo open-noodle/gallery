@@ -340,11 +340,11 @@ final class AppCore: Sendable {
 
 extension AppCore {
   /// Moves when something the upload extension depends on may have changed: a complete sync, the server's features, backup's
-  /// standing (on, off, network).
+  /// standing (on, off, network), whether shared photos are left out.
   func extensionMoves() -> AsyncStream<Void> {
     let (moves, move) = AsyncStream.makeStream(of: Void.self, bufferingPolicy: .bufferingNewest(1))
     let synced = Mutex<Int64?>(nil), standing = Mutex<String?>(nil)
-    let sync = sync, facts = facts, backup = backup
+    let sync = sync, facts = facts, backup = backup, sessions = sessions
     Task {
       for await status in sync.status.values() where synced.withLock({ $0 != status.completedAt }) {
         synced.withLock { $0 = status.completedAt }
@@ -352,6 +352,23 @@ extension AppCore {
       }
     }
     Task { for await _ in facts.state.values() { move.yield() } }
+    Task {
+      var following: Task<Void, Never>?
+      for await state in sessions.state.values() {
+        following?.cancel()
+        guard case let .active(session) = state else { continue }
+        following = Task {
+          var before: Bool?
+          do {
+            for try await skips in backup.skipsShared(session.account) where skips != before {
+              before = skips
+              move.yield()
+            }
+          } catch {}
+        }
+      }
+      following?.cancel()
+    }
     Task {
       for await status in backup.status.values() {
         let now = status.map { "\(String(describing: $0.reason)) \(String(describing: $0.photos)) \(String(describing: $0.videos))" }

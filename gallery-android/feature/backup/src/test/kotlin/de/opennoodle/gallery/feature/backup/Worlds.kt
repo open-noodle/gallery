@@ -16,7 +16,7 @@ internal fun everySituation(): Sequence<Situation> = sequence {
         // Those of `waiting`: failing, hashing and ready.
         val totals = totals(
           backedUp = has(0) * 100, trashed = has(1), confirming = has(2), kept = has(3), attention = has(4), unreadable = has(5), failing = has(6), hashing = has(7),
-          ready = has(8), leftOut = if (bits == 0) 2 else 0,
+          ready = has(8), leftOut = if (bits == 0) 2 else 0, shared = if (bits == 1 && stuck) 2 else 0,
         )
         if (age != 0L && reason !in setOf(GlobalReason.Offline, GlobalReason.ServerUnreachable)) continue
         if (reason != null && running != 0) continue

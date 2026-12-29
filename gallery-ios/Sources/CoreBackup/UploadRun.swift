@@ -154,6 +154,7 @@ actor UploadRun {
         if try await isThere(attempt) == nil { over.append(attempt.device) }
       }
       if !over.isEmpty { try await context.journal.forget(account, over) }
+      try await context.handOver?.takeBackShared(context.session, context.facts)
     }
     for key in context.kept.keys where !preparing.keys.contains(key) {
       let version = try await context.facts.find(key)?.version

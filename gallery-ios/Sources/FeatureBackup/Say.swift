@@ -105,6 +105,8 @@ public struct Said: Hashable, Sendable {
   public var kept = 0
   /// Kept off the server, as the user chose.
   public var keptOff = 0
+  /// Shared with the user by others, and by their choice not backed up.
+  public var shared = 0
   /// Whether `count` and `safe` are known.
   public var isKnown = false
 
@@ -234,6 +236,7 @@ private func settled(_ s: Situation, _ totals: BackupTotals) -> Said {
     said.remedy = remedy
     said.kept = totals.keptAsDuplicate
     said.keptOff = totals.keptOff
+    said.shared = totals.shared
     said.isKnown = true
     return said
   }
@@ -246,7 +249,7 @@ private func settled(_ s: Situation, _ totals: BackupTotals) -> Said {
   if totals.backedUp == 0, totals.keptOff == 0 { return said(.kept, totals.keptAsDuplicate) }
   if s.status?.onlyPicked == true { return said(.onlyPicked, totals.backedUp) }
   // Not all of them are there, and that is as the user wanted.
-  return totals.keptAsDuplicate + totals.keptOff > 0 ? said(.some, totals.backedUp) : said(.done, totals.backedUp)
+  return totals.keptAsDuplicate + totals.keptOff + totals.shared > 0 ? said(.some, totals.backedUp) : said(.done, totals.backedUp)
 }
 
 /// What the account's picture shows. Never a check mark while anything is pending.
