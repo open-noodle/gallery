@@ -52,6 +52,7 @@ const buildTimeline = (assets: TimelineAsset[]) => {
     months,
     timelineBuckets: assets.map(({ localDateTime: { year, month, day } }) => ({ date: { year, month, day } })),
     viewportHeight: VIEWPORT,
+    viewportWidth: 390,
     headerHeight: HEADER,
     maxScroll: Math.max(0, top - VIEWPORT),
     scrollTop: 0,
@@ -60,7 +61,7 @@ const buildTimeline = (assets: TimelineAsset[]) => {
     getTimelineMonthByAssetId: (id: string) => months.find((month) => month.findAssetById({ id })),
     loadTimelineMonth: () => Promise.resolve(),
   };
-  return timeline as unknown as TimelineManager & { scrollTop: number };
+  return timeline as unknown as TimelineManager & { scrollTop: number; viewportWidth: number };
 };
 
 const go = (timeline: TimelineManager, place: KeptPlace) => async (anchor: ReturnType<KeptPlace['keep']>) => {
@@ -123,6 +124,27 @@ describe('KeptPlace', () => {
     before.scrollTop = 5000;
     const filtered = buildTimeline(withoutOctober);
     await go(filtered, place)(place.keep(before));
+    filtered.scrollTop = 700;
+    expect(place.keep(filtered)?.assetId).toBe('d25');
+  });
+
+  it('does not take new rows for scrolling, as when the filter panel closes', async () => {
+    const place = new KeptPlace();
+    const before = buildTimeline(all);
+    before.scrollTop = 5000;
+    const { assetId } = place.keep(before)!;
+    const filtered = buildTimeline(withoutOctober);
+    await go(filtered, place)(place.keep(before));
+    filtered.viewportWidth = 200;
+    filtered.scrollTop += 100;
+    expect(place.keep(filtered)?.assetId).toBe(assetId);
+
+    await go(filtered, place)(place.keep(filtered));
+    filtered.scrollTop += 6;
+    expect(place.keep(filtered)?.assetId).toBe(assetId);
+
+    await go(filtered, place)(place.keep(filtered));
+    filtered.viewportWidth = 390;
     filtered.scrollTop = 700;
     expect(place.keep(filtered)?.assetId).toBe('d25');
   });

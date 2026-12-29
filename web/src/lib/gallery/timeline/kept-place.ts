@@ -50,6 +50,8 @@ export class KeptPlace {
   #place: TimelineTemporalAnchor | undefined;
   /** What was on screen when the timeline got there; undefined while it is on its way. */
   #shown?: Shown;
+  /** How wide it was then. */
+  #width = 0;
 
   /**
   Call before the timeline reloads. The anchor to go to after it; undefined for the top. `viewed` is the photo open in the
@@ -76,6 +78,7 @@ export class KeptPlace {
     if (!timelineManager?.isInitialized || !this.#place || timelineManager.assetCount === 0) {
       return;
     }
+    this.#width = timelineManager.viewportWidth;
     if (timelineManager.grouping !== 'day') {
       this.#shown = getTimelineTopVisibleAnchor(timelineManager);
       return;
@@ -94,7 +97,15 @@ export class KeptPlace {
     }
     if ('id' in shown) {
       const found = offsetOf(timelineManager, shown.id);
-      return !found || Math.abs(found.offset - shown.offset) > SAME_PLACE_PX;
+      if (!found) {
+        return true;
+      }
+      if (timelineManager.viewportWidth === this.#width) {
+        // The panel closing and opening again leaves it a few pixels off.
+        return Math.abs(found.offset - shown.offset) > found.height / 4;
+      }
+      // The filter panel closed, or the phone turned: the rows are new, and the photo is on another height by itself.
+      return found.offset + found.height <= 0 || found.offset >= timelineManager.viewportHeight;
     }
     return !isEqual(getTimelineTopVisibleAnchor(timelineManager), shown);
   }
