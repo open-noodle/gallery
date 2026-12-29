@@ -311,11 +311,7 @@ export class StorageMigrationService extends BaseService {
       await using _lock = isOriginal ? await this.lockRepository.lock(entityId) : undefined;
       const sourceBackend = this.resolveSourceBackend(direction);
       const targetBackend = this.resolveTargetBackend(direction);
-      // An external library's own files are its originals and their sidecars; its thumbnails are Gallery's
-      const library =
-        isOriginal || (entityType === 'assetFile' && fileType === AssetFileType.Sidecar)
-          ? await this.storageMigrationRepository.getExternalLibrary(entityType, entityId)
-          : undefined;
+      const library = await this.getLibrary(entityType, entityId, fileType);
       const targetPath = this.computeTargetPath(sourcePath, direction, !!library);
 
       // An external library stays on disk unless the admin asked for it: a job queued by a build without that choice
@@ -420,9 +416,7 @@ export class StorageMigrationService extends BaseService {
       // Optionally delete source
       if (deleteSource) {
         try {
-          if (library && (await this.storageMigrationRepository.isLibraryFileInUse(sourcePath))) {
-            this.logger.debug(`Keeping ${sourcePath}: another photo still uses it`);
-          } else {
+          if (!(await this.keepsSource(job, !!library))) {
             await sourceBackend.delete(sourcePath);
           }
         } catch (error: any) {
@@ -446,6 +440,19 @@ export class StorageMigrationService extends BaseService {
 
     for (const entry of entries) {
       try {
+        // A batch to disk is rolled back to keys. A library file's old key inside one of Gallery's own folders (see
+        // handleMigration) can be an uploaded photo's by now: the storage template finds it free once the library file
+        // is back on disk and its object deleted. Pointed back at it, two rows would name one object, and deleting
+        // either photo for good would delete it. The row stays on disk, where the file is.
+        const ownFolder = storageFolderOfKey(entry.oldPath);
+        if (ownFolder && (await this.getLibrary(entry.entityType, entry.entityId, entry.fileType))) {
+          this.logger.error(
+            `Rollback: not pointing ${entry.entityType}/${entry.entityId} back at ${entry.oldPath}: a library file must not have a key inside ${ownFolder}/, where Gallery keeps its own files`,
+          );
+          failed++;
+          continue;
+        }
+
         const updated = await this.updatePath(
           entry.entityType,
           entry.entityId,
@@ -494,6 +501,47 @@ export class StorageMigrationService extends BaseService {
       return s3Backend;
     }
     return StorageService.getDiskBackend();
+  }
+
+  /**
+  The library of an external library's own file: an original or a sidecar. Its thumbnails and other generated files
+  are Gallery's, so they have none, and neither has any file of an uploaded photo.
+  */
+  private async getLibrary(entityType: string, entityId: string, fileType: string | null) {
+    const isOriginal = entityType === 'asset' && fileType === 'original';
+    const isSidecar = entityType === 'assetFile' && fileType === AssetFileType.Sidecar;
+    return isOriginal || isSidecar
+      ? this.storageMigrationRepository.getExternalLibrary(entityType, entityId)
+      : undefined;
+  }
+
+  /** Whether a job that was told to delete its source has to leave it, after the file has moved and its row is saved. */
+  private async keepsSource(
+    { sourcePath, direction }: JobOf<JobName.StorageBackendMigrationSingle>,
+    isLibraryFile: boolean,
+  ): Promise<boolean> {
+    // To disk, the source is an object. At a key inside one of Gallery's own folders (a migration of an earlier release
+    // could give a library file such a key) an uploaded photo can name the same object, and a library file's job cannot
+    // see that: isLibraryFileInUse looks at library photos only. The object stays, for good. If no photo names it,
+    // nothing lists it.
+    const ownFolder = isLibraryFile && direction === 'toDisk' ? storageFolderOfKey(sourcePath) : undefined;
+    if (ownFolder) {
+      this.logger.log(`Keeping ${sourcePath}: one of Gallery's own files can have a key inside ${ownFolder}/ too`);
+      return true;
+    }
+
+    // Several library photos can name one file, and the last of them to move deletes it. To disk this is asked for
+    // every file: the object of one of Gallery's own files can be a library photo's too (see above), and the job of
+    // Gallery's file must not take it from that photo.
+    if (
+      (isLibraryFile || direction === 'toDisk') &&
+      (await this.storageMigrationRepository.isLibraryFileInUse(sourcePath))
+    ) {
+      this.logger.debug(`Keeping ${sourcePath}: ${isLibraryFile ? 'another' : 'a library'} photo still uses it`);
+      return true;
+    }
+
+    return false;
   }
 
   /** whether `path` is inside one of `importPaths`, and that folder is there */
