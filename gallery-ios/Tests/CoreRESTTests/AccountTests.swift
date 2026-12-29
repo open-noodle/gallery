@@ -60,6 +60,14 @@ struct VersionNoticeTests {
     #expect(notice("5.10.0", newest: "5.11.1", admin: true) == .serverOutOfDate)
   }
 
+  /// The same the other way round: an app ahead of the newest server release does not mean that a newer server exists.
+  @Test func anAppAheadOfTheNewestServerReleaseSaysNothing() {
+    #expect(notice("6.0.0", newest: "6.0.0", app: "6.0.1", admin: true) == nil)
+    #expect(notice("6.0.0", newest: "6.0.0", app: "6.1.0", admin: true) == nil)
+    #expect(notice("6.0.0", newest: "5.12.0", app: "6.0.1", admin: true) == nil)
+    #expect(notice("5.12.0", newest: "6.0.0", app: "6.0.1", admin: true) == .serverOutOfDate, "a release there is still is")
+  }
+
   /// The app and the server are released apart: a server ahead of the app does not mean that a newer app exists.
   @Test func theAppIsOutOfDateOnlyWhenANewerAppExists() {
     #expect(notice("5.12.0") == nil && notice("6.0.0") == nil && notice("6.0.0", admin: true) == nil, "no newer app is known")
