@@ -193,7 +193,9 @@ Map<String, dynamic> body(String fixture) => contractResponseBody(fixture)! as M
 
 /// The loaded options equal the recorded per-dimension responses of [prefix].
 void expectOptionsEqualFixtures(SearchOptions options, String prefix) {
-  final availability = body('$prefix-availability')['availability'] as Map<String, dynamic>;
+  // The native apps' "Unidentified people" filter; this app does not have it.
+  final availability = {...body('$prefix-availability')['availability'] as Map<String, dynamic>}
+    ..remove('hasUnidentifiedPeople');
   final a = options.availability!;
   expect(
     {
