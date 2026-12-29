@@ -139,6 +139,7 @@
       rating: filters.rating,
       mediaType: filters.mediaType,
       isFavorite: filters.isFavorite,
+      sharedFavorites: filters.sharedFavorites,
       isNotInAlbum: filters.isNotInAlbum,
       isInAlbum: filters.isInAlbum,
       aspectClasses: filters.aspectClasses,
