@@ -121,7 +121,7 @@ public struct SearchCalls: Sendable {
       originalFileName: p.originalFileName,
       ownerId: p.ownerId, personIds: p.personIds, rating: p.minRating, spaceId: p.spaceId, spacePersonIds: p.spacePersonIds,
       state: p.state, tagIds: p.tagIds, takenAfter: p.takenAfter, takenBefore: p.takenBefore, type: DTO.AssetTypeEnum(p.type),
-      visibility: DTO.AssetVisibility(p.visibility), withPartners: p.withPartners, withSharedSpaces: p.withSharedSpaces
+      visibility: DTO.AssetVisibility(p.visibility), withPartners: p.withPartners, withSharedFavorites: p.withSharedFavorites, withSharedSpaces: p.withSharedSpaces
     )
   }
 
@@ -136,7 +136,7 @@ public struct SearchCalls: Sendable {
       originalFileName: p.originalFileName, ownerId: p.ownerId, personIds: p.personIds, rating: p.minRating, spaceId: p.spaceId,
       spacePersonIds: p.spacePersonIds, state: p.state, tagIds: p.tagIds, takenAfter: p.takenAfter, takenBefore: p.takenBefore,
       type: DTO.AssetTypeEnum(p.type), visibility: DTO.AssetVisibility(p.visibility), withPartners: p.withPartners,
-      withSharedSpaces: p.withSharedSpaces
+      withSharedFavorites: p.withSharedFavorites, withSharedSpaces: p.withSharedSpaces
     )
   }
 
@@ -206,6 +206,7 @@ private protocol SearchBody {
   var takenBefore: String? { get set }
   var ownerId: String? { get set }
   var spaceId: String? { get set }
+  var withSharedFavorites: Bool? { get set }
   var withSharedSpaces: Bool? { get set }
 }
 
@@ -239,6 +240,7 @@ extension SearchBody {
     takenBefore = p.takenBefore
     ownerId = p.ownerId
     spaceId = p.spaceId
+    withSharedFavorites = p.withSharedFavorites
     withSharedSpaces = p.withSharedSpaces
   }
 }
@@ -297,7 +299,8 @@ extension SearchOptionsPart {
       SearchAvailability(
         hasAssets: $0.hasAssets, hasPeople: $0.hasPeople, hasTags: $0.hasTags, hasPlaces: $0.hasPlaces, hasCameras: $0.hasCameras,
         hasRatings: $0.hasRatings, hasImages: $0.hasImages, hasVideos: $0.hasVideos, hasFavorites: $0.hasFavorites,
-        hasAssetsInAlbum: $0.hasAssetsInAlbum, hasAssetsNotInAlbum: $0.hasAssetsNotInAlbum
+        hasAssetsInAlbum: $0.hasAssetsInAlbum, hasAssetsNotInAlbum: $0.hasAssetsNotInAlbum,
+        hasSharedFavorites: $0.hasSharedFavorites ?? false
       )
     }
     total = dto.total
@@ -327,7 +330,8 @@ extension SearchOptionsPart {
       hasCameras: !dto.cameraMakes.isEmpty, hasRatings: !dto.ratings.isEmpty,
       hasImages: dto.mediaTypes.contains(DTO.AssetTypeEnum.image.rawValue),
       hasVideos: dto.mediaTypes.contains(DTO.AssetTypeEnum.video.rawValue), hasFavorites: dto.hasFavorites,
-      hasAssetsInAlbum: dto.hasAssetsInAlbum, hasAssetsNotInAlbum: dto.hasAssetsNotInAlbum
+      hasAssetsInAlbum: dto.hasAssetsInAlbum, hasAssetsNotInAlbum: dto.hasAssetsNotInAlbum,
+      hasSharedFavorites: dto.hasSharedFavorites ?? false
     )
     people = dto.people.map { row in
       let profile = row.primaryProfile.map { PersonProfile($0) }

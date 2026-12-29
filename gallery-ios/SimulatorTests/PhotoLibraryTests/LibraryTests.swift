@@ -40,7 +40,9 @@ extension OnePhotoLibrary {
 
     private func everything() -> Set<String> {
       var ids = Set<String>()
-      let all = PHAsset.fetchAssets(with: nil)
+      let options = PHFetchOptions()
+      options.includeAllBurstAssets = true
+      let all = PHAsset.fetchAssets(with: options)
       all.enumerateObjects { asset, _, _ in ids.insert(asset.localIdentifier) }
       return ids
     }
@@ -56,6 +58,50 @@ extension OnePhotoLibrary {
         let again = try await scanner.scan(full: true)
         #expect(again.isComplete && again.read.isEmpty)
         #expect(try await store.changeToken() != nil)
+      }
+    }
+
+    /// Issue 1626. Photos shows one of them; the others are photos all the same, in the albums that one is in.
+    @Test func everyFrameOfABurstIsAPhotoAndCanBeRead() async throws {
+      let before = try await Person.burst(4), keys = before.map { DeviceKey($0) }
+      let album = try await Person.album("S7 burst", [before[0]])
+      #expect(Set(keys).isSubset(of: Set(try await library.list().map(\.key))))
+      let photos = try await library.photos(keys)
+      #expect(photos.map(\.key) == keys && photos.map(\.burst?.role) == [.cover, .rest, .rest, .rest])
+      let burst = try #require(photos[0].burst?.id)
+      #expect(photos.allSatisfy { $0.burst?.id == burst })
+      #expect(Set(try await library.frames(ofBurst: burst)) == Set(keys))
+      #expect(Set(try await library.members(of: album)) == Set(keys))
+      #expect(Set(try await library.members(of: album, among: [keys[2]])) == [keys[2]])
+      let pictures = SystemPhotoPictures()
+      for key in keys {
+        let count = Mutex(0)
+        try await reader.read(key, .current, network: false, progress: { _ in }) { data in count.withLock { $0 += data.count } }
+        #expect(count.withLock { $0 } > 0)
+        _ = try await pictures.picture(key, version: nil, side: 64, network: false)
+      }
+      try await index { _, scanner, db in
+        #expect(try await scanner.scan().isComplete)
+        #expect(try await ids(db).isSuperset(of: before))
+        for id in before { #expect(try await albums(db, of: id) == ["S7 burst"]) }
+        // One taken since is found by the history.
+        let new = try await Person.burst(3)
+        #expect(try await scanner.scan().isComplete)
+        #expect(try await ids(db).isSuperset(of: new))
+        // So is the album its cover was put in, and what the cover alone was told of.
+        try await Person.put([new[0]], in: album)
+        try await Person.favorite(new[0])
+        #expect(try await scanner.scan().isComplete)
+        for id in new { #expect(try await albums(db, of: id) == ["S7 burst"]) }
+        let favorites = try await db.read {
+          try $0.query("""
+            SELECT d.id FROM device_album a JOIN device_album_asset m ON m.album_key = a.album_key
+            JOIN device_asset d ON d.row_key = m.row_key WHERE a.kind = 'smart' AND a.name = 'Favorites'
+            """) { $0.text(0) }
+        }
+        #expect(Set(favorites).isSuperset(of: new))
+        let again = try await scanner.scan(full: true)
+        #expect(again.isComplete && again.read.isDisjoint(with: Set((before + new).map { DeviceKey($0) })))
       }
     }
 
@@ -134,7 +180,9 @@ extension OnePhotoLibrary {
       for (entry, photo) in zip(list, photos) {
         #expect(entry.key == photo.key)
         let v = photo.version
-        #expect(entry.look == PhotoLook(modifiedAt: photo.modifiedAt, createdAt: v.createdAt, width: v.width, height: v.height, isFavorite: photo.isFavorite))
+        #expect(entry.look == PhotoLook(
+          modifiedAt: photo.modifiedAt, createdAt: v.createdAt, width: v.width, height: v.height, isFavorite: photo.isFavorite, burst: photo.burst
+        ))
       }
     }
 
