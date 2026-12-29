@@ -3896,6 +3896,20 @@ export class SharedSpaceService extends BaseService {
 
       const { person: matchPerson, distance } = compatibleMatches[0];
 
+      // One owner keeping two people on these identities means they are not the same person, however alike they look
+      // (#1227). Ask before moving any face: mergeIdentities below refuses such a pair only after its faces have moved.
+      // Its space count is no use here, because two people of one space always conflict there.
+      if (person.identityId && matchPerson.identityId && person.identityId !== matchPerson.identityId) {
+        const { personalProfileConflictCount } = await this.faceIdentityRepository.getMergeConflicts({
+          targetIdentityId: person.identityId,
+          sourceIdentityIds: [matchPerson.identityId],
+        });
+        if (personalProfileConflictCount > 0) {
+          this.logger.debug(`Dedup: keeping ${person.id} and ${matchPerson.id} apart, one owner has both people`);
+          continue;
+        }
+      }
+
       // Determine target (more faces) and source
       const [target, source] =
         person.faceCount >= matchPerson.faceCount ? [person, matchPerson] : [matchPerson, person];

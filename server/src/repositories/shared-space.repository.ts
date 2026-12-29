@@ -4910,6 +4910,41 @@ export class SharedSpaceRepository {
       .execute();
   }
 
+  /** Every (space, photo) pair whose face matching depends on one of these faces, for spaces with recognition on. */
+  @GenerateSql({ params: [[DummyValue.UUID]] })
+  getFaceMatchTargets(assetFaceIds: string[]): Promise<{ spaceId: string; assetId: string }[]> {
+    return this.db
+      .selectFrom('asset')
+      .innerJoin('shared_space', (join) => join.on('shared_space.faceRecognitionEnabled', '=', true))
+      .select(['shared_space.id as spaceId', 'asset.id as assetId'])
+      .where('asset.id', 'in', (eb) =>
+        eb.selectFrom('asset_face').select('asset_face.assetId').where('asset_face.id', '=', anyUuid(assetFaceIds)),
+      )
+      .where('asset.visibility', 'in', visibleSpaceAssetVisibilities)
+      .where((eb) =>
+        eb.or([
+          eb.exists(
+            eb
+              .selectFrom('shared_space_asset')
+              .whereRef('shared_space_asset.assetId', '=', 'asset.id')
+              .whereRef('shared_space_asset.spaceId', '=', 'shared_space.id'),
+          ),
+          eb.exists(
+            eb
+              .selectFrom('shared_space_library')
+              .whereRef('shared_space_library.libraryId', '=', 'asset.libraryId')
+              .whereRef('shared_space_library.spaceId', '=', 'shared_space.id'),
+          ),
+          spaceAlbumAssetExists(eb, {
+            correlateAssetId: 'asset.id',
+            scope: { spaceIdRef: 'shared_space.id' },
+            albumTimelineGate: 'none',
+          }),
+        ]),
+      )
+      .execute();
+  }
+
   /**
   Returns the (spaceId, personId) pairs for every shared-space person face that references
   an asset_face belonging to the given asset.  Must be called BEFORE the asset row is deleted
