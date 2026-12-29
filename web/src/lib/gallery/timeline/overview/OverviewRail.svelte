@@ -84,7 +84,7 @@
 {#if scrollMax > 0 && !mediaQueryManager.pointerCoarse}
   <div
     bind:this={rail}
-    class="group absolute inset-e-0 z-1 cursor-row-resize touch-none text-xs text-gray-500 select-none dark:text-gray-400"
+    class="group absolute inset-e-0 z-4 cursor-row-resize touch-none text-xs text-gray-500 select-none dark:text-gray-400"
     style:width="{WIDTH}px"
     style:height="{height}px"
     role="slider"

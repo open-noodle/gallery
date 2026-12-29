@@ -808,6 +808,20 @@ describe(JobRepository.name, () => {
     );
   });
 
+  it('delays a space face match that asks for it, so one job reads several quick face edits (#1227)', async () => {
+    const { sut, queue } = setup();
+    setHandlers(sut, [JobName.SharedSpaceFaceMatch]);
+    const data = { spaceId: 'space-1', assetId: 'asset-1', delay: 5000 };
+
+    await sut.queueAll([{ name: JobName.SharedSpaceFaceMatch, data }]);
+
+    expect(queue.add).toHaveBeenCalledWith(JobName.SharedSpaceFaceMatch, data, {
+      jobId: 'shared-space-face-match/space-1/asset-1',
+      delay: 5000,
+      removeOnComplete: true,
+    });
+  });
+
   it('uses stable visible-failure job ids for shared-space face pipeline jobs', async () => {
     const { sut, queue } = setup();
     setHandlers(sut, [

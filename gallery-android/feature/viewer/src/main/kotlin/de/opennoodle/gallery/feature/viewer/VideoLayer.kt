@@ -196,7 +196,7 @@ internal fun VideoLayer(
       }
     }
   }
-  fun isHeld() = m.info.value > 0f || player.held
+  fun isHeld() = m.info > 0f || player.held
   LaunchedEffect(clip) {
     // Once for each view, as soon as it is there.
     snapshotFlow { view.value }.filterNotNull().collect { into ->
@@ -259,9 +259,10 @@ internal fun VideoLayer(
           clip.play(false)
           player.playing = false
         }
-        Lifecycle.Event.ON_START -> if (resume) {
+        // The locked folder closed while the app was away: its video is here until the next frame, and plays no more.
+        Lifecycle.Event.ON_START -> if (resume && stage.opened?.let { stage.mayOpen(it.scope) } == true) {
           // Held, it plays on when it is let go.
-          if (m.info.value <= 0f && !player.held) clip.play(true)
+          if (m.info <= 0f && !player.held) clip.play(true)
           player.playing = true
           resume = false
         }

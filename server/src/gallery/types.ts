@@ -51,7 +51,7 @@ export interface ISpacePersonSuggestionScanJob extends IBaseJob {
   id: string;
 }
 
-export interface ISharedSpaceFaceMatchJob extends IBaseJob {
+export interface ISharedSpaceFaceMatchJob extends IDelayedJob {
   spaceId: string;
   assetId: string;
   source?: 'identity-backfill';

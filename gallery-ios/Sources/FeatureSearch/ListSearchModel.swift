@@ -83,9 +83,6 @@ public final class ListSearchModel {
 
   public var tokens: [ListToken] { query.tokens }
 
-  /// The list has people for "@": the field offers the prefix.
-  public var hasPeople: Bool { route != nil && current?.people != nil }
-
   /// A token's words, as its list says them.
   public func words(_ token: ListToken, _ tr: Strings) -> String { current?.token(token, tr) ?? token.name }
 

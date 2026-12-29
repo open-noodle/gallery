@@ -23,8 +23,6 @@ public enum ViewerShape {
   /// Pulled down by `pullOver` of the height, the photo is this much smaller and the backdrop this much lighter.
   public static let pullShrink = 0.32, pullFade = 0.85, pullOver = 0.5
   public static let pullCorner = 14.0
-  /// Pulled up by this share of the height, the details are there.
-  public static let detailsOver = 0.45
   /// Between two photos.
   public static let gap = 16.0
   /// What has no tile to fly to shrinks to this.

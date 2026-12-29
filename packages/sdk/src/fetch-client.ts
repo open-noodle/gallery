@@ -954,6 +954,10 @@ export type FaceRepairClusterFacesResponseDto = {
 export type FaceRepairUnconfirmRequestDto = {
     assetFaceIds: string[];
 };
+export type FutoBackupsStatusResponseDto = {
+    /** Whether a FUTO Backups backup was set up on this server by an earlier release */
+    wasUsed: boolean;
+};
 export type IntegrityReportResponseDto = {
     items: {
         /** Integrity report item id */
@@ -6613,6 +6617,17 @@ export function unconfirmFaceRepairFaces({ faceRepairUnconfirmRequestDto }: {
         method: "POST",
         body: faceRepairUnconfirmRequestDto
     })));
+}
+/**
+ * Get FUTO Backups status
+ */
+export function getFutoBackupsStatus(opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: FutoBackupsStatusResponseDto;
+    }>("/admin/futo-backups/status", {
+        ...opts
+    }));
 }
 /**
  * Get integrity report by type
