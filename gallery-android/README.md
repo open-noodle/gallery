@@ -44,7 +44,8 @@ Needs JDK 21, Node, Python 3.11 and `jq` on the PATH (mise provides the first tw
 A release build is signed with `GALLERY_PREVIEW_KEYSTORE`, `GALLERY_PREVIEW_KEYSTORE_PASSWORD`, `GALLERY_PREVIEW_KEY_ALIAS`
 and `GALLERY_PREVIEW_KEY_PASSWORD`, or with the debug key when the first is unset. `GALLERY_ANDROID_APPLICATION_ID`,
 `GALLERY_ANDROID_VERSION_NAME` and `GALLERY_ANDROID_VERSION_CODE` set the id and version; a build under another id than the
-preview's is refused without its key.
+preview's is refused without its key. Without a version name a build gets the newest Gallery release's, from its tag
+(`branding/scripts/latest-version.sh`). The app compares its version with its server's.
 
 ## Performance gate
 
