@@ -234,6 +234,7 @@ const queriesFor = (world: World): Record<string, Query[]> => {
     'GET timeline/buckets': scopes,
     'GET timeline/bucket': scopes.map((scope) => ({ ...scope, timeBucket: TIME_BUCKET })),
     'GET timeline/bucket-covers': scopes.map((scope) => ({ ...scope, timeBuckets: TIME_BUCKET })),
+    'GET timeline/bucket-highlights': scopes.map((scope) => ({ ...scope, timeBuckets: TIME_BUCKET })),
     'GET activities': [{ albumId: ids.albumId }, { albumId: ids.albumId, assetId: ids.secretId }],
     'GET activities/statistics': [{ albumId: ids.albumId }, { albumId: ids.albumId, assetId: ids.secretId }],
     'GET albums': [{}, { assetId: ids.secretId }, { isShared: 'true' }],

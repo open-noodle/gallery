@@ -3,6 +3,7 @@
   import { ProjectionType } from '#lib/constants.ts';
   import PrivateBadge from '#lib/gallery/private-mode/PrivateBadge.svelte';
   import SpaceBadge from '#lib/gallery/space-badge/SpaceBadge.svelte';
+  import SharpPhoto from '#lib/gallery/timeline/SharpPhoto.svelte';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
   import type { TimelineAsset } from '#lib/managers/timeline-manager/types.ts';
   import { mediaQueryManager } from '#lib/stores/media-query-manager.svelte.ts';
@@ -153,6 +154,8 @@
         startX = evt.clientX;
         startY = evt.clientY;
         didPress = false;
+        // Gallery: the second finger of a pinch would leave the first one's timer running, and select the photo.
+        clearLongPressTimer();
         // 350ms for longpress. For reference: iOS uses 500ms for default long press, or 200ms for fast long press.
         timer = setTimeout(() => {
           onLongPress();
@@ -255,6 +258,7 @@
           thumbError = errored;
         }}
       />
+      <SharpPhoto id={asset.id} cacheKey={asset.thumbhash} {width} {height} curve={selected} />
       {#if asset.isVideo}
         <div class="pointer-events-none absolute size-full group-focus-visible:rounded-lg">
           <VideoThumbnail

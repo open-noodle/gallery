@@ -129,8 +129,8 @@
   <div class="flex h-full" data-testid={testId}>
     {#if chrome && surface}
       <!-- No UserPageLayout card to blend into here: give the panel the app's surface radius and an
-           equal inset from the app bar and the window edge, so it reads as a floating panel. -->
-      <div class="h-full shrink-0 py-4">
+           inset from the window edge, so it reads as a floating panel. Its top lines up with the Years / Months / All pill. -->
+      <div class="h-full shrink-0 pt-2 pb-4 max-md:pt-4">
         <div class="h-full overflow-hidden rounded-lg" data-testid="album-filter-panel-surface">
           {@render panel()}
         </div>
@@ -153,11 +153,12 @@
         {/if}
       {:else if chrome}
         <FilterToolbar
-          class="mb-2"
+          class={surface ? 'mb-2 max-md:pt-4' : 'mb-2'}
           grouping={controller.grouping}
           onGroupingChange={controller.onGroupingChange}
           showGrouping={controller.isBrowse && !controller.showSearchResults && !selecting}
           showFilters={controller.hasActiveFilters || pinnedChips.length > 0}
+          filtersActive={controller.hasActiveFilters}
           filters={filtersBar}
           showFilterButton={controller.filterCollapsed &&
             controller.isBrowse &&

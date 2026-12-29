@@ -61,6 +61,8 @@ Three older Gallery migrations do not move their data back, so going back to a r
 - `1777000000000-AdminScopedClassification`: the owner and tag of each classification category, which come back empty.
 - `1775100000000-DropSpacePersonThumbnailPath`: the thumbnail of each space person, whose path comes back empty.
 
+If you moved [external libraries to S3](/features/storage-migration#external-libraries), run a migration back to disk before going back to v6.0.1 or earlier. Library scans in those releases move external photos on S3 to the trash.
+
 1. Back up your database.
 2. Stop the stack with `docker compose down`, and keep the current image in your compose file for now.
 3. Find the newest Gallery migration the earlier release ships, for example for `v5.8.0-rc.1`:

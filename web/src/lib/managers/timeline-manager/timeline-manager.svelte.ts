@@ -463,7 +463,6 @@ export class TimelineManager extends VirtualScrollManager {
       return;
     }
     if (this.grouping !== 'day') {
-      this.bucketLayout.layout();
       this.resyncScrollMapping();
       return;
     }
@@ -736,8 +735,6 @@ export class TimelineManager extends VirtualScrollManager {
 
   override refreshLayout() {
     if (this.grouping !== 'day') {
-      this.bucketLayout.layout();
-      this.updateViewportProximities();
       return;
     }
 

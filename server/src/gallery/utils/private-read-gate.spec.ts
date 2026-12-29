@@ -1043,7 +1043,10 @@ export const ALLOWED: Record<string, string> = {
     REASON.processing,
   //   getCrossOwnerRepairCandidates / detachCrossOwnerCandidate (@OnJob FaceIdentityCrossOwnerRepair) and
   //   hasCrossOwnerRepairWork (bootstrap queue check, @OnJob SharedSpaceIdentityReconciliationSweep)
-  'src/repositories/face-identity.repository.ts::FaceIdentityRepository.crossOwnerRepairCandidates (asset, asset_face, face_identity_face, shared_space_person)':
+  'src/repositories/face-identity.repository.ts::FaceIdentityRepository.crossOwnerRepairCandidates (face_identity_face, shared_space_person)':
+    REASON.processing,
+  //   the faces part of crossOwnerRepairCandidates, the same job
+  'src/repositories/face-identity.repository.ts::sharedFaces (asset, asset_face, shared_space_person)':
     REASON.processing,
   //   repairSpacePersonIdentityAssignments <- backfillSpacePersonIdentities <-
   //   FaceIdentityMaintenanceService.handleFaceIdentityBackfill (@OnJob FaceIdentityBackfill)
@@ -1528,7 +1531,7 @@ export const ALLOWED: Record<string, string> = {
   //   @OnJob/@OnEvent handlers and helpers called only from them): private photos are processed like any other; every
   //   read of the result (Space people, faces, counts, covers) applies the check (spacePersonNotOnlyPrivate,
   //   hiddenSpacePersonCounts, stand-ins)
-  'src/repositories/shared-space.repository.ts::SharedSpaceRepository.deleteAllOrphanedPersons (shared_space_person, shared_space_person_face)':
+  'src/repositories/shared-space.repository.ts::SharedSpaceRepository.deleteAllOrphanedPersons (shared_space_person)':
     REASON.processing,
   'src/repositories/shared-space.repository.ts::SharedSpaceRepository.deleteAllPersonFaces (shared_space_person, shared_space_person_face)':
     REASON.processing,
@@ -1539,15 +1542,17 @@ export const ALLOWED: Record<string, string> = {
   //   Space bookkeeping on removal, unlink, delete, merge and person edits: acts on every face/photo of the person or
   //   Space, private ones included (leaving them would orphan rows), and returns no photo to the caller; the user-
   //   facing entry points gate their ids first (removeAssets: withoutPrivateHidden; face ids: isFaceAssignableInSpace)
-  'src/repositories/shared-space.repository.ts::SharedSpaceRepository.deleteOrphanedPersons (shared_space_person, shared_space_person_face)':
+  'src/repositories/shared-space.repository.ts::SharedSpaceRepository.deleteOrphanedPersons (shared_space_person)':
     REASON.write,
   //   Space face matching, dedup, suggestion scans, identity reconciliation, metadata backfill, recounts and the admin
   //   people reset (SharedSpaceService/FaceSuggestionService/PersonService/FaceIdentityMaintenanceService
   //   @OnJob/@OnEvent handlers and helpers called only from them): private photos are processed like any other; every
   //   read of the result (Space people, faces, counts, covers) applies the check (spacePersonNotOnlyPrivate,
   //   hiddenSpacePersonCounts, stand-ins)
-  'src/repositories/shared-space.repository.ts::SharedSpaceRepository.deleteOrphanedPersonsByIds (shared_space_person, shared_space_person_face)':
+  'src/repositories/shared-space.repository.ts::SharedSpaceRepository.deleteOrphanedPersonsByIds (shared_space_person)':
     REASON.processing,
+  //   the "no face left" test of the deleteOrphanedPersons family, called only from them
+  'src/repositories/shared-space.repository.ts::hasNoFaces (shared_space_person_face)': REASON.write,
   //   Space bookkeeping on removal, unlink, delete, merge and person edits: acts on every face/photo of the person or
   //   Space, private ones included (leaving them would orphan rows), and returns no photo to the caller; the user-
   //   facing entry points gate their ids first (removeAssets: withoutPrivateHidden; face ids: isFaceAssignableInSpace)
@@ -1883,9 +1888,11 @@ export const ALLOWED: Record<string, string> = {
   //   storage-template-s3.service.ts:58: a yes/no over the server
   'src/repositories/storage-migration.repository.ts::StorageMigrationRepository.hasS3Originals (asset)':
     REASON.notAPhotoFact,
-  //   storage migration job (storage-migration.service.ts:318, 327): whether a file is an external library's, to
-  //   choose its target or skip it
-  'src/repositories/storage-migration.repository.ts::StorageMigrationRepository.isExternalAssetFile (asset, asset_file)':
+  //   storage migration job (storage-migration.service.ts:317, 402): a file's external library, to choose its target,
+  //   and whether another photo still names a library file before its source is deleted
+  'src/repositories/storage-migration.repository.ts::StorageMigrationRepository.getExternalLibrary (asset, asset_file)':
+    REASON.processing,
+  'src/repositories/storage-migration.repository.ts::StorageMigrationRepository.isLibraryFileInUse (asset, asset_file)':
     REASON.processing,
   //   storage migration job (storage-migration.service.ts): moves files between disk and S3, nothing returned to a
   //   user

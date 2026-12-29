@@ -275,24 +275,66 @@ export class StorageMigrationRepository {
     };
   }
 
-  /** whether the asset, or the asset a file belongs to, is an external library asset; false for any other entity */
-  async isExternalAssetFile(entityType: string, entityId: string): Promise<boolean> {
-    if (entityType === 'asset') {
-      const row = await this.db
-        .selectFrom('asset')
-        .select('asset.isExternal')
-        .where('asset.id', '=', entityId)
-        .executeTakeFirst();
-      return !!row?.isExternal;
+  /** the library of an external asset, or of the external asset a file belongs to; none for any other entity */
+  async getExternalLibrary(entityType: string, entityId: string): Promise<{ importPaths: string[] } | undefined> {
+    if (entityType !== 'asset' && entityType !== 'assetFile') {
+      return;
     }
-    if (entityType === 'assetFile') {
-      const row = await this.db
-        .selectFrom('asset_file')
-        .innerJoin('asset', 'asset.id', 'asset_file.assetId')
-        .select('asset.isExternal')
-        .where('asset_file.id', '=', entityId)
+    const row = await this.db
+      .selectFrom('asset')
+      .leftJoin('library', 'library.id', 'asset.libraryId')
+      .select('library.importPaths')
+      .where('asset.isExternal', '=', true)
+      .$if(entityType === 'asset', (qb) => qb.where('asset.id', '=', entityId))
+      .$if(entityType === 'assetFile', (qb) =>
+        qb.where('asset.id', '=', (eb) =>
+          eb.selectFrom('asset_file').select('asset_file.assetId').where('asset_file.id', '=', entityId),
+        ),
+      )
+      .executeTakeFirst();
+    return row && { importPaths: row.importPaths ?? [] };
+  }
+
+  /**
+  Whether a photo of any external library has `path` (on disk, or its key on S3) as its original or its sidecar. Several
+  can: two libraries on one folder, or a RAW and its JPEG with one sidecar. Both lookups go through the index on
+  `(libraryId, originalPath)`; `asset_file.path` has none.
+  */
+  async isLibraryFileInUse(path: string): Promise<boolean> {
+    const original = await this.db
+      .selectFrom('library')
+      .innerJoin('asset', 'asset.libraryId', 'library.id')
+      .select('asset.id')
+      .where('asset.originalPath', '=', path)
+      .limit(1)
+      .executeTakeFirst();
+    if (original) {
+      return true;
+    }
+    if (!path.toLowerCase().endsWith('.xmp')) {
+      return false;
+    }
+
+    // A sidecar is `<original>.xmp` or `<original without its extension>.xmp`, so the originals it can belong to start
+    // with its own path less `.xmp`. An original may have moved while its sidecar has not, so both forms are looked up.
+    const stem = path.slice(0, -'.xmp'.length);
+    const stems = stem.startsWith('/') ? [stem, stem.slice(1)] : [stem, `/${stem}`];
+    const lastCharacter = String.fromCodePoint(0x10_ff_ff);
+    for (const from of stems) {
+      const sidecar = await this.db
+        .selectFrom('library')
+        .innerJoin('asset', 'asset.libraryId', 'library.id')
+        .innerJoin('asset_file', 'asset_file.assetId', 'asset.id')
+        .select('asset_file.id')
+        .where('asset.originalPath', '>=', from)
+        .where('asset.originalPath', '<', `${from}${lastCharacter}`)
+        .where('asset_file.type', '=', AssetFileType.Sidecar)
+        .where('asset_file.path', '=', path)
+        .limit(1)
         .executeTakeFirst();
-      return !!row?.isExternal;
+      if (sidecar) {
+        return true;
+      }
     }
     return false;
   }

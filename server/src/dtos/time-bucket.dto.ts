@@ -5,6 +5,7 @@ import { AssetOrderBySchema, AssetOrderSchema, AssetVisibilitySchema } from 'src
 import {
   GalleryTimeBucketAssetResponseExtension,
   GalleryTimeBucketQueryExtension,
+  TimeBucketHighlightsQueryExtension,
 } from 'src/gallery/dtos/time-bucket.dto.js';
 import { stringToBool } from 'src/validation.js';
 
@@ -153,5 +154,9 @@ export class TimeBucketAssetResponseDto extends createZodDto({
 export class TimeBucketsResponseDto extends createZodDto(TimeBucketsResponseSchema) {}
 
 export class TimeBucketCoverDto extends createZodDto(TimeBucketCoverSchema) {}
+
+export class TimeBucketHighlightsDto extends createZodDto(
+  TimeBucketCoverSchema.extend(TimeBucketHighlightsQueryExtension).meta({ id: 'TimeBucketHighlightsDto' }),
+) {}
 
 export * from 'src/gallery/dtos/time-bucket.dto.js';

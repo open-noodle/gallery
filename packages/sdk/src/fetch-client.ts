@@ -5147,6 +5147,25 @@ export type TimeBucketCoverResponseDto = {
     representativeThumbhash: string | null;
     timeBucket: string;
 };
+export type TimeBucketHighlightAssetDto = {
+    /** Local date the asset is grouped under */
+    date: string;
+    /** Asset ID */
+    id: string;
+    /** Whether the asset is a video */
+    isVideo: boolean;
+    /** Asset width/height ratio */
+    ratio: number;
+    /** Asset thumbhash, base64 encoded */
+    thumbhash: string | null;
+};
+export type TimeBucketHighlightsResponseDto = {
+    /** Photos spread evenly over the days, oldest first */
+    assets: TimeBucketHighlightAssetDto[];
+    /** The most common cities, at most two. For thousands of photos taken from a sample. Empty when metadata is hidden */
+    places: string[];
+    timeBucket: string;
+};
 export type TrashResponseDto = {
     /** Number of items in trash */
     count: number;
@@ -12548,6 +12567,115 @@ export function getTimeBucketCovers({ albumId, aspectClasses, bbox, bucketSize, 
         visibility,
         withCoordinates,
         withPartners,
+        withSharedSpaces,
+        withStacked
+    }))}`, {
+        ...opts
+    }));
+}
+/**
+ * Get time bucket highlights
+ */
+export function getTimeBucketHighlights({ albumId, aspectClasses, bbox, bucketSize, city, country, description, hasCoordinates, hasUnidentifiedPeople, isFavorite, isInAlbum, isNotInAlbum, isPersonPage, isPrivate, isTrashed, key, lensModel, libraryView, limit, make, model, ocr, order, orderBy, originalFileName, ownerId, personId, personIds, rating, slug, spaceId, spacePersonId, spacePersonIds, stackCountInAlbum, state, tagId, tagIds, takenAfter, takenBefore, timeBuckets, $type, userId, visibility, withCoordinates, withPartners, withPlaces, withSharedSpaces, withStacked }: {
+    albumId?: string;
+    aspectClasses?: AssetAspectClass[];
+    bbox?: string;
+    bucketSize?: TimeBucketSize;
+    city?: string;
+    country?: string;
+    description?: string;
+    hasCoordinates?: boolean;
+    hasUnidentifiedPeople?: boolean;
+    isFavorite?: boolean;
+    isInAlbum?: boolean;
+    isNotInAlbum?: boolean;
+    isPersonPage?: boolean;
+    isPrivate?: boolean;
+    isTrashed?: boolean;
+    key?: string;
+    lensModel?: string;
+    libraryView?: LibraryView;
+    limit?: number;
+    make?: string;
+    model?: string;
+    ocr?: string;
+    order?: AssetOrder;
+    orderBy?: AssetOrderBy;
+    originalFileName?: string;
+    ownerId?: string;
+    personId?: string;
+    personIds?: string[];
+    rating?: number;
+    slug?: string;
+    spaceId?: string;
+    spacePersonId?: string;
+    spacePersonIds?: string[];
+    stackCountInAlbum?: boolean;
+    state?: string;
+    tagId?: string;
+    tagIds?: string[];
+    takenAfter?: string;
+    takenBefore?: string;
+    timeBuckets: string[];
+    $type?: AssetTypeEnum;
+    userId?: string;
+    visibility?: AssetVisibility;
+    withCoordinates?: boolean;
+    withPartners?: boolean;
+    withPlaces?: boolean;
+    withSharedSpaces?: boolean;
+    withStacked?: boolean;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: TimeBucketHighlightsResponseDto[];
+    }>(`/timeline/bucket-highlights${QS.query(QS.explode({
+        albumId,
+        aspectClasses,
+        bbox,
+        bucketSize,
+        city,
+        country,
+        description,
+        hasCoordinates,
+        hasUnidentifiedPeople,
+        isFavorite,
+        isInAlbum,
+        isNotInAlbum,
+        isPersonPage,
+        isPrivate,
+        isTrashed,
+        key,
+        lensModel,
+        libraryView,
+        limit,
+        make,
+        model,
+        ocr,
+        order,
+        orderBy,
+        originalFileName,
+        ownerId,
+        personId,
+        personIds,
+        rating,
+        slug,
+        spaceId,
+        spacePersonId,
+        spacePersonIds,
+        stackCountInAlbum,
+        state,
+        tagId,
+        tagIds,
+        takenAfter,
+        takenBefore,
+        timeBuckets,
+        "type": $type,
+        userId,
+        visibility,
+        withCoordinates,
+        withPartners,
+        withPlaces,
         withSharedSpaces,
         withStacked
     }))}`, {

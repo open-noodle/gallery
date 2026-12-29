@@ -1,8 +1,9 @@
 import { Injectable } from '@nestjs/common';
-import { Kysely, sql, type Transaction } from 'kysely';
+import { Kysely, sql, type Expression, type SqlBool, type Transaction } from 'kysely';
 import { InjectKysely } from 'nestjs-kysely';
 import { DummyValue, GenerateSql } from 'src/decorators.js';
-import { AssetFileType, AssetOrder, AssetOrderBy, AssetStatus, TimeBucketSize } from 'src/enum.js';
+import { AssetFileType, AssetOrder, AssetOrderBy, AssetStatus, AssetType, TimeBucketSize } from 'src/enum.js';
+import type { TimeBucketHighlightsResponseDto } from 'src/gallery/dtos/time-bucket.dto.js';
 import { isStaleAssetForeignKeyConstraint } from 'src/gallery/utils/database.js';
 import { addBucketInterval, withTimeBucketAssetFilters } from 'src/gallery/utils/time-bucket-filter.js';
 import type { TimeBucketOptions } from 'src/repositories/asset.repository.js';
@@ -18,6 +19,9 @@ export interface TimeBucketCoverItem {
 }
 
 // Asset queries only Gallery features use, moved out of AssetRepository unchanged.
+/** The most common places of a bucket are taken from about this many of its photos, or from all when it has fewer. */
+const PLACE_SAMPLE = 3000;
+
 @Injectable()
 export class GalleryAssetRepository {
   constructor(@InjectKysely() private db: Kysely<DB>) {}
@@ -49,24 +53,23 @@ export class GalleryAssetRepository {
       .execute();
   }
 
-  @GenerateSql({ params: [DummyValue.UUID] })
-  getByLibraryIdWithFaces(libraryId: string, limit = 1000, offset = 0) {
+  @GenerateSql({ params: [DummyValue.UUID, 1000, DummyValue.UUID] })
+  getByLibraryIdWithFaces(libraryId: string, limit = 1000, afterAssetId?: string) {
     return this.db
       .selectFrom('asset')
-      .innerJoin('asset_face', 'asset_face.assetId', 'asset.id')
       .select('asset.id')
+      .where((eb) => eb.exists(eb.selectFrom('asset_face').whereRef('asset_face.assetId', '=', 'asset.id')))
+      .$if(!!afterAssetId, (qb) => qb.where('asset.id', '>', afterAssetId!))
       .where('asset.libraryId', '=', libraryId)
       .where('asset.deletedAt', 'is', null)
       .where('asset.isOffline', '=', false)
-      .groupBy('asset.id')
       .orderBy('asset.id')
       .limit(limit)
-      .offset(offset)
       .execute();
   }
 
-  @GenerateSql({ params: [DummyValue.UUID, DummyValue.UUID, 1000, 0] })
-  getByAlbumIdWithFaces(albumId: string, spaceId: string, limit = 1000, offset = 0) {
+  @GenerateSql({ params: [DummyValue.UUID, DummyValue.UUID, 1000, DummyValue.UUID] })
+  getByAlbumIdWithFaces(albumId: string, spaceId: string, limit = 1000, afterAssetId?: string) {
     // #752 P1-7 / D1-b: link-time face sync must also page retained contributions on re-link, and
     // only those made through the syncing space, so an S2 link-sync never pages an S1 contribution.
     return this.db
@@ -75,14 +78,13 @@ export class GalleryAssetRepository {
         (eb) => albumMembership(eb, [albumId], { spaceId }).as('album_members'),
         (join) => join.onRef('album_members.assetId', '=', 'asset.id'),
       )
-      .innerJoin('asset_face', 'asset_face.assetId', 'asset.id')
       .select('asset.id')
+      .where((eb) => eb.exists(eb.selectFrom('asset_face').whereRef('asset_face.assetId', '=', 'asset.id')))
+      .$if(!!afterAssetId, (qb) => qb.where('asset.id', '>', afterAssetId!))
       .where('asset.deletedAt', 'is', null)
       .where('asset.isOffline', '=', false)
-      .groupBy('asset.id')
       .orderBy('asset.id')
       .limit(limit)
-      .offset(offset)
       .execute();
   }
 
@@ -119,6 +121,156 @@ export class GalleryAssetRepository {
       .select((eb) => eb.fn.countAll<number>().as('count'))
       .executeTakeFirstOrThrow();
     return result.count;
+  }
+
+  /**
+  A bounded set of photos for each requested bucket, spread evenly over its days and over the photos of each day,
+  with its most common cities. The filters are those of every other timeline read.
+  */
+  async getTimeBucketHighlights(
+    options: TimeBucketOptions,
+    { limit, withPlaces, viewerId }: { limit: number; withPlaces: boolean; viewerId?: string },
+  ): Promise<TimeBucketHighlightsResponseDto[]> {
+    const requestedBuckets = options.timeBuckets ?? [];
+    if (requestedBuckets.length === 0) {
+      return [];
+    }
+
+    const bucketSize = options.bucketSize ?? TimeBucketSize.Month;
+    const sorted = requestedBuckets.toSorted();
+    const bucketDateColumn = sql.ref(options.orderBy === AssetOrderBy.CreatedAt ? 'asset.createdAt' : 'localDateTime');
+    const localDate = sql<string>`(${bucketDateColumn} AT TIME ZONE 'UTC')::date`;
+    // Bound as text and cast in SQL for the reason given in getTimeBucketCovers.
+    const bucketStarts = requestedBuckets.map((bucket) => sql<Date>`${`${bucket}T00:00:00Z`}::timestamptz`);
+    // Position `index` of `total` is one of `wanted` evenly spaced ones.
+    const isEvenPick = (index: string, total: string, wanted: Expression<unknown>) => {
+      const [at, of] = [sql.ref(index), sql.ref(total)];
+      return sql<SqlBool>`(${of} <= ${wanted} or ${at} = 0 or (${at} * ${wanted}) / ${of} <> ((${at} - 1) * ${wanted}) / ${of})`;
+    };
+    const days = sql`${limit}::bigint`;
+    const perDay = sql`((${days} + "dayTotal" - 1) / "dayTotal")`;
+
+    const rows = await this.db
+      .with('matching', (qb) =>
+        withTimeBucketAssetFilters(
+          qb
+            .selectFrom('asset')
+            .select([
+              truncatedDate<Date>(options.orderBy, bucketSize).as('timeBucket'),
+              localDate.as('date'),
+              'asset.id',
+              'asset.fileCreatedAt',
+            ])
+            .where(localDate, '>=', sorted[0])
+            .where(localDate, '<', addBucketInterval(sorted.at(-1)!, bucketSize)),
+          options,
+          viewerId,
+        ),
+      )
+      .with('wanted', (qb) => qb.selectFrom('matching').selectAll().where('timeBucket', 'in', bucketStarts))
+      // One row for each day, so that only the photos of the chosen days have to be put in order.
+      .with('days', (qb) =>
+        qb
+          .selectFrom('wanted')
+          .groupBy(['timeBucket', 'date'])
+          .select([
+            'timeBucket',
+            'date',
+            sql<number>`count(*)`.as('total'),
+            sql<number>`row_number() over (partition by "timeBucket" order by "date") - 1`.as('day'),
+            sql<number>`count(*) over (partition by "timeBucket")`.as('dayTotal'),
+            sql<number>`(sum(count(*)) over (partition by "timeBucket"))::bigint`.as('bucketTotal'),
+          ]),
+      )
+      .with('chosen', (qb) =>
+        qb
+          .selectFrom('days')
+          .selectAll()
+          .where(isEvenPick('day', 'dayTotal', days)),
+      )
+      // `is true` keeps this a lookup in a hash of the chosen days. As a plain join, Postgres compares every photo with
+      // every day when it expects few photos: after an import, or with filters it misjudges.
+      .with('ofChosen', (qb) =>
+        qb
+          .selectFrom('wanted')
+          .selectAll()
+          .where(sql<SqlBool>`("date" in (select "date" from chosen)) is true`),
+      )
+      .with('ranked', (qb) =>
+        qb
+          .selectFrom('ofChosen as wanted')
+          .innerJoin('chosen as days', 'days.date', 'wanted.date')
+          .select([
+            'wanted.timeBucket',
+            'wanted.date',
+            'wanted.id',
+            'days.total',
+            'days.dayTotal',
+            sql<number>`row_number() over (partition by wanted."timeBucket", wanted."date" order by "fileCreatedAt", "id") - 1`.as(
+              'at',
+            ),
+          ]),
+      )
+      .with('photos', (qb) =>
+        qb
+          .selectFrom('ranked')
+          .innerJoin('asset', 'asset.id', 'ranked.id')
+          .where(isEvenPick('at', 'total', perDay))
+          .groupBy('timeBucket')
+          .select([
+            'timeBucket',
+            sql<TimeBucketHighlightsResponseDto['assets']>`json_agg(json_build_object(
+              'id', asset."id",
+              'date', "date"::text,
+              'ratio', case when asset."width" > 0 and asset."height" > 0
+                then round(asset."width"::numeric / asset."height"::numeric, 3)::float else 1 end,
+              'thumbhash', encode(asset."thumbhash", 'base64'),
+              'isVideo', asset."type" = ${AssetType.Video}
+            ) order by "date", "at")`.as('assets'),
+          ]),
+      )
+      // Looking up the place of every photo is most of the work for a large year, and a few thousand of them name the
+      // same two places. The hash of the id picks them without sorting, and the same ones every time.
+      .with('sizes', (qb) => qb.selectFrom('days').select(['timeBucket', 'bucketTotal']).distinct())
+      .with('placed', (qb) =>
+        qb
+          .selectFrom('wanted')
+          .innerJoin('sizes', 'sizes.timeBucket', 'wanted.timeBucket')
+          .where(sql.lit(withPlaces))
+          .where(sql<SqlBool>`uuid_hash(wanted."id") % (("bucketTotal" - 1) / ${PLACE_SAMPLE}::bigint + 1) = 0`)
+          .select(['wanted.timeBucket', 'wanted.id']),
+      )
+      .with('cities', (qb) =>
+        qb
+          .selectFrom('placed')
+          .innerJoin('asset_exif', 'asset_exif.assetId', 'placed.id')
+          .where('asset_exif.city', 'is not', null)
+          .where('asset_exif.city', '<>', '')
+          .groupBy(['timeBucket', 'city'])
+          .select([
+            'timeBucket',
+            'city',
+            sql<number>`row_number() over (partition by "timeBucket" order by count(*) desc, "city")`.as('rank'),
+          ]),
+      )
+      // Joined, not looked up for each bucket: that would read all of `wanted` again for every one of them.
+      .with('named', (qb) =>
+        qb
+          .selectFrom('cities')
+          .where('rank', '<=', 2)
+          .groupBy('timeBucket')
+          .select(['timeBucket', sql<string[]>`array_agg("city" order by "rank")`.as('places')]),
+      )
+      .selectFrom('photos')
+      .leftJoin('named', 'named.timeBucket', 'photos.timeBucket')
+      .select([
+        sql<string>`(photos."timeBucket" AT TIME ZONE 'UTC')::date::text`.as('timeBucket'),
+        'photos.assets',
+        'named.places',
+      ])
+      .execute();
+
+    return rows.map(({ timeBucket, assets, places }) => ({ timeBucket, assets, places: places ?? [] }));
   }
 
   async getTimeBucketCovers(options: TimeBucketOptions): Promise<TimeBucketCoverItem[]> {

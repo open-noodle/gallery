@@ -148,28 +148,31 @@ export class FaceRepairRepository {
           ),
         );
 
-    const rows = await resolvedBase()
-      .leftJoin('asset_face', (join) =>
-        join
-          .onRef('asset_face.personGroupId', '=', 'resolved_people.personGroupId')
-          .on('asset_face.deletedAt', 'is', null)
-          .on('asset_face.isVisible', '=', true),
-      )
+    const page = resolvedBase()
       .select(['resolved_people.personGroupId as id', 'resolved_people.faceAssetId as thumbnailFaceId'])
       .select(sql<string>`COALESCE(${sql.ref('resolved_people.resolvedName')}, '')`.as('name'))
-      .select((eb) => eb.fn.count('asset_face.id').as('faceCount'))
       .select(sql<string>`count(*) over ()`.as('total'))
-      .groupBy([
-        'resolved_people.ownerId',
-        'resolved_people.personGroupId',
-        'resolved_people.faceAssetId',
-        'resolved_people.resolvedName',
-      ])
       .orderBy(sql`${sql.ref('resolved_people.resolvedName')} IS NULL`, 'asc')
       .orderBy(sql`${sql.ref('resolved_people.resolvedName')}`, 'asc')
       .orderBy('resolved_people.personGroupId', 'asc')
       .limit(options.size + 1)
-      .offset(options.page * options.size)
+      .offset(options.page * options.size);
+    // Faces are counted for the people of the page only.
+    const rows = await this.db
+      .selectFrom(page.as('page'))
+      .selectAll('page')
+      .select((eb) =>
+        eb
+          .selectFrom('asset_face')
+          .whereRef('asset_face.personGroupId', '=', 'page.id')
+          .where('asset_face.deletedAt', 'is', null)
+          .where('asset_face.isVisible', '=', true)
+          .select((eb) => eb.fn.countAll().as('count'))
+          .as('faceCount'),
+      )
+      .orderBy(sql`page.name = ''`, 'asc')
+      .orderBy('page.name', 'asc')
+      .orderBy('page.id', 'asc')
       .execute();
 
     let total = rows.length > 0 ? Number(rows[0].total) : 0;
