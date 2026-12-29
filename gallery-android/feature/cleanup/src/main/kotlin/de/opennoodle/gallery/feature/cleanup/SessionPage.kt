@@ -36,6 +36,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
@@ -271,7 +272,9 @@ private fun Cards(
     } else takenLine(photo)
   }
   Box(Modifier.fillMaxSize()) {
-    Deck(cards, pictures, session.key.queue, settings.buttons, state.canUndo, { photo, mark -> session.mark(photo.id, mark) }, session::undo, { details = it }, nav.openPhoto, line, Modifier.fillMaxSize())
+    CompositionLocalProvider(LocalCardsCovered provides (details != null)) {
+      Deck(cards, pictures, session.key.queue, settings.buttons, state.canUndo, { photo, mark -> session.mark(photo.id, mark) }, session::undo, { details = it }, nav.openPhoto, line, Modifier.fillMaxSize())
+    }
     if (lesson && cards.isNotEmpty()) {
       Lesson(listOf(tr(S.cleanup_shortcut_keep) + " →", "← " + tr(S.trash), "↑ " + tr(S.favorite), tr(S.cleanup_overlay_nothing_deleted)), onLessonDone)
     }

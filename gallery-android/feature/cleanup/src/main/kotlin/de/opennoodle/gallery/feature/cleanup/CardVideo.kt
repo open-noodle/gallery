@@ -15,7 +15,9 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -70,6 +72,9 @@ interface CardClip {
   fun release()
 }
 
+/** Something lies over the cards, such as a photo's details: a video does not go on behind it. */
+internal val LocalCardsCovered = compositionLocalOf { false }
+
 /** What a card's video is doing. */
 @Stable
 private class CardPlayer : CardClip.Listener {
@@ -104,13 +109,16 @@ private class CardPlayer : CardClip.Listener {
 
 /**
  * A video on its card, as in the iOS app (`CardVideo.swift`): a play button in the middle plays it there, and the same button pauses it.
- * Nothing is fetched until it is asked for; it stops when the card goes or the app does. [whole]: all of it is shown, else it fills the card.
+ * Nothing is fetched until it is asked for; it stops when the card goes or is [covered], or the app is left. [whole]: all of it is shown, else it fills the card.
  */
 @Composable
-internal fun CardVideo(photo: CleanupPhoto, pictures: CleanupPictures, whole: Boolean, modifier: Modifier = Modifier) = key(photo.id) {
+internal fun CardVideo(
+  photo: CleanupPhoto, pictures: CleanupPictures, whole: Boolean, modifier: Modifier = Modifier, covered: Boolean = LocalCardsCovered.current,
+) = key(photo.id) {
   val player = remember { CardPlayer() }
   val scope = rememberCoroutineScope()
   DisposableEffect(player) { onDispose(player::drop) }
+  LaunchedEffect(covered) { if (covered) player.clip?.pause() }
   LifecycleResumeEffect(player) { onPauseOrDispose { player.clip?.pause() } }
   fun toggle() {
     val clip = player.clip
@@ -138,7 +146,7 @@ internal fun CardVideo(photo: CleanupPhoto, pictures: CleanupPictures, whole: Bo
           { context ->
             TextureView(context).also {
               clip.start(it, player)
-              clip.play()
+              if (!covered) clip.play()
             }
           },
           // The photo stays until there is a picture to put over it.

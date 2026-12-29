@@ -67,6 +67,7 @@ public struct SeriesScreen: View {
       isAsked: Binding { model.asksToClose } set: { model.asksToClose = $0 }, count: model.pending,
       applyTitle: tr(S.cleanup_finish_apply), apply: { Task { await model.apply() } }, discard: { model.discardAndClose() }))
     .trashQuestion(model.question) { model.answer($0) }
+    .environment(\.cardsCovered, details != nil || comparing != nil)
     .sheet(isPresented: Binding { details != nil } set: { if !$0 { details = nil } }) {
       if let details {
         let index = details.series.assets.firstIndex { $0.id == details.asset.id } ?? 0

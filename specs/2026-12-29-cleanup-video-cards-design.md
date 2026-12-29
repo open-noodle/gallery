@@ -6,9 +6,10 @@
 
 ## Why
 
-Two copies of a video look the same as still pictures, so nobody can tell which one to keep. On the Duplicates and
-Bursts cards neither app could play a video. The Android app could not play one anywhere in Cleanup: its cards showed a
-play sign that did nothing. The iOS app plays videos in the photo queues only.
+Two copies of a video look the same as still pictures, so nobody can tell which one to keep. Neither app could play a
+video on the Duplicates card, which Bursts shares. The Android app could not play one anywhere in Cleanup: its cards
+showed a play sign that did nothing. The iOS app plays videos in the photo queues only. The server puts no videos into
+bursts, so there the change is not seen.
 
 ## What it does
 
@@ -21,8 +22,8 @@ it. It never changes what is marked: a tap beside the button still does what it 
 | Android | new          | new                   |
 
 - Nothing is fetched before the tap.
-- The video stops when its card goes, when another copy is shown, and when the app is left (Android) or the card
-  disappears (iOS).
+- The video stops when its card goes, when another copy is shown, and when the details or the larger view open over it,
+  and when the app is left.
 - On Duplicates and Bursts all of the video is shown, as its picture is. In the photo queues it fills the card.
 - A video that cannot be played shows a warning sign on the button, and a tap tries again.
 - The card behind the one in hand only shows a play sign.

@@ -53,6 +53,7 @@ public struct SessionScreen: View {
       applyTitle: tr(model.isRewind ? S.cleanup_close_apply : S.cleanup_finish_apply),
       apply: { Task { await model.apply(.apply) } }, discard: { model.discardAndClose() }))
     .trashQuestion(model.question) { model.answer($0) }
+    .environment(\.cardsCovered, details != nil)
     .sheet(item: $details) { asset in
       DetailsSheet(model: DetailsModel(feature, asset, place: model.place(of: asset), signal: model.signal(asset))) { mark in
         details = nil
