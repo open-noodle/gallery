@@ -455,8 +455,8 @@
             space={{ id: space.id, canWrite: isSpaceEditor }}
             isShared={album.shared}
             total={filtered.smartFacetTotal}
-            onClear={filtered.clearSearchAndFilters}
             header={albumHeader}
+            onClear={filtered.clearSearchAndFilters}
           />
         {:else}
           <!-- Never unmounted while empty (the message goes in its `empty` snippet): leaving unmounts the timeline,

@@ -3,7 +3,6 @@
   import ActiveFiltersBar from '#lib/components/filter-panel/active-filters-bar.svelte';
   import FilterDrawer from '#lib/components/filter-panel/filter-drawer.svelte';
   import FilterPanel from '#lib/components/filter-panel/filter-panel.svelte';
-  import type { PinnedFilterChip } from '#lib/components/filter-panel/filter-panel.ts';
   import FilterToggleButton from '#lib/components/filter-panel/filter-toggle-button.svelte';
   import FilterToolbar from '#lib/components/filter-panel/filter-toolbar.svelte';
   import { PhoneBar, setPhoneBar } from '#lib/components/filter-panel/phone-bar.svelte.ts';
@@ -49,8 +48,6 @@
     emptyInTimeline?: boolean;
     /** Render as the route's `<main>` with this class, so the upstream `<Timeline>` keeps its place. */
     mainClass?: string;
-    /** Chips the page adds in front of the filters (Clear all leaves them). */
-    pinned?: PinnedFilterChip[];
     /** Content after the timeline column inside `<main>` (absolutely positioned overlays). */
     overlay?: Snippet;
   }
@@ -71,7 +68,6 @@
     emptyInTimeline = false,
     mainClass,
     overlay,
-    pinned = [],
   }: Props = $props();
 
   // On a phone the panel opens over the page, from the button in the toolbar. Whether it is open is kept
@@ -98,7 +94,7 @@
     controller.isLoadedEmpty && (pickerOpen ? (picker?.activeCount ?? 0) : controller.activeFilterCount) > 0,
   );
   const ownEmptyState = $derived(filteredEmpty && (!emptyInTimeline || pickerOpen));
-  const pinnedChips = $derived([...pinned, ...(controller.libraryViewActive ? libraryViewChips() : [])]);
+  const pinnedChips = $derived(controller.libraryViewActive ? libraryViewChips() : []);
   const scopedSearch = $derived({
     placeholder: searchScope ? $t('search_in_scope', { values: { name: searchScope } }) : $t('search_in_photos'),
     query: controller.query,

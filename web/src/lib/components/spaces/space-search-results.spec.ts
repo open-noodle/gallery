@@ -244,25 +244,6 @@ describe('SpaceSearchResults', () => {
     expect(page.getByTestId('search-loading').element()).toBeInTheDocument();
   });
 
-  it('offers to clear the text and the filters when nothing matches', async () => {
-    const onClear = vi.fn();
-    await render(SpaceSearchResults, {
-      props: {
-        results: [],
-        isLoading: false,
-        hasMore: false,
-        totalLoaded: 0,
-        onLoadMore: vi.fn(),
-        sortMode: 'relevance',
-        isShared: false,
-        onClear,
-      },
-    });
-    await expect.element(page.getByTestId('empty-state-message')).toBeInTheDocument();
-    await page.getByTestId('empty-state-clear').click();
-    expect(onClear).toHaveBeenCalledOnce();
-  });
-
   it("keeps the page's title block above the results, found or not", async () => {
     const header = createRawSnippet(() => ({ render: () => '<h1>Italy 2025</h1>' }));
     const { rerender } = await render(SpaceSearchResults, {
@@ -280,6 +261,25 @@ describe('SpaceSearchResults', () => {
     await expect.element(page.getByRole('heading', { name: 'Italy 2025' })).toBeInTheDocument();
     await rerender({ results: [], totalLoaded: 0 });
     await expect.element(page.getByRole('heading', { name: 'Italy 2025' })).toBeInTheDocument();
+  });
+
+  it('offers to clear the text and the filters when nothing matches', async () => {
+    const onClear = vi.fn();
+    await render(SpaceSearchResults, {
+      props: {
+        results: [],
+        isLoading: false,
+        hasMore: false,
+        totalLoaded: 0,
+        onLoadMore: vi.fn(),
+        sortMode: 'relevance',
+        isShared: false,
+        onClear,
+      },
+    });
+    await expect.element(page.getByTestId('empty-state-message')).toBeInTheDocument();
+    await page.getByTestId('empty-state-clear').click();
+    expect(onClear).toHaveBeenCalledOnce();
   });
 
   it('should show empty state when no results and not loading', async () => {

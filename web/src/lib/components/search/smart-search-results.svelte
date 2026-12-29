@@ -32,10 +32,10 @@
     undone delete, since undo hands back TimelineAssets rather than full AssetResponseDtos.
     */
     reloadToken?: number;
-    /** Clears the text and the filters, offered when nothing matches. */
-    onClear?: () => void;
     /** The page's own title block, kept above the results. */
     header?: Snippet;
+    /** Clears the text and the filters, offered when nothing matches. */
+    onClear?: () => void;
     /** Reports the results grid's scroll offset — see `SpaceSearchResults` (#1028). */
     onScroll?: (scrollTop: number) => void;
   }
@@ -48,8 +48,8 @@
     space,
     withSharedSpaces,
     language,
-    onClear,
     header,
+    onClear,
     isShared,
     isLoading = $bindable(false),
     total,
@@ -204,8 +204,8 @@
   totalLoaded={searchResults.length}
   onLoadMore={handleLoadMore}
   onReload={handleReload}
-  {onClear}
   {header}
+  {onClear}
   {spaceId}
   {space}
   {isShared}

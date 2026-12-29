@@ -31,10 +31,10 @@
     total?: number;
     /** Re-runs the current search — used to restore results after an undone delete. */
     onReload?: () => void;
-    /** Clears the text and the filters, offered when nothing matches. */
-    onClear?: () => void;
     /** The page's own title block, kept above the results. */
     header?: Snippet;
+    /** Clears the text and the filters, offered when nothing matches. */
+    onClear?: () => void;
     /**
     Reports the scroll offset of the results grid. This section is the only scrolling element on
     the surface, so a host that shrinks its chrome as the reader scrolls — the space shell
@@ -55,8 +55,8 @@
     sortMode,
     total,
     onReload,
-    onClear,
     header,
+    onClear,
     onScroll,
   }: Props = $props();
   setViewerSpace(() => ({ spaceId, space }));

@@ -35,7 +35,7 @@ How query mode (smart search) treats each filter-panel dimension.
   (`albumId` → `albumIds`, `mediaType` → `type`, `sortOrder` → `order`).
 - `derived` — not sent directly; folded into another param by `buildFilterContext`
   (the date fields all collapse into `takenAfter` / `takenBefore`).
-- `unsupported` — `SmartSearchFacetsDto` has no such field, so the chip cannot apply in query
+- `unsupported` — `SmartSearchDto` has no such field, so the chip cannot apply in query
   mode. Browse mode (`MetadataSearchDto`) does support these; see `filter-search-terms.ts`.
 
 `satisfies Record<keyof FilterState, …>` is the point of this map: adding a dimension to
@@ -64,9 +64,9 @@ export const QUERY_MODE_FILTER_HANDLING = {
   aspectClasses: 'sent',
   hasUnidentifiedPeople: 'sent',
   sortOrder: 'sent',
-  // SmartSearchDto has both fields since "similar photos" filters by them, but SmartSearchFacetsDto does not, and a
-  // text search's total and buckets come from there. Both are unindexed leading-wildcard `ilike` scans. A description /
-  // filename chip does not narrow query-mode results.
+  // SmartSearchDto exposes neither field. Both are unindexed leading-wildcard `ilike` scans that
+  // upstream only put on MetadataSearchDto; adding them to smart search is a perf decision, not
+  // plumbing. Until then a description / filename chip does not narrow query-mode results.
   description: 'unsupported',
   originalFileName: 'unsupported',
   dateAfter: 'derived',
