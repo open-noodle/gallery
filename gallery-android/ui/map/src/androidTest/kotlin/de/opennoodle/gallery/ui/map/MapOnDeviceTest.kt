@@ -14,6 +14,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
@@ -22,7 +24,12 @@ import androidx.test.platform.app.InstrumentationRegistry
 import de.opennoodle.gallery.core.api.MapMarkers
 import de.opennoodle.gallery.core.model.GeoBounds
 import de.opennoodle.gallery.core.model.GeoPoint
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
@@ -35,6 +42,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.io.File
 import java.util.Locale
 import java.util.SplittableRandom
 import java.util.concurrent.CopyOnWriteArrayList
@@ -66,6 +74,12 @@ class MapOnDeviceTest {
         "/tiles.json" -> MockResponse.Builder().addHeader("Content-Type", "application/json").body(
           """{"tilejson":"2.0.0","tiles":["${server.url("/")}t/{z}/{x}/{y}.pbf"],"minzoom":0,"maxzoom":14,"attribution":"<a href=\"https://example.org/\">Example</a>"}""",
         ).build()
+        "/land.json" -> MockResponse.Builder().addHeader("Content-Type", "application/json").body(
+          """{"version":8,"sources":{"l":{"type":"geojson","data":{"type":"Polygon","coordinates":[[[0,0],[20,0],[20,20],[0,20],[0,0]]]}}},"layers":[""" +
+            """{"id":"g","type":"background","paint":{"background-color":"#00ff00"}},{"id":"f","source":"l","type":"fill","paint":{"fill-color":"#ff0000","fill-antialias":false}}]}""",
+        ).build()
+        "/dark.json" -> MockResponse.Builder().addHeader("Content-Type", "application/json")
+          .body("""{"version":8,"sources":{},"layers":[{"id":"g","type":"background","paint":{"background-color":"#ffff00"}}]}""").build()
         else -> MockResponse.Builder().code(404).build()
       }
     }
@@ -242,6 +256,27 @@ class MapOnDeviceTest {
     assertNull(engine.picture(look.copy(style = "${server.url("/nowhere.json")}"), MapPosition(GeoPoint(52.0, 13.0), 8.0), 200, 100, 2f))
     engine.clear()
     assertTrue(folder.exists())
+  }
+
+  /** Each drawer has a thread of its own, and the main thread waits for it when it is taken down (#1532). */
+  @Test
+  fun smallMapsAreDrawnByOneAfterTheOtherEachWithItsPlaceSizeAndStyle() = runBlocking {
+    val look = MapLook("${server.url("/land.json")}", false, Color.BLUE)
+    val land = GeoPoint(10.0, 10.0)
+    val sea = GeoPoint(40.0, 40.0)
+    fun middle(picture: ImageBitmap?) = picture!!.asAndroidBitmap().copy(Bitmap.Config.ARGB_8888, false).let { it.getPixel(it.width / 2, it.height / 4) }
+    suspend fun draw(look: MapLook, at: GeoPoint, width: Int = 200) = engine.picture(look, MapPosition(at, 8.0), width, 100, 2f)
+    val three = listOf(land, sea, land).map { async(Dispatchers.Default) { draw(look, it) } }.awaitAll()
+    assertEquals(listOf(Color.RED, Color.GREEN, Color.RED), three.map(::middle))
+    val wide = draw(look, sea, width = 300)
+    assertEquals(600 to 200, wide!!.width to wide.height)
+    assertEquals(Color.GREEN, middle(wide))
+    // One left half way, and another look at once.
+    val left = launch(Dispatchers.Main) { draw(look, land) }
+    withContext(Dispatchers.Main) { left.cancel() }
+    assertEquals(Color.YELLOW, middle(draw(look.copy(style = "${server.url("/dark.json")}"), land)))
+    val threads = File("/proc/self/task").listFiles().orEmpty().map { runCatching { it.resolve("comm").readText().trim() }.getOrDefault("") }
+    assertEquals(1, threads.count { it == "Snapshotter" })
   }
 
   private fun library(size: Int): MapMarkers {

@@ -211,24 +211,39 @@ internal class ViewerSession(val source: TimelineSource, private val scope: Coro
   val stacks = mutableStateMapOf<RowKey, List<AssetDetails>>()
   private val asking = HashSet<RowKey>()
 
+  /** Told of another list just before it is there, for what has to change in the same frame. */
+  var onList: (IndexSnapshot) -> Unit = {}
+
   suspend fun follow() {
     source.state.collect { state ->
       when (state) {
         is TimelineState.Ready -> {
           val before = snapshot
+          if (before != null) onList(state.snapshot)
           snapshot = state.snapshot
           failed = false
           // Flags changed with the list: what is known of the shown photos is read again.
-          if (before != null && before.version != state.snapshot.version) {
-            val shown = details.keys.toList()
-            details.clear()
-            asking.clear()
-            need(shown)
-          }
+          if (before != null && before.version != state.snapshot.version) again(state.snapshot.version)
         }
         is TimelineState.Failed -> failed = true
         TimelineState.Loading -> Unit
       }
+    }
+  }
+
+  /**
+   * Reads all that is known again, for the list of [version]. Until then it stays: without it the open details would go for a moment and come
+   * back at their top, and a video would start anew.
+   */
+  private fun again(version: Long) {
+    val known = details.keys.toList()
+    asking.clear()
+    if (known.isEmpty()) return
+    scope.launch {
+      val read = source.details(known).associateBy { it.ref.row }
+      // A newer list reads them itself.
+      if (snapshot?.version != version) return@launch
+      for (row in known) read[row]?.let { details[row] = it } ?: details.remove(row)
     }
   }
 

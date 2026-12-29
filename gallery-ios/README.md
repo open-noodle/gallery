@@ -67,6 +67,9 @@ store. Promoting a build to the App Store is manual.
 - **Deleting from the device:** `DeviceDeletionSwitch.isOn` (in `CoreAPI/Mutations.swift`) is the one switch between every
   plan that lists device photos and PhotoKit; `false` turns all of it off. Photos deleted on the server are offered for
   deletion from the device in Backup, through iOS's own confirmation, and held back from upload until answered.
+- **Bursts:** every frame is indexed and backed up, and the frames become one stack on the server under the one Photos shows.
+  On the device the app shows a burst as Photos does. Deleting its cover deletes every frame, so Free up space lets a cover go
+  only when the server has them all, and never under limited access (`specs/2026-12-28-ios-burst-backup-design.md`).
 - **Upload keys** (`ShareUploadKeys.isOn`, on): where the share extension may send by itself (https, no client certificate,
   no proxy cookies, no password in the address), the app makes an API key for this device that may only upload. It is
   listed in the user's API keys ("Gallery uploads from iPad 1a2b3c4d"), sent as `x-api-key`, replaced at the next sign-in on

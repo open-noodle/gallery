@@ -196,7 +196,7 @@ internal fun VideoLayer(
       }
     }
   }
-  fun isHeld() = m.info.value > 0f || player.held
+  fun isHeld() = m.info > 0f || player.held
   LaunchedEffect(clip) {
     // Once for each view, as soon as it is there.
     snapshotFlow { view.value }.filterNotNull().collect { into ->
@@ -261,7 +261,7 @@ internal fun VideoLayer(
         }
         Lifecycle.Event.ON_START -> if (resume) {
           // Held, it plays on when it is let go.
-          if (m.info.value <= 0f && !player.held) clip.play(true)
+          if (m.info <= 0f && !player.held) clip.play(true)
           player.playing = true
           resume = false
         }

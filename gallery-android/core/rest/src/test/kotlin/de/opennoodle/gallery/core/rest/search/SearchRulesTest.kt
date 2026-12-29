@@ -73,6 +73,81 @@ class SearchRulesTest {
     assertEquals(state, Json.decodeFromString<SearchState>(Json.encodeToString(state)))
   }
 
+  // ---- favorites (specs/2026-12-05-shared-favorites-design.md)
+
+  @Test
+  fun `favorites are everything, one's own, or also those members share`() {
+    assertEquals(FavoritesFilter.All, Filters().favorites)
+    for (choice in FavoritesFilter.entries) assertEquals(choice, SearchState().favorites(choice).filters.favorites)
+    val shared = SearchState().favorites(FavoritesFilter.Shared)
+    assertTrue(shared.filters.favoritesOnly && shared.filters.sharedFavorites)
+    assertEquals("the switch alone is one's own", FavoritesFilter.Mine, shared.favoritesOnly(true).filters.favorites)
+    assertTrue("nothing is left of it", shared.favoritesOnly(false).isEmpty)
+  }
+
+  @Test
+  fun `shared favorites are on the timeline and archived photos are not, so the one chosen last holds`() {
+    val shared = SearchState().archivedOnly(true).favorites(FavoritesFilter.Shared)
+    assertFalse(shared.filters.archivedOnly)
+    val archived = shared.archivedOnly(true)
+    assertTrue(archived.filters.archivedOnly)
+    assertEquals(FavoritesFilter.Mine, archived.filters.favorites)
+    assertTrue("one's own can be archived", archived.favorites(FavoritesFilter.Mine).filters.archivedOnly)
+    assertEquals("and they stay one's own after it", FavoritesFilter.Mine, archived.archivedOnly(false).filters.favorites)
+  }
+
+  @Test
+  fun `only Photos and a space ask for shared favorites`() {
+    val shared = SearchState().favorites(FavoritesFilter.Shared)
+    val photos = paramsOf(SearchScope.Photos(), shared, gallery, day)
+    assertEquals(listOf(true, true, true), listOf(photos.isFavorite, photos.withSharedFavorites, photos.withSharedSpaces))
+    val space = paramsOf(SearchScope.Space("s"), shared, gallery, day)
+    assertEquals(listOf(true, true, "s"), listOf(space.isFavorite, space.withSharedFavorites, space.spaceId))
+    for (scope in listOf(
+      SearchScope.Album("a"), SearchScope.SpaceAlbum("a"), SearchScope.Favorites, SearchScope.Videos, SearchScope.Archive("me"), SearchScope.Place("Kyoto"),
+      SearchScope.PersonalPerson("p"), SearchScope.SpacePerson("s", "p"), SearchScope.RecentlyAdded("me"), SearchScope.RecentlyTaken("me"),
+    )) {
+      val p = paramsOf(scope, shared, gallery, day)
+      assertNull("$scope", p.withSharedFavorites)
+      assertEquals("$scope", true, p.isFavorite)
+    }
+    for (scope in listOf(SearchScope.Photos(), SearchScope.Space("s"))) {
+      assertNull("$scope", paramsOf(scope, SearchState().favorites(FavoritesFilter.Mine), gallery, day).withSharedFavorites)
+      assertNull("stock, $scope", paramsOf(scope, shared, gallery, day).upstreamOnly().withSharedFavorites)
+      // A server from before favorites were per user has none to share.
+      assertNull("older, $scope", paramsOf(scope, shared, gallery.copy(viewerFavorites = false), day).withSharedFavorites)
+    }
+    assertEquals(true, paramsOf(SearchScope.Photos(), shared.submit("beach"), gallery, day).withSharedFavorites)
+    assertNull("written past the setters", paramsOf(SearchScope.Photos(), SearchState(shared.filters.copy(archivedOnly = true)), gallery, day).withSharedFavorites)
+  }
+
+  @Test
+  fun `shared favorites go out on the timeline and in bodies, and only then`() {
+    val shared = paramsOf(SearchScope.Photos(), SearchState().favorites(FavoritesFilter.Shared), gallery, day)
+    val mine = paramsOf(SearchScope.Photos(), SearchState().favoritesOnly(true), gallery, day)
+    assertEquals(true, LiveSearchServer.timelineQuery(shared, SearchOrder.Newest, false).toMap()["withSharedFavorites"])
+    assertNull(LiveSearchServer.timelineQuery(mine, SearchOrder.Newest, false).toMap()["withSharedFavorites"])
+    assertEquals("true", LiveSearchServer.optionsBody(shared, emptySet())["withSharedFavorites"].toString())
+    assertFalse("withSharedFavorites" in LiveSearchServer.optionsBody(mine, emptySet()))
+  }
+
+  @Test
+  fun `a search recalled or restored where there is no such choice is one's own`() {
+    val shared = SearchState().favorites(FavoritesFilter.Shared).minRating(3)
+    for (scope in listOf(SearchScope.Photos(), SearchScope.Space("s"))) assertEquals(shared, shared.fitted(scope))
+    val album = shared.fitted(SearchScope.Album("a")).filters
+    assertEquals(FavoritesFilter.Mine to 3, album.favorites to album.minRating)
+  }
+
+  @Test
+  fun `shared favorites are stored only while on, and an older app reads them as its own`() {
+    val shared = SearchState().favorites(FavoritesFilter.Shared)
+    val json = Json.encodeToString(shared)
+    assertEquals(shared, Json.decodeFromString<SearchState>(json))
+    assertTrue(json.contains("\"favoritesOnly\":true"))
+    assertFalse(Json.encodeToString(SearchState().favoritesOnly(true)).contains("sharedFavorites"))
+  }
+
   // ---- dates
 
   @Test

@@ -53,6 +53,7 @@ import de.opennoodle.gallery.core.api.CollectionsPort
 import de.opennoodle.gallery.core.api.HidePreview
 import de.opennoodle.gallery.core.api.IndexSnapshot
 import de.opennoodle.gallery.core.api.MemberManagement
+import de.opennoodle.gallery.core.api.MemberPreference
 import de.opennoodle.gallery.core.api.Mutation
 import de.opennoodle.gallery.core.api.MutationResult
 import de.opennoodle.gallery.core.api.Partners
@@ -149,6 +150,12 @@ fun details(album: Album, vararg members: Pair<String, AlbumRole?>) = AlbumDetai
 
 fun member(name: String, role: SpaceRole?, shows: Boolean = true) = SpaceMember(user(name), role, NOW - DAY, shows)
 
+/** As the server names them; null is a choice it does not know. */
+fun serverMember(of: SpaceMember, person: Boolean? = null, favorites: Boolean? = null) = ServerMember(
+  of.user.id, of.user.name, of.user.email, role = of.role?.name?.lowercase(), showsInTimeline = of.showsInTimeline,
+  preferences = listOf(MemberPreference.SharePersonNames to person, MemberPreference.ShareFavorites to favorites).mapNotNull { (choice, on) -> on?.let { choice.wire to it } }.toMap(),
+)
+
 fun space(
   name: String, role: SpaceRole?, owner: String = if (role == SpaceRole.Owner) "me" else "ann", members: List<SpaceMember> = listOf(member(owner, SpaceRole.Owner)) +
     (if (owner == "me") emptyList() else listOf(member("me", role))),
@@ -197,6 +204,8 @@ class FakeCollections : CollectionsPort {
   val added = ArrayList<Pair<CollectionTarget, List<AssetRef>>>()
   val removed = ArrayList<Pair<RemoteId, List<RemoteId>>>()
   var answer: (CollectionChange) -> CollectionResult = { CollectionResult(created = if (it is CollectionChange.CreateAlbum || it is CollectionChange.CreateSpace) id("new") else null) }
+  /** Instead of [answer], one that comes when the test says so. */
+  var later: ((CollectionChange) -> Deferred<CollectionResult>)? = null
   var addAnswer: (CollectionTarget, List<AssetRef>) -> AddResult = { _, photos -> AddResult(photos.mapNotNull { it.remote }, emptyList(), emptyList(), emptyMap(), emptyList()) }
   var removal: SpaceRemoval = SpaceRemoval(emptyList(), 0, emptyList())
   var removalError: AppError? = null
@@ -235,7 +244,7 @@ class FakeCollections : CollectionsPort {
 
   override fun start(change: CollectionChange): Deferred<CollectionResult> {
     changes += change
-    return CompletableDeferred(answer(change))
+    return later?.invoke(change) ?: CompletableDeferred(answer(change))
   }
 
   override fun add(target: CollectionTarget, photos: List<AssetRef>): Deferred<AddResult> {

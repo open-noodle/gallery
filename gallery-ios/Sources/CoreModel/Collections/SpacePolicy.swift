@@ -4,7 +4,7 @@
 public enum SpaceOperation: CaseIterable, Sendable {
   /// To look at: what was known last is there without the server.
   case viewMembers, viewPeople, viewAlbums
-  case showInTimeline, leave
+  case showInTimeline, setPreferences, leave
   case edit, addPhotos, removePhotos, linkAlbum
   /// Choosing the photo that stands for it: what the server lets editors do with its name.
   case setCover
@@ -91,7 +91,7 @@ public func spaceAccess(
   case .viewMembers: looking(true)
   case .viewPeople: looking(hasPeople)
   case .viewAlbums: looking(context.hasSpaceAlbums)
-  case .showInTimeline: doing(true)
+  case .showInTimeline, .setPreferences: doing(true)
   case .leave: doing(!isOwner)
   case .edit, .setCover, .addPhotos, .removePhotos: doing(isEditor)
   case .linkAlbum: doing(isEditor && context.hasSpaceAlbums)
