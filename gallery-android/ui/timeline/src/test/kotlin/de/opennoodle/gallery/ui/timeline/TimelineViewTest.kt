@@ -24,6 +24,7 @@ import de.opennoodle.gallery.core.image.TileTier
 import de.opennoodle.gallery.core.model.RowKey
 import de.opennoodle.gallery.ui.motion.Haptic
 import de.opennoodle.gallery.ui.motion.MotionPolicy
+import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -375,6 +376,34 @@ class TimelineViewTest {
     val bitmap = Bitmap.createBitmap(WIDTH, HEIGHT, Bitmap.Config.ARGB_8888)
     view.draw(Canvas(bitmap))
     return bitmap.getPixel(WIDTH / 2 + 7, y.toInt())
+  }
+
+  /** Draws only the frames that are asked for, as a screen does, and gives how many. */
+  private fun framesAskedFor(on: Canvas): Int {
+    var count = 0
+    do {
+      time += 16
+      view.draw(on)
+      count++
+    } while (view.painter.isAnimating && count < 200)
+    return count
+  }
+
+  /** As a person's page opens: the photos are known before the grid is laid out. */
+  @Test fun `a photo that comes when nothing moves any more is drawn without a touch, and then nothing is drawn again`() {
+    val held = CompletableDeferred<Unit>().also { fake.held = it }
+    val screen = Bitmap.createBitmap(WIDTH, HEIGHT, Bitmap.Config.ARGB_8888)
+    view = make()
+    view.submit(photos(1), wave = true, fit = true)
+    lay()
+    framesAskedFor(Canvas(screen))
+    assertFalse("at rest", view.painter.isAnimating)
+    assertEquals("it is on its way", listOf(1L), fake.requested)
+    held.complete(Unit)
+    val frames = framesAskedFor(Canvas(screen))
+    val (x, y) = middle(0)
+    near(photo(1, 8).getPixel(4, 1), screen.getPixel(x.toInt(), y.toInt()), "the photo")
+    assertTrue("$frames frames: it fades in and that is all", frames < 20)
   }
 
   private fun darkened(color: Int, by: Float) =
