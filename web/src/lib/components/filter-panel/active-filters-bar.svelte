@@ -54,6 +54,8 @@
     onRemoveFilter: (type: string, id?: string) => void;
     onClearAll: () => void;
     searchQuery?: string;
+    /** The photo the search started from ("View similar photos"), shown instead of the search icon. */
+    searchThumbnailUrl?: string;
     onClearSearch?: () => void;
     embedded?: boolean;
     /**
@@ -76,6 +78,7 @@
     onRemoveFilter,
     onClearAll,
     searchQuery = '',
+    searchThumbnailUrl,
     onClearSearch,
     embedded = false,
     onAddAllToCollection,
@@ -309,7 +312,11 @@
         class="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-immich-primary/30 bg-immich-primary/10 py-1 pr-1 pl-2.5 text-xs font-medium text-immich-primary dark:border-immich-dark-primary/30 dark:bg-immich-dark-primary/10 dark:text-immich-dark-primary"
         data-testid="search-chip"
       >
-        <Icon icon={mdiMagnify} size="14" />
+        {#if searchThumbnailUrl}
+          <img src={searchThumbnailUrl} alt="" class="-my-0.5 -ml-1.5 size-5 rounded-full object-cover" />
+        {:else}
+          <Icon icon={mdiMagnify} size="14" />
+        {/if}
         <span>{searchQuery}</span>
         <button
           type="button"
