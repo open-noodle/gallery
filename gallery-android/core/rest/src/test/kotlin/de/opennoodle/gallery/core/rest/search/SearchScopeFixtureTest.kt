@@ -111,8 +111,11 @@ object SearchScopeRunner : SuiteRunner {
     o["place"]?.jsonArray?.let { f = f.copy(place = PlacePick(it[0].text(), city = it.getOrNull(1)?.text())) }
     o["album"]?.let { f = f.copy(album = album(it.text())) }
     o["minRating"]?.let { f = f.copy(minRating = it.jsonPrimitive.intOrNull) }
+    o["favorites"]?.let { f = f.favorites(favorites(it)) }
     return f
   }
+
+  private fun favorites(e: JsonElement) = FavoritesFilter.entries.first { it.name.lowercase() == e.text() }
 
   private fun album(text: String) = when (text) {
     "inAlbum" -> AlbumFilter.InAlbum
@@ -130,7 +133,7 @@ object SearchScopeRunner : SuiteRunner {
     }
     f.minRating?.let { put("minRating", it) }
     f.date?.let { put("date", TypingRender.date(it)) }
-    if (f.favoritesOnly) put("favoritesOnly", true)
+    if (f.favorites != FavoritesFilter.All) put("favorites", f.favorites.name.lowercase())
     if (f.archivedOnly) put("archivedOnly", true)
     if (f.media != MediaFilter.All) put("media", f.media.name.lowercase())
   }
@@ -139,6 +142,8 @@ object SearchScopeRunner : SuiteRunner {
     var now = f
     o["addPerson"]?.let { now = now.copy(people = now.people + person(it)) }
     if ("minRating" in o) now = now.copy(minRating = o.getValue("minRating").jsonPrimitive.intOrNull)
+    o["favorites"]?.let { now = now.favorites(favorites(it)) }
+    o["archivedOnly"]?.let { now = now.archivedOnly(it.jsonPrimitive.boolean) }
     o["date"]?.let { d ->
       val (kind, value) = d.text().split(' ')
       now = now.copy(date = when (kind) {

@@ -89,7 +89,6 @@ import de.opennoodle.gallery.ui.design.strings.tr
  */
 @Composable
 fun LockedScreen(model: LockedModel, grid: LockedGrid, onBack: () -> Unit, modifier: Modifier = Modifier) {
-  SecureWindow()
   val state by model.state.collectAsStateWithLifecycle()
   val messages = remember { SnackbarHostState() }
   LaunchedEffect(model) { model.enter() }
@@ -97,14 +96,7 @@ fun LockedScreen(model: LockedModel, grid: LockedGrid, onBack: () -> Unit, modif
   LockedMessages(model, messages)
   val view = state.view
   OnBack(BackLayer.Details, LockedModel.canGoBack(view)) { model.back() }
-  Box(
-    modifier.fillMaxSize().pointerInput(model) {
-      awaitEachGesture {
-        awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-        model.touched()
-      }
-    },
-  ) {
+  LockedGuard(true, model::touched, modifier) {
     when (view) {
       LockedView.Open -> {
         val photos by model.photos.collectAsStateWithLifecycle()
@@ -115,7 +107,26 @@ fun LockedScreen(model: LockedModel, grid: LockedGrid, onBack: () -> Unit, modif
       is LockedView.Pin -> LockedPage({ if (LockedModel.canGoBack(view)) model.back() else onBack() }, messages) { Pin(view, state.facts?.hasPassword == true, model) }
       is LockedView.Reset -> LockedPage({ model.back() }, messages, title = tr(S.reset_pin_code)) { Reset(view, model) }
     }
-    Cover()
+  }
+}
+
+/**
+ * [content] is kept as secret as the folder's page while [on]: in no screenshot and no recents picture, covered while something else
+ * has the screen, and every touch is use of the folder. For the page, and for what shows its photos over it.
+ */
+@Composable
+fun LockedGuard(on: Boolean, onTouched: () -> Unit, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+  if (on) SecureWindow()
+  val touched by rememberUpdatedState(onTouched)
+  val touches = if (!on) Modifier else Modifier.pointerInput(Unit) {
+    awaitEachGesture {
+      awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+      touched()
+    }
+  }
+  Box(modifier.fillMaxSize().then(touches)) {
+    content()
+    if (on) Cover()
   }
 }
 

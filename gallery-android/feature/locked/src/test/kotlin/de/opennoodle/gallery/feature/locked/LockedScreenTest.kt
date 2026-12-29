@@ -11,6 +11,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasClickAction
@@ -313,6 +314,54 @@ class LockedScreenTest {
     node("pin").assertIsDisplayed()
     gone("grid")
     node("digits").assert(hasStateDescription("0 of 6 digits entered"))
+  }
+
+  /** What shows the folder's photos over its page: the page itself is not there to help. */
+  @Test
+  fun `what lies over the folder is as secret as its page, and only while it shows the folder`() {
+    var on by mutableStateOf(true)
+    var touches = 0
+    val window = object : LifecycleOwner {
+      override val lifecycle = LifecycleRegistry(this).apply { currentState = Lifecycle.State.RESUMED }
+    }
+    compose.setContent {
+      Stage {
+        CompositionLocalProvider(LocalLifecycleOwner provides window) {
+          LockedGuard(on, { touches++ }) { Text("a locked photo", Modifier.clickable { }) }
+        }
+      }
+    }
+    assertTrue(isSecure)
+    compose.onNodeWithText("a locked photo").performClick()
+    assertEquals(1, touches)
+    gone("covered")
+    compose.runOnIdle { window.lifecycle.currentState = Lifecycle.State.STARTED }
+    node("covered").assertIsDisplayed()
+    compose.runOnIdle { window.lifecycle.currentState = Lifecycle.State.RESUMED }
+
+    on = false
+    compose.onNodeWithText("a locked photo").performClick()
+    assertEquals("a photo from elsewhere keeps no folder open", 1, touches)
+    compose.runOnIdle { window.lifecycle.currentState = Lifecycle.State.STARTED }
+    gone("covered")
+    compose.waitUntil(5_000) { !isSecure }
+  }
+
+  @Test
+  fun `with a viewer a tap opens the photo, a long press selects it, and then taps select`() {
+    val opened = ArrayList<RemoteId?>()
+    val locked = FakeLocked(scope)
+    compose.setContent { Stage { LockedScreen(locked.model, PlainLockedGrid(PaintedPictures, {}) { opened += it.ref.remote }, {}) } }
+    keys("123456")
+    val tile = compose.onAllNodesWithTag("tile").onFirst()
+    tile.performClick()
+    assertEquals(listOf<RemoteId?>(RemoteId(1, 1)), opened)
+    gone("actions")
+    tile.performTouchInput { longClick() }
+    compose.onNodeWithText("1 selected").assertIsDisplayed()
+    tile.performClick()
+    gone("actions")
+    assertEquals("a tap while selecting opens nothing", 1, opened.size)
   }
 
   @Test

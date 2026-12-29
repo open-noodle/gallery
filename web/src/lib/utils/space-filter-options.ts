@@ -1,6 +1,7 @@
 import { applyTextFilters, buildFilterContext, type FilterState } from '#lib/components/filter-panel/filter-panel.ts';
 import { applyAspectClasses } from '#lib/gallery/filter-panel/aspect-class.ts';
 import { applyUnidentifiedPeople } from '#lib/gallery/filter-panel/unidentified-people.ts';
+import { isSharedFavoritesFilter } from '#lib/gallery/shared-favorites.ts';
 import { handleRemoveFilter } from '#lib/utils/filter-remove.ts';
 import { AssetOrder, AssetTypeEnum } from '@immich/sdk';
 
@@ -43,6 +44,9 @@ export function buildSpaceTimelineOptions(spaceId: string, filters: FilterState)
   }
   if (filters.isFavorite !== undefined) {
     base.isFavorite = filters.isFavorite;
+  }
+  if (isSharedFavoritesFilter(filters)) {
+    base.withSharedFavorites = true;
   }
   if (filters.isNotInAlbum === true) {
     base.isNotInAlbum = true;

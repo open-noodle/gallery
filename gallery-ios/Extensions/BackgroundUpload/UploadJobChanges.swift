@@ -137,7 +137,7 @@ struct UploadJobs {
       try save(current, rules)
       return
     }
-    let fetched = PHAsset.fetchAssets(withLocalIdentifiers: Array(ids), options: nil)
+    let fetched = Self.assets(Array(ids))
     var assets: [PHAsset] = []
     fetched.enumerateObjects { asset, _, _ in assets.append(asset) }
     assets.sort { ($0.creationDate ?? .distantPast) > ($1.creationDate ?? .distantPast) }
@@ -191,7 +191,7 @@ struct UploadJobs {
   }
 
   private func photo(after video: UploadJobRecord, _ id: RemoteId, _ sender: Sender) async throws {
-    guard let asset = PHAsset.fetchAssets(withLocalIdentifiers: [video.device.localIdentifier], options: nil).firstObject,
+    guard let asset = Self.assets([video.device.localIdentifier]).firstObject,
           let photo = Photo(asset), photo.candidate.version == video.version
     else { return }
     let record = UploadJobRecord(
@@ -205,7 +205,7 @@ struct UploadJobs {
 
   /// A photo sent from iCloud is fetched to this device, so the app's hasher can confirm it.
   private func fetch(_ sent: UploadJobRecord) async throws {
-    guard let asset = PHAsset.fetchAssets(withLocalIdentifiers: [sent.device.localIdentifier], options: nil).firstObject,
+    guard let asset = Self.assets([sent.device.localIdentifier]).firstObject,
           let photo = Photo(asset), photo.candidate.version == sent.version
     else { return }
     let record = UploadJobRecord(
@@ -237,6 +237,13 @@ struct UploadJobs {
   }
 
   // PhotoKit
+
+  /// Also the frames of a burst that Photos shows only inside of it, as the app's own scan.
+  private static func assets(_ ids: [String]) -> PHFetchResult<PHAsset> {
+    let options = PHFetchOptions()
+    options.includeAllBurstAssets = true
+    return PHAsset.fetchAssets(withLocalIdentifiers: ids, options: options)
+  }
 
   private static func jobs(_ action: PHAssetResourceUploadJob.Action) -> [PHAssetResourceUploadJob] {
     var out: [PHAssetResourceUploadJob] = []
@@ -289,8 +296,10 @@ private struct Photo {
     self.asset = asset
     var albums = Set<String>()
     for kind in [PHAssetCollectionType.album, .smartAlbum] {
-      PHAssetCollection.fetchAssetCollectionsContaining(asset, with: kind, options: nil).enumerateObjects { album, _, _ in
-        albums.insert(album.localIdentifier)
+      for photo in [asset, Self.cover(of: asset)].compactMap(\.self) {
+        PHAssetCollection.fetchAssetCollectionsContaining(photo, with: kind, options: nil).enumerateObjects { album, _, _ in
+          albums.insert(album.localIdentifier)
+        }
       }
     }
     candidate = JobCandidate(
@@ -299,6 +308,18 @@ private struct Photo {
       height: asset.pixelHeight == 0 ? nil : asset.pixelHeight, resourceName: current.originalFilename, albums: albums,
       isShared: asset.sourceType.contains(.typeCloudShared)
     )
+  }
+
+  /// A frame of a burst is also in the albums the burst's cover is in, as in the app's index.
+  private static func cover(of asset: PHAsset) -> PHAsset? {
+    guard let burst = asset.burstIdentifier, !asset.representsBurst else { return nil }
+    var cover: PHAsset?
+    PHAsset.fetchAssets(withBurstIdentifier: burst, options: nil).enumerateObjects { frame, _, stop in
+      guard frame.representsBurst else { return }
+      cover = frame
+      stop.pointee = true
+    }
+    return cover
   }
 
   /// As the app sends them (UploadFields); the iCloud id and the rest of the metadata on the photo only.

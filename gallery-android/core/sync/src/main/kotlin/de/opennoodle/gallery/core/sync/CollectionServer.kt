@@ -3,6 +3,7 @@ package de.opennoodle.gallery.core.sync
 import de.opennoodle.gallery.core.api.AlbumOrder
 import de.opennoodle.gallery.core.api.HidePreview
 import de.opennoodle.gallery.core.api.MemberPermission
+import de.opennoodle.gallery.core.api.MemberPreference
 import de.opennoodle.gallery.core.api.Person
 import de.opennoodle.gallery.core.api.PersonFace
 import de.opennoodle.gallery.core.api.PersonFaces
@@ -125,6 +126,10 @@ internal class CollectionServer(private val transport: HttpTransport) {
 
   suspend fun showInTimeline(space: RemoteId, show: Boolean) =
     call("PATCH", SPACES + listOf("$space", "members", "me", "timeline"), "showInTimeline" to JsonPrimitive(show))
+
+  /** The sender's own row, whatever their role. */
+  suspend fun setPreference(space: RemoteId, preference: MemberPreference, on: Boolean) =
+    call("PATCH", SPACES + listOf("$space", "members", "me", "preferences"), preference.wire to JsonPrimitive(on))
 
   /** Their role and when they joined, as far as it can be read. */
   suspend fun addMember(space: RemoteId, user: RemoteId): Pair<String, Long?> {

@@ -19,6 +19,8 @@ struct Settler: Sendable {
   private static let asks = 200
   /// At a day each, in the end.
   private static let giveUp = 30
+  /// How often a stack the server refused is asked for again, over some days.
+  private static let refusals = 10
 
   /// What the server has under each id, for these bytes: from sync where sync knows it, else asked.
   func resolve(_ session: Session, _ server: BackupServer, _ found: [(sha1: Data, id: RemoteId, isTrashed: Bool)]) async throws
@@ -115,20 +117,24 @@ struct Settler: Sendable {
     return true
   }
 
-  /// Photos that wait to go into albums until there are this many, unless `everything`: one request then takes them all, as
-  /// Flutter's background worker does every ten uploads.
+  /// Photos that wait to go into albums, or into the stack of their burst, until there are this many, unless `everything`:
+  /// one request then takes them all, as Flutter's background worker does every ten uploads.
   static let albumBatch = 10
   /// Photos in one request.
   static let albumStep = 500
 
   /// What is due of what was left to do. A failure is kept for later or given up; it never says anything about the upload.
-  /// `everything`: also photos for albums, however few; at the start and the end of a run.
+  /// `everything`: also photos for albums and bursts, however few; at the start and the end of a run.
   func followUp(_ session: Session, _ server: BackupServer, everything: Bool = true) async throws {
-    var albums: [PendingFollowup] = []
+    var albums: [PendingFollowup] = [], bursts: [PendingFollowup] = []
     for todo in try await journal.followups(session.account)
     where Backoff.isDue(now(), failedAt: todo.failedAt, nextAt: todo.nextAt) {
       if case .albums = todo.what {
         albums.append(todo)
+        continue
+      }
+      if case .burst = todo.what {
+        bursts.append(todo)
         continue
       }
       do {
@@ -137,6 +143,10 @@ struct Settler: Sendable {
         // Nobody answers the next one either.
         guard try await failed(todo, error) else { return }
       }
+    }
+    // After the edits: a cover that was edited is on top of its original by now.
+    if !bursts.isEmpty, everything || bursts.count >= Self.albumBatch {
+      guard try await group(session, server, bursts) else { return }
     }
     if !albums.isEmpty, everything || albums.count >= Self.albumBatch { try await fill(session, server, albums) }
     try await putInto(session, server)
@@ -220,12 +230,17 @@ struct Settler: Sendable {
       try await journal.followupDone(todo.row)
       return true
     default:
-      if todo.tries + 1 >= Self.giveUp {
-        try await journal.followupDone(todo.row)
-      } else {
-        try await journal.followupFailed(todo.row, now: now(), nextAt: now() + Backoff.wait(todo.tries + 1))
-      }
+      try await later(todo, atMost: Self.giveUp)
       return false
+    }
+  }
+
+  /// Kept for another try, or dropped after `most`.
+  private func later(_ todo: PendingFollowup, atMost most: Int) async throws {
+    if todo.tries + 1 >= most {
+      try await journal.followupDone(todo.row)
+    } else {
+      try await journal.followupFailed(todo.row, now: now(), nextAt: now() + Backoff.wait(todo.tries + 1))
     }
   }
 
@@ -281,6 +296,76 @@ struct Settler: Sendable {
     }
   }
 
+  /// Makes the frames of each burst that the server has one stack, under the frame Photos shows: one request per burst. Only
+  /// what was just uploaded asks for it, so a stack the user took apart stays so. False when nobody answers.
+  private func group(_ session: Session, _ server: BackupServer, _ todos: [PendingFollowup]) async throws -> Bool {
+    var left = todos
+    while let todo = left.first {
+      guard case let .burst(key) = todo.what else { return true }
+      guard let frames = try await facts.burst(session, of: key) else {
+        // Not scanned yet, or gone from the device: looked at again, not forever.
+        left.removeFirst()
+        try await later(todo, atMost: Self.giveUp)
+        continue
+      }
+      let devices = Set(frames.map(\.device)).union([key])
+      func isOfThisBurst(_ other: PendingFollowup) -> Bool {
+        if case let .burst(device) = other.what { devices.contains(device) } else { false }
+      }
+      var here = left.filter(isOfThisBurst)
+      left.removeAll(where: isOfThisBurst)
+      // What the server took and nobody has looked at yet may be another asset, which is no frame of anything.
+      let known = try await journal.accepted(session.account, here.map(\.sha1))
+      here = zip(here, known).filter { $1?.relation != .unknown }.map(\.0)
+      if here.isEmpty { continue }
+      do {
+        if let ids = try await stack(session, of: frames) {
+          await steps("burst: before")
+          try await server.stack(ids)
+          await steps("burst: after")
+        }
+        for todo in here { try await journal.followupDone(todo.row) }
+      } catch let error as AppError where Self.isRefusal(error) {
+        // One frame may be why, deleted or locked there since the last sync: asked again once a sync has told, or the
+        // others would never be one stack.
+        log("refused: a stack", error)
+        for todo in here { try await later(todo, atMost: Self.refusals) }
+      } catch let error as AppError {
+        var goesOn = true
+        for todo in here where try await !failed(todo, error) { goesOn = false }
+        guard goesOn else { return false }
+      }
+    }
+    return true
+  }
+
+  /// The frames the server has, the cover first; nil when there is nothing to make one stack of. Not one in the trash or the
+  /// locked folder, nor one the user put into a stack of something else. A cover that is in a stack already brings it along, under
+  /// whatever cover the user chose for it.
+  private func stack(_ session: Session, of frames: [BurstFrame]) async throws -> [RemoteId]? {
+    let known = try await journal.accepted(session.account, frames.map { $0.sha1 ?? Data() })
+    var there: [(id: RemoteId, frame: BurstFrame)] = []
+    for (frame, accepted) in zip(frames, known) {
+      if frame.copy.copy == .untrashed, let id = frame.copy.id {
+        there.append((id, frame))
+      } else if frame.copy.copy == .none, let accepted, accepted.relation == .same, !accepted.isTrashed {
+        there.append((accepted.id, frame))
+      }
+    }
+    let ids = Set(there.map(\.id))
+    there.removeAll { !$0.frame.isCover && $0.frame.stackCover.map { !ids.contains($0) } ?? false }
+    guard let first = there.first else { return nil }
+    var top = first.id
+    if first.frame.isCover, let chosen = first.frame.stackCover, chosen != top,
+       let asset = try await facts.assets(session, [chosen])[0], asset.owner == session.account.userId, !asset.isTrashed, !asset.isLocked
+    {
+      top = chosen
+    }
+    let all = unique([top] + there.map(\.id))
+    if all.count < 2 || there.allSatisfy({ $0.frame.stackCover == top }) { return nil }
+    return all
+  }
+
   private func unique(_ ids: [RemoteId]) -> [RemoteId] {
     var seen = Set<RemoteId>()
     return ids.filter { seen.insert($0).inserted }
@@ -291,14 +376,14 @@ struct Settler: Sendable {
     switch todo.what {
     case let .remember(key):
       try await device.rememberUploaded(key, sha1: todo.sha1)
-    case .albums: return false
+    case .albums, .burst: return false
     case let .stack(previous):
       switch try await stackedOn(session, todo, previous) {
       case .notKnownYet: return false
       case .nothing: return true
       case let .asset(below):
         await steps("stack: before")
-        try await server.stack(todo.remote, on: below)
+        try await server.stack([todo.remote, below])
         await steps("stack: after")
       }
     }

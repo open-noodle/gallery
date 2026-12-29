@@ -292,7 +292,7 @@ public actor BackupEngine: Backup {
   /// next; one that did not arrive is sent with it.
   private func note(_ file: HandedFile, _ answer: ServerAnswer) async throws {
     let account = file.account, key = file.device, journal = parts.journal, now = parts.now()
-    let row = try await parts.facts.find(key)?.row
+    let item = try await parts.facts.find(key), row = item?.row
     func fail(
       _ error: UploadError, _ phase: AttemptPhase, _ text: String? = nil,
       wait: @escaping @Sendable (_ tries: Int, _ changes: Int) -> Int64
@@ -310,6 +310,7 @@ public actor BackupEngine: Backup {
       )
       let followups: [Followup] =
         (file.previous.flatMap { $0 == file.sha1 ? nil : [.stack(previous: $0)] } ?? []) + [.remember(key), .albums(key)]
+        + (item?.isInBurst == true ? [.burst(key)] : [])
       try await journal.accept(account, accepted, [key], followups, handed: file.id)
       kept.drop(key)
       if let row { board.uploaded(row, file.sha1) }
@@ -529,9 +530,11 @@ public actor BackupEngine: Backup {
         sha1: outcome.sha1, id: outcome.remote, relation: .unknown, isTrashed: false, acceptedAt: outcome.finishedAt,
         syncedAt: parts.sync.status.value.completedAt, absentAt: nil
       )
+      // One no scan has seen yet may be of a burst: that is looked up when it is done.
+      let isInBurst = try await parts.facts.find(outcome.device)?.isInBurst ?? true
       try await parts.journal.accept(
         outcome.account, accepted, isCurrent ? [outcome.device] : [],
-        (isCurrent ? [.remember(outcome.device)] : []) + [.albums(outcome.device)]
+        (isCurrent ? [.remember(outcome.device)] : []) + [.albums(outcome.device)] + (isInBurst ? [.burst(outcome.device)] : [])
       )
     }
   }

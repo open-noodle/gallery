@@ -111,6 +111,12 @@ class OverviewIndexTest {
     assertEquals(3, OverviewIndex.of(index.snapshot).days(1).firsts[31])
   }
 
+  /** Seen for a moment where Months or Years stood when a search by relevance began. */
+  @Test fun `a ranked list, whose days are in no order, has its days in the months they are of`() {
+    val ranked = OverviewIndex.of(listOf(intArrayOf(day(2024, 6, 3), day(2024, 5, 1), day(2024, 5, 31), day(2023, 1, 2), day(2024, 6, 3)), order = TimelineOrder.Ranked))
+    assertEquals(listOf(1, 2, 1, 1), ranked.months.indices.map { ranked.days(it).counts.sum() })
+  }
+
   @Test fun `200,000 photos are soon told apart`() {
     val list = months(2025, 1995) { _, _ -> 540 }
     assertTrue(list.size > 200_000)

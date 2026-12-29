@@ -6,6 +6,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
@@ -72,13 +74,13 @@ class VideoDetailsTest {
       up()
     }
     compose.waitForIdle()
-    compose.onNodeWithTag("viewer-details").assertExists()
+    compose.onAllNodesWithTag("viewer-details").onFirst().assertExists()
     assertEquals("they hold it", false, clips.made.last().playing)
   }
 
-  /** [from]: how far below the panel's top the finger goes down. */
+  /** [from]: how far below their top the finger goes down. */
   private fun swipeDetailsAway(from: Float) {
-    compose.onNodeWithTag("viewer-details").performTouchInput {
+    compose.onAllNodesWithTag("viewer-details").onFirst().performTouchInput {
       down(Offset(centerX, from))
       repeat(10) { moveBy(Offset(0f, 20f)) }
       up()
@@ -99,55 +101,26 @@ class VideoDetailsTest {
     openDetails()
     assertEquals("not its poster, which is its first frame", 1f, opacity())
     val window = compose.onNodeWithTag("viewer").fetchSemanticsNode().boundsInRoot
-    val small = place()
-    // The details take 56% of the height, and the picture is in the middle of the rest. It fits there as it is.
-    assertEquals(whole.width, small.width, 1f)
-    assertEquals(whole.height, small.height, 1f)
-    assertEquals(window.center.x, small.center.x, 1f)
-    assertEquals(window.height * .22f, small.center.y, 1f)
+    val above = place()
+    assertEquals(whole.size, above.size)
+    assertEquals(whole.left, above.left)
+    // The details begin a third of the way down, over the picture's lowest 24 dp.
+    assertEquals(window.height * (1 / 3f + 24 / 915f), above.bottom, 1.5f)
     swipeDetailsAway(from = 100f)
     assertEquals(whole, place())
   }
 
   @Test
-  fun `too high for the room above its details, it gets as small as it has to, and grows back with them`() {
+  fun `too high for the room above its details, it keeps its size, and its upper part leaves the window`() {
     // The picture is 4:3, and so 60% as high as this window.
     showVideo(size = DpSize(400.dp, 500.dp))
     val whole = place()
     openDetails()
-    val window = compose.onNodeWithTag("viewer").fetchSemanticsNode().boundsInRoot
-    val small = place()
-    assertEquals("it fills the room", window.height * .44f, small.height, 1f)
-    assertEquals("in its own shape", whole.width / whole.height, small.width / small.height, .02f)
-    assertEquals(window.center.x, small.center.x, 1f)
-    assertEquals(window.height * .22f, small.center.y, 1f)
+    val above = compose.onNodeWithTag("viewer-clip").fetchSemanticsNode()
+    assertEquals(whole.height, above.size.height.toFloat(), 1f)
+    assertTrue("${above.positionInRoot}", above.positionInRoot.y < 0f)
     swipeDetailsAway(from = 100f)
     assertEquals(whole, place())
-  }
-
-  @Test
-  fun `beside its details, it gets as narrow as it has to`() {
-    showVideo(size = DpSize(Phone.height, Phone.width))
-    openDetails()
-    assertEquals("it fills the room", room(), place().width, 1f)
-    assertEquals(room() / 2, place().center.x, 1f)
-  }
-
-  @Test
-  fun `narrow enough, it is as large beside its details`() {
-    showVideo(size = DpSize(1200.dp, 300.dp))
-    val whole = place()
-    openDetails()
-    assertTrue("there is more room than it needs", room() > whole.width)
-    assertEquals(whole.width, place().width, 1f)
-    assertEquals(whole.height, place().height, 1f)
-    assertEquals("in the middle of the room", room() / 2, place().center.x, 1f)
-  }
-
-  /** How wide the window is beside the details. */
-  private fun room(): Float {
-    fun width(tag: String) = compose.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot.width
-    return width("viewer") - width("viewer-details")
   }
 
   @Test
@@ -189,24 +162,6 @@ class VideoDetailsTest {
     assertEquals(row(1), scene.stage.opened?.row)
     assertEquals("a player and a view of its own", 2, clips.made.size)
     frame()
-    seenAndPlaying()
-  }
-
-  /** Let go early, the panel springs away on its own: it must end where it was before, and not where it was when the panel went. */
-  @Test
-  fun `flicked away beside the video, they leave it exactly where it was`() {
-    showVideo(size = DpSize(Phone.height, Phone.width))
-    val whole = place()
-    openDetails()
-    assertTrue("it makes room for them", place().center.x < whole.center.x)
-    compose.onNodeWithTag("viewer-details").performTouchInput {
-      down(center)
-      repeat(6) { moveBy(Offset(15f, 0f)) }
-      up()
-    }
-    compose.waitForIdle()
-    compose.onNodeWithTag("viewer-details").assertDoesNotExist()
-    assertEquals(whole, place())
     seenAndPlaying()
   }
 

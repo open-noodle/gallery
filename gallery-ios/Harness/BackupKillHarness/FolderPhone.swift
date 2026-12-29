@@ -138,6 +138,8 @@ final class FolderPhone: PhotoLibrary, PhotoReader {
     Dictionary(uniqueKeysWithValues: keys.map { ($0, .none) })
   }
 
+  func frames(ofBurst _: String) async throws -> [DeviceKey] { [] }
+
   func read(
     _ key: DeviceKey, _ part: PhotoPart, network: Bool, progress: @escaping @Sendable (Double) -> Void,
     take: @escaping @Sendable (Data) throws -> Void

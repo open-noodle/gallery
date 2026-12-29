@@ -12363,6 +12363,11 @@ describe(SharedSpaceService.name, () => {
 
   describe('handleSharedSpacePersonDedup', () => {
     beforeEach(() => {
+      // No owner has both people. Two people of one space always count as a space conflict.
+      mocks.faceIdentity.getMergeConflicts.mockResolvedValue({
+        personalProfileConflictCount: 0,
+        spaceProfileConflictCount: 1,
+      });
       mocks.sharedSpace.recountPersons.mockResolvedValue(void 0 as any);
       mocks.sharedSpace.deleteOrphanedPersons.mockResolvedValue(void 0 as any);
       (mocks.sharedSpace as any).repairInvalidRepresentativeFaces = vi.fn().mockResolvedValue(void 0 as any);
@@ -12391,6 +12396,42 @@ describe(SharedSpaceService.name, () => {
 
       const result = await sut.handleSharedSpacePersonDedup({ spaceId });
       expect(result).toBe(JobStatus.Success);
+    });
+
+    it('moves nothing when one owner has both people, and queues no further pass (#1227)', async () => {
+      const spaceId = newUuid();
+      const [personA, personB] = ['identity-a', 'identity-b'].map((identityId) => ({
+        id: newUuid(),
+        name: identityId,
+        type: 'person',
+        isHidden: false,
+        faceCount: 1,
+        identityId,
+        representativeFaceId: null,
+        embedding: '[0.1,0.2]',
+      }));
+      mocks.sharedSpace.getById.mockResolvedValue(factory.sharedSpace({ id: spaceId, faceRecognitionEnabled: true }));
+      mocks.sharedSpace.getSpacePersonsWithEmbeddings.mockResolvedValue([personA, personB] as any);
+      mocks.sharedSpace.findClosestSpacePerson.mockImplementation(
+        (_spaceId: string, _embedding: string, options: { excludePersonIds?: string[] }) => {
+          const other = options.excludePersonIds?.includes(personA.id) ? personB : personA;
+          return Promise.resolve([{ personId: other.id, name: other.name, distance: 0.1 }]);
+        },
+      );
+      mocks.sharedSpace.deleteOrphanedPersons.mockResolvedValue(void 0 as any);
+      mocks.faceIdentity.getMergeConflicts.mockResolvedValue({
+        personalProfileConflictCount: 1,
+        spaceProfileConflictCount: 1,
+      });
+
+      const result = await sut.handleSharedSpacePersonDedup({ spaceId });
+
+      expect(result).toBe(JobStatus.Success);
+      expect(mocks.sharedSpace.reassignPersonFacesSafe).not.toHaveBeenCalled();
+      expect(mocks.sharedSpace.migrateAliases).not.toHaveBeenCalled();
+      expect(mocks.sharedSpace.deletePerson).not.toHaveBeenCalled();
+      expect(mocks.faceIdentity.mergeIdentities).not.toHaveBeenCalled();
+      expect(mocks.job.queue).not.toHaveBeenCalled();
     });
 
     it('should merge two people of the same type when embedding match found', async () => {

@@ -25,8 +25,11 @@ enum Media {
     }.cgImage!
   }
 
-  /// `at` becomes the time it was taken, `content` the identifier that joins a Live Photo's two files.
-  static func jpeg(_ name: String = "IMG.JPG", at: String? = nil, content: String? = nil, hue: Double = .random(in: 0...1)) throws -> URL {
+  /// `at` becomes the time it was taken, `content` the identifier that joins a Live Photo's two files, `burst` the one the
+  /// camera gives every frame of a burst.
+  static func jpeg(
+    _ name: String = "IMG.JPG", at: String? = nil, content: String? = nil, burst: String? = nil, hue: Double = .random(in: 0...1)
+  ) throws -> URL {
     let url = try folder().appendingPathComponent(name)
     let destination = CGImageDestinationCreateWithURL(url as CFURL, UTType.jpeg.identifier as CFString, 1, nil)!
     var properties: [CFString: Any] = [:]
@@ -34,6 +37,7 @@ enum Media {
       properties[kCGImagePropertyExifDictionary] = [kCGImagePropertyExifDateTimeOriginal: at, kCGImagePropertyExifDateTimeDigitized: at]
     }
     if let content { properties[kCGImagePropertyMakerAppleDictionary] = ["17": content] }
+    if let burst { properties[kCGImagePropertyMakerAppleDictionary] = ["11": burst] }
     CGImageDestinationAddImage(destination, image(hue), properties as CFDictionary)
     guard CGImageDestinationFinalize(destination) else { throw CocoaError(.fileWriteUnknown) }
     return url
@@ -130,6 +134,27 @@ enum Person {
     try await add([(.photo, try Media.jpeg(name))], at: at, place: place)
   }
 
+  /// A burst as the camera makes it: Photos shows one frame of it. Returns every frame, the one it shows first.
+  static func burst(_ count: Int) async throws -> [String] {
+    let burst = UUID().uuidString
+    for n in 0..<count {
+      _ = try await add([(.photo, try Media.jpeg("BURST_\(n).JPG", at: "2026:05:06 07:08:\(String(format: "%02d", n))", burst: burst))])
+    }
+    let options = PHFetchOptions()
+    options.includeAllBurstAssets = true
+    // The library joins them a moment after they are added.
+    for _ in 0..<100 {
+      var frames: [PHAsset] = []
+      PHAsset.fetchAssets(withBurstIdentifier: burst, options: options).enumerateObjects { asset, _, _ in frames.append(asset) }
+      let shown = frames.filter(\.representsBurst)
+      if frames.count == count, shown.count == 1 {
+        return (shown + frames.filter { !$0.representsBurst }).map(\.localIdentifier)
+      }
+      try await Task.sleep(for: .milliseconds(100))
+    }
+    throw CocoaError(.fileReadUnknown)
+  }
+
   static func livePhoto() async throws -> String {
     let content = UUID().uuidString
     return try await add([(.photo, try Media.jpeg("LIVE.JPG", content: content)), (.pairedVideo, try await Media.video("LIVE.MOV", content: content))])
@@ -220,6 +245,7 @@ enum Person {
   private static func assets(_ ids: [String]) -> PHFetchResult<PHAsset> {
     let options = PHFetchOptions()
     options.includeHiddenAssets = true
+    options.includeAllBurstAssets = true
     return PHAsset.fetchAssets(withLocalIdentifiers: ids, options: options)
   }
 

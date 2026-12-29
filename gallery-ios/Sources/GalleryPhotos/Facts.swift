@@ -8,6 +8,18 @@ import UniformTypeIdentifiers
 extension PHAsset {
   var key: DeviceKey { DeviceKey(localIdentifier) }
 
+  /// By name, also a frame of a burst that Photos shows only inside of it: without being asked to, PhotoKit answers with nothing.
+  static func named(_ ids: [String], _ options: PHFetchOptions = PHFetchOptions()) -> PHFetchResult<PHAsset> {
+    options.includeAllBurstAssets = true
+    return fetchAssets(withLocalIdentifiers: ids, options: options)
+  }
+
+  static func named(_ key: DeviceKey) -> PHAsset? { named([key.localIdentifier]).firstObject }
+
+  var burst: BurstPlace? {
+    burstIdentifier.map { BurstPlace(id: $0, role: representsBurst ? .cover : burstSelectionTypes.isEmpty ? .rest : .picked) }
+  }
+
   /// Nil for what is neither a photo nor a video.
   var type: DeviceAssetType? {
     switch mediaType {
@@ -20,7 +32,7 @@ extension PHAsset {
   var look: PhotoLook {
     PhotoLook(
       modifiedAt: modificationDate.map(milliseconds), createdAt: createdAt, width: pixelWidth == 0 ? nil : pixelWidth,
-      height: pixelHeight == 0 ? nil : pixelHeight, isFavorite: isFavorite
+      height: pixelHeight == 0 ? nil : pixelHeight, isFavorite: isFavorite, burst: burst
     )
   }
 
@@ -47,6 +59,7 @@ extension PHAsset {
     photo.latitude = location?.coordinate.latitude
     photo.longitude = location?.coordinate.longitude
     photo.otherParts = Resources.others(resources.facts, type)
+    photo.burst = look.burst
     return photo
   }
 

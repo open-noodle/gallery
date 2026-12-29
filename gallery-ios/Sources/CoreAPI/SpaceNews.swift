@@ -29,8 +29,13 @@ public struct SpaceNews: Codable, Hashable, Sendable {
     public var color: String
     public var joinedAt: Int64
     public var showsInTimeline: Bool
+    /// By `MemberPreference`'s names; one the server did not say is not here.
+    public var preferences: [String: Bool]?
 
-    public init(user: RemoteId, name: String, email: String = "", role: String?, color: String = "primary", joinedAt: Int64 = 0, showsInTimeline: Bool = true) {
+    public init(
+      user: RemoteId, name: String, email: String = "", role: String?, color: String = "primary", joinedAt: Int64 = 0, showsInTimeline: Bool = true,
+      preferences: [MemberPreference: Bool] = [:]
+    ) {
       self.user = user
       self.name = name
       self.email = email
@@ -38,6 +43,7 @@ public struct SpaceNews: Codable, Hashable, Sendable {
       self.color = color
       self.joinedAt = joinedAt
       self.showsInTimeline = showsInTimeline
+      self.preferences = Dictionary(uniqueKeysWithValues: preferences.map { ($0.key.rawValue, $0.value) })
     }
   }
 
@@ -63,6 +69,12 @@ public struct SpaceNews: Codable, Hashable, Sendable {
     self.management = management
   }
 
+  /// What `viewer` chose for themselves, as far as the server said it.
+  func preferences(of viewer: RemoteId) -> [MemberPreference: Bool] {
+    let said = members.first { $0.user == viewer }?.preferences ?? [:]
+    return Dictionary(uniqueKeysWithValues: MemberPreference.allCases.compactMap { choice in said[choice.rawValue].map { (choice, $0) } })
+  }
+
   /// The document of `ServerCache` that holds them all.
   public static let cacheKey = "shared-spaces"
 
@@ -78,12 +90,13 @@ public struct SpaceNews: Codable, Hashable, Sendable {
 extension Space {
   /// What was synced, with what the server has said of it since. The sync wins where both know a thing: it is at least as new,
   /// and there without the server. A member whose account was not synced takes the server's words.
-  public func with(_ news: SpaceNews?) -> Space {
+  public func with(_ news: SpaceNews?, viewer: RemoteId) -> Space {
     guard let news else { return self }
     var out = self
     out.newPhotos = news.newPhotos
     out.lastContributor = news.lastContributor
     out.management = news.management
+    out.preferences = news.preferences(of: viewer)
     let said = Dictionary(news.members.map { ($0.user, $0) }) { a, _ in a }
     out.members = members.map { member in
       guard member.user.name.isEmpty, let one = said[member.id] else { return member }
@@ -112,6 +125,7 @@ extension SpaceNews {
     let mine = members.first { $0.user == viewer }
     space.role = spaceRole(createdBy: createdBy, member: SpaceRole(wire: mine?.role), viewer: viewer)
     space.showsInTimeline = mine?.showsInTimeline ?? true
+    space.preferences = preferences(of: viewer)
     space.newPhotos = newPhotos
     space.lastContributor = lastContributor
     space.management = management

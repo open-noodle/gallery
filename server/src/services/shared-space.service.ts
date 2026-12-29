@@ -734,17 +734,24 @@ export class SharedSpaceService extends BaseService {
   ): Promise<SharedSpaceMemberResponseDto> {
     await this.requireMembership(auth, spaceId);
 
-    const updates: { showInTimeline?: boolean; sharePersonMetadata?: boolean } = {};
+    const updates: { showInTimeline?: boolean; sharePersonMetadata?: boolean; shareFavorites?: boolean } = {};
     if (dto.showInTimeline !== undefined) {
       updates.showInTimeline = dto.showInTimeline;
     }
     if (dto.sharePersonMetadata !== undefined) {
       updates.sharePersonMetadata = dto.sharePersonMetadata;
     }
+    // Shared favorites: the caller's own row only, any role (specs/2026-12-05-shared-favorites-design.md).
+    if (dto.shareFavorites !== undefined) {
+      updates.shareFavorites = dto.shareFavorites;
+    }
 
     if (Object.keys(updates).length > 0) {
       await this.sharedSpaceRepository.updateMember(spaceId, auth.user.id, updates);
-      await this.queueSpacePersonMetadataBackfill();
+      // Sharing favorites touches no person metadata: only the two person-facing settings need the backfill.
+      if (updates.showInTimeline !== undefined || updates.sharePersonMetadata !== undefined) {
+        await this.queueSpacePersonMetadataBackfill();
+      }
     }
 
     const member = await this.sharedSpaceRepository.getMember(spaceId, auth.user.id);
@@ -1156,8 +1163,9 @@ export class SharedSpaceService extends BaseService {
     }
 
     const album = await this.albumRepository.getById(albumId);
-    const orphanedAssetIds = await this.sharedSpaceRepository.getAlbumAssetIdsWithoutOtherSpacePath(spaceId, albumId);
     await this.sharedSpaceRepository.removeAlbum(spaceId, albumId);
+    // After the link is gone: checked before, this and a library unlinked at the same moment each see the other's route.
+    const orphanedAssetIds = await this.sharedSpaceRepository.getAlbumAssetIdsWithoutOtherSpacePath(spaceId, albumId);
     await this.sharedSpaceRepository.logActivity({
       spaceId,
       userId: auth.user.id,
@@ -3888,6 +3896,20 @@ export class SharedSpaceService extends BaseService {
 
       const { person: matchPerson, distance } = compatibleMatches[0];
 
+      // One owner keeping two people on these identities means they are not the same person, however alike they look
+      // (#1227). Ask before moving any face: mergeIdentities below refuses such a pair only after its faces have moved.
+      // Its space count is no use here, because two people of one space always conflict there.
+      if (person.identityId && matchPerson.identityId && person.identityId !== matchPerson.identityId) {
+        const { personalProfileConflictCount } = await this.faceIdentityRepository.getMergeConflicts({
+          targetIdentityId: person.identityId,
+          sourceIdentityIds: [matchPerson.identityId],
+        });
+        if (personalProfileConflictCount > 0) {
+          this.logger.debug(`Dedup: keeping ${person.id} and ${matchPerson.id} apart, one owner has both people`);
+          continue;
+        }
+      }
+
       // Determine target (more faces) and source
       const [target, source] =
         person.faceCount >= matchPerson.faceCount ? [person, matchPerson] : [matchPerson, person];
@@ -4724,6 +4746,7 @@ export class SharedSpaceService extends BaseService {
     avatarColor: string | null;
     showInTimeline: boolean;
     sharePersonMetadata: boolean;
+    shareFavorites: boolean;
   }): SharedSpaceMemberResponseDto {
     return {
       userId: member.userId,
@@ -4736,6 +4759,7 @@ export class SharedSpaceService extends BaseService {
       avatarColor: member.avatarColor ?? undefined,
       showInTimeline: member.showInTimeline,
       sharePersonMetadata: member.sharePersonMetadata,
+      shareFavorites: member.shareFavorites,
     };
   }
 
