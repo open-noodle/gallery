@@ -281,12 +281,9 @@ export class MaintenanceWorkerService {
       case MaintenanceAction.Rollback: {
         // gallery-fork: rollback restores a FUTO Backups snapshot, which Gallery does not ship. The action stays in the
         // API (upstream's enum), so a request for it ends in an error the admin can leave maintenance mode from.
-        this.setStatus({
-          active: true,
-          action: action.action,
-          task: 'error',
-          error: 'Rolling back to a FUTO Backups snapshot is not available in Gallery',
-        });
+        const error = 'Rolling back to a FUTO Backups snapshot is not available in Gallery';
+        this.logger.error(error);
+        this.setStatus({ active: true, action: action.action, task: 'error', error });
         return;
       }
     }

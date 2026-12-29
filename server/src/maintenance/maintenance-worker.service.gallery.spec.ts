@@ -35,6 +35,7 @@ describe(`${MaintenanceWorkerService.name} (gallery)`, () => {
       'public',
       expect.objectContaining({ action: MaintenanceAction.Rollback, task: 'error', error: expect.any(String) }),
     );
+    expect(mocks.logger.error).toHaveBeenCalledOnce();
     expect(databaseBackup.restoreDatabaseBackup).not.toHaveBeenCalled();
   });
 });
