@@ -11,6 +11,8 @@
   "nav_albums": "Álbuns",
   "nav_library": "Biblioteca",
   "nav_photos": "Fotos",
+  "search_in_scope": "Pesquisar em «{name}»",
+  "search_scope_suggestion_count": "Sugestões: {count}",
   "spaces": "Espaços",
   "timeline_cards_larger": "Cartões maiores",
   "timeline_cards_smaller": "Cartões mais pequenos",

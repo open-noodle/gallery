@@ -1062,13 +1062,15 @@ describe('Spaces page search URL state', () => {
       await expect.element(page.getByTestId('scoped-search-button')).toBeInTheDocument();
     });
 
-    it('opens the page-scoped search palette when clicked', async () => {
+    it('grows into a search field in place, and leaves the general search closed', async () => {
       mockPage.url = new URL('https://gallery.test/spaces/space-1/photos');
 
       await renderPage();
       await userEvent.click(page.getByTestId('scoped-search-button'));
 
-      expect(mockOpenSearchPalette).toHaveBeenCalledOnce();
+      await expect.element(page.getByTestId('scoped-search-input')).toBeInTheDocument();
+      expect(page.getByTestId('scoped-search-input').element().getAttribute('placeholder')).toMatch(/^search[ _]in/i);
+      expect(mockOpenSearchPalette).not.toHaveBeenCalled();
     });
 
     it('stays available while space search results are showing, so the query can be changed', async () => {

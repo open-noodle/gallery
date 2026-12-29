@@ -1,11 +1,11 @@
 <script lang="ts">
   import FilterToggleButton from '#lib/components/filter-panel/filter-toggle-button.svelte';
-  import ScopedSearchButton from '#lib/components/search/scoped-search-button.svelte';
+  import ScopedSearch from '#lib/components/search/scoped-search.svelte';
   import TimelineGroupingControl from '#lib/components/timeline/TimelineGroupingControl.svelte';
   import OverviewSizeControl from '#lib/gallery/timeline/overview/OverviewSizeControl.svelte';
   import { overviewSize } from '#lib/gallery/timeline/overview/overview-size.svelte.ts';
   import type { TimelineGrouping } from '#lib/managers/timeline-manager/types.ts';
-  import type { Snippet } from 'svelte';
+  import type { ComponentProps, Snippet } from 'svelte';
   import { twMerge } from 'tailwind-merge';
 
   interface Props {
@@ -26,7 +26,8 @@
     // callers of this toolbar (favorites, archive, tags, trash…) are not searchable pages, and an
     // icon that silently searched the whole library from inside them would be a lie.
     showSearchButton?: boolean;
-    onSearch?: () => void;
+    // What the in-place field needs: scope placeholder, current query, suggestions and callbacks.
+    scopedSearch?: ComponentProps<typeof ScopedSearch>;
   }
 
   let {
@@ -42,7 +43,7 @@
     filterActive = false,
     onExpandFilters,
     showSearchButton = false,
-    onSearch,
+    scopedSearch,
   }: Props = $props();
 
   $effect(() => {
@@ -51,7 +52,7 @@
     }
   });
 
-  const searchButtonVisible = $derived(showSearchButton && onSearch !== undefined);
+  const searchButtonVisible = $derived(showSearchButton && scopedSearch !== undefined);
 </script>
 
 {#if showGrouping || showFilters || (showFilterButton && onExpandFilters) || searchButtonVisible}
@@ -94,15 +95,12 @@
       </div>
     {/if}
 
-    {#if searchButtonVisible}
-      <!-- Desktop-only (`hidden md:flex`), matching the grouping pill it sits beside; below md the
-           nav bar's magnifier is the only trigger.
-           Note the nav magnifier is `xl:hidden` (NavigationBar.svelte), so between md and xl BOTH are
-           on screen. That overlap is accepted, not an oversight: they read as different affordances in
-           different places — global chrome vs. "search this surface" — and it is exactly what the
-           YouTube channel pattern this copies does when its masthead search collapses to an icon. -->
+    {#if searchButtonVisible && scopedSearch}
+      <!-- Grows in place into a field that searches only this page. Desktop-only (`hidden md:flex`), like the
+           grouping pill it sits beside; a phone gets its own search in a separate change. The nav bar's magnifier
+           (below xl) and Ctrl+K stay the general search. -->
       <div class="hidden md:flex md:items-center" data-testid="filter-toolbar-search">
-        <ScopedSearchButton onclick={() => onSearch?.()} />
+        <ScopedSearch {...scopedSearch} />
       </div>
     {/if}
 

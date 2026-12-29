@@ -10,6 +10,13 @@ beforeAll(async () => {
   await waitLocale('en-US');
 });
 
+const scoped = () => ({
+  placeholder: 'Search in “Summer trip”',
+  loadSuggestions: () => Promise.resolve([]),
+  onSubmit: vi.fn(),
+  onPick: vi.fn(),
+});
+
 const filtersSnippet = createRawSnippet(() => ({
   render: () => `<div data-testid="bar-content">chips</div>`,
 }));
@@ -127,22 +134,27 @@ describe('FilterToolbar', () => {
       expect(page.getByTestId('scoped-search-button').query()).toBeNull();
     });
 
-    it('renders and calls onSearch when the host opts in', async () => {
-      const onSearch = vi.fn();
+    it('grows into the search field in place when clicked, naming the scope', async () => {
       await render(FilterToolbar, {
         grouping: 'day',
         onGroupingChange: vi.fn(),
         showGrouping: true,
         showSearchButton: true,
-        onSearch,
+        scopedSearch: scoped(),
       });
 
       await page.getByTestId('scoped-search-button').click();
 
-      expect(onSearch).toHaveBeenCalledOnce();
+      await expect
+        .element(page.getByTestId('scoped-search-input'))
+        .toHaveAttribute('placeholder', 'Search in “Summer trip”');
+      // Still in the toolbar row, right after the grouping pill.
+      expect(
+        page.getByTestId('filter-toolbar-search').element().contains(page.getByTestId('scoped-search-input').element()),
+      ).toBe(true);
     });
 
-    it('stays hidden when showSearchButton is set but no handler is wired', async () => {
+    it('stays hidden when showSearchButton is set but no search is wired', async () => {
       await render(FilterToolbar, {
         grouping: 'day',
         onGroupingChange: vi.fn(),
@@ -159,7 +171,7 @@ describe('FilterToolbar', () => {
         onGroupingChange: vi.fn(),
         showGrouping: true,
         showSearchButton: true,
-        onSearch: vi.fn(),
+        scopedSearch: scoped(),
       });
 
       const grouping = page.getByTestId('timeline-desktop-grouping-control').element();
@@ -173,12 +185,13 @@ describe('FilterToolbar', () => {
         onGroupingChange: vi.fn(),
         showGrouping: true,
         showSearchButton: true,
-        onSearch: vi.fn(),
+        scopedSearch: scoped(),
       });
 
       const wrapper = page.getByTestId('filter-toolbar-search').element();
       expect(wrapper.className).toContain('hidden');
       expect(wrapper.className).toContain('md:flex');
+      expect(page.getByTestId('filter-toolbar-root').element().className).toContain('md:flex');
     });
 
     it('renders the toolbar for the search button alone — browsing an unfiltered album is the main case', async () => {
@@ -188,7 +201,7 @@ describe('FilterToolbar', () => {
         showGrouping: false,
         showFilters: false,
         showSearchButton: true,
-        onSearch: vi.fn(),
+        scopedSearch: scoped(),
       });
 
       await expect.element(page.getByTestId('filter-toolbar-root')).toBeInTheDocument();
@@ -203,7 +216,7 @@ describe('FilterToolbar', () => {
         showFilters: true,
         filters: filtersSnippet,
         showSearchButton: true,
-        onSearch: vi.fn(),
+        scopedSearch: scoped(),
       });
 
       await expect.element(page.getByTestId('scoped-search-button')).toBeInTheDocument();
@@ -218,7 +231,7 @@ describe('FilterToolbar', () => {
         showFilters: true,
         filters: filtersSnippet,
         showSearchButton: true,
-        onSearch: vi.fn(),
+        scopedSearch: scoped(),
       });
 
       await expect.element(page.getByTestId('filter-toolbar-separator')).toBeInTheDocument();
