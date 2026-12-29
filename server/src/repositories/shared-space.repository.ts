@@ -56,6 +56,7 @@ import { retargetVerdictSpacePersonId } from 'src/utils/face-verdict-merge.js';
 import { without } from 'src/utils/filter-suggestions.js';
 import {
   albumMembership,
+  linkedAlbumAssetExists,
   sharedWithViewer,
   spaceAlbumAssetExists,
   spaceAssetIdSource,
@@ -3982,11 +3983,28 @@ export class SharedSpaceRepository {
 
   @GenerateSql({ params: [DummyValue.UUID, DummyValue.UUID] })
   async removePersonFacesByLibrary(spaceId: string, libraryId: string) {
+    const albumPath = { correlateAssetId: 'asset.id', scope: { spaceId }, albumTimelineGate: 'none' } as const;
     const assetFaceSubquery = this.db
       .selectFrom('asset_face')
       .innerJoin('asset', 'asset.id', 'asset_face.assetId')
       .select('asset_face.id')
-      .where('asset.libraryId', '=', libraryId);
+      .where('asset.libraryId', '=', libraryId)
+      // A photo still in the space directly or through a linked album keeps its faces, as in
+      // getAssetIdsWithoutOtherSpacePath. No library arm: an asset belongs to one library, the one being unlinked.
+      .where((eb) =>
+        eb.not(
+          eb.exists(
+            eb
+              .selectFrom('shared_space_asset')
+              .whereRef('shared_space_asset.assetId', '=', 'asset.id')
+              .where('shared_space_asset.spaceId', '=', spaceId),
+          ),
+        ),
+      )
+      // The two album arms stay separate conditions: under one NOT (a OR b) Postgres cannot plan anti-joins, and
+      // checks a large library photo by photo.
+      .where((eb) => eb.not(linkedAlbumAssetExists(eb, albumPath)))
+      .where((eb) => eb.not(spaceContributedAssetExists(eb, albumPath)));
 
     const spacePersonSubquery = this.db
       .selectFrom('shared_space_person')
@@ -4001,9 +4019,9 @@ export class SharedSpaceRepository {
       .where('personId', 'in', spacePersonSubquery)
       .execute();
 
-    // Reached from unlinkLibrary / AlbumDelete / AlbumAssetsRemove — during the unmap itself. The
-    // asset_face cascade deletes these same junction rows, so the two can cycle (#864). A single
-    // statement is its own transaction, so re-running it is all the recovery needed.
+    // Reached from unlinkLibrary, during the unmap itself. The asset_face cascade deletes these same
+    // junction rows, so the two can cycle (#864). A single statement is its own transaction, so
+    // re-running it is all the recovery needed.
     await retryOnDeadlock(() =>
       this.db
         .deleteFrom('shared_space_person_face')

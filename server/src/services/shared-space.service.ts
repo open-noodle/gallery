@@ -1163,8 +1163,9 @@ export class SharedSpaceService extends BaseService {
     }
 
     const album = await this.albumRepository.getById(albumId);
-    const orphanedAssetIds = await this.sharedSpaceRepository.getAlbumAssetIdsWithoutOtherSpacePath(spaceId, albumId);
     await this.sharedSpaceRepository.removeAlbum(spaceId, albumId);
+    // After the link is gone: checked before, this and a library unlinked at the same moment each see the other's route.
+    const orphanedAssetIds = await this.sharedSpaceRepository.getAlbumAssetIdsWithoutOtherSpacePath(spaceId, albumId);
     await this.sharedSpaceRepository.logActivity({
       spaceId,
       userId: auth.user.id,

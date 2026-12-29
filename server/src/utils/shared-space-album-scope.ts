@@ -206,8 +206,8 @@ function notHiddenByViewer(
   );
 }
 
-/** The `album_asset` arm: the album owner's own contents. */
-function linkedAlbumAssetExists(
+/** The `album_asset` arm: the album owner's own contents. Exported for sites that need the two arms apart. */
+export function linkedAlbumAssetExists(
   eb: ExpressionBuilder<DB, keyof DB>,
   options: SpaceAlbumAssetOptions,
 ): Expression<SqlBool> {
