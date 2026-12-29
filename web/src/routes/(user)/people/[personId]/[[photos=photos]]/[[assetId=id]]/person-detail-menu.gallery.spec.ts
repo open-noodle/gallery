@@ -3,6 +3,7 @@ import { sdkMock } from '#lib/gallery/__mocks__/sdk.mock.ts';
 import { authManager } from '#lib/managers/auth-manager.svelte.ts';
 import { factory } from '#test/unit/factories.ts';
 import { type PersonResponseDto } from '@immich/sdk';
+import { toastManager } from '@immich/ui';
 import type { Component } from 'svelte';
 import { expect } from 'vitest';
 import { render } from 'vitest-browser-svelte';
@@ -18,7 +19,8 @@ const { afterNavigateMock, featureFlagsMock, gotoMock, invalidateAllMock, mockAs
       invalidateAllMock: vi.fn(),
       mockAssetMultiSelectManager: {
         selectionActive: false,
-        assets: [],
+        assets: [] as { id: string }[],
+        ownedAssets: [] as { id: string }[],
         clear: vi.fn(),
         isAllUserOwned: true,
         isAllFavorite: false,
@@ -137,6 +139,7 @@ describe('Person detail page selection menu (#1221)', () => {
   beforeEach(() => {
     sdkMock.getAllSpaces.mockResolvedValue([]);
     mockAssetMultiSelectManager.selectionActive = true;
+    mockAssetMultiSelectManager.assets = mockAssetMultiSelectManager.ownedAssets = [{ id: 'mine' }];
   });
 
   it('offers rotate alongside "Fix incorrect match"', async () => {
@@ -147,5 +150,44 @@ describe('Person detail page selection menu (#1221)', () => {
     await expect.element(page.getByText('fix_incorrect_match')).toBeInTheDocument();
     await expect.element(page.getByText('rotate_right', { exact: true })).toBeInTheDocument();
     await expect.element(page.getByText('rotate_left', { exact: true })).toBeInTheDocument();
+  });
+});
+
+// The page also shows photos of other members of a space. Only their owner can move the faces on them, and the server
+// leaves them out without saying so.
+describe('Fix incorrect match with photos of other people selected', () => {
+  beforeEach(() => {
+    sdkMock.getAllSpaces.mockResolvedValue([]);
+    sdkMock.getAllPeople.mockResolvedValue({ people: [], total: 0, hidden: 0, hasNextPage: false });
+    sdkMock.createPerson.mockResolvedValue({ ...person, id: 'person-2', name: '' });
+    sdkMock.reassignFaces.mockResolvedValue([]);
+    mockAssetMultiSelectManager.selectionActive = true;
+    mockAssetMultiSelectManager.assets = [{ id: 'mine' }, { id: 'theirs' }];
+  });
+
+  it('moves and takes off the page only the photos of the user', async () => {
+    mockAssetMultiSelectManager.ownedAssets = [{ id: 'mine' }];
+    await renderPage();
+
+    await userEvent.click(page.getByRole('button', { name: 'menu' }));
+    await userEvent.click(page.getByText('fix_incorrect_match'));
+    await userEvent.click(page.getByRole('button', { name: 'create_new_person' }).first());
+
+    await expect.element(page.getByTestId('space-person-timeline')).toHaveAttribute('data-removed', 'mine');
+    expect(sdkMock.reassignFaces).toHaveBeenCalledWith({
+      id: 'person-2',
+      assetFaceUpdateDto: { data: [{ assetId: 'mine', personId: 'person-1' }] },
+    });
+    expect(toastManager.primary).toHaveBeenCalledWith('reassigned_assets_to_new_person');
+  });
+
+  it("is not offered when none of the photos is the user's", async () => {
+    mockAssetMultiSelectManager.ownedAssets = [];
+    await renderPage();
+
+    await userEvent.click(page.getByRole('button', { name: 'menu' }));
+
+    await expect.element(page.getByText('rotate_right', { exact: true })).toBeInTheDocument();
+    await expect.element(page.getByText('fix_incorrect_match')).not.toBeInTheDocument();
   });
 });
