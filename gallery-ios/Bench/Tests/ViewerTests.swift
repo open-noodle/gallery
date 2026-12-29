@@ -1097,10 +1097,10 @@ import XCTest
     XCTAssertTrue(try XCTUnwrap(when.accessibilityLabel).hasPrefix(try XCTUnwrap(chrome.state?.title)))
     let key = viewer.key
     when.sendActions(for: .touchUpInside)
-    XCTAssertEqual(viewer.info.target, 1)
+    XCTAssertTrue(viewer.info.isOpen)
     XCTAssertEqual(viewer.key, key)
     viewer.escapeKey()
-    XCTAssertEqual(viewer.info.target, 0)
+    XCTAssertFalse(viewer.info.isOpen)
     chrome.titleGlass.isHidden = true
     XCTAssertNil(chrome.hitTest(centre, with: nil))
   }
