@@ -96,6 +96,15 @@ class UploadBodyTest {
   }
 
   @Test
+  fun `an empty file cannot be read, and nothing of it goes out`() {
+    val empty = ByteArray(0)
+    val body = body(file = { FileOf(empty) }, size = 0, sha1 = Sha1(Sha1.digest().digest(empty)))
+    assertGivesUp(GaveUp.Unreadable, body)
+    assertFalse(body.started)
+    assertGivesUp(GaveUp.Changed, body(size = 0))
+  }
+
+  @Test
   fun `a file whose own time moved, even if its bytes are the same`() {
     val stats = ArrayDeque<FileStat?>(listOf(FileStat(bytes.size.toLong(), 1, 1), FileStat(bytes.size.toLong(), 2, 1)))
     assertGivesUp(GaveUp.Changed, body(file = { FileOf(bytes, stats) }))
