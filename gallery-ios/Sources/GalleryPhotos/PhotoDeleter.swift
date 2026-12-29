@@ -31,7 +31,7 @@ public struct PhotoDeleter: PhotoRemover, DeletedOnServerRemover {
 
   private func delete(_ photos: [DeviceKey]) async throws -> Set<DeviceKey> {
     if photos.isEmpty { return [] }
-    let found = PHAsset.fetchAssets(withLocalIdentifiers: photos.map(\.localIdentifier), options: nil)
+    let found = PHAsset.named(photos.map(\.localIdentifier))
     var there = Set<DeviceKey>()
     found.enumerateObjects { asset, _, _ in there.insert(DeviceKey(asset.localIdentifier)) }
     // What Photos no longer has is already gone: nothing to ask about, and no refusal.

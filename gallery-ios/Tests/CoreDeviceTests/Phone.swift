@@ -27,6 +27,7 @@ final class Phone: PhotoLibrary, PhotoReader {
     var isPicked = false
     var isInCloud = false
     var cloudId: CloudId = .none
+    var burst: BurstPlace?
   }
 
   struct Album: Sendable, Equatable {
@@ -103,6 +104,38 @@ final class Phone: PhotoLibrary, PhotoReader {
       state.photos[id] = photo
       if !shared { state.history.append(([id], [])) }
       return id
+    }
+  }
+
+  /// A burst as the camera makes it. Every frame, the cover first, in the order they were taken.
+  func burst(_ names: String...) -> [String] {
+    let ids = names.map { add($0) }
+    change { state in
+      state.next += 1
+      for (i, id) in ids.enumerated() { state.photos[id]?.burst = BurstPlace(id: "burst \(state.next)", role: i == 0 ? .cover : .rest) }
+    }
+    return ids
+  }
+
+  /// More frames of the burst `cover` stands for, in the library as they always were.
+  func frames(of cover: String, _ names: String...) -> [String] {
+    let ids = names.map { add($0) }
+    change { state in
+      let id = state.photos[cover]?.burst?.id ?? "burst of \(cover)"
+      state.photos[cover]?.burst = BurstPlace(id: id, role: .cover)
+      for frame in ids { state.photos[frame]?.burst = BurstPlace(id: id, role: .rest) }
+      state.history.append(([cover], []))
+    }
+    return ids
+  }
+
+  /// The user chooses another photo for the burst. The history tells of every frame.
+  func cover(_ id: String) {
+    change { state in
+      guard let burst = state.photos[id]?.burst?.id else { return }
+      let frames = state.photos.values.filter { $0.burst?.id == burst }.map(\.id)
+      for frame in frames { state.photos[frame]?.burst = BurstPlace(id: burst, role: frame == id ? .cover : .rest) }
+      state.history.append((Set(frames), []))
     }
   }
 
@@ -205,8 +238,11 @@ final class Phone: PhotoLibrary, PhotoReader {
 
   private static func inside(_ album: String, _ state: State) -> [Photo] {
     guard let album = state.albums[album] else { return [] }
-    return visible(state).filter { photo in
-      switch album.id {
+    let all = visible(state)
+    let covers = Dictionary(all.compactMap { photo in photo.burst.flatMap { $0.role == .cover ? ($0.id, photo) : nil } }) { a, _ in a }
+    return all.filter { photo in
+      let photo = photo.burst.flatMap { $0.role == .rest ? covers[$0.id] : nil } ?? photo
+      return switch album.id {
       case recents: !photo.isShared
       case favorites: photo.isFavorite && !photo.isShared
       case videos: photo.isVideo && !photo.isShared
@@ -226,7 +262,7 @@ final class Phone: PhotoLibrary, PhotoReader {
   }
 
   private static func look(_ photo: Photo) -> PhotoLook {
-    PhotoLook(modifiedAt: photo.modifiedAt, createdAt: photo.createdAt, width: 4, height: 3, isFavorite: photo.isFavorite)
+    PhotoLook(modifiedAt: photo.modifiedAt, createdAt: photo.createdAt, width: 4, height: 3, isFavorite: photo.isFavorite, burst: photo.burst)
   }
 
   static func device(_ photo: Photo) -> DevicePhoto {
@@ -237,6 +273,7 @@ final class Phone: PhotoLibrary, PhotoReader {
     out.modifiedAt = photo.modifiedAt
     out.isFavorite = photo.isFavorite
     if photo.resource != "IMG.HEIC" { out.otherParts = .original }
+    out.burst = photo.burst
     return out
   }
 
@@ -335,6 +372,10 @@ final class Phone: PhotoLibrary, PhotoReader {
     try read("cloud ids \(keys.count)") { state in
       Dictionary(uniqueKeysWithValues: keys.map { ($0, state.photos[$0.localIdentifier]?.cloudId ?? .none) })
     }
+  }
+
+  func frames(ofBurst id: String) throws -> [DeviceKey] {
+    try read("burst") { state in Self.visible(state).filter { $0.burst?.id == id }.map { DeviceKey($0.id) } }
   }
 
   // Reading its files

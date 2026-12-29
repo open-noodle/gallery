@@ -373,6 +373,11 @@ public struct SearchWidgetState: Hashable, Sendable {
   public let isActive: Bool
   /// False is greyed: nothing to choose, because of the other filters.
   public let isEnabled: Bool
+  /// Favorites as two choices, because a member shares theirs here.
+  public var isDivided = false
+
+  /// The widget as this page shows it.
+  public var descriptor: SearchWidget { isDivided ? .dividedFavorites : id.descriptor }
 }
 
 extension SearchState {
@@ -381,11 +386,15 @@ extension SearchState {
     _ ids: [SearchWidgetID] = SearchWidgetID.allCases, in scope: SearchScope, on server: SearchServer, options: SearchOptions,
     wholeScope: SearchAvailability?
   ) -> [SearchWidgetState] {
-    ids.map(\.descriptor).compactMap { widget in
+    // Once chosen it stays, so that it can be changed back.
+    let isShared = scope.offersSharedFavorites
+      && ((wholeScope ?? options.availability)?.hasSharedFavorites == true || filters.favorites == .shared)
+    return ids.compactMap { id in
+      let isDivided = id == .favorites && isShared, widget = isDivided ? .dividedFavorites : id.descriptor
       if !options.facetsSupported && widget.optionsFrom == .server { return nil }
       let shown = widget.availability(filters, in: scope, on: server, wholeScope: wholeScope, current: options.availability)
       guard shown != .hidden else { return nil }
-      return SearchWidgetState(id: widget.id, isActive: widget.isActive(filters, in: scope), isEnabled: shown == .available)
+      return SearchWidgetState(id: widget.id, isActive: widget.isActive(filters, in: scope), isEnabled: shown == .available, isDivided: isDivided)
     }
   }
 
@@ -496,9 +505,51 @@ extension SearchWidget {
     has: { a, _ in a.hasPlaces }
   )
 
-  static let favorites = toggle(
-    .favorites, name: "favorites", icon: "heart", activeIcon: "heart.fill", section: .favorites, binds: ["favoritesOnly"],
-    isOn: \.favoritesOnly, set: { $0.favoritesOnly = $1 }, has: { a, _ in a.hasFavorites })
+  static let favorites = favorites(shared: false)
+
+  /// Favorites where a member shares theirs with the viewer: two choices in place of the switch.
+  static let dividedFavorites = favorites(shared: true)
+
+  private static func favorites(shared: Bool) -> SearchWidget {
+    @Sendable func options(_ mine: String, _ others: String) -> [WidgetOption] {
+      [WidgetOption(id: on, label: .key(mine))] + (shared ? [WidgetOption(id: "shared", label: .key(others))] : [])
+    }
+    return SearchWidget(
+      .favorites, name: "favorites", icon: "heart", kind: shared ? .single : .toggle, section: .favorites,
+      binds: ["favoritesOnly", "sharedFavorites"], sizes: [.tile, .strip], defaultSize: .tile, optionsFrom: shared ? .fixed : .none,
+      isActive: { $0.favoritesOnly }, clear: { $0.favorites = .all },
+      tokens: { filters in
+        switch filters.favorites {
+        case .all: []
+        case .mine: [FieldToken(.favorites, id: on, text: .key("favorites"))]
+        case .shared: [FieldToken(.favorites, id: "shared", text: .key("filter_shared_favorites"))]
+        }
+      },
+      // Under the widget's own name, so short; typing says them whole.
+      options: { _ in shared ? options("search_mode_favorites_mine", "search_mode_favorites_shared") : options("favorites", "") },
+      selected: { filters in
+        switch filters.favorites {
+        case .all: []
+        case .mine: [on]
+        case .shared: ["shared"]
+        }
+      },
+      select: { option, filters in
+        let choice = option.id == "shared" ? SearchFavorites.shared : .mine
+        filters.favorites = filters.favorites == choice ? .all : choice
+      },
+      activeIcon: { _ in "heart.fill" },
+      // Somebody else's are reason enough to show it.
+      has: { a, _ in a.hasFavorites || shared && a.hasSharedFavorites },
+      typing: { text, _, words in
+        guard Fuzzy.words(text).joined().count >= 3 else { return [] }
+        return options("favorites", "filter_shared_favorites").compactMap { option in
+          let name = words.name(option.label)
+          return Fuzzy.score(name, text).map { TypedOption(option, name: name, score: $0) }
+        }
+      }
+    )
+  }
 
   static let mediaType = SearchWidget(
     .mediaType, name: "search_mode_photo_or_video", shortName: "media_type", icon: "photo", kind: .single, section: .mediaType,

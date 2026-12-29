@@ -59,6 +59,14 @@ private struct Prompts {
     try await Person.delete(deleted)
     guard try await scanner.scan().isComplete, try await !ids().contains(deleted) else { return "deleted" }
 
+    // What `CheckedDeletion` guards against: with the photo Photos shows for a burst go the frames it does not show.
+    let burst = try await Person.burst(4)
+    guard try await scanner.scan().isComplete, try await ids().isSuperset(of: burst) else { return "a burst" }
+    try await Person.delete(burst[3])
+    guard try await scanner.scan().isComplete, try await ids().intersection(burst) == Set(burst.prefix(3)) else { return "a frame alone" }
+    try await Person.delete(burst[0])
+    guard try await scanner.scan().isComplete, try await ids().isDisjoint(with: burst) else { return "the cover took no frame along" }
+
     // Nothing but the Photos app can show it again: a hidden photo is not given out, not even when hidden ones are asked for.
     let inside = try await db.read {
       try $0.query("""

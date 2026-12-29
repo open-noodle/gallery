@@ -14,6 +14,7 @@ import {
 import { ASPECT_CLASSES, ASPECT_CLASS_QUALIFIED_SQL } from 'src/gallery/utils/aspect-class-sql.js';
 import { personIsPet } from 'src/gallery/utils/person-sidecar.js';
 import { SEARCH_OPTIONS_PROBE, isSearchOptionsProbeTimeout } from 'src/gallery/utils/search-options-probe.js';
+import { favoriteFilterFor, sharedFavoriteExistsFor, sharesFavoritesWith } from 'src/gallery/utils/shared-favorites.js';
 import { isActiveDistanceThreshold } from 'src/gallery/utils/smart-search.js';
 import { withTimeBucketAssetFilters } from 'src/gallery/utils/time-bucket-filter.js';
 import { inViewerAlbum } from 'src/gallery/utils/viewer-albums.js';
@@ -134,7 +135,7 @@ const queryExcludes: Record<
   ratings: () => ['rating'],
   mediaTypes: () => ['type'],
   aspectClasses: () => ['aspectClasses'],
-  favorites: () => ['isFavorite'],
+  favorites: () => ['isFavorite', 'withSharedFavorites'],
   albums: () => ['isInAlbum', 'isNotInAlbum'],
 };
 
@@ -155,6 +156,7 @@ export interface SearchOptionsAvailability {
   hasImages: boolean;
   hasVideos: boolean;
   hasFavorites: boolean;
+  hasSharedFavorites: boolean;
   hasAssetsInAlbum: boolean;
   hasAssetsNotInAlbum: boolean;
 }
@@ -725,21 +727,40 @@ export class SmartFacetRepository {
       scope: scope('mediaTypes'),
       build: (scoped) => scoped.select(one).where('asset.type', '=', type),
     });
+    // The favourites filter's own request (#763), with or without the shared hearts.
+    const favoriteScope =
+      (withSharedFavorites?: boolean) =>
+      (on: Kysely<DB>): ScopedAssets =>
+        options.mode === 'browse'
+          ? (on
+              .selectFrom('asset')
+              .$call((qb) =>
+                withTimeBucketAssetFilters(qb, { ...options.favorites, withSharedFavorites }, options.callerId),
+              ) as ScopedAssets)
+          : scope('favorites', {
+              timelineSpaceIds: options.search.favoriteSpaceIds ?? options.search.timelineSpaceIds,
+            })(on);
     const favorite: AvailabilityProbe =
       options.mode === 'browse'
-        ? {
-            scope: (on) =>
-              on
-                .selectFrom('asset')
-                .$call((qb) => withTimeBucketAssetFilters(qb, options.favorites, options.callerId)) as ScopedAssets,
-            build: (scoped) => scoped.select(one),
-          }
+        ? { scope: favoriteScope(), build: (scoped) => scoped.select(one) }
         : {
-            scope: scope('favorites', {
-              timelineSpaceIds: options.search.favoriteSpaceIds ?? options.search.timelineSpaceIds,
-            }),
+            scope: favoriteScope(),
             build: (scoped) => scoped.select(one).where((eb) => favoriteExistsFor(eb, options.callerId)),
           };
+    // Shared favorites (specs/2026-12-05-shared-favorites-design.md), on the request that filter sends, so a favourited
+    // stack child counts as it shows. In the scope, not the probe: it reads columns the shared set does not carry.
+    // Nobody sharing with the caller: the uncorrelated guard is a one-time filter, so no asset is scanned.
+    const sharedScope = { spaceId: options.mode === 'browse' ? options.favorites.spaceId : options.search.spaceId };
+    const sharedFavorite: AvailabilityProbe = {
+      scope: (on) =>
+        favoriteScope(true)(on).where((eb) =>
+          eb.and([
+            sharesFavoritesWith(eb, options.callerId, sharedScope),
+            sharedFavoriteExistsFor(eb, options.callerId, sharedScope),
+          ]),
+        ),
+      build: (scoped) => scoped.select(one),
+    };
 
     const probes: Record<keyof SearchOptionsAvailability, AvailabilityProbe> = {
       hasAssets: { scope: scope(), build: (scoped) => scoped.select(one) },
@@ -757,6 +778,7 @@ export class SmartFacetRepository {
       hasImages: mediaType(AssetType.Image),
       hasVideos: mediaType(AssetType.Video),
       hasFavorites: favorite,
+      hasSharedFavorites: sharedFavorite,
       hasAssetsInAlbum: album(true),
       hasAssetsNotInAlbum: album(false),
     };
@@ -1041,9 +1063,7 @@ export class SmartFacetRepository {
       )
       .$if(exclude !== 'media' && !!options.type, (qb) => qb.where('asset.type', '=', options.type!))
       .$if(exclude !== 'favorites' && options.isFavorite !== undefined, (qb) =>
-        qb.where((eb) =>
-          options.isFavorite ? favoriteExistsFor(eb, facetCallerId!) : eb.not(favoriteExistsFor(eb, facetCallerId!)),
-        ),
+        qb.where((eb) => favoriteFilterFor(eb, facetCallerId!, options)),
       )
       .$if(exclude !== 'albums' && !!options.isNotInAlbum && !options.albumIds?.length, (qb) =>
         // #1162: albums the caller can see, not any album.
