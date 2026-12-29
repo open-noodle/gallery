@@ -128,25 +128,72 @@ describe('KeptPlace', () => {
     expect(place.keep(filtered)?.assetId).toBe('d25');
   });
 
-  it('does not take new rows for scrolling, as when the filter panel closes', async () => {
+  describe('when the width changes', () => {
+    /** Filtered, with the match on screen; `slide` lays the rows out anew at each width, which moves them. */
+    const filter = async () => {
+      const place = new KeptPlace();
+      const before = buildTimeline(all);
+      before.scrollTop = 5000;
+      const { assetId } = place.keep(before)!;
+      const filtered = buildTimeline(withoutOctober);
+      const match = (await go(filtered, place)(place.keep(before)))!;
+      const slide = async (moved: number, ...widths: number[]) => {
+        for (const width of widths) {
+          filtered.viewportWidth = width;
+          filtered.scrollTop += moved;
+          await place.relayout(filtered);
+        }
+      };
+      return { place, filtered, assetId, match, slide };
+    };
+
+    it('holds the match at its height while the filter panel slides, however far the rows move', async () => {
+      const { place, filtered, assetId, match, slide } = await filter();
+      const height = offset(filtered, match);
+      for (const widths of [
+        [300, 330, 350],
+        [330, 300, 285],
+      ]) {
+        place.hold(filtered);
+        await slide(900, ...widths);
+        expect(offset(filtered, match)).toBe(height);
+      }
+      expect(place.keep(filtered)?.assetId).toBe(assetId);
+    });
+
+    it('leaves the user where they scrolled to before the panel slid', async () => {
+      const { place, filtered, assetId, slide } = await filter();
+      filtered.scrollTop -= 150;
+      const { scrollTop } = filtered;
+      place.hold(filtered);
+      await slide(0, 330, 285);
+      expect(filtered.scrollTop).toBe(scrollTop);
+      expect(place.keep(filtered)?.assetId).not.toBe(assetId);
+    });
+
+    it('holds the match when a phone is turned, only while it is on screen', async () => {
+      const { place, filtered, assetId, match, slide } = await filter();
+      const height = offset(filtered, match);
+      await slide(-100, 660);
+      expect(offset(filtered, match)).toBe(height);
+
+      filtered.scrollTop = 0;
+      await slide(0, 390);
+      expect(filtered.scrollTop).toBe(0);
+      filtered.scrollTop = 700;
+      expect(place.keep(filtered)?.assetId).not.toBe(assetId);
+    });
+  });
+
+  it('does not take rounding for scrolling', async () => {
     const place = new KeptPlace();
     const before = buildTimeline(all);
     before.scrollTop = 5000;
     const { assetId } = place.keep(before)!;
     const filtered = buildTimeline(withoutOctober);
     await go(filtered, place)(place.keep(before));
-    filtered.viewportWidth = 200;
-    filtered.scrollTop += 100;
-    expect(place.keep(filtered)?.assetId).toBe(assetId);
-
-    await go(filtered, place)(place.keep(filtered));
     filtered.scrollTop += 6;
     expect(place.keep(filtered)?.assetId).toBe(assetId);
-
-    await go(filtered, place)(place.keep(filtered));
-    filtered.viewportWidth = 390;
-    filtered.scrollTop = 700;
-    expect(place.keep(filtered)?.assetId).toBe('d25');
   });
 
   it('survives an empty result', async () => {

@@ -3,11 +3,15 @@ import type { TimelineAsset, TimelineTemporalAnchor } from '#lib/managers/timeli
 import { getOrderingDate, toTimelineAsset } from '#lib/utils/timeline-util.ts';
 import { AssetOrderBy, type AssetResponseDto } from '@immich/sdk';
 import { isEqual } from 'lodash-es';
+import { tick } from 'svelte';
 import { PHOTO_MARGIN, findNearestLoaded } from './nearest-photo';
-import { getTimelineTopVisibleAnchor } from './timeline-anchor';
+import { getTimelineTopVisibleAnchor, scrollTimelineToTemporalAnchor } from './timeline-anchor';
 
 /** Rounding, not scrolling. */
 const SAME_PLACE_PX = 3;
+
+/** Longer than any step of the filter panel sliding in or out. */
+const PANEL_MS = 1000;
 
 type Shown = TimelineTemporalAnchor | { id: string; offset: number };
 
@@ -37,6 +41,14 @@ const findTopPhoto = (timelineManager: TimelineManager): TimelineAsset | undefin
   }
 };
 
+const isInView = (timelineManager: TimelineManager, shown: Shown) => {
+  if (!('id' in shown)) {
+    return isEqual(getTimelineTopVisibleAnchor(timelineManager), shown);
+  }
+  const found = offsetOf(timelineManager, shown.id);
+  return !!found && found.offset + found.height > 0 && found.offset < timelineManager.viewportHeight;
+};
+
 const toAnchor = (asset: TimelineAsset, orderBy: AssetOrderBy, offset: number): TimelineTemporalAnchor => {
   const date = getOrderingDate(asset, orderBy);
   return { year: date.year, month: date.month, assetId: asset.id, nearest: { date, offset } };
@@ -50,8 +62,12 @@ export class KeptPlace {
   #place: TimelineTemporalAnchor | undefined;
   /** What was on screen when the timeline got there; undefined while it is on its way. */
   #shown?: Shown;
-  /** How wide it was then. */
+  /** The width that was laid out for. */
   #width = 0;
+  /** Until when the rows are taken to move because of the filter panel, not the user. */
+  #heldUntil = 0;
+  /** The user had scrolled away before the width changed. */
+  #left = false;
 
   /**
   Call before the timeline reloads. The anchor to go to after it; undefined for the top. `viewed` is the photo open in the
@@ -69,6 +85,7 @@ export class KeptPlace {
       this.#place = isStillThere ? this.#place : this.#look(timelineManager, atAssetId);
     }
     this.#shown = undefined;
+    this.#left = false;
     return this.#place && { ...this.#place };
   }
 
@@ -89,23 +106,62 @@ export class KeptPlace {
     return asset?.id;
   }
 
+  /** Call when the filter panel opens or closes, before the timeline has its new width. */
+  hold(timelineManager: TimelineManager) {
+    this.#left = this.hasMoved(timelineManager);
+    this.#heldUntil = performance.now() + PANEL_MS;
+  }
+
+  /**
+  Call when the width may have changed: the rows are laid out anew, and what was shown for the place goes back to its
+  height on screen, unless the user had scrolled away.
+  */
+  async relayout(timelineManager: TimelineManager) {
+    const shown = this.#shown;
+    if (!shown || timelineManager.viewportWidth === this.#width) {
+      return;
+    }
+    this.#width = timelineManager.viewportWidth;
+    if (performance.now() < this.#heldUntil) {
+      // The panel slides, and a slow page takes longer for it.
+      this.#heldUntil = performance.now() + PANEL_MS;
+    } else {
+      // A phone was turned: all there is to go by is whether the photo is still on screen.
+      this.#left ||= !isInView(timelineManager, shown);
+    }
+    if (this.#left) {
+      return;
+    }
+    const go = () => {
+      if ('id' in shown) {
+        const found = offsetOf(timelineManager, shown.id);
+        if (found) {
+          timelineManager.scrollTo(timelineManager.scrollTop + found.offset - shown.offset);
+        }
+      } else {
+        scrollTimelineToTemporalAnchor(timelineManager, shown);
+      }
+    };
+    go();
+    // The page may only now have its new height, which cut the scroll short.
+    await tick();
+    if (this.#shown === shown) {
+      go();
+    }
+  }
+
   /** The user scrolled since the timeline went to the kept place. */
   hasMoved(timelineManager: TimelineManager): boolean {
     const shown = this.#shown;
     if (!shown) {
       return false;
     }
+    if (this.#left) {
+      return true;
+    }
     if ('id' in shown) {
       const found = offsetOf(timelineManager, shown.id);
-      if (!found) {
-        return true;
-      }
-      if (timelineManager.viewportWidth === this.#width) {
-        // The panel closing and opening again leaves it a few pixels off.
-        return Math.abs(found.offset - shown.offset) > found.height / 4;
-      }
-      // The filter panel closed, or the phone turned: the rows are new, and the photo is on another height by itself.
-      return found.offset + found.height <= 0 || found.offset >= timelineManager.viewportHeight;
+      return !found || Math.abs(found.offset - shown.offset) > found.height / 4;
     }
     return !isEqual(getTimelineTopVisibleAnchor(timelineManager), shown);
   }
@@ -113,6 +169,7 @@ export class KeptPlace {
   forget() {
     this.#place = undefined;
     this.#shown = undefined;
+    this.#left = false;
   }
 
   #look(timelineManager: TimelineManager, atAssetId?: string | null): TimelineTemporalAnchor | undefined {

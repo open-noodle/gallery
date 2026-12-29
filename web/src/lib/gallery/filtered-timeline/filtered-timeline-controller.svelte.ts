@@ -279,6 +279,22 @@ export class FilteredTimelineController {
         untrack(() => this.#keepPlace());
       }
     });
+    // The panel narrows the timeline: the place stays on screen while the rows are laid out anew.
+    $effect.pre(() => {
+      void this.filterCollapsed;
+      untrack(() => {
+        const timeline = this.#timeline();
+        if (timeline) {
+          this.#keptPlace.hold(timeline);
+        }
+      });
+    });
+    $effect(() => {
+      const timeline = this.#timeline();
+      if (timeline?.viewportWidth) {
+        untrack(() => void this.#keptPlace.relayout(timeline));
+      }
+    });
     beforeNavigate(({ type, shallow }) => {
       if (shallow) {
         return;
