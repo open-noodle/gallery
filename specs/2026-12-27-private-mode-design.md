@@ -826,9 +826,10 @@ for a photo the viewer cannot see).
   GET route, found by reflection as `controllers/index.spec.ts` finds them, and every sync stream, called as each actor;
   no marker may appear where the truth table says hidden. A route the sweep can't call must be listed with its reason.
   Built as `test/medium/specs/gallery/private-mode-canary-sweep.medium.spec.ts`: real HTTP through the production
-  controllers and guard, 14 actors, 178 of the 195 GET routes (the 17 others are listed with their reasons; a route
+  controllers and guard, 14 actors, 178 of the 196 GET routes (the 18 others are listed with their reasons; a route
   without `@Authenticated` is refused by the guard, so it would answer no one and fail the sweep; 15 of the 178 answer
-  no actor, each listed with its reason), every by-id route with each of the four private photos' ids, the POST routes
+  no actor, each listed with its reason), every by-id route with each of the four private photos' ids, the Favorites
+  filter with the owner's hearts shared with the Space (the canary's among them), the POST routes
   that only read (search, search options, download info and archive; smart search needs the mocked encoder and is in
   the RBAC oracle), and all 51 sync request types; it also fails if the unlocked owner misses a marker, if an actor
   misses the ordinary photo beside the canary on a route or on the sync streams its relation gives it, or if an
