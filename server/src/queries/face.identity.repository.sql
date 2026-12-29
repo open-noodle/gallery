@@ -2765,6 +2765,7 @@ ORDER BY
 begin
 select
   "personGroupId",
+  "ownerId",
   (
     SELECT
       "person_identity"."identityId"
