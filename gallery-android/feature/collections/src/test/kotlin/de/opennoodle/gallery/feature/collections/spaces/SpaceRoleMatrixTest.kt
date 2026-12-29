@@ -23,7 +23,9 @@ import de.opennoodle.gallery.feature.collections.Window
 import de.opennoodle.gallery.feature.collections.albums.CollectionHooks
 import de.opennoodle.gallery.feature.collections.context
 import de.opennoodle.gallery.feature.collections.id
+import de.opennoodle.gallery.feature.collections.FakeList
 import de.opennoodle.gallery.feature.collections.member
+import de.opennoodle.gallery.feature.collections.serverMember
 import de.opennoodle.gallery.feature.collections.space
 import de.opennoodle.gallery.feature.collections.syncDone
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -49,8 +51,8 @@ class SpaceRoleMatrixTest {
   enum class Setting(val editors: Boolean?) { NoSetting(null), EditorsMay(true), EditorsMayNot(false) }
 
   private val controls = listOf(
-    "space-view-people", "space-add", "menu-timeline", "menu-members", "menu-albums", "menu-edit", "menu-cover", "menu-leave", "menu-delete",
-    "add-member", "change-role", "remove-member", "permissions",
+    "space-view-people", "space-add", "menu-preferences", "menu-members", "menu-albums", "menu-edit", "menu-cover", "menu-leave", "menu-delete",
+    "add-member", "change-role", "remove-member", "permissions", "timeline", "person-names", "favorites",
   )
 
   /**
@@ -71,7 +73,8 @@ class SpaceRoleMatrixTest {
     fun managed(offered: Boolean) = if (offered && online) "on" else "-"
     return when (control) {
       "space-add", "menu-edit", "menu-cover" -> needsServer(writer)
-      "menu-timeline" -> needsServer(member)
+      // Their own, whatever their role: nobody's but theirs.
+      "menu-preferences", "timeline", "person-names", "favorites" -> needsServer(member)
       "space-view-people", "menu-members", "menu-albums" -> if (member) "on" else "-"
       "menu-leave" -> needsServer(member && !owner)
       "menu-delete" -> needsServer(owner)
@@ -106,6 +109,7 @@ class SpaceRoleMatrixTest {
   private fun look(actor: Actor, setting: Setting, online: Boolean): Map<String, String> {
     val space = spaceFor(actor, setting)
     collections.showSpace(space)
+    collections.memberLists[space.id] = FakeList(space.members.map { serverMember(it, person = false, favorites = false) })
     collections.changes.clear()
     val seen = HashMap<String, String>()
     // The space's page and its menu.
@@ -118,7 +122,7 @@ class SpaceRoleMatrixTest {
       compose.onNodeWithTag("space-menu").performClick()
       compose.waitForIdle()
     }
-    for (tag in listOf("menu-timeline", "menu-members", "menu-albums", "menu-edit", "menu-cover", "menu-leave", "menu-delete")) seen[tag] = stateOf(tag)
+    for (tag in listOf("menu-preferences", "menu-members", "menu-albums", "menu-edit", "menu-cover", "menu-leave", "menu-delete")) seen[tag] = stateOf(tag)
     // Whatever is off does nothing when tapped.
     for (tag in seen.filterValues { it == "off" }.keys) if (tag.startsWith("menu-")) compose.onNodeWithTag(tag).performClick()
     compose.waitForIdle()
@@ -138,11 +142,22 @@ class SpaceRoleMatrixTest {
       stateOf("choice:make:Editor")
     } else "-"
     compose.waitForIdle()
+    // What the viewer chooses for themselves.
+    page = Page.Preferences
+    shown = null
+    compose.waitForIdle()
+    shown = space to online
+    compose.waitForIdle()
+    for ((control, tag) in listOf("timeline" to "Timeline", "person-names" to "PersonNames", "favorites" to "Favorites")) {
+      seen[control] = stateOf("preference:$tag")
+      if (seen[control] == "off") compose.onNodeWithTag("preference:$tag").performClick()
+    }
+    compose.waitForIdle()
     assertEquals("nothing that is off or missing was asked for: $actor $setting $online", emptyList<CollectionChange>(), collections.changes.filter { it !is CollectionChange.SpaceViewed })
     return seen
   }
 
-  private enum class Page { Space, Members }
+  private enum class Page { Space, Members, Preferences }
 
   private var page by mutableStateOf(Page.Space)
 
@@ -160,6 +175,7 @@ class SpaceRoleMatrixTest {
           when (page) {
             Page.Space -> SpacePage(model, collections, PlainGrid, NoPictures, CollectionHooks({}), {})
             Page.Members -> MembersPage(model, NoPictures, {}, {})
+            Page.Preferences -> PreferencesPage(model) {}
           }
         }
       }

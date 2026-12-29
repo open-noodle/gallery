@@ -349,25 +349,6 @@ struct SpacePageModelTests {
     }
   }
 
-  @Test func theTimelineChoiceTurnsAtOnceAndBackWhenRefused() async throws {
-    let desk = Desk()
-    var space = makeSpace(1, "Family", role: .viewer)
-    space.showsInTimeline = true
-    desk.one.set(space)
-    desk.set {
-      $0.holds = true
-      $0.error = .unreachable
-    }
-    try await page(desk) { model in
-      try await eventually { model.space != nil }
-      let turning = Task { await model.toggleTimeline() }
-      try await eventually("at once") { !model.isShownInTimeline }
-      desk.release()
-      #expect(await turning.value != nil)
-      #expect(model.isShownInTimeline, "back")
-    }
-  }
-
   @Test func leavingClosesThePageWithoutAskingForItAgain() async throws {
     let desk = Desk()
     desk.one.set(makeSpace(1, "Family", role: .editor))
@@ -763,6 +744,97 @@ struct SpacesListSearchTests {
       #expect(model.content == .empty(.noMatch))
       model.endSearch()
       #expect(!model.isSearching && model.filter == .all && model.listQuery == ListQuery() && model.shown == before)
+    }
+  }
+}
+
+/// "Your preferences": what a member chooses for themselves in a space.
+@MainActor struct SpacePreferencesTests {
+  private func preferences(_ desk: Desk, _ body: @MainActor (PreferencesModel) async throws -> Void) async throws {
+    let model = PreferencesModel(id(1), desk.ports)
+    try await running { await model.run() } _: { try await body(model) }
+  }
+
+  private func family(role: SpaceRole? = .viewer, on: Bool = false) -> Space {
+    var space = makeSpace(1, "Family", role: role)
+    space.showsInTimeline = on
+    space.preferences = [.sharePersonNames: on, .shareFavorites: on]
+    return space
+  }
+
+  @Test(arguments: PreferencesModel.Choice.allCases, [true, false])
+  func aChoiceTurnsAtOnceAndIsSentAlone(_ choice: PreferencesModel.Choice, _ on: Bool) async throws {
+    let desk = Desk()
+    desk.one.set(family(on: !on))
+    desk.set { $0.holds = true }
+    try await preferences(desk) { model in
+      try await eventually { model.space != nil }
+      #expect(model.choices == [.timeline, .personNames, .favorites] && model.isOn(choice) == !on)
+      let turning = Task { await model.set(choice, on) }
+      try await eventually("at once") { model.isOn(choice) == on && model.isBusy }
+      for other in model.choices where other != choice { #expect(model.isOn(other) == !on, "\(other) as it was") }
+      // The switches wait for the answer.
+      #expect(await model.set(.timeline, on) == nil)
+      try await eventually { desk.s.withLock { !$0.held.isEmpty } }
+      desk.release()
+      #expect(await turning.value == nil)
+      let change: SpaceChange = switch choice {
+      case .timeline: .showInTimeline(id(1), on)
+      case .personNames: .prefer(id(1), .sharePersonNames, on)
+      case .favorites: .prefer(id(1), .shareFavorites, on)
+      }
+      #expect(desk.s.withLock { $0.asked } == [change] && !model.isBusy)
+      #expect(model.isOn(choice) == on, "before the space says so")
+      // The space says it, and then something newer from another device: that is what shows.
+      var said = family(on: !on)
+      if choice == .timeline { said.showsInTimeline = on } else { said.preferences[choice == .favorites ? .shareFavorites : .sharePersonNames] = on }
+      desk.one.set(said)
+      try await eventually { model.asked.isEmpty && model.isOn(choice) == on }
+      desk.one.set(family(on: !on))
+      try await eventually("elsewhere") { model.isOn(choice) == !on }
+    }
+  }
+
+  @Test(arguments: PreferencesModel.Choice.allCases) func aRefusedChoiceIsAsItWas(_ choice: PreferencesModel.Choice) async throws {
+    let desk = Desk()
+    desk.one.set(family())
+    desk.set {
+      $0.holds = true
+      $0.error = .unreachable
+    }
+    try await preferences(desk) { model in
+      try await eventually { model.space != nil }
+      let turning = Task { await model.set(choice, true) }
+      try await eventually("at once") { model.isOn(choice) }
+      try await eventually { desk.s.withLock { !$0.held.isEmpty } }
+      desk.release()
+      #expect(await turning.value != nil)
+      #expect(!model.isOn(choice) && !model.isBusy && model.asked.isEmpty, "back")
+    }
+  }
+
+  /// A server that does not say a choice does not have it: it is not offered, rather than shown as off.
+  @Test func anOlderServersChoicesAreThoseItHas() async throws {
+    let desk = Desk()
+    var space = family()
+    space.preferences = [.sharePersonNames: true]
+    desk.one.set(space)
+    try await preferences(desk) { model in
+      try await eventually { model.space != nil }
+      #expect(model.choices == [.timeline, .personNames])
+      space.preferences = [:]
+      desk.one.set(space)
+      try await eventually { model.choices == [.timeline] }
+    }
+  }
+
+  @Test func everyMemberHasThemAndNobodyElse() async throws {
+    for (role, access) in [(SpaceRole.owner, AlbumAccess.allowed), (.editor, .allowed), (.viewer, .allowed), (nil, .hidden)] as [(SpaceRole?, AlbumAccess)] {
+      let desk = Desk()
+      desk.one.set(family(role: role))
+      try await preferences(desk) { model in
+        try await eventually { model.space != nil && model.access == access }
+      }
     }
   }
 }

@@ -121,10 +121,14 @@ export interface FilterSuggestionsResponse {
   mediaTypes: string[];
   hasUnnamedPeople: boolean;
   hasFavorites: boolean;
+  /** A member shares favorites in scope, on a surface that offers them (specs/2026-12-05-shared-favorites-design.md). */
+  hasSharedFavorites?: boolean;
   hasAssetsInAlbum: boolean;
   hasAssetsNotInAlbum: boolean;
   /** Classes present in the set, own selection excluded. Absent from an older server: the section stays hidden. */
   aspectClasses?: AssetAspectClass[];
+  /** Whether the set has a photo with an unidentified face. Absent from an older server: the choice stays hidden. */
+  hasUnidentifiedPeople?: boolean;
 }
 
 export interface FilterPanelConfig {
@@ -182,9 +186,12 @@ export interface FilterState {
   rating?: number;
   mediaType: 'all' | 'image' | 'video';
   isFavorite?: boolean;
+  /** With `isFavorite: true`: also the favorites members share with a space (the "Shared favorites" chip). */
+  sharedFavorites?: boolean;
   isNotInAlbum?: boolean;
   isInAlbum?: boolean;
   aspectClasses?: AssetAspectClass[];
+  hasUnidentifiedPeople?: boolean;
   sortOrder: 'asc' | 'desc' | 'relevance';
   dateAfter?: string;
   dateBefore?: string;
@@ -220,6 +227,7 @@ export function getActiveFilterCount(state: FilterState): number {
     (state.isNotInAlbum === true ? 1 : 0) +
     (state.isInAlbum === true ? 1 : 0) +
     ((state.aspectClasses?.length ?? 0) > 0 ? 1 : 0) + // aspect counts once, like tags
+    (state.hasUnidentifiedPeople === true ? 1 : 0) +
     (state.description?.trim() ? 1 : 0) +
     (state.originalFileName?.trim() ? 1 : 0) +
     (state.ocr?.trim() ? 1 : 0) +
@@ -254,6 +262,7 @@ export type FilterContext = {
   isNotInAlbum?: boolean;
   isInAlbum?: boolean;
   aspectClasses?: AssetAspectClass[];
+  hasUnidentifiedPeople?: boolean;
   country?: string;
   state?: string;
   city?: string;
@@ -367,6 +376,10 @@ export function buildFilterContext(
     context.aspectClasses = state.aspectClasses;
   }
 
+  if (includes('hasUnidentifiedPeople') && state.hasUnidentifiedPeople === true) {
+    context.hasUnidentifiedPeople = true;
+  }
+
   if (includes('country') && state.country) {
     context.country = state.country;
   }
@@ -441,9 +454,11 @@ export function clearFilters(state: FilterState): FilterState {
     rating: undefined,
     mediaType: 'all',
     isFavorite: undefined,
+    sharedFavorites: undefined,
     isNotInAlbum: undefined,
     isInAlbum: undefined,
     aspectClasses: [],
+    hasUnidentifiedPeople: undefined,
     dateAfter: undefined,
     dateBefore: undefined,
     selectedYear: undefined,

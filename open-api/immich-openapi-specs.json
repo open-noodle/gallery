@@ -10851,6 +10851,15 @@
             }
           },
           {
+            "description": "Only assets with at least one visible face the viewer has no name for: a face of an unnamed person or of no person. People the viewer hid and pets do not count. False is the same as leaving it out",
+            "in": "query",
+            "name": "hasUnidentifiedPeople",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
             "description": "Filter by favorite status",
             "in": "query",
             "name": "isFavorite",
@@ -17806,6 +17815,15 @@
             }
           },
           {
+            "description": "With isFavorite=true: also the photos favorited by members who share their favorites with a space the caller belongs to (that space only, with spaceId)",
+            "in": "query",
+            "name": "withSharedFavorites",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
             "description": "Include shared spaces the user is a member of",
             "in": "query",
             "name": "withSharedSpaces",
@@ -18428,6 +18446,15 @@
             }
           },
           {
+            "description": "Only assets with at least one visible face the viewer has no name for: a face of an unnamed person or of no person. People the viewer hid and pets do not count. False is the same as leaving it out",
+            "in": "query",
+            "name": "hasUnidentifiedPeople",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
             "description": "Include null values in suggestions",
             "in": "query",
             "name": "includeNull",
@@ -18717,6 +18744,15 @@
             }
           },
           {
+            "description": "Only assets with at least one visible face the viewer has no name for: a face of an unnamed person or of no person. People the viewer hid and pets do not count. False is the same as leaving it out",
+            "in": "query",
+            "name": "hasUnidentifiedPeople",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
             "description": "Filter by favorites",
             "in": "query",
             "name": "isFavorite",
@@ -18871,6 +18907,15 @@
               "format": "date-time",
               "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
               "type": "string"
+            }
+          },
+          {
+            "description": "With isFavorite=true: also the photos favorited by members who share their favorites with a space the caller belongs to (that space only, with spaceId)",
+            "in": "query",
+            "name": "withSharedFavorites",
+            "required": false,
+            "schema": {
+              "type": "boolean"
             }
           },
           {
@@ -25452,6 +25497,15 @@
             "schema": {
               "$ref": "#/components/schemas/StorageMigrationDirection"
             }
+          },
+          {
+            "description": "Count the originals and sidecars of external libraries for a migration to S3",
+            "in": "query",
+            "name": "includeExternalLibraries",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
           }
         ],
         "responses": {
@@ -27052,6 +27106,15 @@
             }
           },
           {
+            "description": "Only assets with at least one visible face the viewer has no name for: a face of an unnamed person or of no person. People the viewer hid and pets do not count. False is the same as leaving it out",
+            "in": "query",
+            "name": "hasUnidentifiedPeople",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
             "description": "Filter by favorite status (true for favorites only, false for non-favorites only)",
             "in": "query",
             "name": "isFavorite",
@@ -27385,6 +27448,15 @@
             }
           },
           {
+            "description": "With isFavorite=true: also the photos favorited by members who share their favorites with a space the caller belongs to (that space only, with spaceId)",
+            "in": "query",
+            "name": "withSharedFavorites",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
             "description": "Include assets from shared spaces where the user has timeline enabled",
             "in": "query",
             "name": "withSharedSpaces",
@@ -27523,6 +27595,15 @@
             "description": "Filter by GPS coordinates (true for assets with coordinates only, false for assets without)",
             "in": "query",
             "name": "hasCoordinates",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Only assets with at least one visible face the viewer has no name for: a face of an unnamed person or of no person. People the viewer hid and pets do not count. False is the same as leaving it out",
+            "in": "query",
+            "name": "hasUnidentifiedPeople",
             "required": false,
             "schema": {
               "type": "boolean"
@@ -27864,6 +27945,15 @@
             }
           },
           {
+            "description": "With isFavorite=true: also the photos favorited by members who share their favorites with a space the caller belongs to (that space only, with spaceId)",
+            "in": "query",
+            "name": "withSharedFavorites",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
             "description": "Include assets from shared spaces where the user has timeline enabled",
             "in": "query",
             "name": "withSharedSpaces",
@@ -27909,6 +27999,527 @@
           }
         ],
         "summary": "Get time bucket covers",
+        "tags": [
+          "Timeline"
+        ],
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v1"
+          },
+          {
+            "state": "Internal",
+            "version": "v1"
+          }
+        ],
+        "x-immich-permission": "asset.read",
+        "x-immich-state": "Internal"
+      }
+    },
+    "/timeline/bucket-highlights": {
+      "get": {
+        "description": "Photos spread evenly over the days of each requested time bucket, and its most common places.",
+        "operationId": "getTimeBucketHighlights",
+        "parameters": [
+          {
+            "description": "Filter assets belonging to a specific album",
+            "in": "query",
+            "name": "albumId",
+            "required": false,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Filter by aspect class: an asset matches when it is in any of them",
+            "in": "query",
+            "name": "aspectClasses",
+            "required": false,
+            "schema": {
+              "items": {
+                "$ref": "#/components/schemas/AssetAspectClass"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "Bounding box coordinates as west,south,east,north (WGS84)",
+            "in": "query",
+            "name": "bbox",
+            "required": false,
+            "schema": {
+              "example": "11.075683,49.416711,11.117589,49.454875",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Timeline bucket granularity. Defaults to month for backwards compatibility",
+            "in": "query",
+            "name": "bucketSize",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/TimeBucketSize",
+              "default": "month"
+            }
+          },
+          {
+            "description": "Filter by city name",
+            "in": "query",
+            "name": "city",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Filter by country name",
+            "in": "query",
+            "name": "country",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Filter by asset description (substring, case/accent-insensitive)",
+            "in": "query",
+            "name": "description",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Filter by GPS coordinates (true for assets with coordinates only, false for assets without)",
+            "in": "query",
+            "name": "hasCoordinates",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Only assets with at least one visible face the viewer has no name for: a face of an unnamed person or of no person. People the viewer hid and pets do not count. False is the same as leaving it out",
+            "in": "query",
+            "name": "hasUnidentifiedPeople",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Filter by favorite status (true for favorites only, false for non-favorites only)",
+            "in": "query",
+            "name": "isFavorite",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Filter assets in at least one album",
+            "in": "query",
+            "name": "isInAlbum",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Filter assets not in any album",
+            "in": "query",
+            "name": "isNotInAlbum",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "With personIds: list the photos the person is counted with, including those hidden from the caller's timeline",
+            "in": "query",
+            "name": "isPersonPage",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Filter by trash status (true for trashed assets only, false for non-trashed only)",
+            "in": "query",
+            "name": "isTrashed",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "key",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Filter by camera lens model",
+            "in": "query",
+            "name": "lensModel",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "libraryView",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/LibraryView"
+            }
+          },
+          {
+            "description": "How many photos each bucket needs. A bucket may return up to about twice as many",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 12,
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Filter by camera make",
+            "in": "query",
+            "name": "make",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Filter by camera model",
+            "in": "query",
+            "name": "model",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Filter by OCR text content (substring, case/accent-insensitive)",
+            "in": "query",
+            "name": "ocr",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Sort order for assets within time buckets (ASC for oldest first, DESC for newest first)",
+            "in": "query",
+            "name": "order",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/AssetOrder"
+            }
+          },
+          {
+            "description": "Date to group and order assets by (takenAt for date taken, createdAt for date added to Immich)",
+            "in": "query",
+            "name": "orderBy",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/AssetOrderBy"
+            }
+          },
+          {
+            "description": "Filter by original filename (substring, case/accent-insensitive)",
+            "in": "query",
+            "name": "originalFileName",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Filter by asset owner (contributor). Narrows within the current scope and never widens it. This is NOT the same as userId, which selects whose timeline is being composed.",
+            "in": "query",
+            "name": "ownerId",
+            "required": false,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Filter assets containing a specific person (face recognition)",
+            "in": "query",
+            "name": "personId",
+            "required": false,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Filter assets containing any of these persons (multi-select)",
+            "in": "query",
+            "name": "personIds",
+            "required": false,
+            "schema": {
+              "items": {
+                "description": "Legacy person ID or scoped identity filter token",
+                "pattern": "^(?:[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}|person:[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}|space-person:[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "Minimum star rating (>=)",
+            "in": "query",
+            "name": "rating",
+            "required": false,
+            "schema": {
+              "maximum": 5,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "slug",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Filter assets belonging to a specific shared space",
+            "in": "query",
+            "name": "spaceId",
+            "required": false,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Filter assets containing a specific shared space person (space face recognition)",
+            "in": "query",
+            "name": "spacePersonId",
+            "required": false,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Filter assets containing any of these shared space persons (multi-select)",
+            "in": "query",
+            "name": "spacePersonIds",
+            "required": false,
+            "schema": {
+              "items": {
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "With albumId and withStacked: a stack's count covers only the stack members this album holds. Otherwise it covers the whole stack.",
+            "in": "query",
+            "name": "stackCountInAlbum",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Filter by state/province name",
+            "in": "query",
+            "name": "state",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Filter assets with a specific tag",
+            "in": "query",
+            "name": "tagId",
+            "required": false,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Filter assets with any of these tags (multi-select)",
+            "in": "query",
+            "name": "tagIds",
+            "required": false,
+            "schema": {
+              "items": {
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "Only include assets taken on or after this local date and time (ISO 8601, inclusive)",
+            "in": "query",
+            "name": "takenAfter",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only include assets taken before this local date and time (ISO 8601, exclusive)",
+            "in": "query",
+            "name": "takenBefore",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Time bucket identifiers (YYYY-MM-DD) to resolve covers for",
+            "in": "query",
+            "name": "timeBuckets",
+            "required": true,
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "Filter by asset type (IMAGE or VIDEO)",
+            "in": "query",
+            "name": "type",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/AssetTypeEnum"
+            }
+          },
+          {
+            "description": "Filter assets by specific user ID",
+            "in": "query",
+            "name": "userId",
+            "required": false,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Filter by asset visibility status (ARCHIVE, TIMELINE, HIDDEN, LOCKED)",
+            "in": "query",
+            "name": "visibility",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/AssetVisibility"
+            }
+          },
+          {
+            "description": "Include location data in the response",
+            "in": "query",
+            "name": "withCoordinates",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Include assets shared by partners",
+            "in": "query",
+            "name": "withPartners",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Name the most common places, the default. False makes the read faster and leaves them empty",
+            "in": "query",
+            "name": "withPlaces",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "With isFavorite=true: also the photos favorited by members who share their favorites with a space the caller belongs to (that space only, with spaceId)",
+            "in": "query",
+            "name": "withSharedFavorites",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Include assets from shared spaces where the user has timeline enabled",
+            "in": "query",
+            "name": "withSharedSpaces",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Include stacked assets in the response. When true, only primary assets from stacks are returned.",
+            "in": "query",
+            "name": "withStacked",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TimeBucketHighlightsResponseDto"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Get time bucket highlights",
         "tags": [
           "Timeline"
         ],
@@ -28005,6 +28616,15 @@
             "description": "Filter by GPS coordinates (true for assets with coordinates only, false for assets without)",
             "in": "query",
             "name": "hasCoordinates",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Only assets with at least one visible face the viewer has no name for: a face of an unnamed person or of no person. People the viewer hid and pets do not count. False is the same as leaving it out",
+            "in": "query",
+            "name": "hasUnidentifiedPeople",
             "required": false,
             "schema": {
               "type": "boolean"
@@ -28328,6 +28948,15 @@
             "description": "Include assets shared by partners",
             "in": "query",
             "name": "withPartners",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "With isFavorite=true: also the photos favorited by members who share their favorites with a space the caller belongs to (that space only, with spaceId)",
+            "in": "query",
+            "name": "withSharedFavorites",
             "required": false,
             "schema": {
               "type": "boolean"
@@ -38722,6 +39351,14 @@
             "description": "Whether any favourite exists in the filtered set, ignoring isFavorite",
             "type": "boolean"
           },
+          "hasSharedFavorites": {
+            "description": "Whether any favourite a member shares with a space the caller belongs to exists in the filtered set, ignoring isFavorite",
+            "type": "boolean"
+          },
+          "hasUnidentifiedPeople": {
+            "description": "Whether any filtered asset has a face the viewer has no name for, ignoring hasUnidentifiedPeople",
+            "type": "boolean"
+          },
           "hasUnnamedPeople": {
             "description": "Whether unnamed people exist in the filtered set",
             "type": "boolean"
@@ -40326,6 +40963,10 @@
               }
             ]
           },
+          "hasUnidentifiedPeople": {
+            "description": "Only assets with at least one visible face the viewer has no name for: a face of an unnamed person or of no person. People the viewer hid and pets do not count. False is the same as leaving it out",
+            "type": "boolean"
+          },
           "id": {
             "deprecated": true,
             "description": "Filter by asset ID",
@@ -41041,6 +41682,10 @@
           },
           "withPeople": {
             "description": "Include people data in response",
+            "type": "boolean"
+          },
+          "withSharedFavorites": {
+            "description": "With isFavorite=true: also the photos favorited by members who share their favorites with a space the caller belongs to (that space only, with spaceId)",
             "type": "boolean"
           },
           "withSharedSpaces": {
@@ -44453,6 +45098,10 @@
             "description": "Include people data in response",
             "type": "boolean"
           },
+          "withSharedFavorites": {
+            "description": "With isFavorite=true: also the photos favorited by members who share their favorites with a space the caller belongs to (that space only, with spaceId)",
+            "type": "boolean"
+          },
           "withSharedSpaces": {
             "description": "Include shared spaces the user is a member of",
             "type": "boolean"
@@ -45128,6 +45777,10 @@
             "description": "Whether any rated asset matches, ignoring the rating filter",
             "type": "boolean"
           },
+          "hasSharedFavorites": {
+            "description": "Whether any favourite a member shares with a space the caller belongs to matches, ignoring isFavorite. Absent on older servers",
+            "type": "boolean"
+          },
           "hasTags": {
             "description": "Whether the tag list would have a tag",
             "type": "boolean"
@@ -45515,6 +46168,10 @@
           },
           "withPartners": {
             "description": "Browse mode: include the partners shown in the timeline, as on /timeline/buckets",
+            "type": "boolean"
+          },
+          "withSharedFavorites": {
+            "description": "With isFavorite=true: also the photos favorited by members who share their favorites with a space the caller belongs to (that space only, with spaceId)",
             "type": "boolean"
           },
           "withSharedSpaces": {
@@ -47374,6 +48031,10 @@
       },
       "SharedSpaceMemberPreferencesDto": {
         "properties": {
+          "shareFavorites": {
+            "description": "Show my favorites on the space's photos to the other members",
+            "type": "boolean"
+          },
           "sharePersonMetadata": {
             "description": "Share person names and birth dates with this space",
             "type": "boolean"
@@ -47434,6 +48095,10 @@
           "role": {
             "$ref": "#/components/schemas/SharedSpaceRole",
             "description": "Member role"
+          },
+          "shareFavorites": {
+            "description": "Show this member's favorites on the space's photos to the other members",
+            "type": "boolean"
           },
           "sharePersonMetadata": {
             "description": "Share person names and birth dates with this space",
@@ -48138,6 +48803,10 @@
               }
             ]
           },
+          "hasUnidentifiedPeople": {
+            "description": "Only assets with at least one visible face the viewer has no name for: a face of an unnamed person or of no person. People the viewer hid and pets do not count. False is the same as leaving it out",
+            "type": "boolean"
+          },
           "isEncoded": {
             "deprecated": true,
             "description": "Filter by encoded status",
@@ -48738,6 +49407,10 @@
             "description": "Include EXIF data in response",
             "type": "boolean"
           },
+          "withSharedFavorites": {
+            "description": "With isFavorite=true: also the photos favorited by members who share their favorites with a space the caller belongs to (that space only, with spaceId)",
+            "type": "boolean"
+          },
           "withSharedSpaces": {
             "description": "Include shared spaces the user is a member of",
             "type": "boolean"
@@ -48824,6 +49497,10 @@
               }
             ],
             "x-immich-state": "Deprecated"
+          },
+          "hasUnidentifiedPeople": {
+            "description": "Only assets with at least one visible face the viewer has no name for: a face of an unnamed person or of no person. People the viewer hid and pets do not count. False is the same as leaving it out",
+            "type": "boolean"
           },
           "isFavorite": {
             "deprecated": true,
@@ -49151,6 +49828,10 @@
           },
           "hasFavorites": {
             "description": "Whether any favourite exists in the filtered set, ignoring isFavorite",
+            "type": "boolean"
+          },
+          "hasUnidentifiedPeople": {
+            "description": "Whether any filtered asset has a face the viewer has no name for, ignoring hasUnidentifiedPeople",
             "type": "boolean"
           },
           "hasUnnamedPeople": {
@@ -50152,6 +50833,10 @@
             ],
             "x-immich-state": "Deprecated"
           },
+          "withSharedFavorites": {
+            "description": "With isFavorite=true: also the photos favorited by members who share their favorites with a space the caller belongs to (that space only, with spaceId)",
+            "type": "boolean"
+          },
           "withSharedSpaces": {
             "description": "Include shared spaces the user is a member of",
             "type": "boolean"
@@ -50244,6 +50929,11 @@
           "fileTypes": {
             "$ref": "#/components/schemas/StorageMigrationFileTypesDto",
             "description": "File types to migrate"
+          },
+          "includeExternalLibraries": {
+            "default": false,
+            "description": "Also move the originals and sidecars of external libraries to S3",
+            "type": "boolean"
           }
         },
         "required": [
@@ -54132,6 +54822,71 @@
           "representativeAssetId",
           "representativeRatio",
           "representativeThumbhash",
+          "timeBucket"
+        ],
+        "type": "object"
+      },
+      "TimeBucketHighlightAssetDto": {
+        "properties": {
+          "date": {
+            "description": "Local date the asset is grouped under",
+            "example": "2024-01-31",
+            "type": "string"
+          },
+          "id": {
+            "description": "Asset ID",
+            "type": "string"
+          },
+          "isVideo": {
+            "description": "Whether the asset is a video",
+            "type": "boolean"
+          },
+          "ratio": {
+            "description": "Asset width/height ratio",
+            "format": "double",
+            "type": "number"
+          },
+          "thumbhash": {
+            "description": "Asset thumbhash, base64 encoded",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "date",
+          "id",
+          "isVideo",
+          "ratio",
+          "thumbhash"
+        ],
+        "type": "object"
+      },
+      "TimeBucketHighlightsResponseDto": {
+        "properties": {
+          "assets": {
+            "description": "Photos spread evenly over the days, oldest first",
+            "items": {
+              "$ref": "#/components/schemas/TimeBucketHighlightAssetDto"
+            },
+            "type": "array"
+          },
+          "places": {
+            "description": "The most common cities, at most two. For thousands of photos taken from a sample. Empty when metadata is hidden",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "timeBucket": {
+            "example": "2024-01-01",
+            "type": "string"
+          }
+        },
+        "required": [
+          "assets",
+          "places",
           "timeBucket"
         ],
         "type": "object"

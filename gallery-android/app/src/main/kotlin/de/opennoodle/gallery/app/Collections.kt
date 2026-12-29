@@ -42,6 +42,7 @@ import de.opennoodle.gallery.feature.collections.albums.CollectionHooks
 import de.opennoodle.gallery.feature.collections.pick.AddPhotosModel
 import de.opennoodle.gallery.feature.collections.pick.AddPhotosPage
 import de.opennoodle.gallery.feature.collections.spaces.MembersPage
+import de.opennoodle.gallery.feature.collections.spaces.PreferencesPage
 import de.opennoodle.gallery.feature.collections.spaces.SpaceAlbumPage
 import de.opennoodle.gallery.feature.collections.spaces.SpaceAlbumsPage
 import de.opennoodle.gallery.feature.collections.spaces.SpaceModel
@@ -116,6 +117,7 @@ fun CollectionsDestination(route: Route, id: Int, core: AppCore, model: MainView
       // Leaving a space closes its page too, without reading it again.
       model.navigate { nav -> nav.leave(nav.pages.lastOrNull { it.route == Route.Space(route.space) }?.id ?: id) }
     }
+    is Route.SpacePreferences -> PreferencesPage(space(route.space), leave)
     is Route.SpaceAlbums -> SpaceAlbumsPage(space(route.space), route.folder, core.collections, core.appSettings, pictures, hooks, core.listSearch, leave)
     is Route.SpaceAlbum -> {
       val photos = remember(core, route) { spaceAlbumPhotos(scope, port, route.space, route.album, core.accountKey, core.selections) }

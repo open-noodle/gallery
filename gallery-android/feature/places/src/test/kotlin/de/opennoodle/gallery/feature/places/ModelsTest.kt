@@ -3,11 +3,15 @@ package de.opennoodle.gallery.feature.places
 import de.opennoodle.gallery.core.api.MapFilter
 import de.opennoodle.gallery.core.api.MapSettings
 import de.opennoodle.gallery.core.api.Mutation
+import de.opennoodle.gallery.core.api.PageTimeline
 import de.opennoodle.gallery.core.api.ThemeChoice
+import de.opennoodle.gallery.core.api.TimelinePort
 import de.opennoodle.gallery.core.api.TimelineScope
 import de.opennoodle.gallery.core.api.TimelineState
 import de.opennoodle.gallery.core.model.GeoBounds
 import de.opennoodle.gallery.core.model.GeoPoint
+import de.opennoodle.gallery.core.model.RemoteId
+import de.opennoodle.gallery.core.model.RowKey
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
@@ -232,6 +236,30 @@ class ModelsTest {
     advanceTimeBy(5_001)
     runCurrent()
     assertTrue(timelines.opened.single().isClosed)
+  }
+
+  @Test
+  fun `a search shown on a place's page brings its own photos, and closing it the place's again`() = runTest {
+    val own = FakeTimelines.Source(TimelineScope.Place("Berlin")).apply { photos = listOf(details(1)) }
+    // The search numbers its rows itself: the phone's list knows nothing of this one.
+    val search = FakeTimelines.Source(TimelineScope.Place("Berlin")).apply { photos = listOf(details(900, "found")) }
+    val page = PageTimeline(own, backgroundScope)
+    val port = object : TimelinePort {
+      override fun open(scope: TimelineScope) = page
+      override suspend fun rowOf(asset: RemoteId): RowKey? = null
+    }
+    val model = PlaceModel(backgroundScope, FakeCollections(places), port, server, "Berlin")
+    backgroundScope.launch { model.state.collect { } }
+    own.state.value = ready(1)
+    runCurrent()
+    assertEquals(listOf("photo 1.jpg"), model.details(listOf(RowKey(0, 1))).map { it.name })
+    page.show(search)
+    search.state.value = ready(1)
+    runCurrent()
+    assertEquals(listOf("found.jpg"), model.details(listOf(RowKey(0, 900))).map { it.name })
+    page.show(null)
+    runCurrent()
+    assertEquals(listOf("photo 1.jpg"), model.details(listOf(RowKey(0, 1))).map { it.name })
   }
 
   @Test

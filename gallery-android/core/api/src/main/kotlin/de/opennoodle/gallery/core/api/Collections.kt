@@ -55,6 +55,15 @@ class AlbumMember(val user: CollectionUser, val role: AlbumRole?)
 /** [members] begin with the owner. */
 class AlbumDetails(val album: Album, val members: List<AlbumMember>)
 
+/** What a member chooses for themselves in a space, by the name the server gives it. */
+enum class MemberPreference(val wire: String) {
+  /** Names and birthdays the member gave to people may name the same people in the space. */
+  SharePersonNames("sharePersonMetadata"),
+
+  /** The other members see the member's favorites on the space's photos (specs/2026-12-05-shared-favorites-design.md). */
+  ShareFavorites("shareFavorites"),
+}
+
 class SpaceMember(
   val user: CollectionUser,
   /** Null for one this version does not know, or when it has not arrived. */
@@ -235,6 +244,9 @@ sealed interface CollectionChange {
 
   /** The viewer's own choice, for their own timeline. */
   data class ShowSpaceInTimeline(val space: RemoteId, val show: Boolean) : CollectionChange
+
+  /** What the viewer chooses for themselves in it, never for somebody else. */
+  data class SetMemberPreference(val space: RemoteId, val preference: MemberPreference, val on: Boolean) : CollectionChange
 
   /** What is new in it is not any more. */
   data class SpaceViewed(val space: RemoteId) : CollectionChange
@@ -467,6 +479,7 @@ object CollectionTopics {
     is CollectionChange.DeleteSpace, is CollectionChange.LeaveSpace -> setOf(SPACES, EVERYBODY)
     is CollectionChange.EditSpace -> setOf(SPACES, space(change.space), activity(change.space))
     is CollectionChange.ShowSpaceInTimeline -> setOf(members(change.space), EVERYBODY)
+    is CollectionChange.SetMemberPreference -> setOf(members(change.space))
     is CollectionChange.AddSpaceMembers -> membership(change.space)
     is CollectionChange.RemoveSpaceMember -> membership(change.space)
     is CollectionChange.SetSpaceRole -> membership(change.space)

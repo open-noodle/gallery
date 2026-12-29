@@ -45,6 +45,25 @@ public struct SyncedAsset: Hashable, Sendable {
   }
 }
 
+/// A frame of a burst on this device, and what the server has of it.
+public struct BurstFrame: Hashable, Sendable {
+  public let device: DeviceKey
+  public let isCover: Bool
+  /// Nil while it is not hashed.
+  public let sha1: Data?
+  public let copy: SyncedCopy
+  /// The cover of the stack that copy is in.
+  public let stackCover: RemoteId?
+
+  public init(device: DeviceKey, isCover: Bool, sha1: Data?, copy: SyncedCopy, stackCover: RemoteId?) {
+    self.device = device
+    self.isCover = isCover
+    self.sha1 = sha1
+    self.copy = copy
+    self.stackCover = stackCover
+  }
+}
+
 public enum PhotoHash: String, CaseIterable, Sendable { case hashed, pending, unreadable }
 
 /// A photo selected for backup, whatever the server has.
@@ -120,6 +139,10 @@ public protocol BackupFacts: Sendable {
   /// The server albums each photo goes into: those linked to the selected device albums it is in. Nil while that is not
   /// known: no complete sync of the session yet.
   func linkedAlbums(_ session: Session, of keys: [DeviceKey]) async throws -> [[RemoteId]]?
+
+  /// Every frame of the burst the photo is in, the cover first, then in the order they were taken; empty for a photo in none.
+  /// Nil while that is not known: no complete sync of the session yet, or no scan has seen the photo.
+  func burst(_ session: Session, of key: DeviceKey) async throws -> [BurstFrame]?
 
   /// The server album is not there any more, or not the user's: no device album goes into it. The album itself stays.
   func unlinkAlbum(_ session: Session, _ album: RemoteId) async throws

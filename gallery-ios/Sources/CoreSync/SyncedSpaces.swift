@@ -184,6 +184,14 @@ public final class SyncedSpaces: SpacesPort {
         return SpaceResult(error: await attempt { try await server.showInTimeline(space, show) } patch: { tx, _ in
           try tx.patchShownInTimeline(space, viewer: viewer, show)
         })
+      case let .prefer(space, preference, on):
+        // Not synced: it is kept with what else only the server says.
+        return SpaceResult(error: await attempt { try await server.prefer(space, preference, on) } patch: { tx, _ in
+          try news(tx) { all in
+            guard let i = all.firstIndex(where: { $0.id == space }), let n = all[i].members.firstIndex(where: { $0.user == viewer }) else { return }
+            all[i].members[n].preferences = (all[i].members[n].preferences ?? [:]).merging([preference.rawValue: on]) { $1 }
+          }
+        })
       case let .viewed(space):
         return SpaceResult(error: await attempt { try await server.viewed(space) } patch: { tx, _ in
           try news(tx) { all in for i in all.indices where all[i].id == space { all[i].newPhotos = 0 } }

@@ -17,6 +17,26 @@ public struct OtherParts: OptionSet, Hashable, Sendable {
   public static let raw = OtherParts(rawValue: 2)
 }
 
+/// A photo's place in the burst it was taken in. Deleting the cover from the device takes every frame with it.
+public struct BurstPlace: Hashable, Sendable {
+  public enum Role: Int, CaseIterable, Sendable {
+    /// The one Photos shows for the burst.
+    case cover = 0
+    /// Picked by the user or the camera: Photos shows it on its own too.
+    case picked = 1
+    /// Photos shows it only inside of the burst.
+    case rest = 2
+  }
+
+  public let id: String
+  public let role: Role
+
+  public init(id: String, role: Role) {
+    self.id = id
+    self.role = role
+  }
+}
+
 /// A photo of the library, as a scan sees it.
 public struct DevicePhoto: Hashable, Sendable {
   public var key: DeviceKey
@@ -34,6 +54,7 @@ public struct DevicePhoto: Hashable, Sendable {
   public var latitude: Double?
   public var longitude: Double?
   public var otherParts: OtherParts = []
+  public var burst: BurstPlace?
 
   public init(
     key: DeviceKey, name: String, extension: String, type: DeviceAssetType, playbackStyle: PlaybackStyle, isShared: Bool,
@@ -57,13 +78,15 @@ public struct PhotoLook: Hashable, Sendable {
   public let width: Int?
   public let height: Int?
   public let isFavorite: Bool
+  public let burst: BurstPlace?
 
-  public init(modifiedAt: Int64?, createdAt: Int64, width: Int?, height: Int?, isFavorite: Bool) {
+  public init(modifiedAt: Int64?, createdAt: Int64, width: Int?, height: Int?, isFavorite: Bool, burst: BurstPlace? = nil) {
     self.modifiedAt = modifiedAt
     self.createdAt = createdAt
     self.width = width
     self.height = height
     self.isFavorite = isFavorite
+    self.burst = burst
   }
 }
 

@@ -39,6 +39,7 @@ select
   "shared_space_member"."joinedAt",
   "shared_space_member"."showInTimeline",
   "shared_space_member"."sharePersonMetadata",
+  "shared_space_member"."shareFavorites",
   "shared_space_member"."lastViewedAt",
   "user"."name",
   "user"."email",
@@ -60,6 +61,7 @@ select
   "shared_space_member"."joinedAt",
   "shared_space_member"."showInTimeline",
   "shared_space_member"."sharePersonMetadata",
+  "shared_space_member"."shareFavorites",
   "shared_space_member"."lastViewedAt",
   "user"."name",
   "user"."email",
@@ -2914,11 +2916,12 @@ from
   "shared_space_person"
 where
   "spaceId" = $1
-  and "id" not in (
+  and not exists (
     select
-      "personId"
     from
       "shared_space_person_face"
+    where
+      "shared_space_person_face"."personId" = "shared_space_person"."id"
   )
 order by
   "id"
@@ -2934,11 +2937,12 @@ from
 where
   "spaceId" = $1
   and "id" in ($2)
-  and "id" not in (
+  and not exists (
     select
-      "personId"
     from
       "shared_space_person_face"
+    where
+      "shared_space_person_face"."personId" = "shared_space_person"."id"
   )
 order by
   "id"
@@ -2948,11 +2952,12 @@ commit
 -- SharedSpaceRepository.deleteAllOrphanedPersons
 delete from "shared_space_person"
 where
-  "id" not in (
+  not exists (
     select
-      "personId"
     from
       "shared_space_person_face"
+    where
+      "shared_space_person_face"."personId" = "shared_space_person"."id"
   )
 
 -- SharedSpaceRepository.deleteAllPersonFaces

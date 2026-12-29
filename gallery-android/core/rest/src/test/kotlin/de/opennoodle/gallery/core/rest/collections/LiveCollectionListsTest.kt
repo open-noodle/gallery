@@ -215,7 +215,7 @@ class LiveCollectionListsTest {
     val id = "00000000-0000-4000-8000-000000000001"
     val lists = answering { call ->
       200 to when {
-        "members" in call -> """[{"userId":"$id"},{"name":"x"},{"userId":"$id","role":"archivist","joinedAt":"then","contributionCount":"many","showInTimeline":"yes","avatarColor":null},7,null]"""
+        "members" in call -> """[{"userId":"$id"},{"name":"x"},{"userId":"$id","role":"archivist","joinedAt":"then","contributionCount":"many","showInTimeline":"yes","avatarColor":null,"shareFavorites":true,"sharePersonMetadata":"no"},7,null]"""
         "activities" in call -> """[{"id":"$id"},{"type":"x"},{"id":"$id","type":"later_kind","createdAt":"2026-01-01T00:00:00.000Z","data":[1]}]"""
         "people" in call -> """[{"id":"00000000-0000-4000-8000-0000000000aa"},{"name":"x"},{"id":"$id","name":"Rex","type":"pet","birthDate":"2020-02-03","assetCount":4,"isFavorite":true,"updatedAt":"2026-01-01T00:00:00.000Z"}]"""
         "albums" in call -> """{"sharedSpaceLinks":[{"spaceId":"$id"},{"spaceName":"x"}]}"""
@@ -236,6 +236,7 @@ class LiveCollectionListsTest {
     val members = lists.members(of).read()
     assertEquals(2, members.size)
     assertEquals("a role of a later server grants nothing", null, members[1].spaceRole)
+    assertEquals("a choice the server does not say is one it does not have", listOf(emptyMap(), mapOf("shareFavorites" to true)), members.map { it.preferences })
     assertEquals(listOf(0L, null, true), members[1].run { listOf(joinedAt, contributions, showsInTimeline) })
     assertEquals(listOf("", "later_kind"), lists.activity(of).read().map { it.type })
     val people = lists.people(of).read()
