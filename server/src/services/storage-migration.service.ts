@@ -325,6 +325,14 @@ export class StorageMigrationService extends BaseService {
         return JobStatus.Skipped;
       }
 
+      // A deleted library's photos wait for their own delete jobs, which leave the files where they are: its folder is
+      // to stay as it is, and this job may have waited since before the library was deleted. A migration to disk goes
+      // on, because it puts the file back in that folder.
+      if (library?.deletedAt && direction === 'toS3') {
+        this.logger.log(`Skipping a file of a deleted external library: ${sourcePath}`);
+        return JobStatus.Skipped;
+      }
+
       // The disk backend creates missing folders. For a library folder that is not mounted that is a folder inside the
       // container, lost with it, and one outside the import paths is trashed by the next scan. The file stays on S3.
       if (library && direction === 'toDisk' && !(await this.isInImportPath(targetPath, library.importPaths))) {

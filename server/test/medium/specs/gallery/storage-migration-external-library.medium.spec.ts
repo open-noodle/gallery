@@ -302,3 +302,39 @@ it('copies a file two photos name once, there and back, when their jobs run at t
   await expect(migrate('toDisk', true)).resolves.toEqual([JobStatus.Success, JobStatus.Success]);
   expect(toDisk).toHaveBeenCalledTimes(1);
 });
+
+describe('a library deleted while its jobs wait', () => {
+  it('leaves its files in the folder', async () => {
+    const { ctx, newLibrary, newPhoto, migrate, paths } = setup();
+    const path = await newFile('IMG_1.jpg');
+    const sidecar = await newFile('IMG_1.jpg.xmp');
+    const library = await newLibrary();
+    await newPhoto(library, 'IMG_1.jpg', 'IMG_1.jpg.xmp');
+    // what deleting a library does first; its photos keep their rows until their own jobs run
+    await ctx.get(LibraryRepository).softDelete(library.id);
+
+    await expect(migrate('toS3')).resolves.toEqual([JobStatus.Skipped, JobStatus.Skipped]);
+
+    await expect(paths()).resolves.toEqual([path, sidecar]);
+    expect(existsSync(path)).toBe(true);
+    expect(existsSync(sidecar)).toBe(true);
+    expect(bucket.size).toBe(0);
+  });
+
+  it('still puts files that are already on S3 back in the folder (control)', async () => {
+    const { ctx, newLibrary, newPhoto, migrate, paths } = setup();
+    const path = await newFile('IMG_1.jpg');
+    const sidecar = await newFile('IMG_1.jpg.xmp');
+    const library = await newLibrary();
+    await newPhoto(library, 'IMG_1.jpg', 'IMG_1.jpg.xmp');
+    await expect(migrate('toS3')).resolves.toEqual([JobStatus.Success, JobStatus.Success]);
+    await ctx.get(LibraryRepository).softDelete(library.id);
+
+    await expect(migrate('toDisk')).resolves.toEqual([JobStatus.Success, JobStatus.Success]);
+
+    await expect(paths()).resolves.toEqual([path, sidecar]);
+    expect(existsSync(path)).toBe(true);
+    expect(existsSync(sidecar)).toBe(true);
+    expect(bucket.size).toBe(0);
+  });
+});

@@ -47,7 +47,7 @@ Once an external photo is on S3:
 
 - Library scans leave it alone. Changing, moving or deleting the file in your folder no longer changes the photo in Gallery.
 - If the file is still in your folder and you delete the photo in Gallery for good, the next scan imports it again.
-- Deleting the library removes its photos from Gallery but leaves their files in the bucket.
+- Deleting the library removes its photos from Gallery but leaves their files in the bucket. Files that a running migration has not moved yet stay in your folder.
 - A migration back to disk puts the file back at its original path. The folder must be mounted, writable and still one of the library's import paths. Otherwise those files fail and stay on S3; fix the folder or the import path and run the migration again.
 - If several photos use the same file, such as two libraries on one folder or a RAW and a JPEG with one sidecar, the source file is deleted only after all of them have moved.
 - Before [going back to an earlier release](/install/upgrading#rolling-back-to-an-earlier-release) up to v6.0.1, move external libraries back to disk. Library scans in those releases move external photos on S3 to the trash.

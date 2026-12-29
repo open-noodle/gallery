@@ -1024,7 +1024,7 @@ describe(`${StorageMigrationService.name} external libraries`, () => {
       return Promise.resolve(true);
     });
     mocks.storageMigration.createLogEntry.mockResolvedValue({} as any);
-    mocks.storageMigration.getExternalLibrary.mockResolvedValue({ importPaths: [externalFolder] });
+    mocks.storageMigration.getExternalLibrary.mockResolvedValue({ importPaths: [externalFolder], deletedAt: null });
 
     await sut.handleMigration({
       entityType: 'asset',
@@ -1067,7 +1067,7 @@ describe(`${StorageMigrationService.name} external libraries`, () => {
       return Promise.resolve(true);
     });
     mocks.storageMigration.createLogEntry.mockResolvedValue({} as any);
-    mocks.storageMigration.getExternalLibrary.mockResolvedValue({ importPaths: [externalFolder] });
+    mocks.storageMigration.getExternalLibrary.mockResolvedValue({ importPaths: [externalFolder], deletedAt: null });
     mocks.storageMigration.isLibraryFileInUse.mockResolvedValue(false);
     const job = {
       entityType: file.entityType,
@@ -1098,7 +1098,7 @@ describe(`${StorageMigrationService.name} external libraries`, () => {
     await writeFile(externalPath, 'the user own photo');
     mocks.storageMigration.updateAssetOriginalPath.mockResolvedValue(true);
     mocks.storageMigration.createLogEntry.mockResolvedValue({} as any);
-    mocks.storageMigration.getExternalLibrary.mockResolvedValue({ importPaths: [externalFolder] });
+    mocks.storageMigration.getExternalLibrary.mockResolvedValue({ importPaths: [externalFolder], deletedAt: null });
     mocks.storageMigration.isLibraryFileInUse.mockRejectedValue(new Error('connection lost'));
 
     await expect(
@@ -1118,7 +1118,7 @@ describe(`${StorageMigrationService.name} external libraries`, () => {
 
   it('should keep a thumbnail of an external asset under the media location on the way to disk', async () => {
     bucket.set('thumbs/user/ab/cd/t.webp', Buffer.from('thumbnail'));
-    mocks.storageMigration.getExternalLibrary.mockResolvedValue({ importPaths: [externalFolder] });
+    mocks.storageMigration.getExternalLibrary.mockResolvedValue({ importPaths: [externalFolder], deletedAt: null });
     mocks.storageMigration.updateAssetFilePath.mockResolvedValue(true);
     mocks.storageMigration.createLogEntry.mockResolvedValue({} as any);
 
@@ -1133,6 +1133,88 @@ describe(`${StorageMigrationService.name} external libraries`, () => {
     });
 
     await expect(readFile(join(mediaLocation, 'thumbs/user/ab/cd/t.webp'), 'utf8')).resolves.toBe('thumbnail');
+  });
+
+  it.each([
+    {
+      name: 'original',
+      entityType: 'asset' as const,
+      fileType: 'original',
+      update: 'updateAssetOriginalPath' as const,
+    },
+    {
+      name: 'sidecar',
+      entityType: 'assetFile' as const,
+      fileType: AssetFileType.Sidecar,
+      update: 'updateAssetFilePath' as const,
+    },
+  ])('should leave an external $name of a deleted library where it is', async (file) => {
+    const externalPath = join(externalFolder, 'IMG_1.jpg');
+    await writeFile(externalPath, 'the user own photo');
+    let row = externalPath;
+    mocks.storageMigration[file.update].mockImplementation((_id, oldPath, newPath) => {
+      if (row !== oldPath) {
+        return Promise.resolve(false);
+      }
+      row = newPath;
+      return Promise.resolve(true);
+    });
+    mocks.storageMigration.createLogEntry.mockResolvedValue({} as any);
+    mocks.storageMigration.getExternalLibrary.mockResolvedValue({
+      importPaths: [externalFolder],
+      deletedAt: new Date(),
+    });
+    mocks.storageMigration.isLibraryFileInUse.mockResolvedValue(false);
+
+    const status = await sut.handleMigration({
+      entityType: file.entityType,
+      entityId: 'id',
+      fileType: file.fileType,
+      sourcePath: externalPath,
+      batchId: 'b',
+      direction: 'toS3',
+      deleteSource: true,
+      includeExternalLibraries: true,
+    });
+
+    expect.soft(status).toBe(JobStatus.Skipped);
+    expect.soft(bucket.size).toBe(0);
+    expect.soft(row).toBe(externalPath);
+    await expect.soft(readFile(externalPath, 'utf8')).resolves.toBe('the user own photo');
+  });
+
+  it('should still bring a file of a deleted library back from S3 to its folder', async () => {
+    const externalPath = join(externalFolder, 'IMG_1.jpg');
+    const key = externalPath.slice(1);
+    bucket.set(key, Buffer.from('the user own photo'));
+    let row = key;
+    mocks.storageMigration.updateAssetOriginalPath.mockImplementation((_id, oldPath, newPath) => {
+      if (row !== oldPath) {
+        return Promise.resolve(false);
+      }
+      row = newPath;
+      return Promise.resolve(true);
+    });
+    mocks.storageMigration.createLogEntry.mockResolvedValue({} as any);
+    mocks.storageMigration.getExternalLibrary.mockResolvedValue({
+      importPaths: [externalFolder],
+      deletedAt: new Date(),
+    });
+    mocks.storageMigration.isLibraryFileInUse.mockResolvedValue(false);
+
+    await expect(
+      sut.handleMigration({
+        entityType: 'asset',
+        entityId: 'id',
+        fileType: 'original',
+        sourcePath: key,
+        batchId: 'b',
+        direction: 'toDisk',
+        deleteSource: true,
+      }),
+    ).resolves.toBe(JobStatus.Success);
+    expect(row).toBe(externalPath);
+    await expect(readFile(externalPath, 'utf8')).resolves.toBe('the user own photo');
   });
 });
 
