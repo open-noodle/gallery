@@ -3,6 +3,7 @@
   import SpaceCollage from '#lib/components/spaces/space-collage.svelte';
   import { formatTimeAgo } from '#lib/gallery/utils/time-ago.ts';
   import { Route } from '#lib/route.ts';
+  import { mediaQueryManager } from '#lib/stores/media-query-manager.svelte.ts';
   import type { SharedSpaceResponseDto } from '@immich/sdk';
   import { Icon } from '@immich/ui';
   import { mdiDotsVertical, mdiPin, mdiPinOff } from '@mdi/js';
@@ -129,7 +130,7 @@
   <tr
     class="border-b border-gray-100 hover:bg-gray-50 dark:border-gray-800 dark:hover:bg-gray-900"
     data-testid="space-row"
-    onmouseenter={() => (hoveredId = space.id)}
+    onmouseenter={() => (hoveredId = mediaQueryManager.pointerCoarse ? null : space.id)}
     onmouseleave={() => {
       hoveredId = null;
       openMenuId = null;

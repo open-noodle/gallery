@@ -2,6 +2,7 @@
   import UserAvatar from '#lib/components/shared-components/UserAvatar.svelte';
   import SpaceCollage from '#lib/components/spaces/space-collage.svelte';
   import { Route } from '#lib/route.ts';
+  import { mediaQueryManager } from '#lib/stores/media-query-manager.svelte.ts';
   import { UserAvatarColor, type SharedSpaceResponseDto } from '@immich/sdk';
   import { Icon } from '@immich/ui';
   import { mdiDotsVertical, mdiPin, mdiPinOff } from '@mdi/js';
@@ -63,7 +64,7 @@
   class="group relative rounded-2xl border border-transparent p-5 hover:border-gray-200 hover:bg-gray-100 dark:hover:border-gray-800 dark:hover:bg-gray-900"
   data-testid="space-card"
   data-motion-lift-group
-  onmouseenter={() => (showMenu = true)}
+  onmouseenter={() => (showMenu = !mediaQueryManager.pointerCoarse)}
   onmouseleave={() => {
     showMenu = false;
     showDropdown = false;

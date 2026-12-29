@@ -110,6 +110,11 @@ console.log(Math.round(T * 1000), `linear(${Array.from({ length: n + 1 }, (_, i)
    test on the real page (`web/test/medium/specs/gallery/timeline-hover.spec.ts`), not on hand-written
    markup. Fork components opt in with attributes
    (`data-motion-lift`, `data-motion-lift-group`, `data-press`, `data-no-press`).
+9. **No hover on touch.** A phone's browser counts the photo or card under a finger as hovered, and keeps it so
+   until the next tap. Every `:hover` rule sits in `@media (hover: hover)`, like Tailwind's `hover:` classes, and
+   the scripts that follow the pointer answer to the mouse only. The menu of a person or a space, which a hover
+   reveals, stays away too: `mediaQueryManager.pointerCoarse`. The circle that selects a day does not open for a
+   finger on a photo, but a tap on the date opens it: it is the only way to select a whole day by touch.
 
 ## Upstream hooks
 

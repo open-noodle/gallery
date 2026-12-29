@@ -1,4 +1,5 @@
 import SpacesTable from '#lib/components/spaces/spaces-table.svelte';
+import { mediaQueryManager } from '#lib/stores/media-query-manager.svelte.ts';
 import { SharedSpaceRole, type SharedSpaceResponseDto } from '@immich/sdk';
 import { expect } from 'vitest';
 import { render } from 'vitest-browser-svelte';
@@ -129,6 +130,14 @@ describe('SpacesTable', () => {
     expect(screen.getByTestId('row-menu-button-hover-1').query()).toBeNull();
     await userEvent.hover(screen.getByTestId('space-row'));
     await expect.element(screen.getByTestId('row-menu-button-hover-1')).toBeInTheDocument();
+  });
+
+  it('should not show three-dot menu button under a finger', async () => {
+    vi.spyOn(mediaQueryManager, 'pointerCoarse', 'get').mockReturnValue(true);
+    const screen = await render(SpacesTable, { props: { spaces: [makeSpace({ id: 'touch-1' })], currentUserId } });
+    await userEvent.hover(screen.getByTestId('space-row'));
+    expect(screen.getByTestId('row-menu-button-touch-1').query()).toBeNull();
+    vi.restoreAllMocks();
   });
 
   it('should call onTogglePin when Pin to top clicked in row menu', async () => {
