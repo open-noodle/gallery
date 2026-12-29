@@ -24,8 +24,6 @@ fork_surface:
       - server/test/gallery/**
     web:
       - web/src/lib/gallery/**
-      # FUTO Backups is hidden: its pages redirect (web/src/lib/gallery/futo-backups.ts)
-      - web/src/routes/admin/backups/+layout.ts
       - web/src/**/*.gallery.spec.ts
       # the i18n overlay; web and mobile both read it, i18n/*.json stay upstream's
       - i18n/gallery/**

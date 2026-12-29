@@ -33,6 +33,20 @@ Back up your database first. Then check the database image in your `docker-compo
 The [v6.0.0 release notes](https://github.com/open-noodle/gallery/releases/tag/v6.0.0) list the other changes, including
 what a reverse proxy now has to forward.
 
+## FUTO Backups is no longer included
+
+Gallery v5.11.0 to v6.0.1 contained FUTO Backups, the backup service built into Immich, although Gallery never offered it.
+Later releases do not contain it. If you had turned it on, your scheduled FUTO backups **stop when you upgrade**, so before you
+upgrade:
+
+1. Make sure you have your recovery key. Without it nobody can open your existing backups.
+2. Set up another backup of your files and database, as described in [Backup and restore](/administration/backup-and-restore).
+   To keep using FUTO Backups, run FUTO's own [standalone container](https://docs.futo.cloud/getting-started/standalone)
+   beside Gallery.
+
+Upgrading does not delete anything: the backups in your FUTO account, the `futo_backups_*` database tables and the
+`backups/yucca` folder all stay.
+
 [watchtower]: https://containrrr.dev/watchtower/
 [breaking]: https://github.com/open-noodle/gallery/releases?q=label%3Abreaking&expanded=true
 [releases]: https://github.com/open-noodle/gallery/releases

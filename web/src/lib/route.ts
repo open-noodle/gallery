@@ -200,10 +200,6 @@ export const Route = {
   viewWorkflow: ({ id }: { id: string }) => `/workflows/${id}`,
 
   // backups
-  backups: () => '/admin/backups',
-  backupSettings: () => '/admin/backups/settings',
-  backupAttempts: () => '/admin/backups/attempts',
-  backupSnapshots: () => '/admin/backups/snapshots',
 
   // face cleanup
   faceCleanup: () => '/admin/face-cleanup',
