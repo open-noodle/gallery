@@ -1485,6 +1485,8 @@
   "filter_no_tags_available": "Geen tags beschikbaar",
   "filter_not_favorite": "Geen favoriet",
   "filter_people_by": "Personen filteren op",
+  "filter_place_body": "Voeg je een filter toe terwijl je ver naar beneden bent in je foto's, dan zie je nu het resultaat dat er in tijd het dichtst bij ligt, niet het nieuwste. Verwijder het en je bent terug waar je was.",
+  "filter_place_title": "Filters onthouden je plek",
   "filter_remove_chip": "Filter {label} verwijderen",
   "filter_result_count": "{count, plural, one {# resultaat} other {# resultaten}}",
   "filter_search_locations": "Locaties zoeken...",

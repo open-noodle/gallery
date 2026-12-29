@@ -11,6 +11,7 @@ val featureMessage = tasks.register<CopyAssets>("featureMessage") {
   files.from(layout.settingsDirectory.file("../mobile/assets/feature_message/person_picture.webp"))
   files.from(layout.settingsDirectory.file("../mobile/assets/feature_message/person_search.webp"))
   files.from(layout.settingsDirectory.file("../mobile/assets/feature_message/place_search.webp"))
+  files.from(layout.settingsDirectory.file("../mobile/assets/feature_message/filter_place.webp"))
   folder = "feature_message"
   output = layout.buildDirectory.dir("feature-message")
 }

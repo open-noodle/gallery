@@ -1484,6 +1484,8 @@
   "filter_no_tags_available": "No hay etiquetas disponibles",
   "filter_not_favorite": "No favorito",
   "filter_people_by": "Filtrar personas por",
+  "filter_place_body": "Si añades un filtro cuando estás más abajo en tus fotos, ahora ves el resultado más cercano en el tiempo, no el más reciente. Quítalo y vuelves a donde estabas.",
+  "filter_place_title": "Los filtros conservan tu posición",
   "filter_remove_chip": "Quitar el filtro {label}",
   "filter_result_count": "{count, plural, one {# resultado} other {# resultados}}",
   "filter_search_locations": "Buscar ubicaciones...",

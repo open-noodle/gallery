@@ -434,10 +434,21 @@ public final class GridView: UIView, UIScrollViewDelegate, UIGestureRecognizerDe
   private(set) var lastHeld: RowKey?
 
   /// Where the grid stands, to be there again after the app was gone.
-  public var place: GridPlace? {
+  public var place: GridPlace? { place(under: head) }
+
+  /// The first photo under the page's bar. A page's head is its cover too, which has scrolled away from there.
+  var topPlace: GridPlace? { place(under: stickTop) }
+
+  private func place(under top: Double) -> GridPlace? {
     guard index.size > 0, bounds.width > 0, offset > 1 else { return nil }
-    let i = grid.at(0, offset + head)
+    let i = grid.at(0, offset + top)
     return GridPlace(key: index.key(i), y: grid.top(i) - offset)
+  }
+
+  /// The photos that fill the screen, about.
+  var screenful: Int {
+    guard index.size > 0, bounds.height > 0 else { return 200 }
+    return grid.cols * Int((bounds.height / grid.pitch).rounded(.up))
   }
 
   func go(to p: GridPlace) {
@@ -946,11 +957,16 @@ public final class GridView: UIView, UIScrollViewDelegate, UIGestureRecognizerDe
   }
 
   /// Puts a photo, with its heading when it starts a section, just under the page's header.
-  public func jump(_ i: Int) {
+  public func jump(_ i: Int) { jump(i, under: head) }
+
+  /// The same, but just under the page's bar, as `topPlace` has it.
+  func jumpToTop(_ i: Int) { jump(i, under: stickTop) }
+
+  private func jump(_ i: Int, under top: Double) {
     guard bounds.width > 0, i >= 0, i < index.size else { return }
     if zooming { finishZoom(Int(zoom.rounded())) }
     let s = grid.sectionOf(i)
-    setOffset((grid.starts[s] == i ? grid.tops[s] : grid.top(i)) - head - 4)
+    setOffset((grid.starts[s] == i ? grid.tops[s] : grid.top(i)) - top - 4)
     onScroll(offset)
     wake()
     render()

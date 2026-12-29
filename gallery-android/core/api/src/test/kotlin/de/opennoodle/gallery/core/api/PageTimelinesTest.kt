@@ -34,9 +34,11 @@ class PageTimelinesTest {
 
   private class Grid(var at: TimelineAnchor?) : GridPlace {
     val shown = mutableListOf<TimelineAnchor>()
+    override var wasMoved = false
     override fun position() = at
     override fun show(anchor: TimelineAnchor) {
       shown += anchor
+      wasMoved = false
     }
   }
 
@@ -64,7 +66,7 @@ class PageTimelinesTest {
     pages.show(4, null)
     runCurrent()
     assertEquals(listOf(1L, 2L), album.rows())
-    assertEquals("the answer from its top, then where it stood before the search, not since", listOf(TimelineAnchor(RowKey(0, 7), 0, 0), at), grid.shown)
+    assertEquals("the answer from its top, then where it stood before the search, not since", listOf(TimelineAnchor(RowKey(0, 7), 0, TimelineAnchor.UNDER_HEADER), at), grid.shown)
     assertNull(pages.shownOn(4))
   }
 
@@ -82,6 +84,39 @@ class PageTimelinesTest {
     pages.attach(-1, grid)
     pages.show(-1, null)
     assertEquals(listOf(saved), grid.shown)
+  }
+
+  /**
+   * Given a page scrolled to a photo, when one answer after another is shown there, then each opens at the place it was given, and the
+   * place asked for the next one stays that photo until the user scrolls; at the very top there is none.
+   */
+  @Test
+  fun `the place the answers open at is kept until the user scrolls`() = runTest {
+    val pages = PageTimelines(Port(), backgroundScope)
+    pages.of(4).open(TimelineScope.Main())!!
+    val at = TimelineAnchor(RowKey(0, 2), 19_000, 40)
+    val grid = Grid(at)
+    pages.attach(4, grid)
+    assertEquals(at, pages.placeOn(4)!!.anchor)
+    val found = TimelineAnchor(RowKey(0, 8), 18_990, TimelineAnchor.UNDER_HEADER)
+    pages.show(4, Source(7, 8, 9), at = found)
+    assertEquals(listOf(found), grid.shown)
+    grid.at = found
+    assertEquals("not where this answer had to go", at, pages.placeOn(4)!!.anchor)
+    pages.show(4, Source())
+    grid.at = null
+    assertEquals("an empty answer loses nothing", at, pages.placeOn(4)!!.anchor)
+    val scrolled = TimelineAnchor(RowKey(0, 9), 18_000, 12)
+    pages.show(4, Source(7, 8, 9), at = found)
+    grid.at = scrolled
+    grid.wasMoved = true
+    assertEquals(scrolled, pages.placeOn(4)!!.anchor)
+    pages.show(4, Source(7), at = null)
+    grid.at = TimelineAnchor(RowKey(0, 7), 0, TimelineAnchor.UNDER_HEADER)
+    grid.wasMoved = true
+    assertNull("the very top stays the top", pages.placeOn(4))
+    pages.show(4, null)
+    assertEquals("the page itself, where it stood before the first", at, grid.shown.last())
   }
 
   @Test

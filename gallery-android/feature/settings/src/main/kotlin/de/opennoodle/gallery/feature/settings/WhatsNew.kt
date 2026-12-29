@@ -59,12 +59,13 @@ enum class Highlight(val title: StringKey, val body: StringKey, val image: Strin
   PersonPicture(S.person_picture_title, S.person_picture_body, "person_picture.webp", Capability.SharedSpaces),
   PersonSearch(S.person_search_title, S.person_search_body, "person_search.webp", null),
   PlaceSearch(S.place_search_title, S.place_search_body, "place_search.webp", null),
+  FilterPlace(S.filter_place_title, S.filter_place_body, "filter_place.webp", null),
 }
 
 /** The Gallery release this batch was written for, and the batch: as in `feature_message_gallery.model.dart`, which a test compares. */
 object WhatsNew {
   const val RELEASE = "6.1.0"
-  val highlights = listOf(Highlight.PersonPicture, Highlight.PersonSearch, Highlight.PlaceSearch)
+  val highlights = listOf(Highlight.PersonPicture, Highlight.PersonSearch, Highlight.PlaceSearch, Highlight.FilterPlace)
 
   fun of(server: Capabilities, batch: List<Highlight> = highlights): List<Highlight> = batch.filter { it.needs == null || it.needs in server }
 

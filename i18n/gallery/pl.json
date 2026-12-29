@@ -1484,6 +1484,8 @@
   "filter_no_tags_available": "Brak dostępnych etykiet",
   "filter_not_favorite": "Nieulubione",
   "filter_people_by": "Filtruj osoby według",
+  "filter_place_body": "Gdy dodasz filtr, przeglądając starsze zdjęcia, zobaczysz teraz wynik najbliższy w czasie, a nie najnowszy. Usuń go, a wrócisz do poprzedniego miejsca.",
+  "filter_place_title": "Filtry zachowują Twoje miejsce",
   "filter_remove_chip": "Usuń filtr {label}",
   "filter_result_count": "{count, plural, one {# wynik} few {# wyniki} many {# wyników} other {# wyników}}",
   "filter_search_locations": "Szukaj lokalizacji...",

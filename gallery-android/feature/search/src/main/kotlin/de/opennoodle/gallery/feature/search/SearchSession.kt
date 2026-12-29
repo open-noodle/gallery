@@ -116,6 +116,7 @@ class SearchSession(
     // Where the grid stood before an earlier process searched: only a search that asks something from its start has it.
     var anchor = at.anchor?.takeIf { !PageSearch.stateOf(at).asksNothing }?.let { TimelineAnchor(RowKey(it.high, it.low), it.day, it.offset) }
     val opened = Open(at, scope, model, job)
+    model.place = { if (model.state.value.asksNothing) null else pages.placeOn(opened.at.page, anchor) }
     inside.launch {
       combine(model.index, model.state) { index, state -> index to state }.collect { (index, state) ->
         val page = opened.at.page
@@ -132,7 +133,7 @@ class SearchSession(
         if (index == null || (opened.showing == null && index.results.forState?.asksNothing != false)) return@collect
         opened.showing = index
         opened.metResults = true
-        pages.show(page, index, anchor)
+        pages.show(page, index, anchor, index.opensAt)
         anchor = null
       }
     }

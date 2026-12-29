@@ -1497,6 +1497,8 @@
   "filter_no_tags_available": "沒有可用的標籤",
   "filter_not_favorite": "非收藏",
   "filter_people_by": "篩選人物依據",
+  "filter_place_body": "在相片中向下捲動較遠時加入篩選條件，現在會顯示時間上最接近的結果，而不是最新的結果。移除後即可回到原來的位置。",
+  "filter_place_title": "篩選時保留你的位置",
   "filter_remove_chip": "移除「{label}」篩選條件",
   "filter_result_count": "{count, plural, one {# 個結果} other {# 個結果}}",
   "filter_search_locations": "搜尋位置...",

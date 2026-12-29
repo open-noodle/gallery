@@ -166,7 +166,7 @@ public final class SearchSessionModel {
     if isFirst, now.state.isEmpty, grid.selected > 0 { keepsPage = true }
     // Nothing asked yet, in the page's own order: what the search finds is what the page shows. The photos stay as they
     // are, with nothing asked of the server and no tile drawn again, until a filter, a text or another order asks for results.
-    let findsPage = now.state.isEmpty && now.state.sort == .newest && grid.index.size > 0
+    let findsPage = now.state.isEmpty && now.state.sort == .newest && grid.pageSize > 0
     if keepsPage, findsPage { return }
     if findsPage {
       starting?.cancel()
@@ -187,7 +187,7 @@ public final class SearchSessionModel {
       // recalled or flowing in, it would only fail.
       let fitted = now.state.fitted(to: server, in: now.scope)
       if fitted != now.state { return self.change { $0.state = fitted } }
-      target.show(feature.timeline(now.scope, now.state, on: server, beside: Self.page(now.scope)))
+      target.show(feature.timeline(now.scope, now.state, on: server, beside: Self.page(now.scope), near: target.near()))
       self.results = target.results
     }
   }

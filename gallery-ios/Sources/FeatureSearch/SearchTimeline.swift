@@ -48,6 +48,36 @@ public struct SearchAnswer: Hashable, Sendable {
   public init() {}
 }
 
+/// Where the grid is to open an answer: what is around that day is read first.
+public struct SearchNear: Hashable, Sendable {
+  public let day: Int
+  /// At least so many photos, and months, on both sides, so that nothing on screen moves as the rest comes.
+  public let photos: Int, months: Int
+  public init(day: Int, photos: Int, months: Int = 1) {
+    self.day = day
+    self.photos = photos
+    self.months = max(1, months)
+  }
+
+  /// The months to read before any is shown.
+  func range(_ all: [SearchMonth]) -> Range<Int> {
+    let day = CalendarDay(number: day), wanted = day.year * 12 + day.month
+    guard let at = all.indices.min(by: { abs(all[$0].year * 12 + all[$0].month - wanted) < abs(all[$1].year * 12 + all[$1].month - wanted) })
+    else { return 0..<0 }
+    // The closest photo may be in the month before or after.
+    var low = max(0, at - 1), high = min(all.count, at + 2), above = 0, below = 0
+    while low > 0, above < photos || at - low < months {
+      low -= 1
+      above += all[low].count
+    }
+    while high < all.count, below < photos || high - at <= months {
+      below += all[high].count
+      high += 1
+    }
+    return low..<high
+  }
+}
+
 /// The results of one plan as a timeline: a page's grid shows them in place of its own photos. Each result is
 /// the device's own row where it has one, and otherwise a row only the answer names (`RowKey(server:)`), kept in `ServerRows`
 /// so that its picture loads by its id and the viewer can open it.
@@ -60,6 +90,8 @@ public final class SearchTimeline: TimelineSource {
   public let scope: TimelineScope
   public let plan: SearchPlan
   private let ports: SearchPorts
+  private let near: SearchNear?
+  private let isFar = Mutex(false)
   private let asked = LiveValue(0)
   /// The furthest position the grid reached.
   private let reached = LiveValue(0)
@@ -73,15 +105,22 @@ public final class SearchTimeline: TimelineSource {
   static let together = 3
   /// Pages read ahead of the furthest position reached.
   static let ahead = 2
+  /// Pages read at most to open an answer where the user is.
+  static let far = 10
   /// A new snapshot no sooner than this after the last while more is coming: each one is work for the screen.
   static let pace = Duration.milliseconds(120)
 
   /// `scope` is the page's whose grid it stands in.
-  public init(_ plan: SearchPlan, beside scope: TimelineScope, _ ports: SearchPorts) {
+  public init(_ plan: SearchPlan, beside scope: TimelineScope, _ ports: SearchPorts, near: SearchNear? = nil) {
     self.plan = plan
+    // Relevance has no dates.
+    self.near = plan.sort == .relevance ? nil : near
     self.scope = scope
     self.ports = ports
   }
+
+  /// The answer has what is around `near`; else it opens at its top.
+  public var opensNear: Bool { near != nil && !isFar.withLock { $0 } }
 
   public func states() -> AsyncStream<TimelineState> {
     let (states, put) = AsyncStream.makeStream(of: TimelineState.self, bufferingPolicy: .bufferingNewest(1))
@@ -123,11 +162,14 @@ public final class SearchTimeline: TimelineSource {
     var built = Built(plan, ports.zone())
     var last: ContinuousClock.Instant?
     try await withThrowingTaskGroup(of: (Int, [ServerResult]).self) { group in
-      var started = 0, shown = 0
+      // From the month the user is in outwards, the months above it first, or from the first.
+      let first = near?.range(months) ?? 0..<0
+      let order = Array(first) + (0..<first.lowerBound).reversed() + Array(first.upperBound..<months.count)
+      var started = 0, top = first.lowerBound, end = first.lowerBound
       var arrived: [Int: [ServerResult]] = [:]
       func start() {
-        guard started < months.count else { return }
-        let at = started, month = months[at], plan = plan, results = ports.results
+        guard started < order.count else { return }
+        let at = order[started], month = months[at], plan = plan, results = ports.results
         group.addTask { (at, try await results.month(plan, month)) }
         started += 1
       }
@@ -138,13 +180,18 @@ public final class SearchTimeline: TimelineSource {
         arrived[at] = results
         start()
         var grew = false
-        while let results = arrived.removeValue(forKey: shown) {
+        while let results = arrived.removeValue(forKey: end) {
           try await add(results, to: &built)
-          shown += 1
+          end += 1
+          grew = true
+        }
+        while end >= first.upperBound, let results = arrived.removeValue(forKey: top - 1) {
+          try await add(results, to: &built, above: true)
+          top -= 1
           grew = true
         }
         let now = ContinuousClock.now
-        if grew, shown < months.count, last.map({ now - $0 >= Self.pace }) ?? true, built.count >= self.shown.withLock({ $0 }) {
+        if grew, end >= first.upperBound, end - top < months.count, last.map({ now - $0 >= Self.pace }) ?? true, built.count >= self.shown.withLock({ $0 }) {
           last = now
           show(built, put)
         }
@@ -166,7 +213,7 @@ public final class SearchTimeline: TimelineSource {
       try Task.checkCancellation()
       // Some pages beyond the furthest the grid reached are enough until it reaches further, or the user asks again.
       let enough = reached.value + Self.ahead * SearchCalls.pageSize
-      if built.count >= enough, number > 1 {
+      if built.count >= enough, number > 1, !isOnItsWay(built, number) {
         let reach = reached.value
         let changed = await first(
           { [reached] in _ = await reached.first { $0 != reach } }, { [asked] in _ = await asked.first { $0 != request } })
@@ -180,8 +227,16 @@ public final class SearchTimeline: TimelineSource {
       told.isComplete = page == nil
       if told.isComplete, !plan.asksForTotal { told.total = built.count }
       answer.set(told)
+      if let page, isOnItsWay(built, page) { continue }
+      if let near { isFar.withLock { $0 = !told.isComplete && !built.isPast(near.day) } }
       if told.isComplete || built.count >= shown.withLock({ $0 }) { show(built, put) }
     }
+  }
+
+  /// The pages so far end before the day the answer is to open at.
+  private func isOnItsWay(_ built: Built, _ next: Int) -> Bool {
+    guard let near else { return false }
+    return next <= Self.far && !built.isPast(near.day)
   }
 
   private func show(_ built: Built, _ put: @Sendable (TimelineState) -> Void) {
@@ -213,12 +268,12 @@ public final class SearchTimeline: TimelineSource {
 
   /// The device's rows first; the others are kept for the grid's pictures and the viewer before any snapshot names them, with
   /// the spaces they are in, which the answer does not say: one call for the page (B15).
-  private func add(_ results: [ServerResult], to built: inout Built) async throws {
+  private func add(_ results: [ServerResult], to built: inout Built, above: Bool = false) async throws {
     let local = try await ports.local.tiles(of: results.map(\.id))
     let away = results.filter { local[$0.id] == nil }
     ports.rows.keep(away)
     let spaces = await ports.spaces?.flags(of: away.map(\.id)) ?? [:]
-    built.add(results, local, spaces: spaces)
+    built.add(results, local, spaces: spaces, above: above)
   }
 
   private func next() -> Int64 { version.withLock { $0 += 1; return $0 } }
@@ -256,9 +311,12 @@ struct Built {
 
   var count: Int { rows.count }
 
+  /// The rows go beyond `day`, in their order.
+  func isPast(_ day: Int) -> Bool { rows.last.map { plan.sort == .oldest ? Int($0.day) > day : Int($0.day) < day } ?? false }
+
   /// A photo already shown is not shown again, such as one a later page names again after the library changed.
-  /// `spaces`: the space badges of server rows; the device's rows have their own.
-  mutating func add(_ results: [ServerResult], _ local: [RemoteId: LocalTile], spaces: [RemoteId: TileFlags] = [:]) {
+  /// `spaces`: the space badges of server rows; the device's rows have their own. `above`: before the rows so far.
+  mutating func add(_ results: [ServerResult], _ local: [RemoteId: LocalTile], spaces: [RemoteId: TileFlags] = [:], above: Bool = false) {
     var more: [Row] = []
     for result in results {
       let here = local[result.id], key = here?.key ?? result.row
@@ -269,7 +327,7 @@ struct Built {
         flags: (here?.flags ?? result.tile.union(spaces[result.id] ?? [])).rawValue, shape: here.map { $0.shape != 0 ? $0.shape : result.shape } ?? result.shape
       ))
     }
-    rows += more
+    if above { rows.insert(contentsOf: more, at: 0) } else { rows += more }
     // Pages say no months: their rows go in the order of their days. The sort keeps the server's order within a day.
     if plan.source != .timeline, plan.sort != .relevance {
       let newest = plan.sort != .oldest

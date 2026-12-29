@@ -1484,6 +1484,8 @@
   "filter_no_tags_available": "Нет доступных тегов",
   "filter_not_favorite": "Не избранное",
   "filter_people_by": "Фильтровать людей по",
+  "filter_place_body": "Если добавить фильтр, пролистав фотографии далеко вниз, теперь вы увидите ближайший по времени результат, а не самый новый. Уберите фильтр, и вы вернётесь туда, где были.",
+  "filter_place_title": "Фильтры сохраняют ваше место",
   "filter_remove_chip": "Удалить фильтр «{label}»",
   "filter_result_count": "{count, plural, one {# результат} few {# результата} many {# результатов} other {# результата}}",
   "filter_search_locations": "Поиск мест...",

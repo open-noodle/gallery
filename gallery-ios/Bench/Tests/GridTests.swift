@@ -622,6 +622,43 @@ final class ModelTests: GridCase {
     XCTAssertTrue(m.index === own)
   }
 
+  /// Results open at the photo the user is at, or the closest in time, under the bar though the page has a tall cover; none
+  /// found keeps the place, and at the very top there is none.
+  func testResultsOpenWhereTheUserIs() throws {
+    func index(_ rows: [Int]) -> TimelineIndex {
+      TimelineIndex(IndexSnapshot(
+        version: Int64(rows.count), keysLow: rows.map(Int64.init), days: rows.map { Int32(20_000 - $0 / 10) },
+        colors: Array(repeating: 0, count: rows.count), flags: Array(repeating: 0, count: rows.count)))
+    }
+    let m = TimelineModel(Thumbs(GridCase.source), details: details, strings: grid.strings)
+    m.attach(grid)
+    m.scrubHead = 100
+    grid.head = 400
+    let own = index(Array(0..<6000))
+    m.update(own)
+    grid.setOffset(0)
+    XCTAssertNil(m.stand, "at the very top")
+    grid.setOffset(grid.grid.top(3005) - 90)
+    let place = try XCTUnwrap(m.stand), key = place.key
+    let y = try XCTUnwrap(grid.rect(key)).minY
+    XCTAssertEqual(place.day, 20_000 - 300, "the photos under the bar, not those under the cover's height")
+
+    // Nothing of days 250 to 319: the closest is the last of day 320.
+    let results = index(Array(0..<6000).filter { !(2500..<3200).contains($0) })
+    m.cover(results, fresh: true, at: place)
+    let near = try XCTUnwrap(place.position(in: results))
+    XCTAssertEqual(results.day(near), 20_000 - 320)
+    XCTAssertEqual(try XCTUnwrap(grid.rect(results.key(near))).minY, 104, accuracy: 40)
+
+    m.cover(index([]), fresh: true, at: place)
+    XCTAssertEqual(m.pageSize, 6000)
+    m.cover(index(Array(3000..<6000)), fresh: true, at: place)
+    m.cover(index(Array(0..<5000)), fresh: true, at: place)
+    XCTAssertEqual(try XCTUnwrap(grid.rect(key)).minY, y, accuracy: 0.5, "the photo itself, at its height")
+    m.uncover()
+    XCTAssertEqual(try XCTUnwrap(grid.rect(key)).minY, y, accuracy: 0.5)
+  }
+
   /// The system folds the tab bar on the way down and opens it only at the top. A way back up by hand asks for it, once it went
   /// a turn in that direction, and only until the system says it is open, the user turns down again or the grid rests: the
   /// next drag down must find the system's own behaviour, or the system ignores that drag. A tremble, a jump, the spring back

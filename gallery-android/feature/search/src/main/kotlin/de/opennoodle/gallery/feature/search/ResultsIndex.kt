@@ -4,14 +4,19 @@ import de.opennoodle.gallery.core.api.AssetDetails
 import de.opennoodle.gallery.core.api.AssetKind
 import de.opennoodle.gallery.core.api.AssetVisibility
 import de.opennoodle.gallery.core.api.IndexSnapshot
+import de.opennoodle.gallery.core.api.PagePlace
 import de.opennoodle.gallery.core.api.RowChange
 import de.opennoodle.gallery.core.api.RowSuccessors
 import de.opennoodle.gallery.core.api.TileFlags
+import de.opennoodle.gallery.core.api.TimelineAnchor
 import de.opennoodle.gallery.core.api.TimelineCapability
 import de.opennoodle.gallery.core.api.TimelineOrder
 import de.opennoodle.gallery.core.api.TimelineScope
 import de.opennoodle.gallery.core.api.TimelineSource
 import de.opennoodle.gallery.core.api.TimelineState
+import de.opennoodle.gallery.core.api.anchorAt
+import de.opennoodle.gallery.core.api.positionOf
+import de.opennoodle.gallery.core.api.positionOfDay
 import de.opennoodle.gallery.core.api.thumbhashColor
 import de.opennoodle.gallery.core.model.AppException
 import de.opennoodle.gallery.core.model.AssetRef
@@ -36,6 +41,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.sync.Semaphore
@@ -44,6 +50,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.util.concurrent.ConcurrentHashMap
+import kotlin.math.abs
 
 /**
  * One answer as a page's grid reads it: the search [TimelineSource], the "paged server search" kind, which a page
@@ -87,7 +94,12 @@ class ResultsIndex(
   /** [shown]: the rows the last snapshot had of it, stand-ins or photos; what takes their places next succeeds them. */
   private class Month(
     val month: String, val count: Int, var hits: List<SearchHit>? = null, var asked: Boolean = false, var readAt: Long = 0, var shown: List<RowKey> = emptyList(),
-  )
+  ) {
+    var reading: Job? = null
+
+    /** The first day of the month. */
+    val day: Int get() = runCatching { LocalDate.parse(month.take(10)).toEpochDay().toInt() }.getOrDefault(0)
+  }
 
   /** The rows of a paged answer so far, in their order: one per photo. */
   private val paged = ArrayList<SearchHit>()
@@ -137,6 +149,64 @@ class ResultsIndex(
     months.take(2).forEach(::read)
     readAhead()
   }
+
+  /** Where a grid opens this answer, once [open] found it; null: at the top. */
+  var opensAt: TimelineAnchor? = null
+    private set
+
+  /**
+   * Reads what is around [place] and finds the photo there, or the closest in time, before anybody shows this answer: the months next
+   * to it, or the pages down to it, at most [FAR]. Beyond them, and by relevance, which has no dates, the answer opens at its top.
+   */
+  suspend fun open(place: PagePlace) {
+    val day = place.anchor.day
+    if (isRanked) return
+    if (isPaged) {
+      if (!readDownTo(day)) return
+    } else {
+      val closest = months.indices.minByOrNull { abs(months[it].day - day) } ?: return
+      // The day may be closer to a photo of the month before or after.
+      val around = (closest - 1..closest + 1).mapNotNull(months::getOrNull)
+      around.forEach(::read)
+      around.mapNotNull { it.reading }.joinAll()
+    }
+    synchronized(this) {
+      cooling?.cancel()
+      cooling = null
+      dirty = false
+      publish()
+    }
+    opensAt = snapshot?.let { nearest(it, place) }
+  }
+
+  /** The rows read reach past [day], or are all there are. */
+  private suspend fun readDownTo(day: Int): Boolean {
+    while (true) {
+      val before = synchronized(this) {
+        val last = paged.lastOrNull()?.let(::dayOf) ?: return nextPage == null
+        if (nextPage == null || (if (results.order == SearchOrder.Oldest) last > day else last < day)) return true
+        if (paged.size >= FAR * SearchServer.PAGE) return false
+        reached = maxOf(reached, paged.size)
+        paged.size
+      }
+      readAhead()
+      reading?.join()
+      // Nothing came: the page failed.
+      if (synchronized(this) { paged.size == before && nextPage != null }) return false
+    }
+  }
+
+  private fun nearest(list: IndexSnapshot, place: PagePlace): TimelineAnchor? {
+    val same = place.photo?.ref?.remote?.let { list.positionOf(RowKey(it.high, it.low)) } ?: list.positionOf(place.anchor.row)
+    if (same >= 0) return list.anchorAt(same, place.anchor.offset)
+    val time = place.photo?.let { if (results.byUpload) it.uploadedAt else it.localDateTime ?: it.createdAt }
+    fun away(i: Int): Long = timeOf(hits[list.key(i)])?.let { at -> time?.let { abs(at - it) } } ?: 0
+    val at = (0 until list.size).filter { hits.containsKey(list.key(it)) }.minWithOrNull(compareBy({ abs(list.days[it] - place.anchor.day) }, ::away))
+      ?: list.positionOfDay(place.anchor.day)
+    return if (at < 0) null else list.anchorAt(at, TimelineAnchor.UNDER_HEADER)
+  }
+
+  private fun timeOf(hit: SearchHit?): Long? = if (results.byUpload) hit?.uploadedAt else hit?.localTime ?: hit?.takenAt
 
   /** Of those of [rows] that are read. Asks for the months of the others, and the pages beyond the furthest of them. */
   override suspend fun details(rows: Collection<RowKey>): List<AssetDetails> = rows.mapNotNull { row ->
@@ -201,20 +271,23 @@ class ResultsIndex(
     synchronized(at) {
       if (at.asked) return
       at.asked = true
+      at.reading = own.launch(start = CoroutineStart.LAZY) { readMonth(at) }
     }
-    own.launch {
-      try {
-        val read = loading.withPermit { month(at.month) }
-        synchronized(this@ResultsIndex) {
-          at.hits = read
-          at.readAt = ++readOrder
-          forgetOldMonths(keep = at)
-        }
-        changed()
-      } catch (_: AppException) {
-        // Asked again when the grid asks again.
-        synchronized(at) { at.asked = false }
+    at.reading?.start()
+  }
+
+  private suspend fun readMonth(at: Month) {
+    try {
+      val read = loading.withPermit { month(at.month) }
+      synchronized(this) {
+        at.hits = read
+        at.readAt = ++readOrder
+        forgetOldMonths(keep = at)
       }
+      changed()
+    } catch (_: AppException) {
+      // Asked again when the grid asks again.
+      synchronized(at) { at.asked = false }
     }
   }
 
@@ -329,7 +402,7 @@ class ResultsIndex(
             days += dayOf(hit)
           }
         } else {
-          val first = runCatching { LocalDate.parse(at.month.take(10)).toEpochDay().toInt() }.getOrDefault(0)
+          val first = at.day
           repeat(at.count) { i ->
             all += RowKey(STAND_IN, (m.toLong() shl 32) or i.toLong()) to null
             days += first
@@ -394,6 +467,9 @@ class ResultsIndex(
 
     /** Pages read beyond the furthest row the grid reached. */
     const val AHEAD = 2
+
+    /** Pages read at most to open an answer where the user is. */
+    const val FAR = 10
 
     /** A new snapshot no sooner than this after the last while answers land: each one is work for the screen. */
     const val PACE_MS = 120L

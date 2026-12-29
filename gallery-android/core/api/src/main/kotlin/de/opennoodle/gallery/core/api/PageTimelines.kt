@@ -14,7 +14,13 @@ interface GridPlace {
 
   /** Puts [anchor]'s photo at the top of the next list the grid shows; its day finds the place when it is gone. */
   fun show(anchor: TimelineAnchor)
+
+  /** The user took it elsewhere since the last [show]. */
+  val wasMoved: Boolean
 }
+
+/** Where the user is in a page's photos: [anchor], and that photo, null when nothing is known of it any more. */
+class PagePlace(val anchor: TimelineAnchor, val photo: AssetDetails?)
 
 /**
  * The timelines the pages show, by page: what a page opens through [of] can be shown a
@@ -26,6 +32,9 @@ class PageTimelines(private val port: TimelinePort, private val work: CoroutineS
   private val grids = HashMap<Int, GridPlace>()
   private val shown = HashMap<Int, TimelineSource>()
   private val anchors = HashMap<Int, TimelineAnchor>()
+
+  /** Where the user is in each searched page: kept from one answer to the next until they scroll. */
+  private val places = HashMap<Int, PagePlace>()
 
   /**
    * The scope of each searched page's own photos, kept while the search is shown: a window made again closes the page's
@@ -63,21 +72,37 @@ class PageTimelines(private val port: TimelinePort, private val work: CoroutineS
   fun position(page: Int): TimelineAnchor? = synchronized(this) { grids[page] }?.position()
 
   /**
-   * Shows [other] in place of [page]'s photos. [anchor] is where its grid stood before, when the search began in an earlier
-   * process; otherwise it is read now, the first time. Null shows the page's photos again, where they stood.
+   * Where the user is in [page], for the next answer to open there; null at the very top. One answer after another leads from the
+   * same photo until they scroll, so a filter that shows another moment, or nothing, does not lose it. [anchor] as for [show].
    */
-  fun show(page: Int, other: TimelineSource?, anchor: TimelineAnchor? = null) {
+  suspend fun placeOn(page: Int, anchor: TimelineAnchor? = null): PagePlace? {
+    val (at, from) = synchronized(this) {
+      val grid = grids[page]
+      val isSearched = page in shown
+      if (isSearched && grid?.wasMoved != true) return places[page]
+      ((if (isSearched) null else anchor) ?: grid?.position()) to (shown[page] ?: open[page]?.firstOrNull()?.own)
+    }
+    val place = at?.takeIf { it.offset != TimelineAnchor.UNDER_HEADER }?.let { PagePlace(it, from?.details(listOf(it.row))?.firstOrNull()) }
+    synchronized(this) { if (place != null) places[page] = place else places.remove(page) }
+    return place
+  }
+
+  /**
+   * Shows [other] in place of [page]'s photos, at [at], or from its top. [anchor] is where its grid stood before, when the search
+   * began in an earlier process; otherwise it is read now, the first time. Null shows the page's photos again, where they stood.
+   */
+  fun show(page: Int, other: TimelineSource?, anchor: TimelineAnchor? = null, at: TimelineAnchor? = null) {
     val (pages, back, grid) = synchronized(this) {
       if (other != null) {
         if (page !in anchors) (anchor ?: grids[page]?.position())?.let { anchors[page] = it }
-        // Every answer starts at its top.
-        val first = (other.state.value as? TimelineState.Ready)?.snapshot?.takeIf { it.size > 0 }?.let { TimelineAnchor(it.key(0), it.days[0], 0) }
+        val first = (other.state.value as? TimelineState.Ready)?.snapshot?.takeIf { it.size > 0 }?.let { at ?: it.anchorAt(0, TimelineAnchor.UNDER_HEADER) }
         if (shown[page] !== other && first != null) grids[page]?.show(first)
         shown[page] = other
         open[page]?.firstOrNull()?.own?.scope?.let { scopes.putIfAbsent(page, it) }
       } else {
         shown.remove(page)
         scopes.remove(page)
+        places.remove(page)
       }
       _searched.value = shown.keys.toSet()
       Triple(open[page].orEmpty().toList(), if (other == null) anchors.remove(page) else null, grids[page])

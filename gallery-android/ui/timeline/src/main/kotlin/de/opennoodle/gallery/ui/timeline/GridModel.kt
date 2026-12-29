@@ -1024,7 +1024,7 @@ class GridModel(
 
   companion object {
     /** As the offset of an anchor: as [jumpTo] shows it. */
-    const val UNDER_HEADER = Int.MIN_VALUE
+    const val UNDER_HEADER = TimelineAnchor.UNDER_HEADER
 
     /** How many levels a pinch can go past the last one. */
     private const val GIVE = .16f

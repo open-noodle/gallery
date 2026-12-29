@@ -157,13 +157,13 @@ public enum TimelineMode: Int, CaseIterable, Codable, Sendable { case years, mon
         withAnimation(MotionPolicy.grid.move(Motion.snappy)) { isBarHeld = false }
         if let next = waiting {
           waiting = nil
-          present(next.index, fresh: next.fresh)
+          present(next.index, fresh: next.fresh, at: next.at)
         }
       }
     }
   }
 
-  @ObservationIgnored private var waiting: (index: TimelineIndex, fresh: Bool)?
+  @ObservationIgnored private var waiting: (index: TimelineIndex, fresh: Bool, at: Stand?)?
   /// The page's own list while another one stands in its place (search), and whether what came meanwhile is
   /// another list.
   @ObservationIgnored private var own: (index: TimelineIndex, fresh: Bool)?
@@ -199,15 +199,15 @@ public enum TimelineMode: Int, CaseIterable, Codable, Sendable { case years, mon
   }
 
   /// Shows another list in the page's place, such as search results, until `uncover`. The page's own lists keep coming
-  /// meanwhile and wait. `fresh`: another list than the one shown, from its top.
-  public func cover(_ new: TimelineIndex, fresh: Bool) {
+  /// meanwhile and wait. `fresh`: another list than the one shown, at `stand` or the closest to it, or from its top.
+  public func cover(_ new: TimelineIndex, fresh: Bool, at stand: Stand? = nil) {
     if own == nil {
       own = (waiting?.index ?? index, waiting?.fresh ?? false)
       waiting = nil
       isCovered = true
       if let view { coveredAt = (saved.place, view.settled) }
     }
-    present(new, fresh: fresh)
+    present(new, fresh: fresh, at: stand)
   }
 
   /// The page's own list again, the last that came: where it stood when it was covered, at that density; with no grid then,
@@ -234,8 +234,20 @@ public enum TimelineMode: Int, CaseIterable, Codable, Sendable { case years, mon
   /// Where it stands now, to come back to after a cover.
   public var place: GridPlace? { saved.place }
 
+  /// Where the user is, for another list to open there. Nil at the very top.
+  public var stand: Stand? {
+    if mode != .all, overviewY <= 1 { return nil }
+    return (mode == .all ? view?.topPlace : saved.place).flatMap { Stand(index, $0) }
+  }
+
+  /// The photos that fill the screen at the density shown, about.
+  public var screenful: Int { view?.screenful ?? 200 }
+
   /// Another list stands in the page's place.
   public private(set) var isCovered = false
+  /// How many photos the page's own list has, whatever stands in its place.
+  public var pageSize: Int { own?.index.size ?? index.size }
+
   /// While search shows its results here: what stands where the page's title draws. The Photos tab draws
   /// it as its title row; a page with a navigation bar as its principal item, under its name.
   public var searchHeader: ((SearchHeaderSpot) -> AnyView)?
@@ -245,9 +257,9 @@ public enum TimelineMode: Int, CaseIterable, Codable, Sendable { case years, mon
   /// The answer for what is asked now is still to come: the grid shows the last one, dimmed.
   public var isDimmed = false
 
-  private func present(_ new: TimelineIndex, fresh: Bool) {
+  private func present(_ new: TimelineIndex, fresh: Bool, at stand: Stand? = nil) {
     if isFlying {
-      waiting = (new, fresh || waiting?.fresh == true)
+      waiting = (new, fresh || waiting?.fresh == true, stand ?? waiting?.at)
       return
     }
     if new === index { return }
@@ -256,9 +268,17 @@ public enum TimelineMode: Int, CaseIterable, Codable, Sendable { case years, mon
     periods = new.size > 0 ? Periods(new, details) { [thumbs] in thumbs.source.hash($0) } : nil
     if first {
       topKey = restored?.0?.key
+      let at = stand?.position(in: new)
+      let isSame = at.map { new.key($0) == stand?.key } ?? false
+      if let at {
+        topKey = new.key(at)
+        topDay = new.day(at)
+        if mode != .all { jumps += 1 }
+      }
       // What is restored waits for a view to restore it in.
       if let view {
-        view.show(new, thumbs, at: restored?.0, density: restored?.1)
+        view.show(new, thumbs, at: isSame ? stand.map { GridPlace(key: $0.key, y: $0.y) } : restored?.0, density: restored?.1)
+        if let at, !isSame { view.jumpToTop(at) }
         if new.size > 0 { restoreNow(view) }
       }
     } else {
