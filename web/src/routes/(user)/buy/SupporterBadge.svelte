@@ -25,18 +25,20 @@
     @apply absolute inset-0 rounded-lg opacity-0 transition-opacity content-[''];
   }
 
-  .supporter-effect:hover::after {
-    @apply opacity-100;
-    background: linear-gradient(
-      to right,
-      rgba(16, 132, 254, 0.25),
-      rgba(229, 125, 175, 0.25),
-      rgba(254, 36, 29, 0.25),
-      rgba(255, 183, 0, 0.25),
-      rgba(22, 193, 68, 0.25)
-    );
-    animation: gradient 10s ease infinite;
-    background-size: 400% 400%;
+  @media (hover: hover) {
+    .supporter-effect:hover::after {
+      @apply opacity-100;
+      background: linear-gradient(
+        to right,
+        rgba(16, 132, 254, 0.25),
+        rgba(229, 125, 175, 0.25),
+        rgba(254, 36, 29, 0.25),
+        rgba(255, 183, 0, 0.25),
+        rgba(22, 193, 68, 0.25)
+      );
+      animation: gradient 10s ease infinite;
+      background-size: 400% 400%;
+    }
   }
 
   @keyframes gradient {
