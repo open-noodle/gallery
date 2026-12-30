@@ -373,7 +373,7 @@ class SessionTest {
   }
 
   @Test
-  fun `series - bursts commit their frames and stack, duplicates resolve in batches of 50 and dismiss`() = run { hub ->
+  fun `series - bursts commit their frames and stack, duplicates resolve in batches of 10 and dismiss`() = run { hub ->
     val bursts = (0 until 3).map { i -> CleanupSeries(rid(500 + i), listOf(photo(10 * i + 1), photo(10 * i + 2)), setOf(rid(10 * i + 2))) }
     server.pages = listOf(QueuePage(emptyList(), bursts, null))
     val b = hub.series(CleanupQueue.Bursts, actions, 4)
@@ -394,8 +394,56 @@ class SessionTest {
     d.pick(server.duplicateGroups[0].id, SeriesPick.Instead)
     assertEquals(60, d.state.value.pending)
     d.apply()
-    assertEquals(listOf(50, 9), server.resolved.map { it.size })
+    assertEquals(listOf(10, 10, 10, 10, 10, 9), server.resolved.map { it.size })
     assertEquals(listOf(server.duplicateGroups[0].id), server.dismissed)
+  }
+
+  private suspend fun decidedDuplicates(hub: CleanupHub, count: Int): SeriesSession {
+    server.duplicateGroups = (0 until count).map { i -> CleanupSeries(rid(2000 + i), listOf(photo(3000 + 2 * i), photo(3001 + 2 * i)), setOf(rid(3000 + 2 * i))) }
+    return hub.series(CleanupQueue.Duplicates, actions).also {
+      it.settled()
+      it.keepSuggestionForAll()
+    }
+  }
+
+  @Test
+  fun `duplicates whose answer was lost leave the list as far as the server got, and the rest can be applied again`() = run { hub ->
+    val d = decidedDuplicates(hub, 15)
+    server.losesAnswerAfter = 4
+    val lost = d.apply()
+    assertEquals(ApplyStatus.Failed, lost.status)
+    assertEquals(AppError.Unreachable, lost.error)
+    assertEquals("only what the server said it trashed can be undone", emptyList<RemoteId>(), lost.trashed)
+    assertEquals(server.duplicateGroups.drop(4).map { it.id }, d.state.value.series.map { it.id })
+    assertEquals(11, d.state.value.pending)
+
+    val again = d.apply()
+    assertEquals(ApplyStatus.Applied, again.status)
+    assertEquals(11, again.trashed.size)
+    assertTrue(d.state.value.series.isEmpty())
+  }
+
+  @Test
+  fun `duplicates resolved elsewhere do not keep the rest of their request from being resolved`() = run { hub ->
+    val d = decidedDuplicates(hub, 12)
+    server.finished += server.duplicateGroups.take(3).map { it.id }
+    val result = d.apply()
+    assertEquals(ApplyStatus.Applied, result.status)
+    assertEquals(listOf(10, 7, 2), server.resolved.map { it.size })
+    assertEquals(9, result.trashed.size)
+    assertTrue(d.state.value.series.isEmpty())
+  }
+
+  @Test
+  fun `a refused request is not sent again when the list cannot be read`() = run { hub ->
+    val d = decidedDuplicates(hub, 3)
+    val stale = server.duplicateGroups[0].id
+    server.finished += stale
+    server.duplicatesFail = true
+    val result = d.apply()
+    assertEquals(ApplyStatus.Failed, result.status)
+    assertEquals(1, server.resolved.size)
+    assertEquals("nothing is dropped unless the server says so", 3, d.state.value.pending)
   }
 
   @Test

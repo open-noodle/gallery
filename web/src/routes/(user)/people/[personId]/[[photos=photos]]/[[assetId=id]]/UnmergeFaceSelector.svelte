@@ -21,7 +21,8 @@
   interface Props {
     assetIds: string[];
     personAssets: PersonResponseDto;
-    onConfirm: () => void;
+    /** The photos that were moved. */
+    onConfirm: (assetIds: string[]) => void;
     onClose: () => void;
     header?: Snippet;
     merge?: Snippet;
@@ -35,13 +36,14 @@
   let showLoadingSpinnerCreate = $state(false);
   let showLoadingSpinnerReassign = $state(false);
   let hasSelection = $state(false);
+  // Kept when moving the photos to them fails, so that a second try does not add another.
+  let newPerson: PersonResponseDto | undefined;
 
   let peopleToNotShow = $derived(selectedPerson ? [personAssets, selectedPerson] : [personAssets]);
 
-  const selectedPeople: AssetFaceUpdateItem[] = Array.from(assetIds, (assetId) => ({
-    assetId,
-    personId: personAssets.id,
-  }));
+  // The selection behind this panel can change while it is open.
+  const movedIds = [...assetIds];
+  const selectedPeople: AssetFaceUpdateItem[] = movedIds.map((assetId) => ({ assetId, personId: personAssets.id }));
 
   onMount(async () => {
     const data = await getAllPeople({ withHidden: false });
@@ -67,17 +69,17 @@
 
     try {
       disableButtons = true;
-      const data = await createPerson({ personCreateDto: {} });
-      await reassignFaces({ id: data.id, assetFaceUpdateDto: { data: selectedPeople } });
-      toastManager.primary($t('reassigned_assets_to_new_person', { values: { count: assetIds.length } }));
+      newPerson ??= await createPerson({ personCreateDto: {} });
+      await reassignFaces({ id: newPerson.id, assetFaceUpdateDto: { data: selectedPeople } });
+      toastManager.primary($t('reassigned_assets_to_new_person', { values: { count: movedIds.length } }));
+      onConfirm(movedIds);
     } catch (error) {
+      disableButtons = false;
       handleError(error, $t('errors.unable_to_reassign_assets_new_person'));
     } finally {
       clearTimeout(timeout);
+      showLoadingSpinnerCreate = false;
     }
-
-    showLoadingSpinnerCreate = false;
-    onConfirm();
   };
 
   const handleReassign = async () => {
@@ -88,21 +90,21 @@
         await reassignFaces({ id: selectedPerson.id, assetFaceUpdateDto: { data: selectedPeople } });
         toastManager.primary(
           $t('reassigned_assets_to_existing_person', {
-            values: { count: assetIds.length, name: selectedPerson.name || null },
+            values: { count: movedIds.length, name: selectedPerson.name || null },
           }),
         );
+        onConfirm(movedIds);
       }
     } catch (error) {
+      disableButtons = false;
       handleError(
         error,
         $t('errors.unable_to_reassign_assets_existing_person', { values: { name: selectedPerson?.name || null } }),
       );
     } finally {
       clearTimeout(timeout);
+      showLoadingSpinnerReassign = false;
     }
-
-    showLoadingSpinnerReassign = false;
-    onConfirm();
   };
 </script>
 

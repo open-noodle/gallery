@@ -666,6 +666,15 @@ export const ALLOWED: Record<string, string> = {
   'src/gallery/utils/space-person-cover.ts::repairSpacePersonCovers (shared_space_person)': REASON.processing,
   'src/gallery/utils/space-person-cover.ts::spaceFaces (asset, asset_face)': REASON.processing,
 
+  // src/gallery/utils/space-person-succession.ts
+  //   recognition carrying a Space person over to the person it regrouped the same faces into (#1683):
+  //   FaceIdentityRepository.carryOverRegroupedPerson <- the recognition and Space face-match jobs; it moves names and
+  //   settings between Space people and returns no photo
+  'src/gallery/utils/space-person-succession.ts::foldIntoRegroupedPeople (shared_space_person, shared_space_person_face)':
+    REASON.processing,
+  'src/gallery/utils/space-person-succession.ts::isRegroupedPerson (asset_face, face_identity, face_identity_face, person, shared_space_person, shared_space_person_face, shared_space_person_face_audit)':
+    REASON.processing,
+
   // src/gallery/utils/stack-stand-in.ts
   //   private mode's own: the stack members stackShownBy and standInId choose among (stack-stand-in.ts:38-63)
   'src/gallery/utils/stack-stand-in.ts::liveMembers (asset)': REASON.privateMode,
@@ -1055,6 +1064,11 @@ export const ALLOWED: Record<string, string> = {
   //   inside mergeIdentities / mergeIdentitiesAfterProfileResolution / getMergeConflicts: identity-level conflict
   //   count during a merge (SharedSpacePersonDedup / reconciliation jobs, or a person merge the caller was checked
   //   for); returns no photo
+  //   recognition carrying a Space person over to the person it regrouped the same faces into (#1683):
+  //   FaceIdentityRepository.carryOverRegroupedPerson <- the recognition and Space face-match jobs; it moves names and
+  //   settings between Space people and returns no photo
+  'src/repositories/face-identity.repository.ts::FaceIdentityRepository.carryOverRegroupedPerson (shared_space_person)':
+    REASON.processing,
   'src/repositories/face-identity.repository.ts::FaceIdentityRepository.countMergeConflicts (person, shared_space_person)':
     REASON.processing,
   //   getCrossOwnerRepairCandidates / detachCrossOwnerCandidate (@OnJob FaceIdentityCrossOwnerRepair) and
@@ -1072,7 +1086,9 @@ export const ALLOWED: Record<string, string> = {
   'src/repositories/face-identity.repository.ts::FaceIdentityRepository.deletePendingSharedSpaceFaceMatchBackfillTargets (shared_space_face_match_backfill_target)':
     REASON.processing,
   //   resetSharedSpacePeople <- PersonService.handleQueueRecognizeFaces (@OnJob FacialRecognitionQueueAll)
-  'src/repositories/face-identity.repository.ts::FaceIdentityRepository.deleteUnreferencedIdentities (face_identity, person)':
+  'src/repositories/face-identity.repository.ts::FaceIdentityRepository.deleteUnreferencedIdentities (face_identity)':
+    REASON.processing,
+  'src/repositories/face-identity.repository.ts::FaceIdentityRepository.deleteUnreferencedIn (face_identity, person)':
     REASON.processing,
   //   FaceRepairService.unconfirmFaces (admin POST face-repair unconfirm): demotes manual links of face ids the admin
   //   got from the review lists, which leave out private faces (notPrivateWhere(undefined) in face-
@@ -1180,6 +1196,12 @@ export const ALLOWED: Record<string, string> = {
   //   ids): writes identity links, returns nothing
   'src/repositories/face-identity.repository.ts::FaceIdentityRepository.linkPersonFaces (asset, asset_face, face_identity_face)':
     REASON.write,
+  //   the row locks a merge of people takes before it writes (#1691), in IdentityMergePropagationService and
+  //   carryOverRegroupedPerson: they return locked ids, no photo
+  'src/repositories/face-identity.repository.ts::FaceIdentityRepository.lockIdentitiesForMerge (face_identity)':
+    REASON.processing,
+  'src/repositories/face-identity.repository.ts::FaceIdentityRepository.lockProfileIdentitiesForMerge (shared_space_person)':
+    REASON.processing,
   //   SharedSpaceService.applySharedSpaceIdentityReconciliationClaim (@OnJob SharedSpaceIdentityReconciliation) and
   //   mergeIdentitiesForSpacePersonEvidence (@OnJob SharedSpacePersonDedup, processSpaceFaceMatch jobs): identity-
   //   level write
@@ -1733,10 +1755,10 @@ export const ALLOWED: Record<string, string> = {
   //   hiddenSpacePersonCounts, stand-ins)
   'src/repositories/shared-space.repository.ts::SharedSpaceRepository.getPersonFaceAssignmentsForSpace (shared_space_person, shared_space_person_face)':
     REASON.processing,
-  //   attach/detach/delete-face paths, after isFaceAssignableInSpace / isFaceReachableInSpace refuse a face the caller
-  //   cannot see; also processSpaceFaceMatch (job)
-  'src/repositories/shared-space.repository.ts::SharedSpaceRepository.getPersonIdsHoldingFace (shared_space_person_face)':
-    REASON.callerChecks,
+  //   the Space people to count again after faces are deleted (PersonService.deleteFace after FaceDelete, the Space
+  //   face delete, recountSpacePeopleAfter in face jobs): it returns Space person ids for the recount, no photo
+  'src/repositories/shared-space.repository.ts::SharedSpaceRepository.getPersonIdsHoldingFaces (shared_space_person_face)':
+    REASON.processing,
   //   Space face matching, dedup, suggestion scans, identity reconciliation, metadata backfill, recounts and the admin
   //   people reset (SharedSpaceService/FaceSuggestionService/PersonService/FaceIdentityMaintenanceService
   //   @OnJob/@OnEvent handlers and helpers called only from them): private photos are processed like any other; every

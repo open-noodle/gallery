@@ -18,6 +18,7 @@ import {
   setPersonIdentity,
 } from 'src/gallery/utils/person-sidecar.js';
 import { repairSpacePersonCovers } from 'src/gallery/utils/space-person-cover.js';
+import { foldIntoRegroupedPeople, isRegroupedPerson } from 'src/gallery/utils/space-person-succession.js';
 import type { PersonStatistics } from 'src/repositories/person.repository.js';
 import { DB } from 'src/schema/index.js';
 import { FaceIdentityFaceSource, FaceIdentityFaceTable } from 'src/schema/tables/face-identity-face.table.js';
@@ -32,6 +33,9 @@ import {
   spaceVisibilityGate,
   spaceVisibleAssetVisibilities,
 } from 'src/utils/shared-space-album-scope.js';
+
+// Rounds of ensurePersonIdentity and ensureSpacePersonIdentity; each one after the first follows a concurrent commit.
+const ENSURE_IDENTITY_ATTEMPTS = 5;
 
 // A pet profile is listed only when it is an individual, not a species bucket (whose faces carry no embedding).
 // Pet recognition gives an individual pet_search rows (embedded_pet_identities); a human cluster the owner
@@ -2548,40 +2552,79 @@ export class FaceIdentityRepository {
     };
   }
 
+  /**
+  The rule every writer and merge follows, so that a merge and another save on the same people wait for each
+  other instead of crossing (#1691):
+
+  - A merge locks its identity rows first, in id order, before it writes anything (`lockIdentitiesForMerge`).
+  - A writer holds FOR KEY SHARE on the identity it was given until it commits. It is taken here, and the
+    foreign key of any row that points at an identity takes the same lock. So an identity
+    is never deleted under a link that is being written, and a writer that waited for a merge gets the
+    surviving identity from the re-read below.
+  - A profile's link is only created while it is still empty. It is never overwritten here.
+
+  Pass a transaction and write in it: the lock ends with the transaction. Ask for the identity before
+  touching faces or profiles, as a merge does.
+  */
   @GenerateSql({ params: [DummyValue.UUID] })
   async ensurePersonIdentity(personId: string, db: Kysely<DB> | Transaction<DB> = this.db): Promise<FaceIdentity> {
     const ensure = async (runner: Kysely<DB> | Transaction<DB>) => {
-      const person = await runner
-        .selectFrom('person')
-        .select(['personGroupId', personIdentityId().as('identityId'), personType().as('type'), 'faceAssetId'])
-        .where('personGroupId', '=', personId)
-        .executeTakeFirstOrThrow();
-
-      if (person.identityId) {
-        // Not by person.identityId: a merge committed since that read re-pointed the person and deleted the identity (#1550).
-        return runner
-          .selectFrom('person_identity')
-          .innerJoin('face_identity', 'face_identity.id', 'person_identity.identityId')
-          .selectAll('face_identity')
-          .where('person_identity.personGroupId', '=', person.personGroupId)
+      // Each further round means a merge or another ensure committed on this person since the last one.
+      for (let attempt = 0; attempt < ENSURE_IDENTITY_ATTEMPTS; attempt++) {
+        const person = await runner
+          .selectFrom('person')
+          .select([
+            'personGroupId',
+            'ownerId',
+            personIdentityId().as('identityId'),
+            personType().as('type'),
+            'faceAssetId',
+          ])
+          .where('personGroupId', '=', personId)
           .executeTakeFirstOrThrow();
+
+        if (person.identityId) {
+          // Not by person.identityId: a merge committed since that read re-pointed the person and deleted the identity (#1550).
+          const identity = await runner
+            .selectFrom('person_identity')
+            .innerJoin('face_identity', 'face_identity.id', 'person_identity.identityId')
+            .selectAll('face_identity')
+            .where('person_identity.personGroupId', '=', person.personGroupId)
+            .forKeyShare('face_identity')
+            .executeTakeFirst();
+          if (identity) {
+            return identity;
+          }
+          // the lock waited for a merge that deleted the identity: read the person's new link
+          continue;
+        }
+
+        const identity = await runner
+          .insertInto('face_identity')
+          .values({
+            type: person.type,
+            representativeFaceId: person.faceAssetId,
+          } satisfies Insertable<FaceIdentityTable>)
+          .returningAll()
+          .executeTakeFirstOrThrow();
+
+        // Only into an empty link. This waits for a merge or another ensure that is linking the person right now,
+        // and then leaves that link alone: overwriting it undid the merge.
+        const linked = await runner
+          .insertInto('person_identity')
+          .values({ personGroupId: person.personGroupId, ownerId: person.ownerId, identityId: identity.id })
+          .onConflict((oc) => oc.column('personGroupId').doNothing())
+          .returning('personGroupId')
+          .executeTakeFirst();
+        if (linked) {
+          return identity;
+        }
+        await runner.deleteFrom('face_identity').where('id', '=', identity.id).execute();
       }
-
-      const identity = await runner
-        .insertInto('face_identity')
-        .values({
-          type: person.type,
-          representativeFaceId: person.faceAssetId,
-        } satisfies Insertable<FaceIdentityTable>)
-        .returningAll()
-        .executeTakeFirstOrThrow();
-
-      await setPersonIdentity(runner, person.personGroupId, identity.id);
-
-      return identity;
+      throw new Error(`Person ${personId} kept changing identity, try again`);
     };
 
-    return db === this.db ? this.db.transaction().execute(ensure) : ensure(db);
+    return db.isTransaction ? ensure(db) : db.transaction().execute(ensure);
   }
 
   async getMergePropagationProfiles(
@@ -2698,69 +2741,92 @@ export class FaceIdentityRepository {
     db: Kysely<DB> | Transaction<DB> = this.db,
     { adoptIdentityId }: { adoptIdentityId?: string | null } = {},
   ): Promise<FaceIdentity> {
+    // The locking and write rule is on ensurePersonIdentity.
     const ensure = async (runner: Kysely<DB> | Transaction<DB>) => {
-      const person = await runner
-        .selectFrom('shared_space_person')
-        .select(['id', 'spaceId', 'identityId', 'type', 'representativeFaceId'])
-        .where('id', '=', spacePersonId)
-        .executeTakeFirstOrThrow();
-
-      if (person.identityId) {
-        // Not by person.identityId: a merge committed since that read re-pointed the person and deleted the identity.
-        return runner
+      for (let attempt = 0; attempt < ENSURE_IDENTITY_ATTEMPTS; attempt++) {
+        const person = await runner
           .selectFrom('shared_space_person')
-          .innerJoin('face_identity', 'face_identity.id', 'shared_space_person.identityId')
-          .selectAll('face_identity')
-          .where('shared_space_person.id', '=', person.id)
+          .select(['id', 'spaceId', 'identityId', 'type', 'representativeFaceId'])
+          .where('id', '=', spacePersonId)
           .executeTakeFirstOrThrow();
-      }
 
-      if (adoptIdentityId) {
-        const adopted = await runner
+        if (person.identityId) {
+          // Not by person.identityId: a merge committed since that read re-pointed the person and deleted the identity.
+          const identity = await runner
+            .selectFrom('shared_space_person')
+            .innerJoin('face_identity', 'face_identity.id', 'shared_space_person.identityId')
+            .selectAll('face_identity')
+            .where('shared_space_person.id', '=', person.id)
+            .forKeyShare('face_identity')
+            .executeTakeFirst();
+          if (identity) {
+            return identity;
+          }
+          continue;
+        }
+
+        // A guarded update that finds the link taken still leaves its row lock on the Space person. Holding that
+        // while waiting for an identity is the reverse of a merge's order, so a round that loses is rolled back.
+        await sql`SAVEPOINT ensure_space_person_identity`.execute(runner);
+
+        // The caller read adoptIdentityId earlier. Locked first, so a merge either waits for this link and takes
+        // the person along, or has already deleted the identity and nothing is adopted.
+        const adoptable = adoptIdentityId
+          ? await runner
+              .selectFrom('face_identity')
+              .selectAll()
+              .where('id', '=', adoptIdentityId)
+              .forKeyShare()
+              .executeTakeFirst()
+          : undefined;
+        if (adoptable) {
+          const adopted = await runner
+            .updateTable('shared_space_person')
+            .set({ identityId: adoptable.id })
+            .where('id', '=', person.id)
+            .where('identityId', 'is', null)
+            .where((eb) =>
+              eb.not(
+                eb.exists(
+                  eb
+                    .selectFrom('shared_space_person as holder')
+                    .select('holder.id')
+                    .where('holder.spaceId', '=', person.spaceId)
+                    .where('holder.identityId', '=', adoptable.id),
+                ),
+              ),
+            )
+            .executeTakeFirst();
+          if (Number(adopted.numUpdatedRows) > 0) {
+            return adoptable;
+          }
+        }
+
+        const identity = await runner
+          .insertInto('face_identity')
+          .values({
+            type: person.type,
+            representativeFaceId: person.representativeFaceId,
+          } satisfies Insertable<FaceIdentityTable>)
+          .returningAll()
+          .executeTakeFirstOrThrow();
+
+        // Only while the link is still empty: this waits for a merge that is linking the person right now.
+        const linked = await runner
           .updateTable('shared_space_person')
-          .set({ identityId: adoptIdentityId })
+          .set({ identityId: identity.id })
           .where('id', '=', person.id)
           .where('identityId', 'is', null)
-          .where((eb) =>
-            eb.not(
-              eb.exists(
-                eb
-                  .selectFrom('shared_space_person as holder')
-                  .select('holder.id')
-                  .where('holder.spaceId', '=', person.spaceId)
-                  .where('holder.identityId', '=', adoptIdentityId),
-              ),
-            ),
-          )
           .executeTakeFirst();
-        if (Number(adopted.numUpdatedRows) > 0) {
-          return runner
-            .selectFrom('face_identity')
-            .selectAll()
-            .where('id', '=', adoptIdentityId)
-            .executeTakeFirstOrThrow();
+        if (Number(linked.numUpdatedRows) > 0) {
+          return identity;
         }
+        await sql`ROLLBACK TO SAVEPOINT ensure_space_person_identity`.execute(runner);
       }
-
-      const identity = await runner
-        .insertInto('face_identity')
-        .values({
-          type: person.type,
-          representativeFaceId: person.representativeFaceId,
-        } satisfies Insertable<FaceIdentityTable>)
-        .returningAll()
-        .executeTakeFirstOrThrow();
-
-      await runner
-        .updateTable('shared_space_person')
-        .set({ identityId: identity.id })
-        .where('id', '=', person.id)
-        .execute();
-
-      return identity;
+      throw new Error(`Space person ${spacePersonId} kept changing identity, try again`);
     };
 
-    return db === this.db ? this.db.transaction().execute(ensure) : ensure(db);
+    return db.isTransaction ? ensure(db) : db.transaction().execute(ensure);
   }
 
   @GenerateSql({
@@ -3063,8 +3129,38 @@ export class FaceIdentityRepository {
   }
 
   async deleteUnreferencedIdentities(): Promise<void> {
-    await this.db
+    // Lock first, check after: a DELETE that waits for a link being written does not look again, and the cascade
+    // would then remove that link. An identity somebody is linking right now is skipped.
+    await this.db.transaction().execute(async (trx) => {
+      const unlinked = await trx
+        .selectFrom('face_identity')
+        .select('id')
+        .where(({ not, exists, selectFrom, ref }) =>
+          not(
+            exists(
+              selectFrom('face_identity_face')
+                .select(sql`1`.as('one'))
+                .whereRef('face_identity_face.identityId', '=', ref('face_identity.id')),
+            ),
+          ),
+        )
+        .forUpdate()
+        .skipLocked()
+        .execute();
+      if (unlinked.length === 0) {
+        return;
+      }
+      await this.deleteUnreferencedIn(
+        trx,
+        unlinked.map(({ id }) => id),
+      );
+    });
+  }
+
+  private async deleteUnreferencedIn(trx: Transaction<DB>, identityIds: string[]): Promise<void> {
+    await trx
       .deleteFrom('face_identity')
+      .where('id', '=', anyUuid(identityIds))
       .where(({ not, exists, selectFrom, ref }) =>
         not(
           exists(
@@ -3125,10 +3221,32 @@ export class FaceIdentityRepository {
         ...(await this.addPendingSharedSpaceFaceMatchBackfillTargetsForAssetFaces(personAssetFaceIds)),
       );
 
-      const identity = await this.ensurePersonIdentity(person.personGroupId);
-      for (const face of faces) {
-        await this.linkFace({ assetFaceId: face.id, identityId: identity.id, source: 'backfill' });
-      }
+      // one transaction, so the identity is not merged away between the read and the links
+      const identity = await this.db.transaction().execute(async (trx) => {
+        const identity = await this.ensurePersonIdentity(person.personGroupId, trx);
+        // in chunks, not one statement per face: the identity stays locked until the last link is written
+        for (let index = 0; index < faces.length; index += 1000) {
+          await trx
+            .insertInto('face_identity_face')
+            .values(
+              faces.slice(index, index + 1000).map((face) => ({
+                assetFaceId: face.id,
+                identityId: identity.id,
+                source: 'backfill' as const,
+                confidence: null,
+              })),
+            )
+            .onConflict((oc) =>
+              oc.column('assetFaceId').doUpdateSet({
+                identityId: identity.id,
+                source: preserveManualSource('backfill'),
+                confidence: null,
+              }),
+            )
+            .execute();
+        }
+        return identity;
+      });
 
       const currentPerson = { ...person, identityId: identity.id };
       affectedSpaceAssets.push(
@@ -3319,21 +3437,23 @@ export class FaceIdentityRepository {
     if (assetFaceIds.length === 0) {
       return;
     }
-    const identity = await this.ensurePersonIdentity(personId);
-    await this.db
-      .updateTable('face_identity_face')
-      .set({
-        identityId: identity.id,
-        // Realigning WHICH human a face is linked to is this method's job; erasing the fact that a HUMAN
-        // placed it is not. `source='manual'` is the durable record that a person confirmed a face — it is
-        // what both the Face Cleanup scan and the face-suggestion scan use to exclude a face from ever being
-        // re-proposed. A blanket `source: 'backfill'` here silently downgraded that record whenever a link
-        // drifted from its person's identity (most commonly right after a people merge), re-exposing
-        // human-confirmed faces to both queues. Preserve 'manual'; realign everything else as before.
-        source: preserveManualSource('backfill'),
-      })
-      .where('assetFaceId', 'in', assetFaceIds)
-      .execute();
+    await this.db.transaction().execute(async (trx) => {
+      const identity = await this.ensurePersonIdentity(personId, trx);
+      await trx
+        .updateTable('face_identity_face')
+        .set({
+          identityId: identity.id,
+          // Realigning WHICH human a face is linked to is this method's job; erasing the fact that a HUMAN
+          // placed it is not. `source='manual'` is the durable record that a person confirmed a face — it is
+          // what both the Face Cleanup scan and the face-suggestion scan use to exclude a face from ever being
+          // re-proposed. A blanket `source: 'backfill'` here silently downgraded that record whenever a link
+          // drifted from its person's identity (most commonly right after a people merge), re-exposing
+          // human-confirmed faces to both queues. Preserve 'manual'; realign everything else as before.
+          source: preserveManualSource('backfill'),
+        })
+        .where('assetFaceId', 'in', assetFaceIds)
+        .execute();
+    });
   }
 
   private async getPersonalBackfillAssetFaceIdsForMismatch(personId: string, identityId: string): Promise<string[]> {
@@ -3407,8 +3527,14 @@ export class FaceIdentityRepository {
       if (currentIdentityId === group.identityId) {
         targetPersonId = person.id;
       } else {
+        if (currentIdentityId && (await this.carryOverRegroupedPerson(currentIdentityId, group.identityId))) {
+          // This space person now has the identity of its faces.
+          currentIdentityId = group.identityId;
+        }
         const existingPerson = await this.getSpacePersonByIdentity(person.spaceId, group.identityId, person.id);
-        if (existingPerson) {
+        if (currentIdentityId === group.identityId) {
+          targetPersonId = person.id;
+        } else if (existingPerson) {
           targetPersonId = existingPerson.id;
         } else if (currentIdentityId) {
           // Race-safe: a concurrent backfill/face-match pass may create this identity's space person
@@ -3694,6 +3820,60 @@ export class FaceIdentityRepository {
     );
   }
 
+  /**
+  The first statements of every merge, before any write (the rule is on ensurePersonIdentity). In id order, so
+  two merges of the same identities queue instead of deadlocking. FOR UPDATE on the identities that go away:
+  it waits for every link being written to them and stops new ones, so "unreferenced" is still true at the
+  delete. FOR NO KEY UPDATE on the target, which stays: links to it need not wait. Returns the ids that
+  still exist; a merge that committed while this waited may have deleted some.
+  */
+  async lockIdentitiesForMerge(
+    input: { targetIdentityId?: string; sourceIdentityIds: string[] },
+    db: Kysely<DB> | Transaction<DB>,
+  ): Promise<string[]> {
+    const ids = input.targetIdentityId ? [input.targetIdentityId, ...input.sourceIdentityIds] : input.sourceIdentityIds;
+    const locked: string[] = [];
+    for (const id of [...new Set(ids)].toSorted()) {
+      const row = await db
+        .selectFrom('face_identity')
+        .select('id')
+        .where('id', '=', id)
+        .$call((qb) => (id === input.targetIdentityId ? qb.forNoKeyUpdate() : qb.forUpdate()))
+        .executeTakeFirst();
+      if (row) {
+        locked.push(row.id);
+      }
+    }
+    return locked;
+  }
+
+  /**
+  A merge by hand locks the profiles it was given while it plans. Every other writer locks an identity first
+  and its profile after, so the identities those profiles point at are locked here, before the profiles.
+  */
+  async lockProfileIdentitiesForMerge(
+    input: { personIds?: string[]; spacePersonIds?: string[] },
+    db: Kysely<DB> | Transaction<DB>,
+  ): Promise<void> {
+    const people = input.personIds?.length
+      ? await db
+          .selectFrom('person_identity')
+          .select('identityId')
+          .where('personGroupId', 'in', input.personIds)
+          .execute()
+      : [];
+    const spacePeople = input.spacePersonIds?.length
+      ? await db
+          .selectFrom('shared_space_person')
+          .select('identityId')
+          .where('id', 'in', input.spacePersonIds)
+          .where('identityId', 'is not', null)
+          .execute()
+      : [];
+    const sourceIdentityIds = [...people, ...spacePeople].map(({ identityId }) => identityId as string);
+    await this.lockIdentitiesForMerge({ sourceIdentityIds }, db);
+  }
+
   async mergeIdentities(input: {
     targetIdentityId: string;
     sourceIdentityIds: string[];
@@ -3705,6 +3885,7 @@ export class FaceIdentityRepository {
     }
 
     return this.db.transaction().execute(async (trx) => {
+      await this.lockIdentitiesForMerge({ targetIdentityId: input.targetIdentityId, sourceIdentityIds }, trx);
       const identities = await trx
         .selectFrom('face_identity')
         .select(['id', 'type'])
@@ -3818,6 +3999,37 @@ export class FaceIdentityRepository {
         spaceProfileConflictCount,
       };
     });
+  }
+
+  /**
+  Gives the space people of a person who no longer exists the identity recognition put their faces on, when that is
+  certainly the same person ({@link isRegroupedPerson}). The space people stay the rows they are, so whatever editors
+  gave them stays too. Returns whether it did.
+  */
+  @GenerateSql({ params: [DummyValue.UUID, DummyValue.UUID] })
+  async carryOverRegroupedPerson(fromIdentityId: string, toIdentityId: string): Promise<boolean> {
+    const carriedOver = await retryOnDeadlock(() =>
+      this.db.transaction().execute(async (trx) => {
+        if (!(await isRegroupedPerson(trx, fromIdentityId, toIdentityId))) {
+          return [];
+        }
+        // The merge engine's lock (IdentityMergePropagationService.lockMergePropagation): a merge by hand decides first.
+        await sql`select pg_advisory_xact_lock(hashtext('identity-merge-propagation'))`.execute(trx);
+        // Like every merge, before any write (the rule is on ensurePersonIdentity).
+        await this.lockIdentitiesForMerge({ targetIdentityId: toIdentityId, sourceIdentityIds: [fromIdentityId] }, trx);
+        if (!(await isRegroupedPerson(trx, fromIdentityId, toIdentityId))) {
+          return [];
+        }
+        await foldIntoRegroupedPeople(trx, fromIdentityId, toIdentityId);
+        await this.mergeIdentitiesAfterProfileResolution(
+          { targetIdentityId: toIdentityId, sourceIdentityIds: [fromIdentityId], source: 'shared-space-evidence' },
+          trx,
+        );
+        return trx.selectFrom('shared_space_person').select('id').where('identityId', '=', toIdentityId).execute();
+      }),
+    );
+    await this.recountSpacePersons(carriedOver.map(({ id }) => id));
+    return carriedOver.length > 0;
   }
 
   async mergeIdentitiesAfterProfileResolution(

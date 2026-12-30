@@ -166,6 +166,12 @@ jobs:
             echo "::error::The archive is $built, not $APP_ID"
             exit 1
           fi
+          # Also what the app compares with the server's version.
+          speaks=$(plutil -extract CFBundleShortVersionString raw "$RUNNER_TEMP"/Gallery.xcarchive/Products/Applications/*.app/Info.plist)
+          if [ "$speaks" != "$VERSION" ]; then
+            echo "::error::The app is $speaks, not $VERSION"
+            exit 1
+          fi
 
       - name: Upload to TestFlight
         env:

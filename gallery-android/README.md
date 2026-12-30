@@ -44,22 +44,27 @@ Needs JDK 21, Node, Python 3.11 and `jq` on the PATH (mise provides the first tw
 A release build is signed with `GALLERY_PREVIEW_KEYSTORE`, `GALLERY_PREVIEW_KEYSTORE_PASSWORD`, `GALLERY_PREVIEW_KEY_ALIAS`
 and `GALLERY_PREVIEW_KEY_PASSWORD`, or with the debug key when the first is unset. `GALLERY_ANDROID_APPLICATION_ID`,
 `GALLERY_ANDROID_VERSION_NAME` and `GALLERY_ANDROID_VERSION_CODE` set the id and version; a build under another id than the
-preview's is refused without its key.
+preview's is refused without its key. Without a version name a build gets the newest Gallery release's, from its tag
+(`branding/scripts/latest-version.sh`). The app compares its version with its server's.
 
 ## Performance gate
+
+CI does not run or ask for this: it needs the two devices, so a pull request is not held up by it. Run it by hand when a change
+could make scrolling, pictures or motion slower.
 
 ```bash
 tools/bench.py TAG SERIAL [SERIAL...]   # three runs on each device, after the last commit that changes code
 tools/compare.py check TAG              # budgets, and regressions beyond the noise
-git add bench/results/TAG               # CI checks them: tools/compare.py ci --base main
+git add bench/results/TAG
+tools/compare.py ci --base main         # whether the branch has the results its changes ask for, and they pass
 ```
 
-- **The tag** is any new name, such as the branch's. CI reads every tag whose results the
+- **The tag** is any new name, such as the branch's. `ci` reads every tag whose results the
   branch adds or changes, and counts one when it measured the covered code as it is at the branch's head, whatever its name. Never
-  write into the baseline's tag (`[gate] baseline` in `bench/budgets.toml`): CI fails a branch that edits its base's baseline.
+  write into the baseline's tag (`[gate] baseline` in `bench/budgets.toml`): `ci` fails a branch that edits its base's baseline.
 - **Time:** three runs on a phone and a tablet take about an hour, more when a run fails and is retried
   (`--retries 1`). Write the serials out: in zsh an unquoted `$D` holding two serials is one argument.
-- **Only a whole run counts.** `--only SCENE` is for looking; CI never accepts it, so a scene that failed is measured
+- **Only a whole run counts.** `--only SCENE` is for looking; `ci` never accepts it, so a scene that failed is measured
   again with all the others.
 - **When `check` fails**, it is a regression until a control says otherwise. Build the base commit in a worktree of its own and
   measure it on the same day and the same devices as the head (`--only` with the failing scenes is enough for the control). If the
@@ -73,7 +78,7 @@ git add bench/results/TAG               # CI checks them: tools/compare.py ci --
 - `bench/budgets.toml` holds the budgets and which code needs results (`bench/README.md`), `bench/noise.toml` how far two medians
   of three of one build are apart (`tools/compare.py noise TAG`, ten runs), `bench/results/TAG/MODEL/` the runs.
 - Results are tied to the content of the covered paths, so they survive a rebase and not a change to the code. Builds with
-  uncommitted changes, `--only` and `--extra` are for looking and do not count in CI; `--apk` counts only beside runs of
+  uncommitted changes, `--only` and `--extra` are for looking and do not count in `ci`; `--apk` counts only beside runs of
   the same tag that built the same bytes.
 - **Known problems of the tools**, causes not found:
   - A run has installed a host APK built before the last change. Every run's first line has the sha256 of the APK it measured: compare it

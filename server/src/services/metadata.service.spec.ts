@@ -110,6 +110,8 @@ describe(MetadataService.name, () => {
 
   beforeEach(() => {
     ({ sut, mocks } = newTestService(MetadataService));
+    mocks.sharedSpace.getPersonIdsHoldingFaces.mockResolvedValue([]);
+    mocks.sharedSpace.recountPersons.mockResolvedValue();
 
     mockReadTags();
 

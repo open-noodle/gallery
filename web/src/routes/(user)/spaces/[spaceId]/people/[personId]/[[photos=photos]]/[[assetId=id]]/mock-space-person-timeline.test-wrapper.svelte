@@ -34,6 +34,7 @@
     empty,
   }: Props = $props();
   const serializedOptions = $derived(JSON.stringify(options));
+  let removedIds: string[] = $state([]);
 
   $effect(() => {
     const nextTimelineManager = {
@@ -42,7 +43,7 @@
       assetCount: timelineStub.assetCount,
       isInitialized: false,
       isEmptyForOptions: () => false,
-      removeAssets: () => undefined,
+      removeAssets: (assetIds: string[]) => (removedIds = assetIds),
       update: () => undefined,
     };
 
@@ -60,6 +61,7 @@
   data-space-id={spaceId}
   data-space={JSON.stringify(space ?? null)}
   data-has-timeline-manager={String(timelineManager !== undefined)}
+  data-removed={removedIds.join(' ')}
 >
   <div data-testid="timeline-stub" data-options={serializedOptions}></div>
   <div data-testid="timeline-options">{serializedOptions}</div>

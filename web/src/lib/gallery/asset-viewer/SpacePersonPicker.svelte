@@ -11,14 +11,15 @@
   import { t } from 'svelte-i18n';
 
   /**
-  The space's people to pick from for one face, or a typed name for a new one. What a choice writes is up to the
-  caller: `SpacePersonSidePanel` and `FaceNamePanel` attach a face, and the latter also names a person.
+  The space's people to pick from, or a typed name for a new one. What a choice writes is up to the caller:
+  `SpacePersonSidePanel` and `FaceNamePanel` attach a face, and the latter also names a person; `SpaceFixMatchPanel`
+  moves the faces of several photos.
   */
   type Props = {
     spaceId: string;
     faceId?: string;
-    assetType: AssetTypeEnum;
-    /** Left out of the list: the person being named. */
+    assetType?: AssetTypeEnum;
+    /** Left out of the list: the person being named or corrected. */
     excludePersonId?: string;
     /** A write is in flight: the list becomes a spinner, so a slow write cannot be started twice. */
     isSaving: boolean;

@@ -385,8 +385,8 @@ def main(argv):
     p.add_argument('serials', nargs='+')
     p.add_argument('--runs', type=int, default=3)
     p.add_argument('--retries', type=int, default=0, help='runs that may fail before a device is given up on')
-    p.add_argument('--apk', type=pathlib.Path, help='an APK built earlier; CI accepts it only beside runs that built the same bytes')
-    p.add_argument('--only', default='', help='only scenes with this in their name; CI does not accept the results')
+    p.add_argument('--apk', type=pathlib.Path, help='an APK built earlier; compare.py ci accepts it only beside runs that built the same bytes')
+    p.add_argument('--only', default='', help='only scenes with this in their name; compare.py ci does not accept the results')
     p.add_argument('--extra', action='append', default=[], type=lambda s: tuple(s.split('=', 1)), help='an intent extra, key=value')
     args = p.parse_args(argv)
     built = args.apk is None

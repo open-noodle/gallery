@@ -24,8 +24,8 @@ public enum CleanupLimits {
   public static let pageSize = 100
   /// More is asked for when this many cards are left undecided.
   public static let prefetchRemaining = 10
-  /// Groups in one request that resolves duplicates.
-  public static let resolveBatch = 50
+  /// Groups in one request that resolves duplicates. The server resolves them one after the other before it answers.
+  public static let resolveBatch = 10
   /// Pages read to find what saved marks belong to.
   public static let maxRestorePages = 100
   public static let secondsPerPhoto = 4

@@ -70,6 +70,8 @@ describe('VideoFaceDetector', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
     ({ sut, mocks } = newTestService(PersonService));
+    mocks.sharedSpace.getPersonIdsHoldingFaces.mockResolvedValue([]);
+    mocks.sharedSpace.recountPersons.mockResolvedValue();
     ids = 0;
     mocks.crypto.randomUUID.mockImplementation(() => `new-face-${++ids}`);
     mocks.systemMetadata.get.mockResolvedValue(videoConfig);
@@ -348,6 +350,7 @@ describe('VideoFaceDetector', () => {
         }) as any,
       );
       framesShow([face(alice, 100)], [face(half, 104)], []);
+      mocks.sharedSpace.getPersonIdsHoldingFaces.mockResolvedValue(['space-alice']);
 
       await sut.handleDetectFaces({ id: 'asset-id' });
 
@@ -358,6 +361,11 @@ describe('VideoFaceDetector', () => {
       expect(kept).toHaveLength(1);
       expect(['alice-face', 'alice-half']).toContain(kept[0]);
       expect(changes.deleteIds).toEqual(['alice-face', 'alice-half'].filter((id) => id !== kept[0]));
+      // The space people who held the deleted face are read before it goes, and counted after.
+      expect(mocks.sharedSpace.getPersonIdsHoldingFaces).toHaveBeenCalledWith(changes.deleteIds);
+      expect(mocks.sharedSpace.recountPersons).toHaveBeenCalledWith(['space-alice']);
+      expect(mocks.sharedSpace.getPersonIdsHoldingFaces).toHaveBeenCalledBefore(mocks.videoFace.apply);
+      expect(mocks.sharedSpace.recountPersons).toHaveBeenCalledAfter(mocks.videoFace.apply);
     });
 
     it('matches an old poster face by position, and re-recognises it when it was unnamed', async () => {

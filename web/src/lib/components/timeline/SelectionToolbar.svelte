@@ -37,7 +37,7 @@
     type SharedSpaceResponseDto,
   } from '@immich/sdk';
   import { ActionButton, CommandPaletteDefaultProvider } from '@immich/ui';
-  import { mdiDotsVertical, mdiImageOutline } from '@mdi/js';
+  import { mdiAccountMultipleCheckOutline, mdiDotsVertical, mdiImageOutline } from '@mdi/js';
   import { t } from 'svelte-i18n';
 
   /**
@@ -71,6 +71,8 @@
     onRemove?: (assetIds: string[]) => void;
     /** Cover setter. Absent ⇒ no cover button (e.g. the space-person page passes none). */
     onSetCover?: () => void;
+    /** Opens "Fix incorrect match". Absent ⇒ no entry: only a space person's page passes it, to editors. */
+    onFixIncorrectMatch?: () => void;
     onFavorite?: OnFavorite;
     onArchive?: OnArchive;
     onVisibilitySet?: OnSetVisibility;
@@ -87,6 +89,7 @@
     downloadFilename,
     onRemove,
     onSetCover,
+    onFixIncorrectMatch,
     onFavorite,
     onArchive,
     onVisibilitySet,
@@ -255,6 +258,13 @@
     <ButtonContextMenu icon={mdiDotsVertical} title={$t('menu')} offset={{ x: 175, y: 25 }}>
       {#if caps.canDownload}
         <DownloadAction menuItem filename={downloadFilename} />
+      {/if}
+      {#if onFixIncorrectMatch}
+        <MenuOption
+          icon={mdiAccountMultipleCheckOutline}
+          text={$t('fix_incorrect_match')}
+          onClick={() => onFixIncorrectMatch()}
+        />
       {/if}
       {#if caps.canEditMetadata}
         <!-- #734: editableSelectedAssetIds is never undefined here — canEditMetadata (hasEditable)
