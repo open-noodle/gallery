@@ -16,6 +16,8 @@ class CollectionContext(
   val capabilities: Capabilities = Capabilities.Unknown,
   val policy: Policy = Policy.Denied,
   val isOnline: Boolean = true,
+  /** The viewer has tags turned on. */
+  val hasTags: Boolean = false,
 )
 
 sealed interface CollectionAccess {

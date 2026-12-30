@@ -540,6 +540,8 @@
   "album_needs_server": "Albumy można zmieniać tylko wtedy, gdy serwer odpowiada.",
   "album_stack_count_in_album": "Licz w stosach tylko zdjęcia z tego albumu",
   "album_stack_strip_in_album": "Pokazuj tylko zdjęcia z tego albumu po otwarciu stosu",
+  "album_tags_body": "Otwórz menu albumu i dotknij Dodaj etykietę, aby nadać mu te same etykiety co zdjęciom. Rząd etykiet nad albumami pokazuje potem tylko albumy z wybraną etykietą. Swoje etykiety widzisz tylko ty.",
+  "album_tags_title": "Etykiety dla albumów",
   "album_uploads_first": "{count, plural, one {# zdjęcie zostanie najpierw przesłane, a potem dodane} few {# zdjęcia zostaną najpierw przesłane, a potem dodane} other {# zdjęć zostanie najpierw przesłanych, a potem dodanych}}",
   "album_view_grid": "Pokaż jako siatkę",
   "album_view_list": "Pokaż jako listę",

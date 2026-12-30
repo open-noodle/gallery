@@ -1,7 +1,7 @@
 <script lang="ts">
   import Dropdown from '#lib/elements/Dropdown.svelte';
   import type { AlbumTags } from '#lib/gallery/album/album-tags.svelte.ts';
-  import { mdiTagOutline } from '@mdi/js';
+  import { mdiTag, mdiTagOutline } from '@mdi/js';
   import { t } from 'svelte-i18n';
 
   type Props = { albumTags: AlbumTags };
@@ -16,12 +16,14 @@
 </script>
 
 {#if albumTags.choices.length > 0}
-  <Dropdown
-    title={$t('filter_albums_by_tag')}
-    {options}
-    selectedOption={selected}
-    hideTextOnSmallScreen={false}
-    onSelect={({ id }: Option) => albumTags.select(id)}
-    render={({ value }: Option) => ({ title: value ?? $t('all_tags'), icon: mdiTagOutline })}
-  />
+  <div class="w-fit max-w-full pt-2">
+    <Dropdown
+      title={$t('filter_albums_by_tag')}
+      {options}
+      selectedOption={selected}
+      hideTextOnSmallScreen={false}
+      onSelect={({ id }: Option) => albumTags.select(id)}
+      render={({ value }: Option) => ({ title: value ?? $t('all_tags'), icon: value ? mdiTag : mdiTagOutline })}
+    />
+  </div>
 {/if}

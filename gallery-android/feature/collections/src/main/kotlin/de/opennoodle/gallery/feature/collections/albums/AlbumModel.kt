@@ -15,6 +15,8 @@ import de.opennoodle.gallery.core.api.CollectionsPort
 import de.opennoodle.gallery.core.api.Mutation
 import de.opennoodle.gallery.core.api.MutationResult
 import de.opennoodle.gallery.core.api.SelectionFiles
+import de.opennoodle.gallery.core.api.AlbumTags
+import de.opennoodle.gallery.core.api.DisabledReason
 import de.opennoodle.gallery.core.api.ServerList
 import de.opennoodle.gallery.core.api.ServerListState
 import de.opennoodle.gallery.core.api.ServerUser
@@ -52,7 +54,16 @@ class AlbumState(
   val links: ServerListState<List<AlbumLink>> = ServerListState(),
   /** Those it can still be linked to. */
   val spaces: List<Space> = emptyList(),
+  /** Null where none are shown: turned off, or unknown to the server. */
+  val tags: AlbumTags? = null,
 ) {
+  /** The viewer's own, so whatever their role: only the server is needed. */
+  val tagAccess: CollectionAccess get() = when {
+    tags == null || context.policy.readOnly -> CollectionAccess.Hidden
+    !context.isOnline -> CollectionAccess.Disabled(DisabledReason.Offline)
+    else -> CollectionAccess.Allowed
+  }
+
   fun access(operation: AlbumOperation): CollectionAccess = albumAccess(operation, details?.album?.role, context)
 
   val hasActivity: Boolean get() = details?.album?.let(::hasActivity) == true
@@ -88,9 +99,9 @@ class AlbumModel(
   private val spaces: Flow<List<Space>> = links.map { it.value != null }.distinctUntilChanged()
     .flatMapLatest { if (it) collections.spaces else flowOf(emptyList()) }.onStart { emit(emptyList()) }
 
-  val state: StateFlow<AlbumState> = combine(details, context, links, spaces) { (details, isRead), context, links, spaces ->
+  val state: StateFlow<AlbumState> = combine(details, context, links, spaces, collections.albumTags(context)) { (details, isRead), context, links, spaces, tags ->
     val linked = links.value.orEmpty().mapTo(HashSet()) { it.space }
-    AlbumState(details, isRead, context, links, spacesToLinkTo(spaces, context).filter { it.id !in linked })
+    AlbumState(details, isRead, context, links, spacesToLinkTo(spaces, context).filter { it.id !in linked }, tags)
   }.stateIn(scope, SharingStarted.WhileSubscribed(KEPT_MS), AlbumState())
 
   val users: ServerList<List<ServerUser>> get() = collections.lists.users
@@ -104,6 +115,10 @@ class AlbumModel(
 
   /** At the top of the list, or back among the others. */
   fun pin(pinned: Boolean) = collections.start(CollectionChange.EditAlbum(album, isPinned = pinned))
+
+  fun tag(add: Set<RemoteId>, made: Set<String>) = collections.start(CollectionChange.TagAlbum(album, add, made))
+
+  fun untag(tag: RemoteId) = collections.start(CollectionChange.TagAlbum(album, remove = setOf(tag)))
 
   fun delete() = collections.start(CollectionChange.DeleteAlbum(album))
 

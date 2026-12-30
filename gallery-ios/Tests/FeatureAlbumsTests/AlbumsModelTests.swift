@@ -53,6 +53,7 @@ final class Desk: AlbumsPort, TimelinePort, CollectionUploads {
   let snapshots = Feed()
   let hasTimelineSpace = LiveValue<Bool?>(false)
   let settings = AppSettingsPort(Memory())
+  let tags = TagDesk()
 
   final class Memory: SettingsStore {
     private let text = Mutex<String?>(nil)
@@ -61,7 +62,7 @@ final class Desk: AlbumsPort, TimelinePort, CollectionUploads {
   }
 
   var ports: AlbumsPorts {
-    AlbumsPorts(albums: self, timelines: self, uploads: self, settings: settings, status: { [status] in status.values() }, refresh: {})
+    AlbumsPorts(albums: self, timelines: self, uploads: self, settings: settings, tags: tags, status: { [status] in status.values() }, refresh: {})
   }
 
   func set(_ body: (inout State) -> Void) { s.withLock { body(&$0) } }
@@ -160,6 +161,18 @@ final class Desk: AlbumsPort, TimelinePort, CollectionUploads {
   }
 }
 
+/// The user's tags on albums as a test says; a refusal changes nothing.
+final class TagDesk: AlbumTagsPort {
+  let answer = LiveValue<AlbumTags?>(nil)
+  let refuses = LiveValue(false)
+  func kept() async -> AlbumTags? { nil }
+  func read() async throws -> AlbumTags? { answer.value }
+  func change(_ now: AlbumTags, _ album: RemoteId, add: [PhotoTag], new _: [String], remove: [RemoteId]) async throws -> AlbumTags {
+    if refuses.value { throw AppError.unreachable }
+    return now.changing(album, add: add, remove: remove)
+  }
+}
+
 /// Runs `work` beside `body`, until that is done.
 @MainActor
 func running(_ work: @escaping @MainActor () async -> Void, _ body: @MainActor () async throws -> Void) async throws {
@@ -237,6 +250,32 @@ struct AlbumsModelTests {
     }
     let again = AlbumsModel(desk.ports)
     #expect(again.sort == AlbumSort(.title, reverse: true) && !again.isGrid)
+  }
+
+  @Test func aTagNarrowsTheListToItsAlbumsAndThoseOfTheTagsBelowIt() async throws {
+    let desk = Desk()
+    let trips = PhotoTag(id: id(10), value: "Trips"), ski = PhotoTag(id: id(11), value: "Trips/Ski"), home = PhotoTag(id: id(12), value: "Home")
+    desk.tags.answer.set(AlbumTags([trips, ski, home, PhotoTag(id: id(13), value: "Photos only")], [trips.id: [id(2)], ski.id: [id(1)], home.id: [id(3)]]))
+    desk.list.set(.ready([makeAlbum(1, "Alps", last: 10), makeAlbum(2, "Lisbon", last: 20), makeAlbum(3, "Garden", role: .editor, last: 30)]))
+    try await list(desk) { model in
+      try await eventually { model.tagChoices == [home, trips, ski] }
+      model.query = "ski"
+      #expect(model.shown.map(\.name) == ["Alps"], "the search finds by tag")
+      model.query = ""
+      model.tag = trips.id
+      #expect(model.shown.map(\.name) == ["Lisbon", "Alps"])
+      #expect(model.ordered.count == 3, "the Library's shelf shows all")
+      model.query = "lisb"
+      #expect(model.shown.map(\.name) == ["Lisbon"], "with the search")
+      model.show(home.id)
+      #expect(model.query.isEmpty && model.shown.map(\.name) == ["Garden"], "led here by a tag, nothing else narrows")
+      desk.tags.refuses.set(true)
+      #expect(await model.tags.change(id(3), remove: [home.id]) == false)
+      #expect(model.tags.on(id(3)) == [home], "a refusal changes nothing")
+      desk.tags.refuses.set(false)
+      #expect(await model.tags.change(id(3), remove: [home.id]))
+      #expect(model.shown.count == 3, "on no album any more, it narrows nothing")
+    }
   }
 
   /// Pinned albums lead under every filter, in the list's search and in grid and list alike, and an album pinned elsewhere moves

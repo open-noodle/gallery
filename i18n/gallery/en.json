@@ -539,6 +539,8 @@
   "album_needs_server": "Albums can only be changed while the server answers.",
   "album_stack_count_in_album": "Count only this album's photos in stacks",
   "album_stack_strip_in_album": "Show only this album's photos when opening a stack",
+  "album_tags_body": "Open an album's menu and tap Add tag to give it the same tags as your photos. A row of tags above your albums then shows only those with that tag, and only you see your tags.",
+  "album_tags_title": "Tags for albums",
   "album_uploads_first": "{count, plural, one {# photo is uploaded first and then added} other {# photos are uploaded first and then added}}",
   "album_view_grid": "Show as grid",
   "album_view_list": "Show as list",

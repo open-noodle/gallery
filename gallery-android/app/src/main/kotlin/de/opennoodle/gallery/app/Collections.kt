@@ -33,8 +33,10 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import de.opennoodle.gallery.core.api.CollectionTarget
 import de.opennoodle.gallery.core.model.Navigation
+import de.opennoodle.gallery.core.model.Policy
 import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.core.model.Route
+import de.opennoodle.gallery.core.model.Tab
 import de.opennoodle.gallery.core.rest.search.SearchScope
 import de.opennoodle.gallery.feature.collections.albums.AlbumModel
 import de.opennoodle.gallery.feature.collections.albums.AlbumPage
@@ -48,6 +50,7 @@ import de.opennoodle.gallery.feature.collections.spaces.SpaceAlbumsPage
 import de.opennoodle.gallery.feature.collections.spaces.SpaceModel
 import de.opennoodle.gallery.feature.collections.spaces.SpacePage
 import de.opennoodle.gallery.feature.collections.spaces.spaceAlbumPhotos
+import de.opennoodle.gallery.feature.viewer.TagPicker
 
 /** A photo of an album's page, or of the page of an album [within] a space, which may be no album of the viewer's. */
 internal fun photoRoute(id: RemoteId, album: RemoteId?, within: Route.SpaceAlbum?) =
@@ -68,6 +71,12 @@ fun collectionHooks(core: AppCore, scope: CoroutineScope, spaceAlbum: Route.Spac
   },
   // Over everything, from where the page is.
   slideshow = { photos: TimelineScope -> core.viewer?.play(photos) },
+  // There is no tag page: an album's tag leads to the albums that have it, as a photo's leads to the photos.
+  openTag = { tag ->
+    core.albumsModel.show(tag.id)
+    navigate { it.select(Tab.Albums, Policy(readOnly = core.appSettings.state.value.readOnly)).copy(pages = emptyList()) }
+  },
+  tagPicker = { all, on, onSave, onDismiss -> TagPicker({ all }, on, onSave, onDismiss) },
   openSpacePhoto = { id: RemoteId, space: RemoteId -> navigate { it.push(Route.Asset(id, space = space)) } }.takeIf { Registry.canOpen(Route.Asset(RemoteId(0, 0))) },
 )
 

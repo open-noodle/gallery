@@ -26,6 +26,7 @@ public struct AlbumsPorts: Sendable {
   public let timelines: any TimelinePort
   public let uploads: any CollectionUploads
   public let settings: AppSettingsPort
+  public let tags: any AlbumTagsPort
   /// Now and after every change.
   public let status: @Sendable () -> AsyncStream<AlbumsStatus>
   /// Asks the server what is new, and returns when that is here.
@@ -35,13 +36,14 @@ public struct AlbumsPorts: Sendable {
 
   public init(
     albums: any AlbumsPort, timelines: any TimelinePort, uploads: any CollectionUploads = NoCollectionUploads(), settings: AppSettingsPort,
-    status: @escaping @Sendable () -> AsyncStream<AlbumsStatus>, refresh: @escaping @Sendable () async -> Void,
+    tags: any AlbumTagsPort = NoAlbumTags(), status: @escaping @Sendable () -> AsyncStream<AlbumsStatus>, refresh: @escaping @Sendable () async -> Void,
     portrait: @escaping @Sendable (AlbumUser) async -> CGImage? = { _ in nil }
   ) {
     self.albums = albums
     self.timelines = timelines
     self.uploads = uploads
     self.settings = settings
+    self.tags = tags
     self.status = status
     self.refresh = refresh
     self.portrait = portrait
@@ -50,11 +52,11 @@ public struct AlbumsPorts: Sendable {
   /// As the app has them.
   public init(
     albums: any AlbumsPort, timelines: any TimelinePort, uploads: any CollectionUploads = NoCollectionUploads(), settings: AppSettingsPort,
-    link: LiveValue<ServerLink?>, facts: LiveValue<ServerFacts>, sync: any SyncStatusPort,
+    tags: any AlbumTagsPort = NoAlbumTags(), link: LiveValue<ServerLink?>, facts: LiveValue<ServerFacts>, sync: any SyncStatusPort,
     portrait: @escaping @Sendable (AlbumUser) async -> CGImage? = { _ in nil }
   ) {
     self.init(
-      albums: albums, timelines: timelines, uploads: uploads, settings: settings,
+      albums: albums, timelines: timelines, uploads: uploads, settings: settings, tags: tags,
       status: { Self.status(link, facts, settings.state, sync.status) }, refresh: { _ = await sync.sync() }, portrait: portrait
     )
   }

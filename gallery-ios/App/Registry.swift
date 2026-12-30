@@ -95,7 +95,7 @@ enum Registry {
       )
     ] : []
     // Their shelves stand for Albums and Spaces; while one has none, its row is the way to the page, to make one.
-    let albums = f.albums.list.shown.isEmpty ? [LibraryRow("albums", "rectangle.stack", S.albums, .albums, place: .albums)] : []
+    let albums = f.albums.list.ordered.isEmpty ? [LibraryRow("albums", "rectangle.stack", S.albums, .albums, place: .albums)] : []
     let spaces = hasSpaces && f.spaces.list.shown.isEmpty
       ? [LibraryRow("spaces", "person.2", S.spaces, .spaces, place: .spaces)] : []
     let device = LibraryRow(

@@ -1,6 +1,7 @@
 package de.opennoodle.gallery.core.rest.search
 
 import de.opennoodle.gallery.core.api.Album
+import de.opennoodle.gallery.core.api.AlbumTags
 import de.opennoodle.gallery.core.api.MapMarkers
 import de.opennoodle.gallery.core.api.Person
 import de.opennoodle.gallery.core.api.Place
@@ -15,13 +16,13 @@ import kotlinx.coroutines.flow.asStateFlow
 // list is matched with `ListMatch` in the order it is sorted in, and the one list searched at a time is held by [ListSearch].
 
 /**
- * The Albums list's search: by name or description, of the owners chosen with `@` (any of them), in the list's own order. An album
+ * The Albums list's search: by name, description or tag, of the owners chosen with `@` (any of them), in the list's own order. An album
  * whose owner has not been synced is nobody's, so it is left out once an owner is chosen.
  */
-fun searchAlbums(albums: List<Album>, query: ListQuery): List<Album> {
+fun searchAlbums(albums: List<Album>, query: ListQuery, tags: AlbumTags? = null): List<Album> {
   val owners = query.tokens.map { it.id }.toSet()
   val theirs = if (owners.isEmpty()) albums else albums.filter { album -> album.owner?.let { "${it.id}" in owners } == true }
-  return ListMatch.kept(theirs, query.words) { listOf(it.name, it.description) }
+  return ListMatch.kept(theirs, query.words) { listOf(it.name, it.description) + tags?.on(it.id).orEmpty().map { tag -> tag.value } }
 }
 
 /** The owners `@` offers on the Albums list, each once, with how many albums are theirs. */

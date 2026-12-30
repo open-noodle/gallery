@@ -6,6 +6,7 @@ import de.opennoodle.gallery.core.api.AlbumFilter
 import de.opennoodle.gallery.core.api.AlbumListSettings
 import de.opennoodle.gallery.core.api.AlbumOperation
 import de.opennoodle.gallery.core.api.AlbumSortMode
+import de.opennoodle.gallery.core.api.AlbumTags
 import de.opennoodle.gallery.core.api.AppSettingsPort
 import de.opennoodle.gallery.core.api.CollectionAccess
 import de.opennoodle.gallery.core.api.CollectionChange
@@ -13,6 +14,7 @@ import de.opennoodle.gallery.core.api.CollectionContext
 import de.opennoodle.gallery.core.api.CollectionResult
 import de.opennoodle.gallery.core.api.CollectionsPort
 import de.opennoodle.gallery.core.api.SyncStatus
+import de.opennoodle.gallery.core.api.Tag
 import de.opennoodle.gallery.core.api.albumAccess
 import de.opennoodle.gallery.core.api.filterAlbums
 import de.opennoodle.gallery.core.api.sortAlbums
@@ -23,14 +25,24 @@ import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.core.model.collections.CardDensity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
+
+/** The viewer's tags on albums; null while they have tags turned off, and where the server knows none. */
+@OptIn(ExperimentalCoroutinesApi::class)
+internal fun CollectionsPort.albumTags(context: Flow<CollectionContext>): Flow<AlbumTags?> = context.map { it.hasTags }.distinctUntilChanged()
+  .flatMapLatest { on -> if (on) lists.albumTags.state.map { it.value }.distinctUntilChanged().map { all -> all?.let(::AlbumTags) } else flowOf(null) }
+  .onStart { emit(null) }
 
 @Immutable
 class AlbumsState(
@@ -42,13 +54,25 @@ class AlbumsState(
   val isFirstSync: Boolean = false,
   /** How big the cards are, as last pinched or chosen. */
   val density: CardDensity = CardDensity.Medium,
+  /** Null where none are shown: turned off, or unknown to the server. */
+  val tags: AlbumTags? = null,
+  /** The tag the list is narrowed to, see [tagChoices]. */
+  private val chosen: RemoteId? = null,
 ) {
+  /** The tags there are albums for. */
+  val tagChoices: List<Tag> = tags?.choices(albums.orEmpty().mapTo(HashSet()) { it.id }).orEmpty()
+
+  /** Null when none is chosen: one that is on no album any more narrows nothing. */
+  val tag: RemoteId? = chosen?.takeIf { one -> tagChoices.any { it.id == one } }
+
   /**
    * Whose [filter] says, in the list's sort, then what the list's search keeps of them: matching never re-sorts,
-   * and the filter row applies before it.
+   * and the filter row and the tag apply before it.
    */
-  fun shown(query: ListQuery, filter: AlbumFilter): List<Album> =
-    searchAlbums(sortAlbums(filterAlbums(albums.orEmpty(), "", filter, context.viewer), list.sort, list.reverse), query)
+  fun shown(query: ListQuery, filter: AlbumFilter): List<Album> {
+    val tagged = if (tag == null) albums.orEmpty() else albums.orEmpty().filter { tags?.finds(tag, it.id) == true }
+    return searchAlbums(sortAlbums(filterAlbums(tagged, "", filter, context.viewer), list.sort, list.reverse), query, tags)
+  }
 
   fun access(operation: AlbumOperation, album: Album): CollectionAccess = albumAccess(operation, album.role, context)
 
@@ -75,12 +99,31 @@ class AlbumsModel(
   status: Flow<SyncStatus>,
   private val sync: suspend () -> Unit,
 ) {
+  /** Kept while an album is open, and shown when its page leads here. */
+  private val chosen = MutableStateFlow<RemoteId?>(null)
+
+  /** Rises when the list is to begin anew: all albums, nothing typed, but for the tag. */
+  val shows: StateFlow<Int> get() = showing
+  private val showing = MutableStateFlow(0)
+
+  /** Narrows the list to [tag]; null is every album again. */
+  fun choose(tag: RemoteId?) {
+    chosen.value = tag
+  }
+
+  /** A tag was tapped on an album's page: the list, narrowed to nothing but it. */
+  fun show(tag: RemoteId) {
+    chosen.value = tag
+    showing.value++
+  }
+
   val state: StateFlow<AlbumsState> = combine(
     collections.albums.map<List<Album>, List<Album>?> { it }.onStart { emit(null) },
     settings.state.map { it.albums to it.cards.albums }.distinctUntilChanged(),
     context,
     status.map { it.completedAt == null && (it.isRunning || it.error == null) }.distinctUntilChanged(),
-  ) { albums, (list, density), context, first -> AlbumsState(albums, list, context, first, density) }
+    combine(collections.albumTags(context), chosen, ::Pair),
+  ) { albums, (list, density), context, first, (tags, tag) -> AlbumsState(albums, list, context, first, density, tags, tag) }
     .stateIn(scope, SharingStarted.WhileSubscribed(KEPT_MS), AlbumsState())
 
   /** The album as the list has it now, for its page to open on. */

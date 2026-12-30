@@ -104,6 +104,12 @@ extension Features {
       self?.closeViewer()
       nav.searchLibrary(.tag(tag))
     }
+    // There is no tag page: an album's tag leads to the albums that have it, as a photo's leads to the photos.
+    albums.hooks.openTag = { [albums] tag in
+      albums.list.show(tag.id)
+      nav.openAlbums()
+    }
+    albums.hooks.pickTags = { [edits] in edits.pickTags($0, take: $1) }
     map.hooks.searchEverywhere = { typed in nav.searchLibrary(.words(typed)) }
   }
 

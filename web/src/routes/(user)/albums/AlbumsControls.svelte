@@ -2,8 +2,6 @@
   import Dropdown from '#lib/elements/Dropdown.svelte';
   import GroupTab from '#lib/elements/GroupTab.svelte';
   import SearchBar from '#lib/elements/SearchBar.svelte';
-  import AlbumTagFilter from '#lib/gallery/album/AlbumTagFilter.svelte';
-  import type { AlbumTags } from '#lib/gallery/album/album-tags.svelte.ts';
   import {
     AlbumFilter,
     AlbumGroupBy,
@@ -44,10 +42,9 @@
   interface Props {
     albumGroups: string[];
     searchQuery: string;
-    albumTags?: AlbumTags;
   }
 
-  let { albumGroups, searchQuery = $bindable(), albumTags }: Props = $props();
+  let { albumGroups, searchQuery = $bindable() }: Props = $props();
 
   const flipOrdering = (ordering: string) => {
     return ordering === SortOrder.Asc ? SortOrder.Desc : SortOrder.Asc;
@@ -129,10 +126,6 @@
 <div class="hidden h-10 xl:block xl:w-60 2xl:w-80">
   <SearchBar placeholder={$t('search_albums')} bind:name={searchQuery} showLoadingSpinner={false} />
 </div>
-
-{#if albumTags}
-  <div class="hidden xl:block"><AlbumTagFilter {albumTags} /></div>
-{/if}
 
 <!-- Sort Albums -->
 <Dropdown

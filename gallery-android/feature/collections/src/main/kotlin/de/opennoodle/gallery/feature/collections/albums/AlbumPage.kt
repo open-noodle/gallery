@@ -1,6 +1,7 @@
 package de.opennoodle.gallery.feature.collections.albums
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,6 +15,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -45,6 +48,7 @@ import de.opennoodle.gallery.core.api.AssetFacts
 import de.opennoodle.gallery.core.api.CollectionAccess
 import de.opennoodle.gallery.core.api.CollectionsPort
 import de.opennoodle.gallery.core.api.SpacePick
+import de.opennoodle.gallery.core.api.Tag
 import de.opennoodle.gallery.core.api.TimelineScope
 import de.opennoodle.gallery.core.api.linkAccess
 import de.opennoodle.gallery.core.model.LinkSource
@@ -79,6 +83,7 @@ import de.opennoodle.gallery.ui.design.components.Confirm
 import de.opennoodle.gallery.ui.design.components.Group
 import de.opennoodle.gallery.ui.design.components.Icons
 import de.opennoodle.gallery.ui.design.components.Sheet
+import de.opennoodle.gallery.ui.design.components.TagChip
 import de.opennoodle.gallery.ui.design.strings.LocalStrings
 import de.opennoodle.gallery.ui.design.strings.S
 import de.opennoodle.gallery.ui.design.strings.tr
@@ -105,6 +110,10 @@ class CollectionHooks(
   val slideshow: ((TimelineScope) -> Unit)? = null,
   /** A photo of a space's page, among the space's photos. Null where they open alone, through [openPhoto]. */
   val openSpacePhoto: ((RemoteId, space: RemoteId) -> Unit)? = null,
+  /** The albums with a tag. */
+  val openTag: ((Tag) -> Unit)? = null,
+  /** The photos' tag picker: all of the viewer's tags, those that are on already, and what is done with what was picked. */
+  val tagPicker: (@Composable (all: List<Tag>, on: Set<RemoteId>, onSave: (Set<RemoteId>, Set<String>) -> Unit, onDismiss: () -> Unit) -> Unit)? = null,
 )
 
 /** An album: its photos, and what its owner and members may do with it. */
@@ -118,6 +127,7 @@ fun AlbumPage(model: AlbumModel, collections: CollectionsPort, grid: PhotoGrid, 
   var dialog by rememberSaveable { mutableStateOf<AlbumDialog?>(null) }
   var options by rememberSaveable { mutableStateOf(false) }
   var adding by rememberSaveable { mutableStateOf(false) }
+  var tagging by rememberSaveable { mutableStateOf(false) }
   var choosingCover by rememberSaveable { mutableStateOf(false) }
   val details = state.details
   val album = details?.album
@@ -153,6 +163,15 @@ fun AlbumPage(model: AlbumModel, collections: CollectionsPort, grid: PhotoGrid, 
   // The cover stands at once with what the list had, and counts the album's own photos once they came.
   val shownAlbum = album ?: model.known
   val count = shownCount(photos, shownAlbum?.photos)
+  val tagged = state.tags?.on(model.album).orEmpty()
+  // The photo details' chips. Without one, "Add tag" in the menu is where they begin.
+  val tagRow: @Composable () -> Unit = {
+    if (tagged.isNotEmpty()) AlbumTagRow(
+      tagged, state.tagAccess, hooks.openTag,
+      onRemove = { tag -> after(model.untag(tag.id), null, strings.get(S.details_tags_error)) },
+      onAdd = { tagging = true }.takeIf { hooks.tagPicker != null },
+    )
+  }
   PhotosPage(
     shownAlbum?.name.orEmpty(), model.photos, grid, onBack, messages,
     docked = true,
@@ -175,6 +194,7 @@ fun AlbumPage(model: AlbumModel, collections: CollectionsPort, grid: PhotoGrid, 
           MenuEntry(tr(S.add_photos), CollectionIcons.AddPhoto, "menu-add-photos", state.access(AlbumOperation.AddPhotos), pick { hooks.open(Route.AddPhotos(album = album.id)) })
           MenuEntry(tr(S.album_viewer_page_share_add_users), CollectionIcons.PersonAdd, "menu-add-users", state.access(AlbumOperation.AddUsers), pick { dialog = AlbumDialog.Invite })
           if (photos is PagePhotos.Shown) MenuEntry(tr(S.change_cover_photo), CollectionIcons.Cover, "menu-cover", state.access(AlbumOperation.SetCover), pick { choosingCover = true })
+          if (hooks.tagPicker != null) MenuEntry(tr(S.add_tag), CollectionIcons.Tag, "menu-tag", state.tagAccess, pick { tagging = true })
           MenuEntry(tr(S.change_display_order), CollectionIcons.Order, "menu-order", state.access(AlbumOperation.ChangeOrder), pick {
             val next = if (album.order == AlbumOrder.NewestFirst) AlbumOrder.OldestFirst else AlbumOrder.NewestFirst
             after(model.order(next), strings.get(if (next == AlbumOrder.NewestFirst) S.newest_first else S.oldest_first), strings.get(S.errors_unable_to_update_album_info))
@@ -248,11 +268,16 @@ fun AlbumPage(model: AlbumModel, collections: CollectionsPort, grid: PhotoGrid, 
       }
     },
     cover = shownAlbum?.takeIf { count > 0 }?.let { shown ->
-      PageCover(shown.cover?.ref?.remote, coverShade(shown.cover), MaterialTheme.colorScheme.primaryContainer, pictures) {
+      PageCover(shown.cover?.ref?.remote, coverShade(shown.cover), MaterialTheme.colorScheme.primaryContainer, pictures, lane = tagRow) {
         Words(shown, details?.members.orEmpty(), count, pictures) { options = true }
       }
     },
-  ) { if (details != null) Header(details, pictures) { options = true } }
+  ) {
+    if (details != null) Column {
+      Header(details, pictures) { options = true }
+      tagRow()
+    }
+  }
 
   if (album != null) when (dialog) {
     AlbumDialog.Edit -> NameDialog(
@@ -301,6 +326,10 @@ fun AlbumPage(model: AlbumModel, collections: CollectionsPort, grid: PhotoGrid, 
     }
     null -> Unit
   }
+  if (tagging && state.tags != null) hooks.tagPicker?.invoke(state.tags!!.tags, tagged.mapTo(HashSet()) { it.id }, { picked, made ->
+    tagging = false
+    after(model.tag(picked, made), null, strings.get(S.details_tags_error))
+  }) { tagging = false }
   if (options && details != null) AlbumOptions(state, model, pictures, { options = false }, ::say, onLeft = onBack)
 }
 
@@ -326,6 +355,23 @@ private fun Words(album: Album, members: List<AlbumMember>, count: Int, pictures
         Modifier.padding(top = 8.dp).clip(CircleShape).heightIn(min = 48.dp).clickable(role = Role.Button, onClickLabel = tr(S.options), onClick = onPeople)
           .semantics(mergeDescendants = true) { contentDescription = members.joinToString { it.user.name } }.testTag("album-people"),
       )
+    }
+  }
+}
+
+/** The viewer's own tags on the album, in one line. */
+@Composable
+private fun AlbumTagRow(tags: List<Tag>, access: CollectionAccess, onOpen: ((Tag) -> Unit)?, onRemove: (Tag) -> Unit, onAdd: (() -> Unit)?) {
+  Row(
+    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 4.dp).testTag("album-tags"),
+    Arrangement.spacedBy(8.dp), Alignment.CenterVertically,
+  ) {
+    for (tag in tags) TagChip(
+      tag.value, "tag-${tag.value}", removeLabel = tr(S.remove_tag), removeTag = "untag-${tag.value}", enabled = access == CollectionAccess.Allowed,
+      onRemove = if (access != CollectionAccess.Hidden) ({ onRemove(tag) }) else null, onClick = onOpen?.let { open -> { open(tag) } }, clickLabel = tr(S.albums),
+    )
+    if (onAdd != null && access != CollectionAccess.Hidden) {
+      IconButton(onAdd, Modifier.testTag("album-add-tag"), enabled = access == CollectionAccess.Allowed) { Icon(CollectionIcons.Add, tr(S.add_tag)) }
     }
   }
 }

@@ -1,5 +1,8 @@
 package de.opennoodle.gallery.feature.collections.albums
 
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.platform.testTag
+import de.opennoodle.gallery.feature.collections.tag
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
@@ -64,20 +67,23 @@ class AlbumPageTest {
   private val opened = ArrayList<Route>()
   private val photos = ArrayList<Pair<RemoteId, RemoteId?>>()
   private var left = 0
+  private val tapped = ArrayList<String>()
   private val searched = ArrayList<Triple<RemoteId?, RemoteId?, String?>>()
   private val alps = id("Alps")
 
   private fun show(
     role: AlbumRole? = AlbumRole.Owner, online: Boolean = true, activity: Boolean = true, viewer: Boolean = true, capabilities: Capabilities = de.opennoodle.gallery.feature.collections.everything,
-    selectionSearch: (() -> Unit)? = null, aboveField: () -> Boolean = { false }, pinned: Boolean = false,
+    selectionSearch: (() -> Unit)? = null, aboveField: () -> Boolean = { false }, pinned: Boolean = false, tags: Boolean = false,
   ) {
     val owner = if (role == AlbumRole.Owner) "me" else "ann"
     collections.showAlbum(details(album("Alps", owner = owner, role = role, shared = true, activity = activity, pinned = pinned), owner to AlbumRole.Owner, "ben" to AlbumRole.Editor, "me" to role))
     compose.setContent {
       Window {
         val scope = rememberCoroutineScope()
-        val model = androidx.compose.runtime.remember { AlbumModel(scope, collections, mutations, timelines, MutableStateFlow(context(online, capabilities = capabilities)), alps) }
-        val hooks = CollectionHooks({ opened += it }, if (viewer) ({ id, album -> photos += id to album }) else null, search = { a, sp, name -> searched += Triple(a, sp, name) })
+        val model = androidx.compose.runtime.remember { AlbumModel(scope, collections, mutations, timelines, MutableStateFlow(context(online, capabilities = capabilities, tags = tags)), alps) }
+        val hooks = CollectionHooks({ opened += it }, if (viewer) ({ id, album -> photos += id to album }) else null, search = { a, sp, name -> searched += Triple(a, sp, name) },
+          openTag = { tapped += it.value },
+          tagPicker = { all, on, save, _ -> androidx.compose.material3.Text("pick from ${all.map { it.value }}, not ${on.size}", androidx.compose.ui.Modifier.testTag("picker").clickable { save(setOf(id("Home")), setOf("New")) }) })
         androidx.compose.runtime.CompositionLocalProvider(LocalSelectionSearch provides selectionSearch, LocalBarAboveField provides aboveField()) {
           AlbumPage(model, collections, PlainGrid, NoPictures, hooks) { left++ }
         }
@@ -357,5 +363,37 @@ class AlbumPageTest {
     compose.onNodeWithTag("empty-add").performClick()
     assertEquals(listOf<Route>(Route.AddPhotos(album = alps)), opened)
     assertTrue(compose.onAllNodesWithTag("grouping").fetchSemanticsNodes().isEmpty())
+  }
+
+  @Test
+  fun `a viewer sees, opens, adds and removes their own tags`() {
+    collections.albumTags.set(listOf(tag("Trips/Ski", "Alps"), tag("Home")))
+    show(role = AlbumRole.Viewer, tags = true)
+    compose.onNodeWithTag("tag-Trips/Ski").performClick()
+    assertEquals(listOf("Trips/Ski"), tapped)
+    compose.onNodeWithTag("untag-Trips/Ski").performClick()
+    compose.onNodeWithTag("album-add-tag").performClick()
+    compose.onNodeWithText("pick from [Home, Trips/Ski], not 1").performClick()
+    compose.waitForIdle()
+    assertEquals(listOf(CollectionChange.TagAlbum(alps, remove = setOf(id("Trips/Ski"))), CollectionChange.TagAlbum(alps, setOf(id("Home")), setOf("New"))), collections.changes)
+  }
+
+  @Test
+  fun `an album without tags has them in its menu only, and nowhere with tags turned off`() {
+    collections.albumTags.set(listOf(tag("Home")))
+    show(tags = true)
+    compose.onAllNodesWithTag("album-tags").assertCountEquals(0)
+    compose.onNodeWithTag("album-menu").performClick()
+    compose.onNodeWithTag("menu-tag").performClick()
+    compose.onNodeWithTag("picker").assertIsDisplayed()
+  }
+
+  @Test
+  fun `with tags turned off an album has none`() {
+    collections.albumTags.set(listOf(tag("Home", "Alps")))
+    show()
+    compose.onAllNodesWithTag("album-tags").assertCountEquals(0)
+    compose.onNodeWithTag("album-menu").performClick()
+    compose.onAllNodesWithTag("menu-tag").assertCountEquals(0)
   }
 }

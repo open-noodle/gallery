@@ -696,4 +696,16 @@ class CollectionsTest {
     assertEquals(0L, count("patch"))
     assertEquals(0L, count("remote_album_asset"))
   }
+
+  @Test
+  fun `tagging an album makes the new tags first, and sends only what there is`() = world {
+    val (album, trips, new) = Triple(id("album"), id("trips"), id("new"))
+    answer = { call -> SyncServerModel.json(if (call.startsWith("PUT /tags {")) JsonArray(listOf(data("id" to "$new", "value" to "New"))) else JsonObject(emptyMap())) }
+    assertTrue(start(CollectionChange.TagAlbum(album, setOf(trips), setOf("New"))).isSuccess)
+    assertEquals(listOf("""PUT /tags {"tags":["New"]}""", """PUT /tags/albums {"albumIds":["$album"],"tagIds":["$trips","$new"]}"""), calls.toList())
+    calls.clear()
+    assertTrue(start(CollectionChange.TagAlbum(album, remove = setOf(trips))).isSuccess)
+    assertEquals(listOf("""DELETE /tags/albums {"albumIds":["$album"],"tagIds":["$trips"]}"""), calls.toList())
+    assertEquals("no photo of it is touched", 0L, count("remote_album_asset"))
+  }
 }

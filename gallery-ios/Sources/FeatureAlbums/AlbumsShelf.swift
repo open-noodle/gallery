@@ -23,7 +23,7 @@ public struct AlbumsShelf: View {
   }
 
   public var body: some View {
-    let shown = Array(albums.list.shown.prefix(Self.most))
+    let shown = Array(albums.list.ordered.prefix(Self.most))
     VStack(alignment: .leading, spacing: 0) {
       if !shown.isEmpty {
         ShelfTitle(tr(S.albums), more: all)

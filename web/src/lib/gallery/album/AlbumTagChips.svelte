@@ -23,7 +23,8 @@
 </script>
 
 {#if albumTags.isReady}
-  <section class="my-2 flex flex-wrap items-center gap-1" data-testid="album-tags">
+  <!-- Alone, the button's icon stands under the album's text. -->
+  <section class="my-2 flex flex-wrap items-center gap-1" class:-ms-4={tags.length === 0} data-testid="album-tags">
     {#each tags as tag (tag.id)}
       <Badge onClose={() => handleRemove(tag.id)} size="small" shape="round" translations={{ close: $t('remove_tag') }}>
         <Link href={Route.tags({ path: tag.value })} underline={false} class="px-2 font-light">

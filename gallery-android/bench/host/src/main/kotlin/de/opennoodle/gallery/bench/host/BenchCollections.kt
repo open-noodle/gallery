@@ -6,6 +6,7 @@ import de.opennoodle.gallery.core.api.AddResult
 import de.opennoodle.gallery.core.api.Album
 import de.opennoodle.gallery.core.api.AlbumDetails
 import de.opennoodle.gallery.core.api.AlbumLink
+import de.opennoodle.gallery.core.api.AlbumTag
 import de.opennoodle.gallery.core.api.AlbumOrder
 import de.opennoodle.gallery.core.api.AssetDetails
 import de.opennoodle.gallery.core.api.CollectionChange
@@ -165,6 +166,7 @@ class BenchCollections(private val core: FakeCore) : CollectionsPort {
     override fun person(space: RemoteId, id: RemoteId): ServerList<ServerPerson> = Listed(null)
     override fun photosOf(space: RemoteId, person: RemoteId): ServerList<List<RemoteId>> = Listed(emptyList())
     override fun albumLinks(album: RemoteId): ServerList<List<AlbumLink>> = Listed(emptyList())
+    override val albumTags: ServerList<List<AlbumTag>> = Listed(emptyList())
     override val users: ServerList<List<ServerUser>> = Listed(others.map { ServerUser(it.id, it.name, it.email, it.avatarColor) })
   }
 

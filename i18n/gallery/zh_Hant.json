@@ -553,6 +553,8 @@
   "album_needs_server": "只有伺服器有回應時才能變更相簿。",
   "album_stack_count_in_album": "堆疊中僅計算此相簿的相片",
   "album_stack_strip_in_album": "開啟堆疊時僅顯示此相簿的相片",
+  "album_tags_body": "開啟相簿的選單並點按「新增標籤」，即可為它加上與相片相同的標籤。相簿上方的一列標籤可以只顯示帶有該標籤的相簿，您的標籤只有您自己看得到。",
+  "album_tags_title": "相簿標籤",
   "album_uploads_first": "{count, plural, other {# 張相片會先上傳，然後加入}}",
   "album_view_grid": "以網格顯示",
   "album_view_list": "以清單顯示",

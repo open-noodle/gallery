@@ -32,6 +32,10 @@ public struct AlbumsHooks {
   public var linkToSpace: ((RemoteId) -> Void)?
   public var activity: ((RemoteId) -> Void)?
   public var slideshow: ((AlbumScene) -> Void)?
+  /// The albums with this tag.
+  public var openTag: ((PhotoTag) -> Void)?
+  /// The photos' tag picker, over `tags`; `apply` takes what was chosen and what is new, and says whether it was done.
+  public var pickTags: ((_ tags: [PhotoTag], _ apply: @escaping @MainActor ([PhotoTag], [String]) async -> Bool) -> Void)?
   /// The spaces photos can go to, above the albums of the picker. Told what is typed, and calls back with what to say when
   /// they are there.
   public var spacesSection: ((AddToRequest, _ query: String, _ added: @escaping @MainActor (String) -> Void) -> AnyView)?

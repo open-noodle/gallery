@@ -540,6 +540,8 @@
   "album_needs_server": "Los álbumes solo se pueden cambiar si el servidor responde.",
   "album_stack_count_in_album": "Contar solo las fotos de este álbum en las pilas",
   "album_stack_strip_in_album": "Mostrar solo las fotos de este álbum al abrir una pila",
+  "album_tags_body": "Abre el menú de un álbum y toca Añadir etiqueta para ponerle las mismas etiquetas que a tus fotos. Una fila de etiquetas sobre tus álbumes muestra después solo los que tienen la elegida, y solo tú ves tus etiquetas.",
+  "album_tags_title": "Etiquetas para álbumes",
   "album_uploads_first": "{count, plural, one {# foto se sube primero y luego se añade} other {# fotos se suben primero y luego se añaden}}",
   "album_view_grid": "Mostrar como cuadrícula",
   "album_view_list": "Mostrar como lista",

@@ -1,5 +1,6 @@
 package de.opennoodle.gallery.core.rest.collections
 
+import de.opennoodle.gallery.core.api.AlbumTag
 import de.opennoodle.gallery.core.api.Outcome
 import de.opennoodle.gallery.core.api.PeopleFilter
 import de.opennoodle.gallery.core.api.ServerCache
@@ -415,5 +416,26 @@ class LiveCollectionListsTest {
     val ids = list.state.value.value!!.map { it.id }
     assertEquals(ids.distinct(), ids)
     assertEquals(80, ids.size)
+  }
+
+  @Test
+  fun `the viewer's tags come with their albums, and nobody else's`() = runBlocking {
+    val (mine, theirs, album) = Triple(RemoteId(2, 1), RemoteId(2, 2), RemoteId(3, 1))
+    val lists = answering { call ->
+      200 to if (call == "/tags/albums") """[{"tagId":"$mine","albumIds":["$album"]}]"""
+      else """[{"id":"$mine","value":"Trips/Ski","ownerId":"${RemoteId(1, 1)}"},{"id":"$theirs","value":"Ben's","ownerId":"${RemoteId(1, 9)}"}]"""
+    }
+    assertEquals(listOf(AlbumTag(mine, "Trips/Ski", setOf(album))), lists.albumTags.read())
+  }
+
+  @Test
+  fun `a server that knows no tags on albums has none to show`() = runBlocking {
+    for (code in listOf(400, 404)) {
+      val test = LiveCollectionListsTest()
+      val list = test.answering { call -> if (call == "/tags/albums") code to """{"message":"id must be a UUID"}""" else 200 to "[]" }.albumTags
+      assertTrue("$code", list.refresh() != null)
+      assertNull("$code", list.state.value.value)
+      test.close()
+    }
   }
 }

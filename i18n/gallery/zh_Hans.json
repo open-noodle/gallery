@@ -544,6 +544,8 @@
   "album_needs_server": "只有服务器有响应时才能更改相册。",
   "album_stack_count_in_album": "堆叠中仅统计此相册的照片",
   "album_stack_strip_in_album": "打开堆叠时仅显示此相册的照片",
+  "album_tags_body": "打开相册的菜单并点按“添加标签”，即可为它加上与照片相同的标签。相册上方的一行标签可以只显示带有该标签的相册，您的标签只有您自己能看到。",
+  "album_tags_title": "相册标签",
   "album_uploads_first": "{count, plural, other {# 张照片会先上传，然后添加}}",
   "album_view_grid": "以网格显示",
   "album_view_list": "以列表显示",

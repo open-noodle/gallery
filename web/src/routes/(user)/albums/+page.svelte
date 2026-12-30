@@ -35,7 +35,7 @@
 <UserPageLayout title={data.meta.title} {@attach scrollMemory({ routeStartsWith: Route.albums() })}>
   {#snippet buttons()}
     <div class="flex place-items-center gap-2">
-      <AlbumsControls {albumGroups} {albumTags} bind:searchQuery />
+      <AlbumsControls {albumGroups} bind:searchQuery />
     </div>
   {/snippet}
 
@@ -48,13 +48,11 @@
         onSelect={(selected) => ($albumViewSettings.filter = selected)}
       />
     </div>
-    <div class="flex flex-wrap items-center gap-2">
-      <div class="w-60">
-        <SearchBar placeholder={$t('search_albums')} bind:name={searchQuery} showLoadingSpinner={false} />
-      </div>
-      <AlbumTagFilter {albumTags} />
+    <div class="w-60">
+      <SearchBar placeholder={$t('search_albums')} bind:name={searchQuery} showLoadingSpinner={false} />
     </div>
   </div>
+  <AlbumTagFilter {albumTags} />
 
   <AlbumsList
     ownedAlbums={queries.ownedAlbums.data}

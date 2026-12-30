@@ -68,12 +68,12 @@ public func sortAlbums(_ albums: [Album], _ sort: AlbumSort) -> [Album] {
 
 // MARK: List search
 
-/// The list's search: by name or description, by fuzzy matching, and of the owners chosen with "@" (either of them), in the
+/// The list's search: by name, description or tag, by fuzzy matching, and of the owners chosen with "@" (either of them), in the
 /// list's own order. An album whose owner has not been synced is nobody's.
-public func searchAlbums(_ albums: [Album], _ query: ListQuery) -> [Album] {
+public func searchAlbums(_ albums: [Album], _ query: ListQuery, tags: AlbumTags? = nil) -> [Album] {
   let owners = Set(query.tokens.map(\.id))
   let theirs = owners.isEmpty ? albums : albums.filter { album in album.owner.map { owners.contains("\($0.id)") } ?? false }
-  return ListMatch.kept(theirs, query.words) { [$0.name, $0.description] }
+  return ListMatch.kept(theirs, query.words) { [$0.name, $0.description] + (tags?.on($0.id).map(\.value) ?? []) }
 }
 
 /// The owners "@" offers, each once with how many albums are theirs.

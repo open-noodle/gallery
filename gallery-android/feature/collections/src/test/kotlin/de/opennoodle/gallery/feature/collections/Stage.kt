@@ -1,5 +1,6 @@
 package de.opennoodle.gallery.feature.collections
 
+import de.opennoodle.gallery.core.api.AlbumTag
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -133,8 +134,8 @@ const val DAY = 86_400_000L
 
 val everything = Capabilities(Capability.entries.toSet(), true)
 
-fun context(online: Boolean = true, readOnly: Boolean = false, capabilities: Capabilities = everything, viewer: String? = "me") =
-  CollectionContext(viewer?.let(::id), capabilities, Policy(readOnly = readOnly), online)
+fun context(online: Boolean = true, readOnly: Boolean = false, capabilities: Capabilities = everything, viewer: String? = "me", tags: Boolean = false) =
+  CollectionContext(viewer?.let(::id), capabilities, Policy(readOnly = readOnly), online, hasTags = tags)
 
 inline fun <reified T> nothing(): T = Proxy.newProxyInstance(T::class.java.classLoader, arrayOf(T::class.java)) { _, method, _ -> error("not in this test: ${method.name}") } as T
 
@@ -167,6 +168,9 @@ fun space(
 
 fun spaceAlbum(name: String, space: String, folder: String? = null, photos: Int = 2, linkedAt: Long = NOW, shows: Boolean = true, hidden: Boolean = false) =
   SpaceAlbum(id(name), id(space), name, null, null, shows, hidden, folder?.let(::id), photos, linkedAt, NOW, NOW, NOW - DAY, NOW, AlbumOrder.NewestFirst)
+
+/** One of the viewer's tags, on these albums. */
+fun tag(value: String, vararg albums: String) = AlbumTag(id(value), value, albums.mapTo(HashSet(), ::id))
 
 fun folder(name: String, parent: String? = null) = SpaceFolder(id(name), parent?.let(::id), name)
 
@@ -234,7 +238,9 @@ class FakeCollections : CollectionsPort {
   override suspend fun removableSpaces(assets: Collection<RemoteId>): List<RemovableSpace> = emptyList()
   override suspend fun spaceOf(asset: RemoteId): RemoteId? = null
   override val partners: Flow<Partners> = MutableStateFlow(Partners.None)
+  val albumTags = FakeList<List<AlbumTag>>()
   override val lists: CollectionLists = object : CollectionLists by nothing() {
+    override val albumTags = this@FakeCollections.albumTags
     override val spaces = spacesList
     override fun space(id: RemoteId) = spaceLists.getOrPut(id) { FakeList() }
     override fun members(space: RemoteId) = memberLists.getOrPut(space) { FakeList(emptyList()) }
