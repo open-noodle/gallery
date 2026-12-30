@@ -33,6 +33,10 @@ trusted() {
 
 case "${GITHUB_WORKFLOW_REF:-}" in
   "$REPO/.github/workflows/gallery-ios.yml@"* | "$REPO/.github/workflows/gallery-ios-kills.yml@"*) ;;
+  "$REPO/.github/workflows/gallery-release-native-mobile.yml@"*)
+    # It gets the store secrets: never for a pull request.
+    [ "${GITHUB_EVENT_NAME:-}" = workflow_dispatch ] || refuse "release by ${GITHUB_EVENT_NAME:-unknown}"
+    ;;
   *) refuse "workflow ${GITHUB_WORKFLOW_REF:-unknown}" ;;
 esac
 
