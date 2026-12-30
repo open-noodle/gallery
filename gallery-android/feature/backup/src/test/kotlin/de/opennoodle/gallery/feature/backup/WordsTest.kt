@@ -43,9 +43,9 @@ class WordsTest {
 
   /** A sentence nobody translated would be English in the middle of another language, a message that cannot be read a question mark. */
   @Test
-  fun `every state in the nine languages`() {
+  fun `every state in the ten languages`() {
     val english = strings("en")
-    for (language in listOf("de", "fr", "it", "nl", "pl", "es", "ru", "zh-Hans", "zh-Hant")) {
+    for (language in listOf("de", "fr", "it", "nl", "pl", "es", "pt", "ru", "zh-Hans", "zh-Hant")) {
       val strings = strings(language)
       for ((name, state) in States) {
         val text = strings.read(state.first)

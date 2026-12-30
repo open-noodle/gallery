@@ -1322,11 +1322,16 @@ select
   "user"."email",
   "user"."profileImagePath",
   "user"."avatarColor",
-  "inviter"."name" as "invitedByName"
+  "inviter"."name" as "invitedByName",
+  "member"."name" as "memberName"
 from
   "shared_space_activity"
   left join "user" on "user"."id" = "shared_space_activity"."userId"
   left join "user" as "inviter" on "inviter"."id"::text = "shared_space_activity"."data" ->> 'invitedById'
+  left join "user" as "member" on "member"."id"::text = COALESCE(
+    "shared_space_activity"."data" ->> 'removedUserId',
+    "shared_space_activity"."data" ->> 'targetUserId'
+  )
 where
   "shared_space_activity"."spaceId" = $1
   and (

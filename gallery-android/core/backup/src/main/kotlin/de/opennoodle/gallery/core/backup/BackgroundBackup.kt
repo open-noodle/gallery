@@ -236,7 +236,8 @@ class BackgroundBackup(
     ready.await()
     active?.let { session ->
       val since = journal.goodAt(session.account) ?: armedSince(session.account)
-      if (chosen.enabled && since != null && clock() - since >= STALE) notifier.onStale(since, engine.status().reason)
+      // Asked for, not [chosen]: the alarm may have started this process, and then nothing has been read yet.
+      if (journal.settingsNow(session.account).enabled && since != null && clock() - since >= STALE) notifier.onStale(since, engine.status().reason)
     }
     reconcile()
   }
