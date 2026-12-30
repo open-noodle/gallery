@@ -477,6 +477,7 @@
     "spatial_scene_job_description": "Bereken een dieptekaart voor elke foto, gebruikt door de ruimtelijke scène",
     "spatial_scene_offer_all": "Alle foto's",
     "spatial_scene_offer_suitable": "Geschikte foto's",
+    "storage_migration": "Opslagmigratie",
     "storage_migration_active": "Er is momenteel een migratie actief",
     "storage_migration_active_jobs": "Actieve taken",
     "storage_migration_batch_id": "Batch-ID",

@@ -163,8 +163,7 @@
           data-testid="hero-photo-count"
         >
           <Icon icon={mdiCameraOutline} size="14" />
-          {assetCount}
-          {$t('photos')}
+          {$t('space_album_photo_count', { values: { count: assetCount } })}
         </span>
       {/if}
     </div>

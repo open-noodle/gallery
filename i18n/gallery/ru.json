@@ -477,6 +477,7 @@
     "spatial_scene_job_description": "Рассчитать карту глубины для каждого фото для пространственной сцены",
     "spatial_scene_offer_all": "Все фото",
     "spatial_scene_offer_suitable": "Подходящие фото",
+    "storage_migration": "Миграция хранилища",
     "storage_migration_active": "Миграция сейчас выполняется",
     "storage_migration_active_jobs": "Активные задачи",
     "storage_migration_batch_id": "Идентификатор пакета",

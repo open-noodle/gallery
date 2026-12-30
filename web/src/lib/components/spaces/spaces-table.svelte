@@ -4,6 +4,7 @@
   import { formatTimeAgo } from '#lib/gallery/utils/time-ago.ts';
   import { Route } from '#lib/route.ts';
   import { mediaQueryManager } from '#lib/stores/media-query-manager.svelte.ts';
+  import { lang } from '#lib/stores/preferences.store.ts';
   import type { SharedSpaceResponseDto } from '@immich/sdk';
   import { Icon } from '@immich/ui';
   import { mdiDotsVertical, mdiPin, mdiPinOff } from '@mdi/js';
@@ -207,7 +208,7 @@
           <Icon icon={mdiDotsVertical} size="16" />
         </button>
       {:else}
-        {space.lastActivityAt ? formatTimeAgo(space.lastActivityAt) : '—'}
+        {space.lastActivityAt ? formatTimeAgo(space.lastActivityAt, $lang) : '—'}
       {/if}
 
       {#if openMenuId === space.id}

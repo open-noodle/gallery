@@ -477,6 +477,7 @@
     "spatial_scene_job_description": "Calcola una mappa di profondità per ogni foto, usata dalla scena spaziale",
     "spatial_scene_offer_all": "Tutte le foto",
     "spatial_scene_offer_suitable": "Foto adatte",
+    "storage_migration": "Migrazione dell'archiviazione",
     "storage_migration_active": "Una migrazione è attualmente in corso",
     "storage_migration_active_jobs": "Processi attivi",
     "storage_migration_batch_id": "ID del lotto",

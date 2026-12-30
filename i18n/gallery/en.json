@@ -477,6 +477,7 @@
     "spatial_scene_job_description": "Compute a depth map for each photo, used by Spatial Scene",
     "spatial_scene_offer_all": "All photos",
     "spatial_scene_offer_suitable": "Suitable photos",
+    "storage_migration": "Storage Migration",
     "storage_migration_active": "Migration is currently active",
     "storage_migration_active_jobs": "Active Jobs",
     "storage_migration_batch_id": "Batch ID",

@@ -1,6 +1,7 @@
 <script lang="ts">
   import UserAvatar from '#lib/components/shared-components/UserAvatar.svelte';
   import { formatTimeAgo } from '#lib/gallery/utils/time-ago.ts';
+  import { lang } from '#lib/stores/preferences.store.ts';
   import { getAssetMediaUrl } from '#lib/utils.ts';
   import { UserAvatarColor, type SharedSpaceActivityResponseDto } from '@immich/sdk';
   import { Button } from '@immich/ui';
@@ -40,7 +41,7 @@
     if (diffDays === 1) {
       return $t('spaces_activity_yesterday');
     }
-    return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+    return date.toLocaleDateString($lang, { month: 'short', day: 'numeric', year: 'numeric' });
   }
 
   function getRole(role: unknown, $t: MessageFormatter): string {
@@ -235,7 +236,7 @@
               </div>
               <div class="min-w-0 flex-1">
                 <p class="text-sm">{getDescription(activity, $t)}</p>
-                <p class="mt-0.5 text-xs text-gray-400">{formatTimeAgo(activity.createdAt)}</p>
+                <p class="mt-0.5 text-xs text-gray-400">{formatTimeAgo(activity.createdAt, $lang)}</p>
               </div>
             </div>
             {#if activity.type === 'asset_add'}
@@ -273,7 +274,7 @@
             </div>
             <div class="min-w-0 flex-1">
               <p class="text-sm">{getDescription(activity, $t)}</p>
-              <p class="mt-0.5 text-xs text-gray-400">{formatTimeAgo(activity.createdAt)}</p>
+              <p class="mt-0.5 text-xs text-gray-400">{formatTimeAgo(activity.createdAt, $lang)}</p>
             </div>
           </div>
         {:else}
@@ -283,7 +284,7 @@
             <p class="flex-1 truncate text-xs text-gray-500 dark:text-gray-400">
               {getDescription(activity, $t)}
             </p>
-            <span class="shrink-0 text-xs text-gray-400">{formatTimeAgo(activity.createdAt)}</span>
+            <span class="shrink-0 text-xs text-gray-400">{formatTimeAgo(activity.createdAt, $lang)}</span>
           </div>
         {/if}
       {/each}

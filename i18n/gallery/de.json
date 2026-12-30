@@ -479,6 +479,7 @@
     "spatial_scene_job_description": "Berechnet für jedes Foto eine Tiefenkarte für die räumliche Szene",
     "spatial_scene_offer_all": "Alle Fotos",
     "spatial_scene_offer_suitable": "Geeignete Fotos",
+    "storage_migration": "Speichermigration",
     "storage_migration_active": "Migration läuft derzeit",
     "storage_migration_active_jobs": "Aktive Aufgaben",
     "storage_migration_batch_id": "Batch-ID",
