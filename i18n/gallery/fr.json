@@ -1354,6 +1354,8 @@
   "connect_unverified_network": "Ce réseau est nouveau pour l'application. {server} n'est pas chiffré : un autre appareil pourrait y répondre à sa place. Rien ne lui a encore été envoyé.",
   "connect_welcome": "Bienvenue dans {app}",
   "connect_welcome_text": "Vos photos sont sur votre propre serveur. Saisissez son adresse pour commencer.",
+  "country_names_body": "La recherche, les lieux et les détails d'une photo affichent les pays dans la langue de l'application. Vous pouvez toujours les trouver par leur nom anglais.",
+  "country_names_title": "Les pays dans votre langue",
   "create_group": "Créer un groupe",
   "create_space": "Créer un espace partagé",
   "crop_faces_from_photo": "Recadrer les visages depuis la photo",

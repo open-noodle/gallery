@@ -1367,6 +1367,8 @@
   "connect_unverified_network": "此網路對應用程式來說是新的。{server} 未加密，此處的其他裝置可能會冒充它回應。尚未向其傳送任何內容。",
   "connect_welcome": "歡迎使用 {app}",
   "connect_welcome_text": "您的相片存放在您自己的伺服器上。輸入其位址即可開始。",
+  "country_names_body": "搜尋、地點和相片詳細資訊會以應用程式的語言顯示國家。你仍然可以用英文名稱找到它們。",
+  "country_names_title": "以你的語言顯示國家",
   "create_group": "建立群組",
   "create_space": "建立共享 Space",
   "crop_faces_from_photo": "從照片中裁剪臉孔",
