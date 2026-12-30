@@ -25,9 +25,17 @@ concurrency:
 permissions: {}
 
 jobs:
+  pick:
+    name: Pick a runner
+    permissions: {}
+    uses: ./.github/workflows/gallery-pick-mac-runner.yml
+
   slow:
     name: Slow suites and seeded kills
-    runs-on: xcode-27
+    needs: pick
+    # Also when picking failed: then on the hosted runner.
+    if: ${{ !cancelled() }}
+    runs-on: ${{ needs.pick.outputs.label || 'xcode-27' }}
     timeout-minutes: 120
     permissions:
       contents: read
@@ -81,7 +89,10 @@ jobs:
 
   random:
     name: Random kills
-    runs-on: xcode-27
+    needs: pick
+    # Also when picking failed: then on the hosted runner.
+    if: ${{ !cancelled() }}
+    runs-on: ${{ needs.pick.outputs.label || 'xcode-27' }}
     timeout-minutes: 120
     permissions:
       contents: read
