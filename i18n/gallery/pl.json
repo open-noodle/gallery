@@ -2460,6 +2460,8 @@
   "tagged_assets_with_skipped": "Przypisano etykietę {tagged, plural, one {# zasobowi} other {# zasobom}}, pominięto {skipped, plural, one {# zasób} few {# zasoby} many {# zasobów} other {# zasobu}}",
   "tagged_assets_with_skipped_assets_and_tags": "Przypisano etykietę {tagged, plural, one {# zasobowi} other {# zasobom}}, pominięto {skipped, plural, one {# zasób} few {# zasoby} many {# zasobów} other {# zasobu}} i nie udało się dodać {tags, plural, one {# etykiety} few {# etykiet} many {# etykiet} other {# etykiety}}",
   "tagged_assets_with_skipped_tags": "Przypisano etykietę {tagged, plural, one {# zasobowi} other {# zasobom}}, nie udało się dodać {tags, plural, one {# etykiety} few {# etykiet} many {# etykiet} other {# etykiety}}",
+  "tags_page_body": "W „Kolekcjach” widać Twoje etykiety z okładką i liczbą elementów. Otwórz etykietę, aby zobaczyć jej zdjęcia lub etykiety, które zawiera. Prowadzi tam też etykieta w szczegółach zdjęcia.",
+  "tags_page_title": "Etykiety mają swoją stronę",
   "theme_setting_asset_list_storage_indicator_title_ios": "Pokazuj stan kopii zapasowej na zdjęciach",
   "tile_mark_favorite": "W ulubionych",
   "tile_mark_not_backed_up": "Tylko na tym urządzeniu, jeszcze bez kopii zapasowej",

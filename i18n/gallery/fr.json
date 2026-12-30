@@ -2457,6 +2457,8 @@
   "tagged_assets_with_skipped": "Étiquette ajoutée à {tagged, plural, one {# média} other {# médias}}, {skipped, plural, one {# média n'a pas été étiqueté} other {# médias n'ont pas été étiquetés}}",
   "tagged_assets_with_skipped_assets_and_tags": "Étiquette ajoutée à {tagged, plural, one {# média} other {# médias}}, {skipped, plural, one {# média n'a pas été étiqueté} other {# médias n'ont pas été étiquetés}} et {tags, plural, one {# étiquette n'a pas pu être ajoutée} other {# étiquettes n'ont pas pu être ajoutées}}",
   "tagged_assets_with_skipped_tags": "Étiquette ajoutée à {tagged, plural, one {# média} other {# médias}}, {tags, plural, one {# étiquette n'a pas pu être ajoutée} other {# étiquettes n'ont pas pu être ajoutées}}",
+  "tags_page_body": "« Collections » affiche vos étiquettes, avec une couverture et un nombre. Ouvrez-en une pour voir ses photos ou les étiquettes qu'elle contient. Une étiquette dans les détails d'une photo y mène aussi.",
+  "tags_page_title": "Vos étiquettes ont leur page",
   "theme_setting_asset_list_storage_indicator_title_ios": "Afficher l'état de la sauvegarde sur les photos",
   "tile_mark_favorite": "Dans vos favoris",
   "tile_mark_not_backed_up": "Uniquement sur cet appareil, pas encore sauvegardée",

@@ -2456,6 +2456,8 @@
   "tagged_assets_with_skipped": "Тег назначен для {tagged, plural, one {# объекта} other {# объектов}}, не назначен для {skipped, plural, one {# объекта} other {# объектов}}",
   "tagged_assets_with_skipped_assets_and_tags": "Тег назначен для {tagged, plural, one {# объекта} other {# объектов}}, не назначен для {skipped, plural, one {# объекта} other {# объектов}}, не удалось добавить {tags, plural, one {# тег} few {# тега} many {# тегов} other {# тега}}",
   "tagged_assets_with_skipped_tags": "Тег назначен для {tagged, plural, one {# объекта} other {# объектов}}, не удалось добавить {tags, plural, one {# тег} few {# тега} many {# тегов} other {# тега}}",
+  "tags_page_body": "В разделе «Коллекции» видны ваши теги с обложкой и количеством. Откройте тег, чтобы увидеть его фото или вложенные теги. Туда же ведёт тег в сведениях о фото.",
+  "tags_page_title": "У ваших тегов есть своя страница",
   "theme_setting_asset_list_storage_indicator_title_ios": "Показывать статус резервного копирования на фото",
   "tile_mark_favorite": "В избранном",
   "tile_mark_not_backed_up": "Только на этом устройстве, резервной копии ещё нет",

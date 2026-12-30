@@ -2455,6 +2455,8 @@
   "tagged_assets_with_skipped": "Etiquetado(s) {tagged, plural, one {# recurso} other {# recursos}}, {skipped, plural, one {# recurso no se etiquetó} other {# recursos no se etiquetaron}}",
   "tagged_assets_with_skipped_assets_and_tags": "Etiquetado(s) {tagged, plural, one {# recurso} other {# recursos}}, {skipped, plural, one {# recurso no se etiquetó} other {# recursos no se etiquetaron}} y {tags, plural, one {# etiqueta no se pudo añadir} other {# etiquetas no se pudieron añadir}}",
   "tagged_assets_with_skipped_tags": "Etiquetado(s) {tagged, plural, one {# recurso} other {# recursos}}, {tags, plural, one {# etiqueta no se pudo añadir} other {# etiquetas no se pudieron añadir}}",
+  "tags_page_body": "En «Colecciones» verás tus etiquetas, con una portada y un número. Abre una para ver sus fotos o las etiquetas que contiene. Una etiqueta en los detalles de una foto también te lleva allí.",
+  "tags_page_title": "Tus etiquetas tienen su página",
   "theme_setting_asset_list_storage_indicator_title_ios": "Mostrar el estado de la copia de seguridad en las fotos",
   "tile_mark_favorite": "En tus favoritos",
   "tile_mark_not_backed_up": "Solo en este dispositivo, aún sin copia de seguridad",
