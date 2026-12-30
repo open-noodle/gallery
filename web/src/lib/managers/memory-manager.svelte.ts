@@ -201,7 +201,7 @@ class MemoryManager {
   toggleSaved({ memory }: MemoryState) {
     const isSaved = !memory.isSaved;
     return executeMutation(
-      () => updateMemoryMutation({ success: { toast: isSaved ? 'added_to_favorites' : 'removed_from_favorites' } }),
+      () => updateMemoryMutation({ success: { toast: isSaved ? 'memory_saved' : 'memory_unsaved' } }),
       [{ id: memory.id, memoryUpdateDto: { isSaved } }],
     );
   }
