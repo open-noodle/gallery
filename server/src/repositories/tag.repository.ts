@@ -18,7 +18,12 @@ import {
   DummyValue,
   GenerateSql,
 } from 'src/decorators.js';
-import { assetOwnerTagIds } from 'src/gallery/utils/asset-owner-tags.js';
+import {
+  affectedTagAssets,
+  replaceOwnerTagMemberships,
+  touchTagAssets,
+  withTagMembershipChange,
+} from 'src/gallery/utils/tag-membership.js';
 import { LoggingRepository } from 'src/repositories/logging.repository.js';
 import { DB } from 'src/schema/index.js';
 import { TagAssetTable } from 'src/schema/tables/tag-asset.table.js';
@@ -175,6 +180,7 @@ export class TagRepository {
           }))
           .whereRef('tag.id', '=', 'descendants.id')
           .execute();
+        await touchTagAssets(tx, await affectedTagAssets(tx, id));
       }
       return updated;
     });
@@ -182,7 +188,11 @@ export class TagRepository {
 
   @GenerateSql({ params: [DummyValue.UUID] })
   async delete(id: string) {
-    await this.db.deleteFrom('tag').where('id', '=', id).execute();
+    await this.db.transaction().execute(async (tx) => {
+      const affected = await affectedTagAssets(tx, id);
+      await tx.deleteFrom('tag').where('id', '=', id).execute();
+      await touchTagAssets(tx, affected);
+    });
   }
 
   @ChunkedSet({ paramIndex: 1 })
@@ -209,10 +219,13 @@ export class TagRepository {
       return;
     }
 
-    await this.db
-      .insertInto('tag_asset')
-      .values(assetIds.map((assetId) => ({ tagId, assetId })))
-      .execute();
+    await withTagMembershipChange(this.db, (tx) =>
+      tx
+        .insertInto('tag_asset')
+        .values(assetIds.map((assetId) => ({ tagId, assetId })))
+        .returningAll()
+        .execute(),
+    );
   }
 
   @GenerateSql({ params: [DummyValue.UUID, [DummyValue.UUID]] })
@@ -222,7 +235,9 @@ export class TagRepository {
       return;
     }
 
-    await this.db.deleteFrom('tag_asset').where('tagId', '=', tagId).where('assetId', 'in', assetIds).execute();
+    await withTagMembershipChange(this.db, (tx) =>
+      tx.deleteFrom('tag_asset').where('tagId', '=', tagId).where('assetId', 'in', assetIds).returningAll().execute(),
+    );
   }
 
   @GenerateSql({ params: [[{ assetId: DummyValue.UUID, tagId: DummyValue.UUID }]] })
@@ -232,12 +247,9 @@ export class TagRepository {
       return Promise.resolve([]);
     }
 
-    return this.db
-      .insertInto('tag_asset')
-      .values(items)
-      .onConflict((oc) => oc.doNothing())
-      .returningAll()
-      .execute();
+    return withTagMembershipChange(this.db, (tx) =>
+      tx.insertInto('tag_asset').values(items).onConflict((oc) => oc.doNothing()).returningAll().execute(),
+    );
   }
 
   @GenerateSql({ params: [[DummyValue.UUID], [DummyValue.UUID]] })
@@ -246,36 +258,19 @@ export class TagRepository {
       return Promise.resolve([]);
     }
 
-    return this.db
-      .deleteFrom('tag_asset')
-      .where('tagId', '=', anyUuid(tagIds))
-      .where('assetId', '=', anyUuid(assetIds))
-      .returningAll()
-      .execute();
+    return withTagMembershipChange(this.db, (tx) =>
+      tx
+        .deleteFrom('tag_asset')
+        .where('tagId', '=', anyUuid(tagIds))
+        .where('assetId', '=', anyUuid(assetIds))
+        .returningAll()
+        .execute(),
+    );
   }
 
   @GenerateSql({ params: [DummyValue.UUID, [DummyValue.UUID]] })
-  @Chunked({ paramIndex: 1 })
-  replaceAssetTags(assetId: string, tagIds: string[]) {
-    return this.db.transaction().execute(async (tx) => {
-      // gallery-fork (#992): replace only the owner's tags; a space editor's tag on the asset stays
-      await tx
-        .deleteFrom('tag_asset')
-        .where('assetId', '=', assetId)
-        .where('tagId', 'in', assetOwnerTagIds(assetId))
-        .execute();
-
-      if (tagIds.length === 0) {
-        return;
-      }
-
-      return tx
-        .insertInto('tag_asset')
-        .values(tagIds.map((tagId) => ({ tagId, assetId })))
-        .onConflict((oc) => oc.doNothing())
-        .returningAll()
-        .execute();
-    });
+  replaceAssetTags(assetId: string, tagIds: string[], preserveAuto = false) {
+    return replaceOwnerTagMemberships(this.db, assetId, tagIds, preserveAuto);
   }
 
   async deleteEmptyTags() {

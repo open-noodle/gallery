@@ -693,6 +693,7 @@ export class MetadataService extends BaseService {
     await this.tagRepository.replaceAssetTags(
       id,
       results.map((tag) => tag.id),
+      true,
     );
   }
 
