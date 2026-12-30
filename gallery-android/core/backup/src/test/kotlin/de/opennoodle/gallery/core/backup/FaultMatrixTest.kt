@@ -112,11 +112,12 @@ class FaultMatrixTest {
     Fault("signed out") { runBlocking { app.sessions.signOut() } },
     Fault("another user signs in") {
       runBlocking {
+        // A camera folder nobody chose for is backed up: the other one turns them off. Before the sign-in, so that no run falls
+        // between the two.
+        app.choose(Phone.CAMERA, AlbumSelection.None, you.key)
+        app.device.choose(you.key, mapOf(DeviceAlbumId(Phone.CARD, Phone.bucket(Phone.CAMERA)) to AlbumSelection.None))
         app.signIn(you)
         app.turn(true)
-        // A camera folder nobody chose for is backed up: the other one turns them off.
-        app.choose(Phone.CAMERA, AlbumSelection.None)
-        app.device.choose(app.account, mapOf(DeviceAlbumId(Phone.CARD, Phone.bucket(Phone.CAMERA)) to AlbumSelection.None))
       }
     },
     Fault("the server ends the session") { cloud.ended += app.token },
@@ -193,7 +194,7 @@ class FaultMatrixTest {
             choose(app)
             app.index()
             app.begin()
-            app.settle(world.install)
+            app.settle(world.install) { happened.get() }
           }
         } catch (e: Throwable) {
           if (!app.isDead) throw AssertionError("${fault.name} at $moment: ${e.message}", e)
@@ -235,11 +236,14 @@ class FaultMatrixTest {
     app.device.choose(app.account, mapOf(DeviceAlbumId(Phone.CARD, Phone.bucket(Phone.CAMERA)) to AlbumSelection.Selected))
   }
 
-  /** Until everything is on the server, or nothing changes any more. */
-  private suspend fun App.settle(install: Install) {
+  /**
+   * Until everything is on the server, or nothing changes any more. Before the fault [happened], quiet says little: on a slow disk
+   * the first job begins only after a while. Then it is waited for longer.
+   */
+  private suspend fun App.settle(install: Install, happened: () -> Boolean) {
     var quiet = 0
     var before: Any? = null
-    while (quiet < 12 && !isDead) {
+    while (quiet < (if (happened()) 12 else 400) && !isDead) {
       install.system.tick()
       delay(25)
       val now = engine.uploading.value.size to background.running.value
