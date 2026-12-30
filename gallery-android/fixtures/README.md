@@ -13,6 +13,7 @@ gallery-android/fixtures/
   sync/canonical-schema.json             table names, columns, primary keys of the canonical export
   backup/flutter_queries.json            the SQL of BackupRepository as it reaches SQLite, with its tables
   actions/appendix-b.json                the action matrix
+  country_names/country_names.json       the stored English country names, their codes, and what the apps show for them (below)
   details_page/details_page.json         where the viewer's page of a picture and its details stops, from the Flutter app's numbers (below)
   search_layout/search_layout.json       search's widget layout and catalogue, from the iOS build's tests (below)
   search_fuzzy/search_fuzzy.json         fuzzy matching and list search, from the iOS build's tests (below)
@@ -148,6 +149,12 @@ above 0 further into the details. Every answer is a whole number.
 | `page` | `window`, `picture`: heights | `{begin, stop, least}`: where the details begin, how far the page scrolls to its stop, the least height of the details |
 | `rest` | `window`, `picture`, `at`, `speed`, `end` (where a list's own fling would end) | `{rest}`: 0 the picture, or the stop; null: on like any list |
 | `rise` | `window`, `picture`, `at` | `{lag, shown}`: so far below the picture's edge the details still are, and how much they have faded in, in percent. Not in the Flutter app |
+
+## Country names (`country_names`, shared with iOS)
+
+A photo's country is stored by its English name. `codes` is the web's table of those names (`web/src/lib/gallery/utils/country-names.ts`); change all four
+together when GeoNames renames a country. `untranslated` lists the names a language has no word for, and expects none. `shown` and `placeLabel` are what the
+apps show. The words themselves are the system's, so the cases use some that do not change between its versions.
 
 ## Search layout (`search_layout`, shared with iOS)
 
