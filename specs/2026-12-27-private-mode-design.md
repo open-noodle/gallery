@@ -121,7 +121,7 @@ case.
 **A forgotten viewer cannot pass for a strict one.** Left out, a viewer means the strict form, which is right in case 3
 and silently wrong elsewhere: a job that reuses a display query loses the owner's private photos (themed memories did),
 and a request path hides them from the unlocked owner. The types cannot tell the two apart, so
-`src/gallery/utils/private-viewer-gate.spec.ts` reads the program with the TypeScript checker and lists every call in
+the viewer gate (`test/gallery/private-viewer-gate.ts`) reads the program with the TypeScript checker and lists every call in
 `server/src` that leaves the viewer out, each with one of ten reasons (shown to everyone, for others only, private
 mode's own bookkeeping, stack members not read, result not read, option not read, the viewer passed another way, the
 phone album and Space streams, phone stacks, the admin's face repair console as the Locked Folder). A
@@ -837,9 +837,12 @@ for a photo the viewer cannot see).
   PATCH, DELETE) are covered case by case, each with a control: `private-mode-writes`,
   `private-mode-activity`, `private-mode-space-album-contributions`, `private-mode-space-face-writes` and
   `private-mode-faces-review` (`test/medium/specs/gallery/`).
-- `src/gallery/utils/private-viewer-gate.spec.ts`: every call that leaves a viewer out, or an options object that
-  carries one, is listed with its reason (see "A forgotten viewer cannot pass for a strict one").
-- The photo-read gate, `src/gallery/utils/private-read-gate.spec.ts`: with the TypeScript checker it finds every
+- The two static gates run in `src/gallery/utils/private-mode-gates.spec.ts`, over one program of the whole server (each
+  needs the TypeScript checker over all of `server/src`; built once, they take about half the memory of a full type
+  check). Their lists are in `test/gallery/`.
+- The viewer gate, `test/gallery/private-viewer-gate.ts`: every call that leaves a viewer out, or an options object
+  that carries one, is listed with its reason (see "A forgotten viewer cannot pass for a strict one").
+- The photo-read gate, `test/gallery/private-read-gate.ts`: with the TypeScript checker it finds every
   function in `server/src` that reads a table about a photo (one with a photo or face column, found from the schema),
   follows its calls, and lists those that never reach the check. Each is allowlisted (`file::function`) with one of
   nine reasons and, above it, the evidence from its callers; classifying the first 696 found eight gaps, fixed. It

@@ -12,10 +12,8 @@
 // can only arrive at run time. It reads the program with the TypeScript checker, so a call is matched to the
 // declaration it really resolves to. A call is keyed by its function and callee, the second such call in one function
 // with `#2`, and so on.
-import { join, relative } from 'node:path';
+import { relative } from 'node:path';
 import ts from 'typescript';
-import { describe, expect, it } from 'vitest';
-import { serverProgram, syntheticProgram } from 'test/gallery/server-program.js';
 
 const SERVER_ROOT = process.cwd();
 
@@ -37,7 +35,7 @@ const REASON = {
     "case 3 for the admin's face repair console: it leaves out every private photo where it leaves out the Locked Folder (reviewableAssetVisibility), never laxer and never stricter",
 } as const;
 
-const ALLOWED: Record<string, string> = {
+export const ALLOWED: Record<string, string> = {
   'src/gallery/repositories/access.repository.ts::AssetPrivateAccess.getPrivatePushRecipients -> getDeniedIds':
     REASON.forOthers,
   'src/gallery/utils/access-private.ts::unhiddenAssetIds -> getDeniedIds': REASON.forEveryone,
@@ -282,45 +280,3 @@ export const findCallsWithoutViewer = (program: ts.Program, sources: readonly ts
   }
   return found.toSorted();
 };
-
-describe('private viewer gate', () => {
-  it('finds a viewer left out, and lets one passed on through', () => {
-    const { program, files } = syntheticProgram({
-      [join(SERVER_ROOT, 'src/x.ts')]: [
-        'type PrivateViewer = { userId: string };',
-        'type Options = { privateViewer?: PrivateViewer; limit?: number };',
-        'declare const viewer: PrivateViewer;',
-        'declare const options: Options;',
-        'declare const bare: { limit?: number };',
-        'const read = (privateViewer?: PrivateViewer) => privateViewer;',
-        'const search = (query?: Options) => query;',
-        'export const passes = () => [read(viewer), search({ privateViewer: viewer }), search(options), search({ ...bare })];',
-        'export const omitsViewer = () => read();',
-        'export const omitsProperty = () => search({ limit: 1 });',
-        'export const omitsObject = () => search();',
-        'export const variable = () => search(bare);',
-        'export const twice = () => [read(undefined), read()];',
-      ].join('\n'),
-    });
-
-    expect(findCallsWithoutViewer(program, files)).toEqual([
-      'src/x.ts::omitsObject -> search',
-      'src/x.ts::omitsProperty -> search',
-      'src/x.ts::omitsViewer -> read',
-      'src/x.ts::twice -> read',
-      'src/x.ts::twice -> read #2',
-      'src/x.ts::variable -> search',
-    ]);
-  });
-
-  it('lists every call that leaves the viewer out, each with its reason', { timeout: 300_000 }, () => {
-    const { program, files } = serverProgram();
-    const found = findCallsWithoutViewer(program, files);
-    const unlisted = found.filter((key) => !(key in ALLOWED));
-    const stale = Object.keys(ALLOWED).filter((key) => !found.includes(key));
-
-    // An unlisted call: pass `privateViewer(auth)` (a request) or `PROCESSING` (a job), or, if the strict form is
-    // meant, add it above with the reason. A stale entry: the call is gone or now passes a viewer; remove it.
-    expect({ unlisted, stale }).toEqual({ unlisted: [], stale: [] });
-  });
-});

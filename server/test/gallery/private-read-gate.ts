@@ -12,7 +12,7 @@
 // "Applies the check" means the function reaches `notPrivateFor` or `isPrivate` (src/gallery/utils/asset-private.ts):
 // directly, or through any function or method it calls that does, followed through the program with the TypeScript
 // checker (a call resolves to the declaration it really names, so two methods sharing a name are not confused). It
-// says the check is on the path, not that it is used right: the viewer gate (private-viewer-gate.spec.ts), the
+// says the check is on the path, not that it is used right: the viewer gate (private-viewer-gate.ts), the
 // oracles and the canary sweep test that.
 //
 // Functions are named as the viewer gate names them: `Class.method`, a function, or the const or property an arrow is
@@ -21,8 +21,6 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import ts from 'typescript';
-import { describe, expect, it } from 'vitest';
-import { serverProgram, syntheticProgram } from 'test/gallery/server-program.js';
 
 const SERVER_ROOT = process.cwd();
 
@@ -2421,7 +2419,7 @@ const PHOTO_COLUMN =
 const PHOTO_IDS_IN_DATA = ['shared_space_activity'];
 
 /** What `photoTables()` finds today. */
-const PHOTO_TABLES = [
+export const PHOTO_TABLES = [
   'activity',
   'album',
   'album_asset',
@@ -2522,7 +2520,7 @@ const QUERY_METHODS = new Set([
 
 /** The declarations whose use is the check itself. */
 const CHECK_NAMES = new Set(['notPrivateFor', 'isPrivate', 'privatePhotosHiddenFrom', 'notPrivateUnlessOwn']);
-const CHECK_FILE = 'src/gallery/utils/asset-private.ts';
+export const CHECK_FILE = 'src/gallery/utils/asset-private.ts';
 
 type FunctionUnit = ts.FunctionDeclaration | ts.MethodDeclaration | ts.ArrowFunction | ts.FunctionExpression;
 /** A named function, or a whole file for what sits in none (a module-level fragment or statement). */
@@ -2714,68 +2712,3 @@ export const analyse = (program: ts.Program, files: readonly ts.SourceFile[], ta
     callers: Object.fromEntries(Object.entries(callers).map(([name, set]) => [name, [...set].toSorted()])),
   };
 };
-
-describe('private read gate', () => {
-  it('finds a read without the check, and follows the check through calls', () => {
-    const files: Record<string, string> = {
-      [join(SERVER_ROOT, CHECK_FILE)]: 'export const notPrivateFor = () => true;\nexport const isPrivate = () => true;',
-      [join(SERVER_ROOT, 'src/x.ts')]: [
-        "import { notPrivateFor } from 'src/gallery/utils/asset-private.js';",
-        'declare const db: any;',
-        'const gate = () => notPrivateFor();',
-        "export const leaks = () => db.selectFrom('asset').selectAll();",
-        "export const direct = () => db.selectFrom('asset').where(notPrivateFor());",
-        "export const viaHelper = () => db.selectFrom('asset as a').where(gate());",
-        'export const rawLeak = () => db.raw(`SELECT * FROM "asset_face" f`);',
-        "export const notAPhoto = () => db.selectFrom('user').selectAll();",
-        'export class Repo {',
-        "  private base() { return db.selectFrom('asset').where(gate()); }",
-        '  viaMethod() { return this.base(); }',
-        "  ownLeak() { return db.selectFrom('album_asset').selectAll(); }",
-        '  table(t: string) { return db.selectFrom(db.dynamic.table(t).as(t)); }',
-        "  viaTableHelper() { return this.table('asset_face').selectAll(); }",
-        "  notAPhotoViaHelper() { return this.table('user').selectAll(); }",
-        "  private readonly propertyLeak = () => db.selectFrom('asset').selectAll();",
-        '}',
-        'export const fragment = db.raw(`(select 1 from asset_face f)`);',
-      ].join('\n'),
-    };
-    const { program, files: sources } = syntheticProgram(files);
-    const result = analyse(program, sources, new Set(['asset', 'asset_face', 'album_asset']));
-
-    expect(result.unchecked).toEqual([
-      'src/x.ts::<module>',
-      'src/x.ts::Repo.ownLeak',
-      'src/x.ts::Repo.propertyLeak',
-      'src/x.ts::Repo.viaTableHelper',
-      'src/x.ts::leaks',
-      'src/x.ts::rawLeak',
-    ]);
-    expect(result.reads['src/x.ts::Repo.viaTableHelper']).toEqual(['asset_face']);
-    expect(result.callers['src/x.ts::Repo.base']).toEqual(['src/x.ts::Repo.viaMethod']);
-    expect(Object.keys(result.reads)).toContain('src/x.ts::viaHelper');
-    expect(Object.keys(result.reads)).not.toContain('src/x.ts::notAPhoto');
-    expect(Object.keys(result.reads)).not.toContain('src/x.ts::Repo.notAPhotoViaHelper');
-  });
-
-  it('derives the photo tables from the schema', () => {
-    expect([...photoTables()].toSorted()).toEqual(PHOTO_TABLES);
-  });
-
-  it('lists every photo read that does not reach the check, each with its reason', { timeout: 300_000 }, () => {
-    const { program, files } = serverProgram();
-    const { reads, unchecked, callers } = analyse(program, files, photoTables());
-    const keys = unchecked.map((name) => `${name} (${reads[name].join(', ')})`);
-    const unlisted = keys.filter((key) => !(key in ALLOWED));
-    const stale = Object.keys(ALLOWED).filter((key) => !keys.includes(key));
-    // An `unused` function may be named only by functions nothing calls.
-    const called = Object.keys(ALLOWED)
-      .filter((key) => ALLOWED[key] === REASON.unused)
-      .filter((key) => (callers[key.split(' ', 1)[0]] ?? []).some((caller) => callers[caller]?.length));
-
-    // An unlisted read: apply the check (`notPrivateWhere(viewer)`, a stand-in helper), or, if it
-    // is right without one, add it above with the reason that holds. A stale entry: the read is gone or now checked, or
-    // reads other tables. A called `unused` entry: classify it again.
-    expect({ unlisted, stale, called }).toEqual({ unlisted: [], stale: [], called: [] });
-  });
-});

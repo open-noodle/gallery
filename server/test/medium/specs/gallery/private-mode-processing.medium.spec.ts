@@ -7,8 +7,8 @@ these are the job reads that do (the `PROCESSING` call sites), but for the admin
 (private-mode-like-locked-folder) and the library manifest (the canary sweep).
 
 Mutation-checked once: with `PROCESSING` dropped from the themed-memories search, the stack repair and the Cleanup
-quality analysis, their tests failed. The storage template's call is held by src/gallery/utils/private-viewer-gate.spec.ts, which fails if
-it stops passing `PROCESSING`; the test here pins what that argument does.
+quality analysis, their tests failed. The storage template's call is held by the viewer gate (test/gallery/private-viewer-gate.ts), which fails
+if it stops passing `PROCESSING`; the test here pins what that argument does.
 */
 import { Kysely } from 'kysely';
 import { SystemConfig } from 'src/dtos/config.dto.js';

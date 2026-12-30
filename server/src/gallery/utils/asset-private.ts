@@ -23,8 +23,8 @@ Who is asking, for the private check (the spec's "Who may see or act on a privat
    which may act on the one photo of its owner's that triggered it (`AuthDto.workflowAssetIds`,
    src/gallery/utils/workflow-private.ts) and gets the strict form for everything else;
 3. anyone else (a shared link, an API key, a request without a session): no private photo, their own included.
-   That is `undefined`, the strict form. src/gallery/utils/private-viewer-gate.spec.ts lists every call that leaves the
-   viewer out, so that a forgotten one cannot pass for a strict one.
+   That is `undefined`, the strict form. The viewer gate (test/gallery/private-viewer-gate.ts) lists every call that
+   leaves the viewer out, so that a forgotten one cannot pass for a strict one.
 */
 export type PrivateViewer =
   { userId: string; sessionId: string } | { userId: string; workflowAssetIds: string[] } | { processing: true };
