@@ -51,6 +51,9 @@ echo '/opt/homebrew/bin:/opt/homebrew/sbin:/usr/local/bin:/usr/bin:/bin:/usr/sbi
 
 [ -f .service ] || ./svc.sh install
 ./svc.sh stop >/dev/null 2>&1 || true
+# The service's file asks for a security session of its own, where the login keychain is locked and codesign fails with
+# errSecInternalComponent. Without it the runner is in the user's session.
+plutil -remove SessionCreate "$(cat .service)" 2>/dev/null || true
 ./svc.sh start
 
 plist="$HOME/Library/LaunchAgents/$HEARTBEAT.plist"
