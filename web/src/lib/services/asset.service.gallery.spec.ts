@@ -107,6 +107,29 @@ describe('AssetService', () => {
       const assetActions = getAssetActions(() => '', asset);
       expect(assetActions.Share.$if?.()).toStrictEqual(false);
     });
+
+    it.each([
+      { member: 'owner', assetOwner: 'editor', allowed: true },
+      { member: 'editor', assetOwner: 'owner', allowed: true },
+      { member: 'viewer', assetOwner: 'viewer', allowed: false },
+      { member: 'non-member', assetOwner: 'non-member', allowed: false },
+    ])(
+      'checks album membership for $member removing a photo owned by $assetOwner',
+      ({ member, assetOwner, allowed }) => {
+        authManager.setUser(factory.user({ id: member }));
+        const album = factory.album({
+          albumUsers: factory.albumUsers({
+            owner: factory.user({ id: 'owner' }),
+            editors: [factory.user({ id: 'editor' })],
+            viewers: [factory.user({ id: 'viewer' })],
+          }),
+        });
+        const asset = factory.asset({ ownerId: assetOwner });
+
+        expect(getAssetActions(() => '', asset, album).RemoveFromAlbum.$if?.()).toBe(allowed);
+        expect(getAssetBulkActions(() => '', album).RemoveFromAlbum.$if?.()).toBe(allowed);
+      },
+    );
   });
 
   describe('handleDownloadAsset', () => {
