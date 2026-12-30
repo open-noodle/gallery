@@ -18,6 +18,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import de.opennoodle.gallery.ui.timeline.LocalFrameHooks
+import de.opennoodle.gallery.ui.timeline.LocalGridInSheet
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.isSpecified
@@ -203,6 +204,7 @@ private fun CardsLayer(
   val words = remember(strings) { AppOverviewWords(strings) }
   val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
   val current by rememberUpdatedState(listener)
+  val inSheet = LocalGridInSheet.current
   val relay = remember(state, grouping) {
     object : CardsListener {
       override fun onOpen(position: Int, x: Float, y: Float) = state.open(position, Offset(x, y))
@@ -238,6 +240,7 @@ private fun CardsLayer(
       update = { made ->
         made.layoutDirection = if (rtl) View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
         made.listener = relay
+        made.isNestedScrollingEnabled = inSheet
         made.frameHook = frameHook
         made.play = haptics::play
         made.policy = policy

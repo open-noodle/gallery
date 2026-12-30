@@ -559,7 +559,7 @@
   "albums_empty_hint": "在時間軸中選取照片，然後將它們加入新相簿。",
   "albums_empty_title": "尚無相簿",
   "all_albums_and_spaces": "全部",
-  "android_fixes_body": "點一下即可開啟已上鎖資料夾中的相片和影片。搜尋結果會顯示影片長度，單張空白相片也不會再中斷備份。「加入到相簿或 Space」清單會以完整高度開啟。",
+  "android_fixes_body": "點一下即可開啟已上鎖資料夾中的相片和影片。搜尋結果會顯示影片長度，單張空白相片也不會再中斷備份。「加入到相簿或 Space」清單會以完整高度開啟。地圖下方和地點頁面中的相片可以用雙指縮放。",
   "android_fixes_title": "Android 應用程式的修正",
   "apply_changes": "套用變更",
   "asset_count": "項目數量",

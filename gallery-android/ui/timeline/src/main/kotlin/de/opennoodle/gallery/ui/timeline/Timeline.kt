@@ -55,6 +55,9 @@ class FrameHooks(val grid: FrameHook, val cards: CardsFrameHook)
 /** Where a page's grid tells where it stands; what it returns lets go of it. Null: nobody asks. */
 val LocalGridPlace = compositionLocalOf<((GridPlace) -> AutoCloseable)?> { null }
 
+/** The grid lies in a sheet, which a drag on the photos moves too: open before they scroll, and shut from their top. */
+val LocalGridInSheet = compositionLocalOf { false }
+
 /** What lies over a grid. [head] is room for the page's header, below [topInset]; [foot] for the bar, above [bottomInset]. */
 data class GridRoom(val topInset: Dp = 0.dp, val bottomInset: Dp = 0.dp, val head: Dp = 0.dp, val foot: Dp = 0.dp)
 
@@ -229,6 +232,7 @@ fun Timeline(
   val strings = LocalStrings.current
   val words = remember(strings) { AppGridWords(strings) }
   val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+  val inSheet = LocalGridInSheet.current
   val parent = rememberCompositionContext()
   var laneHeight by remember { mutableIntStateOf(0) }
   val shown = remember { Shown() }
@@ -256,6 +260,9 @@ fun Timeline(
       update = { made ->
         val grid = made.grid
         grid.isRtl = rtl
+        // Of the host as well, which is what Compose asks.
+        made.isNestedScrollingEnabled = inSheet
+        grid.isNestedScrollingEnabled = inSheet
         made.onLaneHeight = { laneHeight = it }
         made.onEdge = { state.edge = it }
         grid.listener = Relay(listener, state, made)

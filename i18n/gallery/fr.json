@@ -546,7 +546,7 @@
   "albums_empty_hint": "Sélectionnez des photos dans la chronologie et ajoutez-les à un nouvel album.",
   "albums_empty_title": "Aucun album pour l'instant",
   "all_albums_and_spaces": "Tout",
-  "android_fixes_body": "Les photos et vidéos du dossier verrouillé s'ouvrent d'un simple appui. Les résultats de recherche indiquent la durée des vidéos, et une seule photo vide n'arrête plus la sauvegarde. La liste « Ajouter à l'album ou l'espace » s'ouvre sur toute la hauteur.",
+  "android_fixes_body": "Les photos et vidéos du dossier verrouillé s'ouvrent d'un simple appui. Les résultats de recherche indiquent la durée des vidéos, et une seule photo vide n'arrête plus la sauvegarde. La liste « Ajouter à l'album ou l'espace » s'ouvre sur toute la hauteur. Pincez les photos sous la carte et sur la page d'un lieu pour changer leur taille.",
   "android_fixes_title": "Corrections dans l'application Android",
   "apply_changes": "Appliquer les modifications",
   "asset_count": "Nombre de médias",

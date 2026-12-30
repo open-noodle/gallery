@@ -546,7 +546,7 @@
   "albums_empty_hint": "Selecciona fotos en la línea de tiempo y añádelas a un álbum nuevo.",
   "albums_empty_title": "Todavía no hay álbumes",
   "all_albums_and_spaces": "Todos",
-  "android_fixes_body": "Las fotos y los vídeos de la carpeta protegida se abren al tocarlos. Los resultados de búsqueda muestran la duración de los vídeos, y una sola foto vacía ya no detiene la copia de seguridad. La lista «Añadir a un álbum o Space» se abre a toda altura.",
+  "android_fixes_body": "Las fotos y los vídeos de la carpeta protegida se abren al tocarlos. Los resultados de búsqueda muestran la duración de los vídeos, y una sola foto vacía ya no detiene la copia de seguridad. La lista «Añadir a un álbum o Space» se abre a toda altura. Las fotos bajo el mapa y en la página de un lugar se amplían y se reducen con dos dedos.",
   "android_fixes_title": "Correcciones en la aplicación de Android",
   "apply_changes": "Aplicar cambios",
   "asset_count": "Número de recursos",

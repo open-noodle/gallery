@@ -70,6 +70,8 @@ class GridPage(
   val bottom: Dp,
   /** Where the grid says how far it has scrolled, for a page that opens on its cover. */
   val scroll: PageScroll? = null,
+  /** The grid begins lower than the window does, so none of it lies under the status bar. */
+  val isBelowBar: Boolean = false,
 )
 
 /** How far the photos of a page have scrolled from their top, in pixels, and the time on screen. Snapshot state. */
@@ -140,7 +142,7 @@ class TimelineGrid(private val images: Images, private val settings: StateFlow<P
     val selection = page.selection
     val onGrid = remember(selection) { selection?.let(::SelectionOnGrid) }
     val version = selection?.state?.collectAsStateWithLifecycle()?.value?.version ?: 0L
-    val systemTop = WindowInsets.safeDrawing.asPaddingValues().calculateTopPadding()
+    val systemTop = if (page.isBelowBar) 0.dp else WindowInsets.safeDrawing.asPaddingValues().calculateTopPadding()
     val systemBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val room = GridRoom(systemTop, systemBottom, (page.top - systemTop).coerceAtLeast(0.dp), (page.bottom - systemBottom).coerceAtLeast(0.dp))
     // How far it has scrolled: what was above the photos ended at the top of the grid plus the lane, and ends at the edge now.

@@ -90,10 +90,11 @@ class MapScreenTest {
   }
 
   private val open = OpenPhoto { photo, among -> photos += photo to among }
+  private val plain by lazy { PlainPhotos(open.takeIf { hasViewer }) }
 
   @Composable
   private fun Content(size: DpSize = Phone, dark: Boolean = false) = Window(size, dark) {
-    MapScreen(state, at, kit, pictures, PlainPhotos(pictures, null, open.takeIf { hasViewer }), open.takeIf { hasViewer }, actions, isOnTop = isOnTop, searched = searched, onSearchEverywhere = { everywhere += it })
+    MapScreen(state, at, kit, pictures, plain, open.takeIf { hasViewer }, actions, isOnTop = isOnTop, searched = searched, onSearchEverywhere = { everywhere += it })
   }
 
   private fun show(size: DpSize = Phone, dark: Boolean = false) {
@@ -343,6 +344,17 @@ class MapScreenTest {
     compose.onNodeWithTag("photos-failed-retry").performSemanticsAction(SemanticsActions.OnClick)
     assertEquals(1, retried)
     compose.onNodeWithTag("map").assertExists()
+  }
+
+  @Test
+  fun `the photos share their drags with the sheet, and beside the map there is none`() {
+    var size by mutableStateOf(Phone)
+    compose.setContent { Content(size) }
+    compose.waitForIdle()
+    assertTrue(plain.isInSheet)
+    size = Tablet
+    compose.waitForIdle()
+    assertFalse(plain.isInSheet)
   }
 
   @Test

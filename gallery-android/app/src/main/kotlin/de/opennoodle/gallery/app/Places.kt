@@ -30,7 +30,6 @@ import de.opennoodle.gallery.feature.places.PlaceModel
 import de.opennoodle.gallery.feature.places.PlacePage
 import de.opennoodle.gallery.feature.places.PlacesModel
 import de.opennoodle.gallery.feature.places.PlacesPage
-import de.opennoodle.gallery.feature.places.PlainPhotos
 import de.opennoodle.gallery.ui.design.shell.LocalTabRoot
 
 /** What the server says of maps. Of one whose features are not read yet nothing is said to be off. */
@@ -65,7 +64,7 @@ fun PlacesDestination(page: Int, route: Route, core: AppCore, model: MainViewMod
   val pictures = core.placePictures
   fun open(to: Route) = model.navigate { it.push(to) }
   val onOpen = remember(core) { openAmong { scope, row -> core.viewer?.open(scope, row) } }
-  val host = remember(core, onOpen) { PlainPhotos(pictures, core.images::covers, onOpen) }
+  val host = remember(core) { PlaceTimelineGrid(core.photoGrid) { scope, row -> core.viewer?.open(scope, row) } }
   when (route) {
     Route.Places -> PlacesPage(rememberPlaces(core), core.mapEngine, pictures, { open(Route.Place(it)) }, { open(Route.Map()) }, leave, search = core.listSearch)
     is Route.Place -> {

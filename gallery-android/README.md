@@ -343,9 +343,9 @@ near each other, so an engine only gets the few dozen markers in sight. Tests dr
 
 - **Library**: `PlacesShelf` with `rememberPlaces`.
 - **Grid and viewer**: `PhotosHost` draws a page's photos, `OpenPhoto` opens one with the list it is seen in. A covered map
-  (`MapModel.cover`) reads and changes nothing. The app hands in `PlainPhotos`, not the timeline's grid: that needs `GridPictures`
-  for any scope (`PhotosPictures` reads the main timeline's details) and, in the map's sheet, nested scrolling between its view and
-  the sheet.
+  (`MapModel.cover`) reads and changes nothing. The app hands in the timeline's grid (`PlaceTimelineGrid`),
+  without a selection. In the map's sheet the grid shares each drag with the sheet: `LocalGridInSheet` turns that on, `SheetDrag`
+  does it.
 - **Edit location** (viewer, details and selection): `EditLocationOf(assets, …)`, offered where `eligibility(EditLocation)` allows it.
 - **Details**: `MapEngine.picture` for the small map, `Activity.viewPlace` for other map apps.
 

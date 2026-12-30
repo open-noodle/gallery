@@ -78,7 +78,7 @@ class PicturesTest {
 
   @Composable
   private fun Place(photos: PhotosState = shown(40)) = PlaceScreen(
-    PlaceState("Berlin", photos, berlin, server), PlainPhotos(pictures), { rows: List<RowKey> -> rows.map { details(it.low) } }, { }, { },
+    PlaceState("Berlin", photos, berlin, server), PlainPhotos(), { }, { },
   )
 
   @Test fun place() = picture("place") { Place() }
@@ -105,7 +105,7 @@ class PicturesTest {
     val clusters = index.clusters(GeoBounds.World, 5.0)
     picture(name, size, dark, fontScale, language, before = { compose.waitUntil(10_000) { server.isOff || engine.content.markers.let { m -> m.size == clusters.size && m.all { it.id.endsWith("+") } } } }) {
       MapScreen(
-        MapPageState(MapSettings(), server, index, clusters, photos, places), null, MapKit(engine, FakeWhereabouts(), { false }, { }), pictures, PlainPhotos(pictures), null, actions,
+        MapPageState(MapSettings(), server, index, clusters, photos, places), null, MapKit(engine, FakeWhereabouts(), { false }, { }), pictures, PlainPhotos(), null, actions,
         searched = searched, onSearchEverywhere = { },
       )
     }

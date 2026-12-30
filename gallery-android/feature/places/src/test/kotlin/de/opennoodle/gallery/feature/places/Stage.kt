@@ -3,16 +3,22 @@ package de.opennoodle.gallery.feature.places
 import android.graphics.Bitmap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.Image
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -26,6 +32,7 @@ import androidx.compose.ui.test.LayoutDirection
 import androidx.compose.ui.test.Locales
 import androidx.compose.ui.test.then
 import androidx.compose.ui.text.intl.LocaleList
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -84,6 +91,8 @@ import de.opennoodle.gallery.ui.motion.Haptics
 import de.opennoodle.gallery.ui.motion.LocalHaptics
 import de.opennoodle.gallery.ui.motion.LocalMotionPolicy
 import de.opennoodle.gallery.ui.motion.MotionPolicy
+import de.opennoodle.gallery.ui.timeline.LocalGridInSheet
+import de.opennoodle.gallery.ui.timeline.overview.OverviewState
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.flow.Flow
@@ -130,7 +139,7 @@ fun snapshot(size: Int, first: Long = 0) = IndexSnapshot(
 )
 
 fun shown(size: Int, scope: TimelineScope = TimelineScope.Place("Berlin"), first: Long = 0): PhotosState =
-  PhotosState.Shown(ShownPhotos(scope, snapshot(size, first)))
+  PhotosState.Shown(ShownPhotos(scope, snapshot(size, first), FakeTimelines.Source(scope)))
 
 fun markers(vararg points: GeoPoint) = MapMarkers(
   points.size, LongArray(points.size) { it + 1L }, DoubleArray(points.size) { points[it].latitude }, DoubleArray(points.size) { points[it].longitude }, BooleanArray(points.size) { true },
@@ -144,6 +153,27 @@ fun named(vararg photos: Triple<GeoPoint, String?, String?>) = MapMarkers(
 
 val pictures = PlacePictures { of, side ->
   Bitmap.createBitmap(side, side, Bitmap.Config.ARGB_8888).apply { eraseColor(0xFF000000.toInt() or (of.ref.row.low.toInt() * 40503 and 0xFFFFFF)) }
+}
+
+/** Squares in place of the timeline's grid. Null [onOpen]: there is no viewer. */
+class PlainPhotos(private val onOpen: OpenPhoto? = null) : PhotosHost {
+  var isInSheet = false
+    private set
+
+  @Composable
+  override fun Photos(photos: ShownPhotos, grouping: OverviewState, bottom: Dp, modifier: Modifier) {
+    isInSheet = LocalGridInSheet.current
+    LazyVerticalGrid(
+      GridCells.Adaptive(96.dp), modifier.fillMaxSize().testTag("photos"), contentPadding = PaddingValues(bottom = bottom), horizontalArrangement = Arrangement.spacedBy(2.5.dp),
+      verticalArrangement = Arrangement.spacedBy(2.5.dp),
+    ) {
+      items(photos.snapshot.size) { i ->
+        val photo = details(photos.snapshot.key(i).low)
+        val open = if (onOpen != null) Modifier.clickable { onOpen.open(photo.ref, photos.scope) } else Modifier
+        Box(Modifier.aspectRatio(1f).clip(MaterialTheme.shapes.small).testTag("photo").then(open)) { Photo(photo, photos.snapshot.colors[i], pictures, Modifier.fillMaxSize()) }
+      }
+    }
+  }
 }
 
 /** A map of one color, with its markers in a row that can be tapped. A tap beside them is Greenwich. */

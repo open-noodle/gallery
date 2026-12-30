@@ -152,7 +152,7 @@ class PlacesScreenTest {
 
   @Composable
   private fun Place() = Window {
-    PlaceScreen(place, PlainPhotos(pictures, null) { photo, among -> photos += photo to among }, { rows: List<RowKey> -> rows.map { details(it.low) } }, { shownAt += it }, { backs++ })
+    PlaceScreen(place, PlainPhotos { photo, among -> photos += photo to among }, { shownAt += it }, { backs++ })
   }
 
   @Test

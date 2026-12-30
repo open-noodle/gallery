@@ -25,9 +25,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import de.opennoodle.gallery.core.api.AssetDetails
 import de.opennoodle.gallery.core.model.GeoPoint
-import de.opennoodle.gallery.core.model.RowKey
 import de.opennoodle.gallery.ui.design.components.Icons
 import de.opennoodle.gallery.ui.design.components.LargePage
 import de.opennoodle.gallery.ui.design.components.RoundButton
@@ -42,13 +40,13 @@ import de.opennoodle.gallery.ui.timeline.overview.rememberOverviewState
 @Composable
 fun PlacePage(model: PlaceModel, host: PhotosHost, onMap: (GeoPoint) -> Unit, onBack: () -> Unit, modifier: Modifier = Modifier) {
   val state by model.state.collectAsStateWithLifecycle()
-  PlaceScreen(state, host, model::details, onMap, onBack, modifier)
+  PlaceScreen(state, host, onMap, onBack, modifier)
 }
 
 /** One place: its photos. All of it is on the phone. */
 @Composable
 fun PlaceScreen(
-  state: PlaceState, host: PhotosHost, details: suspend (List<RowKey>) -> List<AssetDetails>, onMap: (GeoPoint) -> Unit, onBack: () -> Unit, modifier: Modifier = Modifier,
+  state: PlaceState, host: PhotosHost, onMap: (GeoPoint) -> Unit, onBack: () -> Unit, modifier: Modifier = Modifier,
 ) {
   val grouping = rememberOverviewState()
   val photos = state.photos
@@ -76,7 +74,7 @@ fun PlaceScreen(
           is PhotosState.Shown ->
             if (photos.photos.snapshot.size == 0) Note(Icons.PhotosOutline, tr(S.nothing_here_yet), "photos-empty")
             else {
-              host.Photos(photos.photos, grouping, details, dock ?: (bottom + 84.dp), Modifier.fillMaxSize())
+              host.Photos(photos.photos, grouping, dock ?: (bottom + 84.dp), Modifier.fillMaxSize())
               if (dock == null) GroupingPill(grouping, Modifier.align(Alignment.BottomCenter).padding(bottom = bottom + 16.dp))
             }
         }
