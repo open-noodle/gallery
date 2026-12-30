@@ -141,9 +141,12 @@ struct PlannedActionTests {
   }
 
   /// Only photos that were here and are not any more fly.
-  @Test func whatLeavesWhere() {
+  @Test func whatLeavesWhere() throws {
     #expect(ActionVerb.archive.leaves(.photos) && !ActionVerb.archive.leaves(.ownAlbum) && !ActionVerb.archive.leaves(.favorites))
     #expect(ActionVerb.unarchive.leaves(.archive) && !ActionVerb.unarchive.leaves(.photos))
+    let tag = ActionPlace(.place, keepsArchived: true)
+    let archived = try #require(PlannedAction(.archive, [photo(1)], in: tag, trashEnabled: true)), trashed = try #require(PlannedAction(.delete, [photo(1)], in: tag, trashEnabled: true))
+    #expect(!archived.leaves && trashed.leaves, "a tag's list has archived photos too")
     for surface in ActionSurface.allCases {
       #expect(ActionVerb.trash.leaves(surface) && ActionVerb.lock.leaves(surface) && !ActionVerb.favorite.leaves(surface))
     }

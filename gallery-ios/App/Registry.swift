@@ -235,8 +235,9 @@ enum Registry {
     return TagPage(path) {
       ListPhotosGrid(
         { timelines.named(kept: { await calls.keptPhotos(path) }) { try await calls.photos(path, ids: tags.ids(path, or: ids)) } },
-        main.pictures, place: nil, made: { f.tagPhotos = $0 }
-      ) { key, rect, _, grid in f.show(key, rect, over: grid, opening: ViewerOpening(ActionPlace(.place))) }
+        main.pictures, place: nil, made: { f.tagPhotos = $0 },
+        selectionBar: { AnyView(SelectionBar(f.bars.model($0, f.actions, f.flights, place: ActionPlace(.place, keepsArchived: true)))) }
+      ) { key, rect, _, grid in f.show(key, rect, over: grid, opening: ViewerOpening(ActionPlace(.place, keepsArchived: true))) }
     }
   }
 
