@@ -35,6 +35,7 @@ class SearchMovesTest {
     when (route) {
       is Route.Album -> SearchScope.Album("${route.id}")
       is Route.Space -> SearchScope.Space("${route.id}")
+      is Route.Tag -> SearchScope.Tag(route.path, route.ids.map { "$it" })
       else -> null
     }
   }
@@ -111,6 +112,17 @@ class SearchMovesTest {
     assertEquals(listOf("Pia") to SearchScope.Photos(), nav.told.last())
     nav.navigate { it.back()!! }
     assertNull("on its first page Back ends it", nav.now.search)
+  }
+
+  /** A tag's page is that tag; the tags chosen elsewhere wait for the way back. */
+  @Test
+  fun `a tag's page takes no other tag and gives them back`() {
+    val nav = searching(Navigation()) { it.copy(people = listOf(anna), tags = listOf(TagPick("t", "Snow"))) }
+    nav.navigate { it.push(Route.Tag("Trips", listOf(trip))) }
+    assertEquals(SearchScope.Tag("Trips", listOf("$trip")), nav.search!!.scope)
+    assertEquals(emptyList<TagPick>() to 1, nav.search!!.state.filters.tags to nav.search!!.state.filters.people.size)
+    nav.navigate { it.back()!! }
+    assertEquals(listOf(TagPick("t", "Snow")), nav.search!!.state.filters.tags)
   }
 
   @Test

@@ -176,7 +176,7 @@ private fun Details(photo: AssetDetails, source: DetailsSource) {
       Section.Rating -> Rating(info?.exif?.rating, edits[DetailEdit.Rating]) { change(Mutation.SetRating(asset!!, it)) }
       Section.Tags -> Tags(tags, edits[DetailEdit.Tags], onRemove = { tag ->
         change(Mutation.RemoveTag(listOf(asset!!), tag.id)) { if (it) tagsChanged++ }
-      }, onSearch = if (source.canSearchTags) source::searchTag else null) { editing = EDIT_TAGS }
+      }, onOpen = if (source.canOpenTags) source::openTag else null) { editing = EDIT_TAGS }
       Section.AppearsIn -> AppearsIn(info!!, source)
       Section.Troubleshoot -> if (source.canOpen(Route.Troubleshoot(photo.ref.row))) Group(Modifier.padding(top = 18.dp)) {
         ActionRow(Icons.Wrench, tr(S.troubleshoot), "details-troubleshoot") { source.open(Route.Troubleshoot(photo.ref.row)) }
@@ -417,7 +417,7 @@ internal val STAR = StarGold
 /** The owner's tags, to take off and add to; others' only to read (#796). */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Tags(tags: PhotoTags?, edit: EditState?, onRemove: (Tag) -> Unit, onSearch: ((Tag) -> Unit)? = null, onAdd: () -> Unit) {
+private fun Tags(tags: PhotoTags?, edit: EditState?, onRemove: (Tag) -> Unit, onOpen: ((Tag) -> Unit)? = null, onAdd: () -> Unit) {
   SectionTitle(tr(S.tags))
   when (tags) {
     null -> Unit
@@ -426,8 +426,7 @@ private fun Tags(tags: PhotoTags?, edit: EditState?, onRemove: (Tag) -> Unit, on
       for (tag in tags.tags) TagChip(
         tag.value, "tag-${tag.value}", Modifier.copies(tag.value), tr(S.remove_tag), "untag-${tag.value}", edit == EditState.Allowed,
         onRemove = if (edit != null) ({ onRemove(tag) }) else null,
-        // A tap searches the Library for that tag alone.
-        onClick = onSearch?.let { search -> { search(tag) } }, clickLabel = tr(S.search),
+        onClick = onOpen?.let { open -> { open(tag) } }, clickLabel = tr(S.view_tag),
       )
       if (edit != null) QuietButton(tr(S.add_tag), "details-add-tag", enabled = edit == EditState.Allowed, onClick = onAdd)
     }

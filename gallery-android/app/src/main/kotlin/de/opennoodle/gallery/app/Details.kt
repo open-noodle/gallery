@@ -75,15 +75,13 @@ private class AppDetails(private val core: AppCore, private val model: MainViewM
     model.navigate { it.push(route) }
   }
 
-  // A tag chip searches the Library for that tag alone. Somebody else holding the phone has no search.
-  override val canSearchTags: Boolean get() = !core.appSettings.state.value.readOnly
+  // Somebody else holding the phone has no pages.
+  override val canOpenTags: Boolean get() = !core.appSettings.state.value.readOnly
 
-  override fun searchTag(tag: de.opennoodle.gallery.core.api.Tag) {
-    val policy = de.opennoodle.gallery.core.model.Policy(readOnly = core.appSettings.state.value.readOnly)
-    val start = de.opennoodle.gallery.core.rest.search.SearchStart.tag("${tag.id}", tag.value)
-    var opened = false
-    model.navigate { now -> searchLibrary(core, now, policy, start, de.opennoodle.gallery.core.rest.search.SearchSpaces())?.also { opened = true } ?: now }
-    if (opened) core.viewer?.close()
+  override fun openTag(tag: Tag) {
+    core.viewer?.close()
+    // On its own page already.
+    model.navigate { now -> if ((now.pages.lastOrNull()?.route as? Route.Tag)?.path == tag.value) now else now.push(Route.Tag(tag.value, listOf(tag.id))) }
   }
 
   override fun viewPlace(at: GeoPoint) = activity.viewPlace(at)

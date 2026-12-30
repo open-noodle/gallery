@@ -505,6 +505,8 @@ private fun PageContent(
       else PersonPage(person, core.faces, remember(core) { PersonTimelineGrid(core.photoGrid) { scope, row -> core.viewer?.open(scope, row) } }, leave, videos = rememberPersonVideos(core))
     }
     is Route.Search -> if (settings.readOnly) LaunchedEffect(id) { leave() } else SearchDestination(route, core, model, id)
+    is Route.Tags, is Route.Tag ->
+      if (settings.readOnly) LaunchedEffect(id) { leave() } else LibraryDestination(route, core, readOnly = false, { to -> model.navigate { it.push(to) } }, leave)
     is Route.Photos, Route.DeviceAlbums, is Route.DeviceAlbum ->
       LibraryDestination(route, core, settings.readOnly, { to -> model.navigate { it.push(to) } }, leave)
     Route.LockedFolder -> {

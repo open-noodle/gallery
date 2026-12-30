@@ -66,6 +66,8 @@ class AssetMutations(
   private val device: DeviceDeletion = DeviceDeletion.Off,
   /** The server has more to say about it, such as the names of a place. */
   private val onChanged: () -> Unit = {},
+  /** Tags were put on photos or taken off, which sync says nothing of. */
+  private val onTagged: () -> Unit = {},
   private val log: (LogLevel, String, Throwable?) -> Unit = { _, _, _ -> },
   private val now: () -> Long = System::currentTimeMillis,
   private val step: Int = STEP,
@@ -110,7 +112,10 @@ class AssetMutations(
         else log(LogLevel.Warning, "${mutation.javaClass.simpleName}: ${result.failed.size} of ${mutation.assets.size} failed, $error", null)
       }
       task.end(cancelled = result.declined)
-      if (result.done.isNotEmpty() || result.isSuccess) onChanged()
+      if (result.done.isNotEmpty() || result.isSuccess) {
+        onChanged()
+        if (mutation is Mutation.AddTags || mutation is Mutation.RemoveTag) onTagged()
+      }
       return result
     } catch (e: CancellationException) {
       task.end(cancelled = true)

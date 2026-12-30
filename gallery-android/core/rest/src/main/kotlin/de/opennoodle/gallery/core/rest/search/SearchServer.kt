@@ -92,6 +92,7 @@ class LiveSearchServer(private val transport: HttpTransport) : SearchServer {
       searchOptions = isGallery && features?.searchOptions == true,
       localTakenRange = features?.localTakenRange == true,
       favoritesAcrossSpaces = isGallery && features?.searchFavoritesAcrossSpaces == true,
+      archiveAcrossSpaces = isGallery && version > ServerVersion(6, 0, 0),
       smartSearch = features?.smartSearch == true,
       ocr = features?.ocr == true,
       viewerFavorites = Capability.ViewerFavorites in known,

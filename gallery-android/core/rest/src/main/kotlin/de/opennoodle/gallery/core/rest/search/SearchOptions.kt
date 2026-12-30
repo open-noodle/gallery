@@ -83,6 +83,8 @@ data class SearchCapabilities(
   val localTakenRange: Boolean,
   /** Favorites may add partners and spaces with visibility unset, so the Favorites page searches what it shows. */
   val favoritesAcrossSpaces: Boolean = false,
+  /** Shared spaces may be asked for with visibility unset, which brings the viewer's own archived photos: after 6.0.0. */
+  val archiveAcrossSpaces: Boolean = false,
   /** "Photos that look like". */
   val smartSearch: Boolean = false,
   /** Text written in photos. */

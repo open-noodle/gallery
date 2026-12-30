@@ -97,6 +97,7 @@ class ListSearchWords(val placeholder: StringKey, val counted: StringKey? = null
       SearchedList.Spaces -> ListSearchWords(S.spaces_search_hint, S.spaces_result_count, S.search_with_member)
       is SearchedList.People -> ListSearchWords(S.search_people)
       SearchedList.Places, SearchedList.Map -> ListSearchWords(S.search_places)
+      is SearchedList.Tags -> ListSearchWords(S.search_tags)
       is SearchedList.SpaceAlbums -> ListSearchWords(S.space_albums_search_hint)
       SearchedList.Memories -> ListSearchWords(S.memories_search_placeholder)
       SearchedList.SharedLinks -> ListSearchWords(S.search_shared_links)

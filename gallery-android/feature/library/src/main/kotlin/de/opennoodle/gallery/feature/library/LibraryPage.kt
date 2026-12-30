@@ -94,6 +94,7 @@ class LibrarySlots(
   val spaces: LibraryShelf? = null,
   val people: LibraryShelf? = null,
   val places: LibraryShelf? = null,
+  val tags: LibraryShelf? = null,
   val memories: LibraryShelf? = null,
   val rows: List<LibraryRows> = emptyList(),
   val pins: List<PinFaces> = emptyList(),
@@ -123,6 +124,7 @@ fun LibraryPage(host: TabHost, model: LibraryModel, pictures: LibraryPictures, s
       item("quick") { Box(Modifier.widthIn(max = MOST_WIDE)) { QuickTiles(model, pictures, host::open, wide) } }
       slots.people?.let { people -> item("people") { Column(Modifier.widthIn(max = MOST_WIDE).padding(top = 18.dp)) { people.Shelf(scope) } } }
       slots.places?.let { places -> item("places") { Column(Modifier.widthIn(max = MOST_WIDE)) { places.Shelf(scope) } } }
+      slots.tags?.let { tags -> item("tags") { Column(Modifier.widthIn(max = MOST_WIDE)) { tags.Shelf(scope) } } }
       slots.memories?.let { memories -> item("memories") { Column(Modifier.widthIn(max = MOST_WIDE)) { memories.Shelf(scope) } } }
       // A page that is a place of the bar is not repeated here (iOS `LibraryRow.shown`).
       item("quiet") { QuietGroup(slots.rows, facts.isOnline, host.tabs.mapNotNullTo(HashSet()) { it.route }, host::open) }

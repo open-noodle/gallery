@@ -86,6 +86,9 @@ sealed interface SearchedList {
   data class People(val space: String? = null) : SearchedList
   data object Places : SearchedList
 
+  /** The tags under [path], at every level; all of them without one. */
+  data class Tags(val path: String? = null) : SearchedList
+
   /** The photos of the map, by the city or country they were taken in. */
   data object Map : SearchedList
   data class SpaceAlbums(val space: String, val folder: String? = null) : SearchedList
