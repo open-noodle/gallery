@@ -2426,6 +2426,14 @@ export class SharedSpaceRepository {
         .leftJoin('user as inviter', (join) =>
           join.on(sql`"inviter"."id"::text`, '=', sql`"shared_space_activity"."data"->>'invitedById'`),
         )
+        // Who a member_remove or member_role_change is about; userId is the one who did it.
+        .leftJoin('user as member', (join) =>
+          join.on(
+            sql`"member"."id"::text`,
+            '=',
+            sql`COALESCE("shared_space_activity"."data"->>'removedUserId', "shared_space_activity"."data"->>'targetUserId')`,
+          ),
+        )
         .select([
           'shared_space_activity.id',
           'shared_space_activity.type',
@@ -2437,6 +2445,7 @@ export class SharedSpaceRepository {
           'user.profileImagePath',
           'user.avatarColor',
           'inviter.name as invitedByName',
+          'member.name as memberName',
         ])
         .where('shared_space_activity.spaceId', '=', spaceId)
         // Drop album link/unlink entries whose album no longer exists (e.g. the abandoned create-flow
