@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsSelected
@@ -18,6 +19,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import de.opennoodle.gallery.core.api.Selection
 import de.opennoodle.gallery.core.api.TimelineScope
 import de.opennoodle.gallery.core.model.AssetRef
 import de.opennoodle.gallery.core.model.GeoPoint
@@ -153,6 +155,27 @@ class PlacesScreenTest {
   @Composable
   private fun Place() = Window {
     PlaceScreen(place, PlainPhotos { photo, among -> photos += photo to among }, { shownAt += it }, { backs++ })
+  }
+
+  @Test
+  fun `a place gives the dock to the selection until it is cleared`() {
+    val shown = (place.photos as PhotosState.Shown).photos
+    val host = PlainPhotos()
+    val dock = PageDock().apply { tabs = 90.dp }
+    compose.setContent {
+      val work = rememberCoroutineScope()
+      if (host.selection == null) host.selection = Selection(work, shown.source, null)
+      CompositionLocalProvider(LocalPageDock provides dock) {
+        Window { PlaceScreen(place, host, { shownAt += it }, { backs++ }) }
+      }
+    }
+    compose.runOnIdle { host.selection!!.set(shown.snapshot, 0..1, true) }
+    compose.onNodeWithTag("view-in-map").assertDoesNotExist()
+    assertTrue(dock.selecting)
+    compose.onNodeWithTag("stop-selecting").performClick()
+    compose.onNodeWithTag("view-in-map").assertExists()
+    assertTrue(!dock.selecting && host.selection!!.state.value.isEmpty)
+    assertEquals(0, backs)
   }
 
   @Test

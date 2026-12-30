@@ -9,9 +9,13 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
 import androidx.test.runner.lifecycle.Stage
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.Until
 import de.opennoodle.gallery.core.api.TimelineScope
 import de.opennoodle.gallery.core.api.TimelineSource
 import de.opennoodle.gallery.core.api.TimelineState
+import de.opennoodle.gallery.core.model.GeoPoint
 import de.opennoodle.gallery.core.model.Policy
 import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.core.model.Route
@@ -20,6 +24,7 @@ import de.opennoodle.gallery.core.rest.connect.FindResult
 import de.opennoodle.gallery.core.rest.connect.SignInResult
 import de.opennoodle.gallery.core.rest.search.TypingModel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
@@ -250,6 +255,65 @@ class SearchRotationOnDeviceTest {
       }
       assertTrue("the session still keeps its search", kept)
       assertEquals("nothing that leads to the window that is gone", listOf(null, null), left)
+    } finally {
+      finish()
+      core.signIn.signOut()
+    }
+  }
+
+  @Test
+  fun selected_place_and_map_photos_keep_their_actions_when_the_window_is_made_again(): Unit = runBlocking {
+    val address = InstrumentationRegistry.getArguments().getString("server")
+    assumeNotNull(address)
+    val library = library(address!!)
+    val location = GeoPoint(38.7223, -9.1393)
+    val point = """{"latitude":${location.latitude},"longitude":${location.longitude}}""".toRequestBody(json)
+    val cities = library.ids.map { id ->
+      parse(call(address, "PUT", "/assets/$id", library.token, point)).getValue("exifInfo").jsonObject.getValue("city").jsonPrimitive.content
+    }
+    val core = (context.applicationContext as GalleryApp).graph.core.await()
+    signedIn(core, address, library)
+    val device = UiDevice.getInstance(instrumentation)
+    val tile = By.pkg(context.packageName).clazz("android.widget.ImageView").longClickable(true)
+    fun photos() = device.findObjects(tile).sortedWith(compareBy({ it.visibleCenter.y }, { it.visibleCenter.x }))
+    fun button(tag: String) = checkNotNull(device.wait(Until.findObject(By.res(tag)), 15_000)) { "Missing $tag" }
+    try {
+      startSteady()
+      for (route in listOf(Route.Place(cities.distinct().single()), Route.Map(location))) {
+        val model = modelOf(shownWindow())
+        instrumentation.runOnMainSync { model.navigate { it.push(route) } }
+        if (route is Route.Map) {
+          val top = button("map-count").visibleCenter
+          device.swipe(top.x, top.y, top.x, device.displayHeight / 5, 30)
+        }
+        check(device.wait(Until.hasObject(tile), 30_000)) { "Missing photos in $route" }
+        device.waitForIdle()
+        val page = model.state.value!!.navigation.pages.last().id
+        suspend fun chosen(count: Int): Set<RemoteId?> {
+          val state = checkNotNull(core.pageSelections[page]).selection.state
+          val ready = withTimeoutOrNull(5_000) { state.first { it.facts.size == count } }
+          checkNotNull(ready) {
+            "$route expected $count, selected ${state.value.size} photos: ${photos().map { it.visibleCenter to it.isSelected }}"
+          }
+          return ready.facts.map { it.ref.remote }.toSet()
+        }
+        photos().first().longClick()
+        button("stop-selecting")
+        assertEquals("$route long press", setOf(RemoteId.parse(library.ids.last())), chosen(1))
+        photos()[1].click()
+        val expected = library.ids.takeLast(2).map { RemoteId.parse(it)!! }.toSet()
+        assertEquals("$route before rotation", expected, chosen(2))
+        val window = shownWindow()
+        instrumentation.runOnMainSync { window.recreate() }
+        withTimeout(10_000) { while (shownWindow() === window) delay(100) }
+        assertTrue(button("action:Share").isEnabled)
+        assertTrue(button("action:AddTo").isEnabled)
+        assertEquals("$route after rotation", expected, chosen(2))
+        button("action:Favorite").click()
+        check(device.wait(Until.gone(By.res("selection-bar")), 15_000)) { "Selection stayed open in $route" }
+        val favorites = library.ids.filter { id -> parse(call(address, "GET", "/assets/$id", library.token, null)).getValue("isFavorite").jsonPrimitive.content == "true" }
+        assertEquals("$route", if (route is Route.Place) library.ids.takeLast(2) else emptyList<String>(), favorites)
+      }
     } finally {
       finish()
       core.signIn.signOut()

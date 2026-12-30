@@ -68,7 +68,7 @@
     "CoreSyncTests": ["CoreModel", "CoreAPI", "CoreHTTP", "CoreDB", "CoreSync", "CoreREST"],
     "FixtureTests": ["CoreModel", "CoreAPI"], "GraphTests": [],
     "SessionEndStepsTests": ["CoreModel", "CoreAPI", "CoreHTTP", "CoreREST", "CoreDB", "CoreSync", "CoreBackup", "ShareHandOver", "HomeWidgets", "GalleryImages", "FeatureCleanup", "SessionEndSteps"],
-    "SearchFlowTests": ["CoreModel", "CoreAPI", "CoreHTTP", "CoreREST", "CoreDB", "CoreSync", "CSQLite", "GalleryImages", "GalleryStrings", "UIDesign", "UIMotion", "UITimeline", "FeatureAlbums", "FeatureSearch", "FeatureShell"]
+    "SearchFlowTests": ["CoreModel", "CoreAPI", "CoreHTTP", "CoreREST", "CoreDB", "CoreSync", "CSQLite", "GalleryImages", "GalleryStrings", "UIDesign", "UIMotion", "UITimeline", "FeatureActions", "FeatureAlbums", "FeaturePhotos", "FeatureSearch", "FeatureShell"]
   },
   "harnesses": {
     "BackupKillHarness": ["CoreModel", "CoreAPI", "CoreHTTP", "CoreDB", "CoreSync", "CoreDevice", "CoreBackup", "ShareHandOver"]

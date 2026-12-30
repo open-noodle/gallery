@@ -19,6 +19,8 @@ import FeatureSpaces
 import GalleryStrings
 import SwiftUI
 import UIDesign
+import UIMotion
+import UITimeline
 
 /// What the features bring to the shell: the places, rows and destinations of albums, spaces, the library, search, the
 /// backup's row and mark, the viewer and the memory lane.
@@ -177,7 +179,7 @@ enum Registry {
             let options = f.map.options, places = f.map.places
             return AnyView(
               // One grid while the map moves: each rest reads the photos in sight into it, never a new grid (and a flash).
-              list(main, .library, opening: ViewerOpening(ActionPlace(.map)), key: MapList(bounds: bounds, places: places), made: { f.mapPhotos = $0 }) { viewer in
+              list(main, nil, opening: ViewerOpening(ActionPlace(.map)), key: MapList(bounds: bounds, places: places), made: { f.mapPhotos = $0 }) { viewer in
                 MapTimeline(viewer: viewer, options: options, bounds: bounds, places: places, now: Int64(Date().timeIntervalSince1970 * 1000))
               }
             )
@@ -232,8 +234,21 @@ enum Registry {
     made: @escaping (ListPhotos) -> Void = { _ in }, _ query: @escaping @Sendable (RemoteId) -> any DatabaseTimeline
   ) -> some View {
     let f = main.features!, timelines = main.core.library.timelines
+    let surface = opening.place.surface
+    let selectable = ListPhotos.canSelect(on: surface, readOnly: main.shell.readOnly)
+    let bar: (TimelineModel) -> AnyView = { grid in
+      let model = f.bars.model(grid, f.actions, f.flights, place: opening.place)
+      let search: (() -> Void)? = surface == .place ? { f.searchWithSelection() } : nil
+      return AnyView(
+        SelectionBar(model, search: search)
+          .padding(.bottom, surface == .map && f.map.isSearching ? Approved.Search.listRoom : 0)
+          .onAppear { [weak model] in grid.onVanished = { model?.vanished($0) } }
+          .onDisappear { f.bars.remove(grid) }
+      )
+    }
     return ListPhotosGrid(
-      { timelines.open(.main(.both), query) }, main.pictures, place: place?.rawValue, key: key, empty: empty, made: made
+      { timelines.open(.main(.both), query) }, main.pictures, place: place?.rawValue, key: key, empty: empty, made: made,
+      selectionBar: selectable ? bar : nil
     ) { key, rect, _, grid in f.show(key, rect, over: grid, opening: opening) }
   }
 

@@ -1,13 +1,23 @@
 package de.opennoodle.gallery.app
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.opennoodle.gallery.core.api.MutationResult
 import de.opennoodle.gallery.core.api.ServerLink
+import de.opennoodle.gallery.core.api.Surface
 import de.opennoodle.gallery.core.api.TimelineScope
 import de.opennoodle.gallery.core.model.Capability
 import de.opennoodle.gallery.core.model.GeoPoint
@@ -16,7 +26,7 @@ import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.core.model.Route
 import de.opennoodle.gallery.core.model.RowKey
 import de.opennoodle.gallery.core.rest.connect.ServerFacts
-import de.opennoodle.gallery.core.rest.search.SearchScope
+import de.opennoodle.gallery.core.rest.search.SearchedList
 import de.opennoodle.gallery.core.rest.search.SearchSpaces
 import de.opennoodle.gallery.core.rest.search.SearchStart
 import de.opennoodle.gallery.feature.places.EditLocation
@@ -26,10 +36,14 @@ import de.opennoodle.gallery.feature.places.MapModel
 import de.opennoodle.gallery.feature.places.MapPage
 import de.opennoodle.gallery.feature.places.MapServer
 import de.opennoodle.gallery.feature.places.OpenPhoto
+import de.opennoodle.gallery.feature.places.PhotosHost
+import de.opennoodle.gallery.feature.places.PhotosState
 import de.opennoodle.gallery.feature.places.PlaceModel
-import de.opennoodle.gallery.feature.places.PlacePage
+import de.opennoodle.gallery.feature.places.PlaceScreen
 import de.opennoodle.gallery.feature.places.PlacesModel
 import de.opennoodle.gallery.feature.places.PlacesPage
+import de.opennoodle.gallery.ui.design.components.listSearchRoom
+import de.opennoodle.gallery.ui.design.shell.LocalSelectionSearch
 import de.opennoodle.gallery.ui.design.shell.LocalTabRoot
 
 /** What the server says of maps. Of one whose features are not read yet nothing is said to be off. */
@@ -62,16 +76,18 @@ internal fun openAmong(view: (TimelineScope, RowKey) -> Unit) = OpenPhoto { phot
 fun PlacesDestination(page: Int, route: Route, core: AppCore, model: MainViewModel, leave: () -> Unit) {
   val scope = rememberCoroutineScope()
   val pictures = core.placePictures
-  fun open(to: Route) = model.navigate { it.push(to) }
+  val open: (Route) -> Unit = remember(model) { { to -> model.navigate { it.push(to) } } }
   val onOpen = remember(core) { openAmong { scope, row -> core.viewer?.open(scope, row) } }
-  val host = remember(core) { PlaceTimelineGrid(core.photoGrid) { scope, row -> core.viewer?.open(scope, row) } }
   when (route) {
     Route.Places -> PlacesPage(rememberPlaces(core), core.mapEngine, pictures, { open(Route.Place(it)) }, { open(Route.Map()) }, leave, search = core.listSearch)
     is Route.Place -> {
       val port = pagePort(core)
       val place = remember(core, route) { PlaceModel(scope, core.collections, port, core.mapServer, route.city) }
       // The dock's Search searches the place.
-      PlacePage(place, host, { at: GeoPoint -> open(Route.Map(at)) }, leave)
+      val state by place.state.collectAsStateWithLifecycle()
+      PlacePhotos(core, state.photos, open) { host ->
+        PlaceScreen(state, host, { at: GeoPoint -> open(Route.Map(at)) }, leave)
+      }
     }
     is Route.Map -> {
       val map = remember(core) { MapModel(scope, core.collections, core.timelines, core.appSettings, core.mapServer) }
@@ -83,8 +99,38 @@ fun PlacesDestination(page: Int, route: Route, core: AppCore, model: MainViewMod
         val policy = Policy(readOnly = core.appSettings.state.value.readOnly)
         model.navigate { now -> searchLibrary(core, now, policy, SearchStart.words(typed), SearchSpaces()) ?: now }
       }
-      MapPage(map, route.at, core.mapKit, pictures, host, onOpen, onTop, leave, search = core.listSearch, onSearchEverywhere = everywhere)
+      val state by map.state.collectAsStateWithLifecycle()
+      PlacePhotos(core, state.photos.takeUnless { state.server.isOff }, open) { host ->
+        MapPage(map, state, route.at, core.mapKit, pictures, host, onOpen, onTop, leave, search = core.listSearch, onSearchEverywhere = everywhere)
+      }
     }
     else -> LaunchedEffect(page) { leave() }
+  }
+}
+
+@Composable
+private fun PlacePhotos(core: AppCore, state: PhotosState?, open: (Route) -> Unit, content: @Composable (PhotosHost) -> Unit) {
+  val settings by core.appSettings.state.collectAsStateWithLifecycle()
+  val photos = (state as? PhotosState.Shown)?.photos
+  val host = rememberPlaceGrid(core.photoGrid, photos, settings.readOnly, core.accountKey(), core.selections) { scope, row ->
+    core.viewer?.open(scope, row)
+  }
+  Box(Modifier.fillMaxSize()) {
+    content(host)
+    val selected = host.selection
+    if (selected != null && photos != null) {
+      val map = photos.scope is TimelineScope.Map
+      val search = core.listSearch.open.collectAsStateWithLifecycle().value
+      val field = listSearchRoom(map && search?.list == SearchedList.Map)
+      val gap = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+      val selectionSearch = LocalSelectionSearch.current.takeUnless { map }
+      key(selected) {
+        CompositionLocalProvider(LocalSelectionSearch provides selectionSearch) {
+          Box(Modifier.fillMaxSize().padding(bottom = field)) {
+            PhotoActions(core, selected, Surface.of(photos.scope), photos.source::details, gap, open)
+          }
+        }
+      }
+    }
   }
 }

@@ -63,6 +63,7 @@ import de.opennoodle.gallery.core.api.Place
 import de.opennoodle.gallery.core.api.PlacesCollection
 import de.opennoodle.gallery.core.api.RemovableSpace
 import de.opennoodle.gallery.core.api.RowChange
+import de.opennoodle.gallery.core.api.Selection
 import de.opennoodle.gallery.core.api.Space
 import de.opennoodle.gallery.core.api.SpaceAlbums
 import de.opennoodle.gallery.core.api.SpaceRemoval
@@ -157,6 +158,8 @@ val pictures = PlacePictures { of, side ->
 
 /** Squares in place of the timeline's grid. Null [onOpen]: there is no viewer. */
 class PlainPhotos(private val onOpen: OpenPhoto? = null) : PhotosHost {
+  override var selection: Selection? = null
+
   var isInSheet = false
     private set
 

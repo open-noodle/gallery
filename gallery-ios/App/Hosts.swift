@@ -154,6 +154,10 @@ struct AlbumActivity: View {
 @MainActor final class SelectionBars {
   private var kept: [(grid: () -> TimelineModel?, model: SelectionModel)] = []
 
+  func remove(_ grid: TimelineModel) {
+    kept.removeAll { $0.grid() === grid }
+  }
+
   func model(_ grid: TimelineModel, _ actions: PhotoActions, _ flights: Flights, place: ActionPlace) -> SelectionModel {
     kept.removeAll { $0.grid() == nil }
     if let found = kept.first(where: { $0.grid() === grid }) { return found.model }

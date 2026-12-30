@@ -31,6 +31,13 @@ private func snapshot(_ keys: Int64...) -> IndexSnapshot {
 @MainActor
 @Suite(.timeLimit(.minutes(1)))
 struct ListPhotosTests {
+  @Test func onlyPlaceAndMapListsAllowSelectionOutsideReadOnlyMode() {
+    for surface in ActionSurface.allCases {
+      #expect(ListPhotos.canSelect(on: surface, readOnly: false) == (surface == .map || surface == .place))
+      #expect(!ListPhotos.canSelect(on: surface, readOnly: true))
+    }
+  }
+
   private func until(_ done: () -> Bool) async { for _ in 0..<3_000 where !done() { try? await Task.sleep(for: .milliseconds(1)) } }
 
   @Test func itShowsWhatTheListHoldsAndTakesNothingOfTheAccountBefore() async {
