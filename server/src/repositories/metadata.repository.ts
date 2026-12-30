@@ -96,6 +96,7 @@ export const IMMICH_TAGS = [
   'ContentIdentifier',
   'CreateDate',
   'CreationDate',
+  'CreatorTool',
   'DateTimeCreated',
   'DateTimeOriginal',
   'DateTimeUTC',
