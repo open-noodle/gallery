@@ -81,7 +81,7 @@ import Testing
 
   /// An empty trash or archive says what lands there and how, not only that nothing is there.
   @Test func anEmptyTrashOrArchiveSaysWhatLandsThereAndHow() throws {
-    for tag in ["en", "de", "fr", "it", "nl", "pl", "es", "ru", "zh-Hans", "zh-Hant"] {
+    for tag in ["en", "de", "fr", "it", "nl", "pl", "es", "pt", "ru", "zh-Hans", "zh-Hant"] {
       let words = StringCatalog.shared.strings(AppLocale(tag))
       for list in [LibraryList.trash, .archive] {
         let empty = LibraryModel.empty(list)

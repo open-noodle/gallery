@@ -1404,6 +1404,7 @@
   "editor_unknown_edits": "Esta foto tiene una edición que esta app no conoce. Para conservarla, recortar, girar y reflejar están desactivados.",
   "editor_unsupported": "Esta foto o vídeo no se puede editar aquí.",
   "errors": {
+    "cant_get_faces": "No se pudieron obtener las caras",
     "error_adding_assets_to_space": "Error al añadir recursos al Space",
     "error_loading_activities": "No se pudo cargar más actividad",
     "error_removing_assets_from_space": "Error al quitar recursos del Space",

@@ -33,7 +33,7 @@ struct BundleLocalizationsTests {
       ("NSLocationWhenInUseUsageDescription", S.ios_location_permission),
     ]
     for (name, key) in keys { #expect(project.contains("        \(name): \(english(key))\n")) }
-    for tag in ["en", "de", "fr", "it", "nl", "pl", "es", "ru", "zh-Hans", "zh-Hant"] {
+    for tag in ["en", "de", "fr", "it", "nl", "pl", "es", "pt", "ru", "zh-Hans", "zh-Hant"] {
       let file = root.appendingPathComponent("App/Generated/\(tag).lproj/InfoPlist.strings")
       let found = try #require(NSDictionary(contentsOf: file) as? [String: String], "\(tag)")
       let strings = StringCatalog.shared.strings(AppLocale(tag))

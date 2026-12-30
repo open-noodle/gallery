@@ -182,9 +182,9 @@ struct SayTests {
 
   // Words
 
-  static let locales = ["en", "de", "fr", "it", "nl", "pl", "es", "ru", "zh-Hans", "zh-Hant"]
+  static let locales = ["en", "de", "fr", "it", "nl", "pl", "es", "pt", "ru", "zh-Hans", "zh-Hant"]
 
-  /// Every case and problem has its words in each of the nine locales, with nothing left as a placeholder.
+  /// Every case and problem has its words in each of the ten locales, with nothing left as a placeholder.
   @Test(arguments: locales)
   func everyCaseHasWords(_ tag: String) {
     let tr = StringCatalog.shared.strings(AppLocale(tag))
@@ -204,7 +204,7 @@ struct SayTests {
     }
   }
 
-  /// The words that are iOS's own are translated, not English, in the nine.
+  /// The words that are iOS's own are translated, not English, in the ten.
   @Test(arguments: locales.dropFirst())
   func iOSWordsAreTranslated(_ tag: String) {
     let tr = StringCatalog.shared.strings(AppLocale(tag)), en = StringCatalog.shared.strings(.english)

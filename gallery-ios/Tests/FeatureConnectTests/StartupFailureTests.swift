@@ -7,7 +7,7 @@ import Testing
 struct StartupFailureTests {
   @Test func aKeychainFailureSaysWhatToTryAndOffersNothingThatCannotHelp() {
     let words = StartupFailureWords(.keychain)
-    for locale in ["en", "de", "fr", "it", "nl", "pl", "es", "ru", "zh-Hans", "zh-Hant"] {
+    for locale in ["en", "de", "fr", "it", "nl", "pl", "es", "pt", "ru", "zh-Hans", "zh-Hant"] {
       let text = StringCatalog.shared.strings(AppLocale(locale))(words.message)
       #expect(!text.isEmpty && !text.contains("Discord") && !text.contains("GitHub"), "\(locale)")
     }

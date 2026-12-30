@@ -200,7 +200,7 @@ struct FreeUpModelTests {
   /// Backup's first screen says that backing up only copies, not that nothing is ever deleted from the device: Free up space
   /// does, when the user asks.
   @Test func backupsFirstScreenPromisesNothingForTheWholeApp() {
-    for locale in StringCatalog.shared.locales where ["en", "de", "fr", "it", "nl", "pl", "es", "ru", "zh-Hans", "zh-Hant"].contains(locale.tag) {
+    for locale in StringCatalog.shared.locales where ["en", "de", "fr", "it", "nl", "pl", "es", "pt", "ru", "zh-Hans", "zh-Hant"].contains(locale.tag) {
       let words = StringCatalog.shared.strings(locale)
       #expect(words(S.backup_point_kept_text_ios).contains(words(S.free_up_space)), "\(locale.tag)")
     }

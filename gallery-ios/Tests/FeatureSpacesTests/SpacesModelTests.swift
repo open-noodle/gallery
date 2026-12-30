@@ -597,7 +597,7 @@ struct SpaceFormsTests {
     #expect(SpaceAddMessage.notUploaded.text(strings) == "Some local assets could not be added to the space")
     #expect(SpaceAddMessage.failed.text(strings) == strings(S.errors_error_adding_assets_to_space))
     // Each of the three says something else, in every language the app keeps.
-    for tag in ["en", "de", "fr", "it", "nl", "pl", "es", "ru", "zh-Hans", "zh-Hant"] {
+    for tag in ["en", "de", "fr", "it", "nl", "pl", "es", "pt", "ru", "zh-Hans", "zh-Hant"] {
       let tr = StringCatalog.shared.strings(AppLocale(tag))
       let said = [SpaceAddMessage.partly(2, of: 5), .notUploaded, .failed].map { $0.text(tr) }
       #expect(Set(said).count == 3 && said.allSatisfy { !$0.contains("{") && !$0.isEmpty }, "\(tag)")

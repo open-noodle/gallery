@@ -1404,6 +1404,7 @@
   "editor_unknown_edits": "Cette photo comporte une modification que cette application ne connaît pas. Pour la conserver, le recadrage, la rotation et la symétrie sont désactivés.",
   "editor_unsupported": "Cette photo ou vidéo ne peut pas être modifiée ici.",
   "errors": {
+    "cant_get_faces": "Impossible de récupérer les visages",
     "error_adding_assets_to_space": "Erreur lors de l'ajout des fichiers à l'espace",
     "error_loading_activities": "Impossible de charger plus d’activité",
     "error_removing_assets_from_space": "Erreur lors du retrait des fichiers de l'espace",

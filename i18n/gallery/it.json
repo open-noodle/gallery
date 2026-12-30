@@ -1404,6 +1404,7 @@
   "editor_unknown_edits": "Questa foto ha una modifica che questa app non conosce. Per conservarla, ritaglio, rotazione e specchiatura sono disattivati.",
   "editor_unsupported": "Questa foto o questo video non può essere modificato qui.",
   "errors": {
+    "cant_get_faces": "Impossibile recuperare i volti",
     "error_adding_assets_to_space": "Errore durante l'aggiunta delle risorse allo Space",
     "error_loading_activities": "Impossibile caricare altre attività",
     "error_removing_assets_from_space": "Errore durante la rimozione delle risorse dallo Space",

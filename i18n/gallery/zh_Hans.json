@@ -1408,6 +1408,7 @@
   "editor_unknown_edits": "此照片有本应用无法识别的编辑。为保留该编辑，裁剪、旋转和镜像已停用。",
   "editor_unsupported": "无法在此编辑此照片或视频。",
   "errors": {
+    "cant_get_faces": "无法获取人脸",
     "error_adding_assets_to_album": "添加照片/视频到相簿时出错",
     "error_adding_assets_to_space": "向 Space 添加资源时出错",
     "error_adding_users_to_album": "添加用户到相簿时出错",

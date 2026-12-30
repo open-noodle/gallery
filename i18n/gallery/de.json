@@ -1406,6 +1406,7 @@
   "editor_unknown_edits": "Dieses Foto hat eine Bearbeitung, die diese App nicht kennt. Damit sie erhalten bleibt, sind Zuschneiden, Drehen und Spiegeln aus.",
   "editor_unsupported": "Dieses Foto oder Video kann hier nicht bearbeitet werden.",
   "errors": {
+    "cant_get_faces": "Gesichter konnten nicht abgerufen werden",
     "error_adding_assets_to_space": "Fehler beim Hinzufügen von Dateien zum Space",
     "error_loading_activities": "Weitere Aktivitäten konnten nicht geladen werden",
     "error_removing_assets_from_space": "Fehler beim Entfernen von Dateien aus dem Space",
