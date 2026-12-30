@@ -761,7 +761,7 @@
   "backup_paused_until": "Il backup è in pausa fino alle {time}",
   "backup_photos": "{count, plural, one {# foto} other {# foto}}",
   "backup_pick_one": "Scegli almeno un album",
-  "backup_pictures_body": "La pagina Backup mostra una piccola immagine e la data di ogni foto in viaggio, e il mese a cui è arrivato il backup. Anche gli elenchi delle foto in attesa e di quelle non riuscite hanno le immagini.",
+  "backup_pictures_body": "Il backup mostra il mese in elaborazione e le miniature dei caricamenti in corso, in attesa o non riusciti. Su iPhone, tieni premuta una foto in un album in «Su questo dispositivo», seleziona altre foto e tocca «Carica».",
   "backup_pictures_title": "Guarda di quali foto si sta facendo il backup",
   "backup_point_cloud": "Contano anche le foto in iCloud",
   "backup_point_cloud_text": "Quelle solo in iCloud vengono scaricate una per una.",

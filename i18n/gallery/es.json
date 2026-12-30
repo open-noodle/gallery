@@ -761,7 +761,7 @@
   "backup_paused_until": "La copia de seguridad está en pausa hasta las {time}",
   "backup_photos": "{count, plural, one {# foto} other {# fotos}}",
   "backup_pick_one": "Elige al menos un álbum",
-  "backup_pictures_body": "La página Copia de seguridad muestra una imagen pequeña y la fecha de cada foto en camino, y el mes por el que va la copia. Las listas de fotos en espera y con error también tienen imágenes.",
+  "backup_pictures_body": "La copia de seguridad muestra el mes que se está procesando y las miniaturas de las subidas en curso, pendientes y fallidas. En el iPhone, mantén pulsada una foto en un álbum de «En este dispositivo», selecciona más fotos y toca «Subir».",
   "backup_pictures_title": "Mira de qué fotos se está haciendo copia",
   "backup_point_cloud": "Las fotos en iCloud también cuentan",
   "backup_point_cloud_text": "Las que solo están en iCloud se descargan de una en una.",
