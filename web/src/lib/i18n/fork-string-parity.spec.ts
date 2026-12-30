@@ -39,9 +39,9 @@ const translated = new Map(
 
 /**
 A fork string is one this repo wrote: a key of the overlay's `i18n/gallery/en.json` that at least one of the
-ten translates.
+nine translates.
 
-Deliberately keyed on "at least one" of the ten, never "all ten" — the latter would make the parity
+Deliberately keyed on "at least one" of the nine, never "all nine" — the latter would make the parity
 assertion below circular and permanently green. It also means a brand-new fork key living only in en.json
 is not yet a fork string, which is what the project invariant wants: new keys land in en.json alone and get
 translated in a later pass.

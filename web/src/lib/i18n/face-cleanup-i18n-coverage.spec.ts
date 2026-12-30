@@ -4,8 +4,8 @@ import { commands } from 'vitest/browser';
 
 // Three things the existing i18n guards cannot see, all of which this feature can get wrong:
 //
-// I6  fork-string-parity derives its key set from "at least one of the ten has it", so a key translated into
-//     NONE of the ten is simply not a fork string and passes silently. This asserts presence directly.
+// I6  fork-string-parity derives its key set from "at least one of the nine has it", so a key translated into
+//     NONE of the nine is simply not a fork string and passes silently. This asserts presence directly.
 // I3b parity only detects a key MISSING from a locale that others still have — never a LEFTOVER. A stale
 //     `face_cleanup_manual_review_bulk_move` in one locale is invisible to every existing test.
 // I7  no guard can see that a reworded English value left its nine translations describing the old wording.

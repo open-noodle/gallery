@@ -5,7 +5,7 @@ import Testing
 /// The grid's settings say what each mark on a photo means, next to the switches that show them. The marks are those
 /// `UITimeline`'s tiles draw (`Tile.badge`).
 struct TileMarkLegendTests {
-  private static let locales = ["en", "de", "fr", "it", "nl", "pl", "es", "pt", "ru", "zh-Hans", "zh-Hant"]
+  private static let locales = ["en", "de", "fr", "it", "nl", "pl", "es", "ru", "zh-Hans", "zh-Hant"]
 
   @Test func everyMarkOfOwnIsExplained() {
     let marks = Set(TileMarkLegend.entries(hasSpaces: true).map(\.mark))

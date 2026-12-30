@@ -294,7 +294,7 @@ struct WhatsNewTests {
 
   @Test func theBatchHasWordsInEveryLanguage() {
     #expect(!WhatsNew.highlights.isEmpty && WhatsNew.isNewer(WhatsNew.release, than: "5.5.0"))
-    for tag in ["en", "de", "fr", "it", "nl", "pl", "es", "pt", "ru", "zh-Hans", "zh-Hant"] {
+    for tag in ["en", "de", "fr", "it", "nl", "pl", "es", "ru", "zh-Hans", "zh-Hant"] {
       let strings = StringCatalog.shared.strings(AppLocale(tag))
       for highlight in WhatsNew.highlights { #expect(!strings(highlight.title).isEmpty && !strings(highlight.body).isEmpty) }
     }

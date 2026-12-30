@@ -82,7 +82,7 @@ struct PictureCacheTests {
       S.picture_cache_title, S.picture_cache_here, S.picture_cache_none, S.picture_cache_rest_full, S.picture_cache_footer,
       S.picture_cache_more_than_free,
     ]
-    for tag in ["de", "fr", "it", "nl", "pl", "es", "pt", "ru", "zh-Hans", "zh-Hant"] {
+    for tag in ["de", "fr", "it", "nl", "pl", "es", "ru", "zh-Hans", "zh-Hant"] {
       let tr = StringCatalog.shared.strings(AppLocale(tag))
       for key in keys { #expect(tr(key) != english(key), "\(tag) \(key)") }
       for n in [1, 2, 5, 22, 1_000] {

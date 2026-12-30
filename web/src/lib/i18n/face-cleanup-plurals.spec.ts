@@ -195,7 +195,7 @@ describe('count arguments must be raw numbers, not formatted strings', () => {
 
 // H9: the guard above (S12.9) only ever checked `en.json`. The bug it exists to catch — a count-bearing
 // key flattened to bare `{count}` with no ICU plural clause — shipped in all NINE fork-maintained
-// translations (de/fr/it/nl/pl/es/ru/zh_Hans/zh_Hant at the time) while that guard stayed green, because it never read
+// translations (de/fr/it/nl/pl/es/ru/zh_Hans/zh_Hant) while that guard stayed green, because it never read
 // a translated file at all. This block reads them.
 const readAdmin = (code: string): Record<string, string> =>
   (JSON.parse(files.get(code)!) as { admin: Record<string, string> }).admin;
@@ -207,10 +207,10 @@ const PLURAL_KEYS = Object.entries(en.admin)
   .filter(([key, value]) => key.startsWith('face_cleanup_') && /\{count,\s*plural/.test(value))
   .map(([key]) => key);
 
-describe('the ten fork locales keep an ICU plural clause on every count-bearing face_cleanup key', () => {
+describe('the nine fork locales keep an ICU plural clause on every count-bearing face_cleanup key', () => {
   // Positive control: if this list were ever empty (a renamed prefix, a moved i18n directory), every
   // assertion below would pass vacuously over zero cases.
-  it('finds at least one plural-bearing key to check across the ten locales (control)', () => {
+  it('finds at least one plural-bearing key to check across the nine locales (control)', () => {
     expect(PLURAL_KEYS.length).toBeGreaterThan(0);
   });
 

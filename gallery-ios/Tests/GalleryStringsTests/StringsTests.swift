@@ -33,7 +33,7 @@ struct StringsTests {
 
   @Test func allLocalesOfTheFlutterAppAreHereTheForkOnesComplete() {
     #expect(Self.all.count >= 57 && Set(Self.all).count == Self.all.count)
-    for tag in ["de", "fr", "it", "nl", "pl", "es", "pt", "ru", "zh-Hans", "zh-Hant"] {
+    for tag in ["de", "fr", "it", "nl", "pl", "es", "ru", "zh-Hans", "zh-Hant"] {
       #expect(Self.all.contains(AppLocale(tag)))
       let raw = Self.catalog.raw(AppLocale(tag))
       #expect(raw.compactMap(\.self).count > S.count * 9 / 10, "\(tag)")

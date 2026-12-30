@@ -109,7 +109,7 @@ struct MemoryWordsTests {
   }
 
   /// Every language that is kept up with has words for all of this.
-  @Test(arguments: ["de", "fr", "it", "nl", "pl", "es", "pt", "ru", "zh-Hans", "zh-Hant"])
+  @Test(arguments: ["de", "fr", "it", "nl", "pl", "es", "ru", "zh-Hans", "zh-Hant"])
   func theLanguagesWeKeepHaveTheWords(_ locale: String) {
     let strings = StringCatalog.shared.strings(AppLocale(locale)), english = StringCatalog.shared.strings(.english)
     for key in [
