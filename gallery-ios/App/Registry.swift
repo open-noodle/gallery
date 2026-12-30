@@ -16,6 +16,7 @@ import FeatureSettings
 import FeatureSharing
 import FeatureShell
 import FeatureSpaces
+import FeatureTags
 import GalleryStrings
 import SwiftUI
 import UIDesign
@@ -129,6 +130,7 @@ enum Registry {
       LibraryShelf { AnyView(QuickTiles(library, thumbs: thumbs) { nav.open($0) }) },
       LibraryShelf { AnyView(PeopleShelf(f.peopleShelf) { nav.open(.people()) }) },
       LibraryShelf { AnyView(PlacesOnShelf(places: f.places, nav: nav, strings: main.strings)) },
+      LibraryShelf { AnyView(TagsShelf(f.tags, thumbs: thumbs) { nav.open($0) }) },
       LibraryShelf { AnyView(MemoriesShelf(f.memories) { nav.open(.memories) }) },
     ]
   }
@@ -172,6 +174,8 @@ enum Registry {
           AnyView(PlacePage(f.places, city: city) {
             list(main, nil, opening: ViewerOpening(ActionPlace(.place))) { viewer in PlaceTimeline(viewer: viewer, city: city) }
           })
+        case let .tags(path): AnyView(TagsPage(f.tags, path: path, thumbs: main.pictures.thumbs) { nav.open($0) })
+        case let .tag(path, ids): AnyView(tag(main, f, path, ids))
         case .map, .mapAt:
           AnyView(MapPage(f.map, whereabouts: f.whereabouts, at: route.coordinate) { bounds in
             let options = f.map.options, places = f.map.places
@@ -223,6 +227,17 @@ enum Registry {
         }
       }
     })
+  }
+
+  /// A tag's photos, which the server names: the last it named at once, and without it.
+  private static func tag(_ main: MainModel, _ f: Features, _ path: String, _ ids: [RemoteId]) -> some View {
+    let timelines = main.core.library.timelines, calls = f.tagCalls, tags = f.tags
+    return TagPage(path) {
+      ListPhotosGrid(
+        { timelines.named(kept: { await calls.keptPhotos(path) }) { try await calls.photos(path, ids: tags.ids(path, or: ids)) } },
+        main.pictures, place: nil, made: { f.tagPhotos = $0 }
+      ) { key, rect, _, grid in f.show(key, rect, over: grid, opening: ViewerOpening(ActionPlace(.place))) }
+    }
   }
 
   /// A list with no page of its own, as a grid whose photos open in the viewer as the list's (`opening`: the trash's with
@@ -293,7 +308,7 @@ enum Registry {
     case .settings, .logs, .preferenceSettings, .gridSettings, .languageSettings, .advancedSettings, .networkingSettings, .pictureCacheSettings,
       .viewerSettings, .notificationSettings, .syncStatus, .whatsNew:
       true
-    case .library, .album, .space, .spaceAlbums, .spaceAlbum, .memories, .memory, .albumActivity, .albums, .spaces, .people, .person, .spacePerson, .places, .place, .map,
+    case .library, .album, .space, .spaceAlbums, .spaceAlbum, .memories, .memory, .albumActivity, .albums, .spaces, .people, .person, .spacePerson, .places, .place, .map, .tags, .tag,
       .sharedLinks, .sharedLink, .partners, .partner, .lockedFolder, .folder, .photoList, .deviceAlbums, .deviceAlbum:
       true
     default: false

@@ -87,6 +87,7 @@ extension Features {
       case .sharedLinks: page(route, S.search_shared_links)
       case .partners: page(route, S.search_partners)
       case .folder: page(route, S.search_this_folder)
+      case .tags: page(route, S.search_tags)
       case .deviceAlbums: page(route, S.search_albums)
       default: nil
       }

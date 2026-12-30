@@ -42,6 +42,7 @@ extension SearchScope {
     case .space: .key("spaces_space")
     case .person, .spacePerson: .key("people")
     case let .place(city): .verbatim(city)
+    case let .tag(path, _): .verbatim(path)
     case .favorites: .key("favorites")
     case .archive: .key("archive")
     case .videos: .key("videos")
@@ -58,6 +59,7 @@ extension SearchScope {
     case .space: "person.2"
     case .person, .spacePerson: "person.crop.circle"
     case .place: "mappin.and.ellipse"
+    case .tag: "tag"
     case .favorites: "heart"
     case .archive: "archivebox"
     case .videos: "video"
@@ -124,9 +126,10 @@ extension SearchPerson {
       id = person
     case let (.album, .spacePerson(person, space)), let (.spaceAlbum, .spacePerson(person, space)):
       id = !isQuery || shown(space) ? Self.spacePersonToken + person : nil
-    case let (.photos, .own(person)), let (.place, .own(person)), let (.videos, .own(person)), let (.favorites, .own(person)):
+    case let (.photos, .own(person)), let (.place, .own(person)), let (.tag, .own(person)), let (.videos, .own(person)), let (.favorites, .own(person)):
       id = spaces.timeline?.isEmpty == true ? person : Self.personToken + person
     case let (.photos, .spacePerson(person, space)), let (.place, .spacePerson(person, space)),
+      let (.tag, .spacePerson(person, space)),
       let (.videos, .spacePerson(person, space)), let (.favorites, .spacePerson(person, space)):
       id = shown(space) ? Self.spacePersonToken + person : nil
     case let (.person, .own(person)), let (.archive, .own(person)), let (.recentlyAdded, .own(person)),
@@ -179,7 +182,10 @@ extension SearchFilters {
       case .favorites: (kept.favoritesOnly, dropped.favoritesOnly) = (false, favoritesOnly)
       case .archived: (kept.archivedOnly, dropped.archivedOnly) = (false, archivedOnly)
       case .mediaType: (kept.mediaType, dropped.mediaType) = (.all, mediaType)
-      case .people, .when, .tags, .rating, .camera, .text, .untagged: break
+      case .tags:
+        dropped.setTags(tags, untagged: untagged)
+        kept.setTags([], untagged: false)
+      case .people, .when, .rating, .camera, .text, .untagged: break
       }
     }
     return (kept, dropped)
@@ -192,6 +198,7 @@ extension SearchFilters {
     for person in dropped.people where !people.contains(where: { $0.isSame(person) }) { people.append(person) }
     if album == .any { album = dropped.album }
     if place == nil { place = dropped.place }
+    if tags.isEmpty, !untagged { setTags(dropped.tags, untagged: dropped.untagged) }
     let isOpen = !scope.fixedSections.contains(.favorites)
     if favorites == .all, !isOpen { favorites = dropped.favorites == .shared && archivedOnly ? .mine : dropped.favorites }
     if favorites == .mine, isOpen, dropped.favorites == .shared, !archivedOnly { favorites = .shared }

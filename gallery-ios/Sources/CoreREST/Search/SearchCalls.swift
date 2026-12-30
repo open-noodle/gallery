@@ -42,6 +42,7 @@ public struct SearchCalls: Sendable {
     return SearchServer(
       isGallery: isGallery, hasOptions: features?.searchOptions == true, localTakenRange: features?.localTakenRange == true,
       favoritesAcrossSpaces: features?.searchFavoritesAcrossSpaces == true,
+      archiveAcrossSpaces: (version.major, version.minor, version.patch) > (6, 0, 0),
       features: features.map(Self.declared) ?? (read?.any.smartSearch == true ? ["smartSearch"] : [])
     )
   }

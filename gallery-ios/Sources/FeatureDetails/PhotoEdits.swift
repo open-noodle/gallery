@@ -41,8 +41,10 @@ import UIMotion
 
 /// What other slices do from the details. Without one, its control is not shown.
 @MainActor public struct DetailsHooks {
-  /// Photos search with this tag chosen.
+  /// The tag's page.
   public var openTag: ((PhotoTag) -> Void)?
+  /// Tags were put on photos or taken off.
+  public var tagged: (() -> Void)?
   public var openAlbum: ((AlbumMention) -> Void)?
   public var openSpace: ((SpaceMention) -> Void)?
   /// Shows a sheet above whatever is on screen; the host knows its window. `dismiss` is called by the sheet when it is done.
@@ -267,6 +269,7 @@ func endedByReturn(_ old: String, _ new: String) -> String? {
       _ = try await server.untag([id], tag.id)
     } done: {
       self.confirmed[id, default: Confirmed()].tags = now.filter { $0.id != tag.id }
+      self.hooks.tagged?()
       self.services.toasts.say(self.strings(S.removed_tagged_assets, ["count": .number(1)]))
     }
   }
@@ -296,6 +299,7 @@ func endedByReturn(_ old: String, _ new: String) -> String? {
         confirmed[id, default: Confirmed()].tags = had + all.filter { t in !had.contains { $0.id == t.id } }
       }
       allTags = allTags.map { tags in tags + made.filter { m in !tags.contains { $0.id == m.id } } }
+      hooks.tagged?()
       services.feel(.confirm)
       services.toasts.say(strings(S.tagged_assets, ["count": .number(count)]))
       return true

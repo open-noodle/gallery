@@ -80,6 +80,7 @@ public enum PageSearch: Hashable, Sendable {
     case let .person(id): self = .scope(.person(id))
     case let .spacePerson(id, space): self = .scope(.spacePerson(space: space, person: id))
     case let .place(city): self = .scope(.place(city))
+    case let .tag(path, ids): self = .scope(.tag(path, ids: ids))
     case let .photoList(list):
       switch list {
       case .favorites: self = .scope(.favorites)
@@ -89,7 +90,7 @@ public enum PageSearch: Hashable, Sendable {
       case .recentlyTaken: self = .scope(.recentlyTaken(owner: user))
       case .trash: self = .none
       }
-    case .albums, .spaces, .people, .places, .map, .mapAt, .memories, .spaceAlbums, .sharedLinks, .partners, .folder, .deviceAlbums:
+    case .albums, .spaces, .people, .places, .map, .mapAt, .memories, .spaceAlbums, .sharedLinks, .partners, .folder, .deviceAlbums, .tags:
       self = .list
     // Every page is named, so that a new one has to say what Search does on it. One photo or one memory, forms and the
     // settings have nothing to narrow, nor has the Library's first page.

@@ -77,7 +77,7 @@ struct SearchSessionTests {
   @Test func everyScopeComesBackAsItWas() throws {
     let scopes: [SearchScope] = [
       .photos(), .photos(.personal), .photos(.spaces), .album(Self.id(1)), .spaceAlbum(Self.id(2)), .space(Self.id(3)),
-      .person(Self.id(4)), .spacePerson(space: Self.id(3), person: Self.id(5)), .place("Lisbon"), .favorites,
+      .person(Self.id(4)), .spacePerson(space: Self.id(3), person: Self.id(5)), .place("Lisbon"), .tag("Trips/Ski", ids: [Self.id(6), Self.id(7)]), .favorites,
       .archive(owner: Self.me), .videos, .recentlyAdded(owner: Self.me), .recentlyTaken(owner: Self.me),
     ]
     for scope in scopes { #expect(try Self.roundTrip(scope) == scope) }
@@ -107,6 +107,8 @@ struct SearchSessionTests {
     #expect(page(nil) == .scope(.photos(.both)))
     #expect(page(nil, .personal) == .scope(.photos(.personal)))
     #expect(page(.album(Self.id(1))) == .scope(.album(Self.id(1))))
+    #expect(page(.tag("Trips", ids: [Self.id(6)])) == .scope(.tag("Trips", ids: [Self.id(6)])))
+    #expect(page(.tags()) == .list && page(.tags(path: "Trips")) == .list)
     #expect(page(.space(Self.id(3))) == .scope(.space(Self.id(3))))
     #expect(page(.spaceAlbum(Self.id(3), album: Self.id(2))) == .scope(.spaceAlbum(Self.id(2))))
     #expect(page(.person(Self.id(4))) == .scope(.person(Self.id(4))))

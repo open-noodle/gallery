@@ -7,7 +7,7 @@ struct SearchStateTests {
   static let today = CalendarDay(year: 2026, month: 10, day: 23)
   static let berlin = TimeZone(identifier: "Europe/Berlin")!
   static let clock = SearchClock(today: today, zone: berlin)
-  static let newest = SearchServer(isGallery: true, hasOptions: true, localTakenRange: true, favoritesAcrossSpaces: true)
+  static let newest = SearchServer(isGallery: true, hasOptions: true, localTakenRange: true, favoritesAcrossSpaces: true, archiveAcrossSpaces: true)
   static let older = SearchServer(isGallery: true, hasOptions: false, localTakenRange: false)
   static let photo = RemoteId(high: 1, low: 2)
   static func id(_ n: UInt64) -> RemoteId { RemoteId(high: 3, low: n) }
@@ -442,13 +442,26 @@ struct SearchStateTests {
         == Self.params(.photos(.spaces), on: .stock).upstreamOnly())
   }
 
+  /// A tag's page asks as the web's does: any of its ids, the spaces' photos, and the viewer's own archived ones.
+  @Test func aTagIsAskedForByEveryIdItHasAndNoFilterReplacesIt() {
+    let page = SearchScope.tag("Trips", ids: [Self.id(8), Self.id(9)])
+    let more: (inout SearchState) -> Void = { $0.filters.toggle(SearchTag(id: "other", value: "Other")) }
+    let p = Self.params(page, more)
+    #expect(p.tagIds == ["\(Self.id(8))", "\(Self.id(9))"] && p.withSharedSpaces == true && p.visibility == nil && p.withPartners == nil)
+    #expect(!Self.params(page) { $0.filters.setUntagged(true) }.untagged)
+    #expect(Self.params(page) { $0.submit("beach") }.tagIds == ["\(Self.id(8))"], "a text search wants every tag it is given")
+    #expect(Self.params(page, on: Self.older).visibility == .timeline, "refused without one there")
+    let stock = SearchPlan(page, SearchState(), on: .stock, clock: Self.clock).params
+    #expect(stock.tagIds == p.tagIds && stock.withSharedSpaces == nil)
+  }
+
   /// The combinations recorded as rejected are ones no scope, filter or server of ours makes.
   @Test func noScopeSaysWhatServersReject() {
     let scopes: [SearchScope] = [
       .photos(), .photos(.personal), .photos(.spaces), .album(Self.id(1)), .spaceAlbum(Self.id(2)), .space(Self.id(3)),
       .person(Self.id(4)),
-      .spacePerson(space: Self.id(5), person: Self.id(6)), .place("Kyoto"), .favorites, .archive(owner: Self.id(7)), .videos,
-      .recentlyAdded(owner: Self.id(8)), .recentlyTaken(owner: Self.id(9)),
+      .spacePerson(space: Self.id(5), person: Self.id(6)), .place("Kyoto"), .tag("Trips", ids: [Self.id(8), Self.id(9)]), .favorites, .archive(owner: Self.id(7)),
+      .videos, .recentlyAdded(owner: Self.id(8)), .recentlyTaken(owner: Self.id(9)),
     ]
     let changes: [(inout SearchState) -> Void] = [
       { _ in }, { $0.submit("beach") }, { $0.setReference(Self.photo) }, { $0.filters.archivedOnly = true },
@@ -462,7 +475,8 @@ struct SearchStateTests {
             shared = p.withSharedSpaces == true || p.withPartners == true
       #expect(!(shared && (p.spaceId != nil || p.albumId != nil)), "\(scope)")
           #expect(
-            !shared || p.visibility == .timeline || (p.visibility == nil && p.isFavorite == true && server.favoritesAcrossSpaces),
+            !shared || p.visibility == .timeline || (p.visibility == nil && p.isFavorite == true && server.favoritesAcrossSpaces)
+              || (p.visibility == nil && p.withPartners == nil && server.archiveAcrossSpaces),
             "\(scope)")
       #expect(p.spacePersonIds == nil || p.spaceId != nil, "\(scope)")
     } } }

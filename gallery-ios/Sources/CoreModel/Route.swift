@@ -53,6 +53,10 @@ public enum Route: Hashable, Codable, Sendable {
   case lockedFolder
   /// A folder of the server's files by its path, "/" being the top.
   case folder(String)
+  /// The tags of one level: the first, or those under a path.
+  case tags(path: String? = nil)
+  /// The photos of a tag and of those under it. Its ids are those known when it was opened, one per person who has the path.
+  case tag(String, ids: [RemoteId])
   /// One of the Library's own lists.
   case photoList(LibraryList)
   /// The albums of the photo library, and one of them by its local identifier.

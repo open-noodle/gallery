@@ -191,6 +191,12 @@ public struct SearchFilters: Hashable, Sendable {
     if value { tags = [] }
   }
 
+  /// Both at once, as they were elsewhere.
+  mutating func setTags(_ tags: [SearchTag], untagged: Bool) {
+    self.tags = tags
+    self.untagged = untagged
+  }
+
   public mutating func clearPeople() { people = [] }
   public mutating func clearTags() { tags = [] }
 }
