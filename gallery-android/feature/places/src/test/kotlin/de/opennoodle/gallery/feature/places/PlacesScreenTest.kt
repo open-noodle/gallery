@@ -50,7 +50,7 @@ class PlacesScreenTest {
   private var backs = 0
 
   @Composable
-  private fun Places() = Window { PlacesScreen(state, engine, pictures, { opened += it }, { maps++ }, { backs++ }, searched = searched) }
+  private fun Places(language: String = "en") = Window(language = language) { PlacesScreen(state, engine, pictures, { opened += it }, { maps++ }, { backs++ }, searched = searched) }
 
   /** What the list's search holds, as App lends it while open; null: not searching. */
   private var searched by mutableStateOf<String?>(null)
@@ -95,6 +95,17 @@ class PlacesScreenTest {
     compose.onNodeWithTag("place:Paris").assertExists()
     compose.onNodeWithTag("back").performClick()
     assertEquals(1, backs)
+  }
+
+  @Test
+  fun `in another language the country is said and found in it, and still found in English`() {
+    state = PlacesState(listOf(place("Berlin", country = "Germany"), place("Paris", country = "France")), berlin, server)
+    compose.setContent { Places("hu") }
+    for (typed in listOf("németország", "germany")) {
+      searched = typed
+      compose.onNodeWithTag("place-country:Berlin", useUnmergedTree = true).assertTextContains("Németország")
+      compose.onAllNodesWithTag("place:Paris").assertCountEquals(0)
+    }
   }
 
   @Test

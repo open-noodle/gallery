@@ -366,7 +366,7 @@ private fun Location(exif: PhotoExif?, edit: EditState?, source: DetailsSource, 
     source.MapPicture(at, { source.viewPlace(at) }, Modifier.fillMaxWidth())
     Row(Modifier.padding(start = 18.dp, end = 6.dp, top = 10.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
       Column(Modifier.weight(1f).copies(coordinates(at))) {
-        placeName(exif)?.let { Text(it, fontWeight = FontWeight.SemiBold) }
+        placeName(exif, LocalStrings.current.locale.locale)?.let { Text(it, fontWeight = FontWeight.SemiBold) }
         Text(coordinates(at), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall.copy(textDirection = TextDirection.Ltr))
       }
       if (edit != null) IconButton(onEdit, Modifier.testTag("details-edit-location"), enabled = edit == EditState.Allowed) {

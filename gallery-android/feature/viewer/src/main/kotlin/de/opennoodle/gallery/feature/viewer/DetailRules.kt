@@ -7,6 +7,7 @@ import de.opennoodle.gallery.core.api.PhotoInfo
 import de.opennoodle.gallery.core.api.PhotoTags
 import de.opennoodle.gallery.core.api.UserPreferences
 import de.opennoodle.gallery.core.api.facts
+import de.opennoodle.gallery.core.model.CountryNames
 import de.opennoodle.gallery.core.model.GeoPoint
 import de.opennoodle.gallery.core.model.RemoteId
 import java.time.ZoneOffset
@@ -108,9 +109,9 @@ fun coordinates(at: GeoPoint): String = "%.4f, %.4f".format(Locale.ROOT, at.lati
 fun gmt(offset: ZoneOffset): String = "GMT" + if (offset == ZoneOffset.UTC) "+00:00" else offset.id
 
 /** City and state as the Flutter app shows them; the country stands in for a state that is not known. */
-fun placeName(exif: PhotoExif): String? {
+fun placeName(exif: PhotoExif, locale: Locale): String? {
   val city = exif.city ?: return null
-  return listOfNotNull(city, exif.state ?: exif.country).joinToString(", ")
+  return listOfNotNull(city, exif.state ?: exif.country?.let { CountryNames.shown(it, locale) }).joinToString(", ")
 }
 
 private fun plain(value: Double): String = if (value == Math.floor(value) && !value.isInfinite()) "${value.toLong()}" else "$value"

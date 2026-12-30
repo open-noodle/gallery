@@ -15,6 +15,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.Locale
 import java.time.LocalDate
 
 /** What the pickers list, from loaded options (iOS `SearchSheets`, `SearchPickerFlowTests`). */
@@ -116,6 +117,16 @@ class PickerListsTest {
     assertEquals(listOf("Kyoto", "Tokyo"), list.rows[0].cities.map { it.city })
     assertFalse(list.rows[0].isSelected)
     assertFalse(list.rows[1].canOpen)
+  }
+
+  @Test fun `given another language, a country is listed, sorted and found by its name there, and still by the stored one`() {
+    val hungarian = Locale.forLanguageTag("hu")
+    val europe = listOf(CountryOption("Austria", 3), CountryOption("Germany", 2), CountryOption("Hungary", 1))
+    fun rows(typed: String) = PlacesChoices(europe, PlacePick("Germany"), emptySet(), byName = true, typed = typed, locale = hungarian).rows
+    assertEquals(listOf("Ausztria", "Magyarország", "Németország"), rows("").map { it.name })
+    assertEquals("Germany", rows("nemetorszag").single().country.country)
+    assertEquals("Németország", rows("germany").single().name)
+    assertTrue(rows("germany").single().isSelected)
   }
 
   @Test fun `tapping the chosen place clears it, another replaces it`() {

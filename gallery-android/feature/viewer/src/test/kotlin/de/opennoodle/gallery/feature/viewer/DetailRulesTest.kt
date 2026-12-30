@@ -12,6 +12,7 @@ import de.opennoodle.gallery.core.model.GeoPoint
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
+import java.util.Locale
 
 /**
  * What the details sheet shows and lets change (`asset_details.widget.dart` and its parts).
@@ -159,8 +160,9 @@ class DetailRulesTest {
 
   @Test
   fun `the place is city and state, as the Flutter app has it, with the country where there is no state`() {
-    assertEquals("Berlin, Berlin", placeName(PhotoExif(city = "Berlin", state = "Berlin", country = "Germany")))
-    assertEquals("Paris, France", placeName(PhotoExif(city = "Paris", country = "France")))
-    assertNull(placeName(PhotoExif(country = "France")))
+    assertEquals("Berlin, Berlin", placeName(PhotoExif(city = "Berlin", state = "Berlin", country = "Germany"), Locale.ENGLISH))
+    assertEquals("Paris, France", placeName(PhotoExif(city = "Paris", country = "France"), Locale.ENGLISH))
+    assertEquals("the country in the reader's language", "Paris, Franciaország", placeName(PhotoExif(city = "Paris", country = "France"), Locale.forLanguageTag("hu")))
+    assertNull(placeName(PhotoExif(country = "France"), Locale.ENGLISH))
   }
 }

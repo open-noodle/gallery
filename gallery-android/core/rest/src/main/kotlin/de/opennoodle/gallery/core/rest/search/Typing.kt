@@ -166,6 +166,7 @@ class TypingWords(val name: (WidgetText) -> String, val monthNames: List<String>
     val Plain = TypingWords({ text ->
       when (text) {
         is WidgetText.Verbatim -> text.text
+        is WidgetText.Country -> text.name
         is WidgetText.Key -> text.key
         is WidgetText.Stars -> "${text.stars}"
         is WidgetText.Date -> "${text.date}"

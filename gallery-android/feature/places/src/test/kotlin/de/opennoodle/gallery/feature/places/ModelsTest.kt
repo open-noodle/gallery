@@ -26,6 +26,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.Locale
 
 /** map.state.dart, map.widget.dart and map_bottom_sheet_timeline_test.dart, without their screens. */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -156,6 +157,7 @@ class ModelsTest {
     assertEquals("a search reads no photo's place anew", 1, places.filters.size)
     val opened = timelines.opened.size
     map.search("portugal")
+    map.search("portugália", Locale.forLanguageTag("hu"))
     rest()
     assertEquals("letters that name the same places change nothing", opened, timelines.opened.size)
     map.search("dog")

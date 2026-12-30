@@ -1949,8 +1949,217 @@
           "expected": {
             "section": {
               "rows": [
-                "verbatim Japan",
+                "country Japan",
                 null
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "[fixture-only] a country is found by the reader's name for it and by the stored one, which the filter keeps",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "section",
+          "input": {
+            "context": {
+              "words": {
+                "Japan": "Nippon",
+                "Portugal": "Lusitania"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "albums"
+              },
+              "total": 1234,
+              "actions": {
+                "dataset": "actions"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open"
+              ]
+            },
+            "text": "nippon",
+            "only": "filters",
+            "rows": [
+              "title",
+              "primary"
+            ]
+          },
+          "expected": {
+            "section": {
+              "rows": [
+                {
+                  "title": "Nippon",
+                  "primary": "addFilter places Japan"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "fn": "section",
+          "input": {
+            "context": {
+              "words": {
+                "Japan": "Nippon",
+                "Portugal": "Lusitania"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "albums"
+              },
+              "total": 1234,
+              "actions": {
+                "dataset": "actions"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open"
+              ]
+            },
+            "text": "japan",
+            "only": "filters",
+            "rows": [
+              "title",
+              "primary"
+            ]
+          },
+          "expected": {
+            "section": {
+              "rows": [
+                {
+                  "title": "Nippon",
+                  "primary": "addFilter places Japan"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "fn": "section",
+          "input": {
+            "context": {
+              "words": {
+                "Japan": "Nippon",
+                "Portugal": "Lusitania"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "albums"
+              },
+              "total": 1234,
+              "actions": {
+                "dataset": "actions"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open"
+              ]
+            },
+            "text": "nippon",
+            "only": "filters",
+            "rows": [
+              "name"
+            ]
+          },
+          "expected": {
+            "section": {
+              "rows": [
+                "Nippon"
+              ]
+            }
+          }
+        },
+        {
+          "fn": "section",
+          "input": {
+            "context": {
+              "words": {
+                "Japan": "Nippon",
+                "Portugal": "Lusitania"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "albums"
+              },
+              "total": 1234,
+              "actions": {
+                "dataset": "actions"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open"
+              ]
+            },
+            "text": "japan",
+            "only": "filters",
+            "rows": [
+              "name"
+            ]
+          },
+          "expected": {
+            "section": {
+              "rows": [
+                "Japan"
+              ]
+            }
+          }
+        },
+        {
+          "fn": "section",
+          "input": {
+            "context": {
+              "words": {
+                "Japan": "Nippon",
+                "Portugal": "Lusitania"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "albums"
+              },
+              "total": 1234,
+              "actions": {
+                "dataset": "actions"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open"
+              ]
+            },
+            "text": "tokyo",
+            "only": "filters",
+            "rows": [
+              "subtitle"
+            ]
+          },
+          "expected": {
+            "section": {
+              "rows": [
+                "country Japan"
               ]
             }
           }

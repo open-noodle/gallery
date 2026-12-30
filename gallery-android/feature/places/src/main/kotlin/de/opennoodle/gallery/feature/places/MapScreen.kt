@@ -125,7 +125,8 @@ fun MapPage(
 ) {
   LaunchedEffect(model, isOnTop) { model.cover(!isOnTop) }
   val searched = search?.open?.collectAsStateWithLifecycle()?.value?.takeIf { it.list == SearchedList.Map }?.query?.text
-  LaunchedEffect(model, searched) { model.search(searched) }
+  val locale = LocalStrings.current.locale.locale
+  LaunchedEffect(model, searched, locale) { model.search(searched, locale) }
   val state by model.state.collectAsStateWithLifecycle()
   val actions = remember(model, onBack) {
     object : MapActions {

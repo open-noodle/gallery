@@ -54,6 +54,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.opennoodle.gallery.core.api.Place
+import de.opennoodle.gallery.core.model.CountryNames
 import de.opennoodle.gallery.ui.design.components.Icons
 import de.opennoodle.gallery.ui.design.components.LargePage
 import de.opennoodle.gallery.ui.design.components.RoundButton
@@ -64,6 +65,7 @@ import de.opennoodle.gallery.ui.design.components.focusRing
 import de.opennoodle.gallery.ui.design.components.pressed
 import de.opennoodle.gallery.ui.design.shell.BackLayer
 import de.opennoodle.gallery.ui.design.shell.OnBack
+import de.opennoodle.gallery.ui.design.strings.LocalStrings
 import de.opennoodle.gallery.ui.design.strings.S
 import de.opennoodle.gallery.ui.design.strings.tr
 import de.opennoodle.gallery.ui.map.MapEngine
@@ -104,7 +106,8 @@ fun PlacesScreen(
 private fun List(state: PlacesState, search: String?, engine: MapEngine, pictures: PlacePictures, onOpen: (String) -> Unit, onMap: () -> Unit, room: Dp) {
   val places = state.places
   // By the city or its country, in the list's order.
-  val found = remember(places, search) { placesMatching(places.orEmpty(), search.orEmpty()) }
+  val locale = LocalStrings.current.locale.locale
+  val found = remember(places, search, locale) { placesMatching(places.orEmpty(), search.orEmpty(), locale) }
   val bottom = WindowInsets.safeDrawing.union(WindowInsets.ime).only(WindowInsetsSides.Bottom).asPaddingValues()
   // The map is no place: it gives way while text is typed.
   val hasMap = search.isNullOrEmpty() && !state.server.isOff && (state.home != null || places?.isNotEmpty() == true)
@@ -138,7 +141,7 @@ private fun Row(place: Place, pictures: PlacePictures, isSearching: Boolean, onO
       Text(place.city, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
       // While searching, the country a city may have been found by.
       if (isSearching) place.country?.let {
-        Text(it, Modifier.testTag("place-country:${place.city}"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall, maxLines = 1)
+        Text(CountryNames.shown(it, LocalStrings.current.locale.locale), Modifier.testTag("place-country:${place.city}"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall, maxLines = 1)
       }
       Text(tr(S.items_count, "count" to place.photos), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
     }

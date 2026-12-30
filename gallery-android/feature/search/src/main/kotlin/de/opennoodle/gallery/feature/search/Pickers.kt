@@ -571,7 +571,7 @@ private fun PlacesPicker(c: PickerContext) {
   val haptics = LocalHaptics.current
   val place = c.state.filters.place
   var opened by remember { mutableStateOf(PlacesChoices.initiallyOpen(place)) }
-  val choices = PlacesChoices(c.options.countries, place, opened, prefs.placesByName, c.typed, c.matcher)
+  val choices = PlacesChoices(c.options.countries, place, opened, prefs.placesByName, c.typed, c.matcher, LocalStrings.current.locale.locale)
   if (choices.isLoading && shows(c.options, SearchDimension.Places, c.model, c.words) { SkeletonRows(40.dp, Modifier.padding(horizontal = 10.dp)) }) return
   if (choices.rows.isEmpty() && c.matcher.words(c.typed).isNotEmpty()) return NothingFound(c.typed, c.words)
   fun set(tapped: PlacePick) {
@@ -585,7 +585,7 @@ private fun PlacesPicker(c: PickerContext) {
         for (row in choices.rows) {
           val country = row.country.country
           ValueRow(
-            country, row.country.count, row.isSelected, c.words, "place-$country",
+            row.name, row.country.count, row.isSelected, c.words, "place-$country",
             more = if (!row.canOpen) null else ({ Opener(tr(S.search_mode_place_cities), row.isOpen, "cities-$country") { opened = if (country in opened) opened - country else opened + country } }),
           ) { set(PlacePick(country)) }
           if (row.isOpen) for (city in row.cities) {

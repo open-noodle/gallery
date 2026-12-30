@@ -18,7 +18,11 @@ fun SearchWidget.suggest(text: String, options: Options, words: TypingWords, fil
   val found: List<TypedOption> = when {
     typing != null -> typing(text, options, words)
     optionsFrom == SearchWidget.OptionsFrom.Server ->
-      options(options).orEmpty().mapNotNull { option -> Fuzzy.score(option.name, text)?.let { TypedOption(option, option.name, it) } }
+      options(options).orEmpty().mapNotNull { option ->
+        // A country answers to the name shown and to the one stored.
+        val names = if (option.label is WidgetText.Country) listOf(words.name(option.label), option.name) else listOf(option.name)
+        names.mapNotNull { name -> Fuzzy.score(name, text)?.let { TypedOption(option, name, it) } }.maxByOrNull { it.score }
+      }
     optionsFrom == SearchWidget.OptionsFrom.Fixed || kind == SearchWidget.Kind.Toggle -> {
       if (!Fuzzy.has(text, 3)) return emptyList()
       options(options).orEmpty().mapNotNull { option ->
@@ -41,7 +45,7 @@ private fun SearchWidget.row(typed: TypedOption, filters: Filters): TypingItem {
   val icon = if (faces) TypingIcon.Face(option.face, isPet = option.symbol == SearchSymbol.Pets) else TypingIcon.Widget(option.symbol ?: symbol)
   val chosen = option.id in selected(filters)
   return TypingItem(
-    id = "${id.wire}:${option.id}", title = TypingText.Plain(option.label), subtitle = option.parent?.let(TypingText::verbatim), icon = icon,
+    id = "${id.wire}:${option.id}", title = TypingText.Plain(option.label), subtitle = option.parent?.let { TypingText.Plain(parentText(it)) }, icon = icon,
     count = option.count, primary = TypingEffect.AddFilter(id, option), isChosen = chosen, isGreyed = option.count == 0 && !chosen,
     name = typed.name, score = typed.score,
   )

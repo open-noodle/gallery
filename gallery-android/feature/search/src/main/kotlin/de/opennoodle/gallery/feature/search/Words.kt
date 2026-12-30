@@ -1,5 +1,6 @@
 package de.opennoodle.gallery.feature.search
 
+import de.opennoodle.gallery.core.model.CountryNames
 import de.opennoodle.gallery.core.rest.search.AlbumFilter
 import de.opennoodle.gallery.core.rest.search.DateFilter
 import de.opennoodle.gallery.core.rest.search.FavoritesFilter
@@ -163,6 +164,7 @@ internal class Words(private val s: Strings) {
 
   fun text(text: WidgetText): String = when (text) {
     is WidgetText.Verbatim -> text.text
+    is WidgetText.Country -> CountryNames.shown(text.name, locale)
     is WidgetText.Key -> key(text.key)
     is WidgetText.Stars -> s.get(S.filter_chip_rating, "rating" to text.stars)
     is WidgetText.Date -> date(text.date)

@@ -4,6 +4,7 @@ import de.opennoodle.gallery.core.api.AssetDetails
 import de.opennoodle.gallery.core.api.Memory
 import de.opennoodle.gallery.core.api.MemoryFacts
 import de.opennoodle.gallery.core.api.MemoryKind
+import de.opennoodle.gallery.core.model.CountryNames
 import de.opennoodle.gallery.ui.design.strings.S
 import de.opennoodle.gallery.ui.design.strings.StringKey
 import de.opennoodle.gallery.ui.design.strings.Strings
@@ -54,11 +55,12 @@ class MemoryWords(private val strings: Strings, private val today: () -> LocalDa
     fun text(name: String) = facts.texts[name]
     fun number(name: String) = facts.numbers[name]
     fun said(key: StringKey, argument: String, value: String?) = value?.let { strings.get(key, argument to it) }
+    val trip by lazy { text("placeLabel")?.let { CountryNames.placeLabel(it, locale) } }
     val monthYear by lazy { number("year")?.let { year -> number("month")?.let { monthYear(year, it) } } }
     return when (facts.rule) {
       "birthday" -> said(S.memory_birthday_title, "name", text("personName"))
-      "recent_trip" -> said(S.memory_recent_trip_title, "location", text("placeLabel"))
-      "trip_anniversary" -> said(S.memory_trip_anniversary_title, "location", text("placeLabel"))
+      "recent_trip" -> said(S.memory_recent_trip_title, "location", trip)
+      "trip_anniversary" -> said(S.memory_trip_anniversary_title, "location", trip)
       "month_recap" -> monthYear
       "favorites_throwback" -> said(S.memory_favorites_throwback_title, "monthYear", monthYear)
       "video_moments" -> said(S.memory_video_moments_title, "monthYear", monthYear)
