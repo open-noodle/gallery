@@ -95,9 +95,12 @@ class App(
     override fun fingerprint() = "home"
   }
   val db: CoreDatabase = runBlocking { openTestDatabase(File(install.folder, "core.sqlite").path) }
+  /** Runs before a session is saved, which a sign-in waits for. */
+  var onSessionSave: suspend () -> Unit = {}
   private val store = object : SessionStore {
     override suspend fun load() = install.stored
     override suspend fun save(stored: StoredSession) {
+      onSessionSave()
       install.stored = stored
     }
 
