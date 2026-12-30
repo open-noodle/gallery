@@ -513,7 +513,7 @@ if [[ -z "$wrong_hungarian" ]]; then
   echo "  ok:   no Hungarian string has the old name's article or ending"
 else
   echo "  FAIL: Hungarian strings with the old name's article or ending:"
-  sed 's/^/        /' <<<"$wrong_hungarian"
+  while IFS= read -r text; do echo "        $text"; done <<<"$wrong_hungarian"
   fails=$((fails + 1))
 fi
 
