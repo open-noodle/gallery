@@ -43,15 +43,14 @@ final class NamedSource: TimelineSource {
         var showing: Task<Void, Never>?
         for await photos in named.values() {
           guard let photos else { continue }
-          let isFirst = showing == nil
           showing?.cancel()
           await showing?.value
           let source = timelines.open(scope) { _ in NamedTimeline(photos) }
           showing = Task {
             for await state in source.states() {
               if Task.isCancelled { return }
-              // What was shown stays until the next is read.
-              if case .loading = state, !isFirst { continue }
+              // What was shown stays until the next is read; with nothing to show yet it was said below.
+              if case .loading = state { continue }
               put(state)
             }
           }
