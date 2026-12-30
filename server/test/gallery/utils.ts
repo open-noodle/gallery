@@ -112,6 +112,8 @@ export const getGalleryMocks = (loggerMock: { setContext: () => void }) => {
 
   mocks.galleryAsset.getOwnedManifestAssets.mockResolvedValue([]);
   mocks.galleryAsset.getExternalAssetIds.mockResolvedValue(new Set<string>());
+  // MemoryService reads the day's photos for every on-this-day card.
+  mocks.memoryRuleAsset.getOnThisDayAssets.mockResolvedValue([]);
   // Every space person read looks up the viewer's favorites.
   mocks.galleryPerson.getFavoriteIdentityIds.mockResolvedValue(new Set<string>());
   // IntegrityService.handleUntrackedFiles reads it on every scan batch.

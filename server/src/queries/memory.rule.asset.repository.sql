@@ -109,6 +109,67 @@ where
 order by
   "asset"."localDateTime" asc
 
+-- MemoryRuleAssetRepository.getOnThisDayAssets
+select
+  "asset"."id",
+  "asset"."localDateTime",
+  "asset_quality"."sharpness",
+  coalesce("asset_quality"."isScreenshot", false) as "isScreenshot",
+  exists (
+    select
+      1 as "exists"
+    from
+      "asset_favorite"
+    where
+      "asset_favorite"."assetId" = "asset"."id"
+      and "asset_favorite"."userId" = $1::uuid
+  ) as "isFavorite",
+  exists (
+    select
+      1 as "one"
+    from
+      "asset_face"
+      inner join "person" on "person"."personGroupId" = "asset_face"."personGroupId"
+      and "person"."ownerId" = "asset"."ownerId"
+    where
+      "asset_face"."assetId" = "asset"."id"
+      and "person"."isHidden" = $2
+      and "person"."name" != $3
+      and "asset_face"."deletedAt" is null
+      and "asset_face"."isVisible" = $4
+  ) as "hasNamedPerson",
+  exists (
+    select
+      1 as "one"
+    from
+      "asset_face"
+      inner join "person" on "person"."personGroupId" = "asset_face"."personGroupId"
+      and "person"."ownerId" = "asset"."ownerId"
+    where
+      "asset_face"."assetId" = "asset"."id"
+      and "person"."isHidden" = $5
+  ) as "hasHiddenPerson"
+from
+  "asset"
+  left join "asset_quality" on "asset_quality"."assetId" = "asset"."id"
+where
+  (asset."localDateTime" at time zone 'UTC')::date = make_date($6, $7, $8)
+  and "asset"."ownerId" = $9
+  and "asset"."visibility" = $10
+  and "asset"."deletedAt" is null
+  and exists (
+    select
+      "asset_file"."assetId"
+    from
+      "asset_file"
+    where
+      "asset_file"."assetId" = "asset"."id"
+      and "asset_file"."type" = $11
+  )
+order by
+  "asset"."localDateTime" asc,
+  "asset"."id" asc
+
 -- MemoryRuleAssetRepository.getMemoryFacesForPeriod
 select
   "asset"."id" as "assetId",

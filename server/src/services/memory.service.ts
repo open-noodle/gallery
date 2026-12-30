@@ -13,6 +13,7 @@ import {
   mapMemory,
 } from 'src/dtos/memory.dto.js';
 import { DatabaseLock, JobName, MemoryType, Permission, QueueName, SystemMetadataKey } from 'src/enum.js';
+import { withDayHighlights } from 'src/gallery/services/memory-rules/day-highlights.util.js';
 import {
   getAdminAvailableMemoryTypeKeys,
   isMemoryTypeVisible,
@@ -79,7 +80,9 @@ export class MemoryService extends BaseService {
   private async createOnThisDayMemories(ownerId: string, target: DateTime) {
     const showAt = target.startOf('day').toISO();
     const hideAt = target.endOf('day').toISO();
-    const memories = await this.assetRepository.getByDayOfYear([ownerId], target);
+    const days = await this.assetRepository.getByDayOfYear([ownerId], target);
+    // Gallery: the best photos of each day, not an arbitrary 20.
+    const memories = await withDayHighlights(this.memoryRuleAssetRepository, ownerId, target, days);
     await Promise.all(
       memories.map(({ year, assets }) =>
         this.memoryRepository.create(

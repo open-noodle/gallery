@@ -1,9 +1,10 @@
 import { Injectable } from '@nestjs/common';
-import { Kysely, NotNull, sql } from 'kysely';
+import { ExpressionBuilder, Kysely, NotNull, sql } from 'kysely';
 import { jsonArrayFrom } from 'kysely/helpers/postgres';
 import { InjectKysely } from 'nestjs-kysely';
 import { DummyValue, GenerateSql } from 'src/decorators.js';
 import { AssetFileType, AssetType, AssetVisibility, MemoryType } from 'src/enum.js';
+import type { YearMonthDay } from 'src/repositories/asset.repository.js';
 import { DB } from 'src/schema/index.js';
 import { favoriteExistsFor } from 'src/utils/favorite.js';
 
@@ -38,6 +39,17 @@ export interface MemoryPeriodAsset {
   duration: number | null;
 }
 
+/** What choosing the photos of a "N years ago" card looks at. */
+export interface OnThisDayAsset extends MemoryAsset {
+  isFavorite: boolean;
+  hasNamedPerson: boolean;
+  /** The memory reads leave these out (`MemoryRepository.search`). */
+  hasHiddenPerson: boolean;
+  isScreenshot: boolean;
+  /** null for a video, and for a photo Library Cleanup has not analysed */
+  sharpness: number | null;
+}
+
 export interface MemoryPeriodFace {
   assetId: string;
   localDateTime: Date;
@@ -58,6 +70,27 @@ export interface MemoryPeriodOptions {
   /** exclude assets taken after this instant (defensive guard against future-dated assets) */
   takenBefore: Date;
 }
+
+/** Whether the owner has a named, or a hidden, person or pet in the photo. */
+const hasPerson = (eb: ExpressionBuilder<DB, 'asset'>, isHidden: boolean) =>
+  eb.exists(
+    eb
+      .selectFrom('asset_face')
+      .innerJoin('person', (join) =>
+        join
+          .onRef('person.personGroupId', '=', 'asset_face.personGroupId')
+          .onRef('person.ownerId', '=', 'asset.ownerId'),
+      )
+      .select((eb) => eb.lit(1).as('one'))
+      .whereRef('asset_face.assetId', '=', 'asset.id')
+      .where('person.isHidden', '=', isHidden)
+      .$if(!isHidden, (qb) =>
+        qb
+          .where('person.name', '!=', '')
+          .where('asset_face.deletedAt', 'is', null)
+          .where('asset_face.isVisible', '=', true),
+      ),
+  );
 
 @Injectable()
 export class MemoryRuleAssetRepository {
@@ -188,6 +221,40 @@ export class MemoryRuleAssetRepository {
         ),
       )
       .orderBy('asset.localDateTime', 'asc')
+      .execute();
+  }
+
+  /** Everything one owner took on one calendar day. Same photos as upstream's `getByDayOfYear`, without its limit. */
+  @GenerateSql({ params: [DummyValue.UUID, { year: 2000, month: 1, day: 1 }] })
+  getOnThisDayAssets(ownerId: string, { year, month, day }: YearMonthDay): Promise<OnThisDayAsset[]> {
+    return this.db
+      .selectFrom('asset')
+      .leftJoin('asset_quality', 'asset_quality.assetId', 'asset.id')
+      .select((eb) => [
+        'asset.id',
+        'asset.localDateTime',
+        'asset_quality.sharpness',
+        eb.fn.coalesce('asset_quality.isScreenshot', sql.lit(false)).as('isScreenshot'),
+        favoriteExistsFor(eb, ownerId).as('isFavorite'),
+        hasPerson(eb, false).as('hasNamedPerson'),
+        hasPerson(eb, true).as('hasHiddenPerson'),
+      ])
+      .$narrowType<{ isFavorite: boolean; hasNamedPerson: boolean; hasHiddenPerson: boolean }>()
+      .where(sql`(asset."localDateTime" at time zone 'UTC')::date`, '=', sql`make_date(${year}, ${month}, ${day})`)
+      .where('asset.ownerId', '=', ownerId)
+      .where('asset.visibility', '=', AssetVisibility.Timeline)
+      .where('asset.deletedAt', 'is', null)
+      .where((eb) =>
+        eb.exists(
+          eb
+            .selectFrom('asset_file')
+            .select('asset_file.assetId')
+            .whereRef('asset_file.assetId', '=', 'asset.id')
+            .where('asset_file.type', '=', AssetFileType.Preview),
+        ),
+      )
+      .orderBy('asset.localDateTime', 'asc')
+      .orderBy('asset.id', 'asc')
       .execute();
   }
 
