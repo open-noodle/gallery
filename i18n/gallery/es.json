@@ -546,6 +546,8 @@
   "albums_empty_hint": "Selecciona fotos en la línea de tiempo y añádelas a un álbum nuevo.",
   "albums_empty_title": "Todavía no hay álbumes",
   "all_albums_and_spaces": "Todos",
+  "android_fixes_body": "Las fotos y los vídeos de la carpeta protegida se abren al tocarlos. Los resultados de búsqueda muestran la duración de los vídeos, y una sola foto vacía ya no detiene la copia de seguridad.",
+  "android_fixes_title": "Correcciones en la aplicación de Android",
   "apply_changes": "Aplicar cambios",
   "asset_count": "Número de recursos",
   "asset_viewer_settings_title_ios": "Visor de fotos",

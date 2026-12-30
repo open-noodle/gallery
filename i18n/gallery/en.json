@@ -545,6 +545,8 @@
   "albums_empty_hint": "Select photos on the timeline and add them to a new album.",
   "albums_empty_title": "No albums yet",
   "all_albums_and_spaces": "All",
+  "android_fixes_body": "Photos and videos in the locked folder open with a tap. Search results show how long videos are, and one empty photo no longer stops the backup.",
+  "android_fixes_title": "Fixes in the Android app",
   "apply_changes": "Apply changes",
   "asset_count": "Asset count",
   "asset_viewer_settings_title_ios": "Photo Viewer",
