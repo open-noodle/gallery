@@ -1404,6 +1404,7 @@
   "editor_unknown_edits": "To zdjęcie ma edycję, której ta aplikacja nie zna. Aby ją zachować, kadrowanie, obracanie i odbicie są wyłączone.",
   "editor_unsupported": "Tego zdjęcia lub filmu nie można tutaj edytować.",
   "errors": {
+    "cant_get_faces": "Nie udało się pobrać twarzy",
     "error_adding_assets_to_space": "Błąd podczas dodawania zasobów do Space",
     "error_loading_activities": "Nie można załadować więcej aktywności",
     "error_removing_assets_from_space": "Błąd podczas usuwania zasobów ze Space",

@@ -1417,6 +1417,7 @@
   "editor_unknown_edits": "此相片有本應用程式無法識別的編輯。為保留該編輯，裁切、旋轉和鏡像已停用。",
   "editor_unsupported": "無法在此編輯此相片或影片。",
   "errors": {
+    "cant_get_faces": "無法取得臉孔",
     "error_adding_assets_to_space": "將項目加入 Space 時發生錯誤",
     "error_loading_activities": "無法載入更多動態",
     "error_removing_assets_from_space": "從 Space 移除項目時發生錯誤",
