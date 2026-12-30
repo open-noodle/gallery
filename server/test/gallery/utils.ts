@@ -1,5 +1,6 @@
 import { Mocked } from 'vitest';
 import { AssetFileType } from 'src/enum.js';
+import { AlbumTagRepository } from 'src/gallery/repositories/album-tag.repository.js';
 import { CleanupRepository } from 'src/gallery/repositories/cleanup.repository.js';
 import { DataSaverVideoRepository } from 'src/gallery/repositories/data-saver-video.repository.js';
 import { FaceSearchRepository } from 'src/gallery/repositories/face-search.repository.js';
@@ -72,6 +73,7 @@ export type GalleryServiceOverrides = {
   dataSaverVideo: DataSaverVideoRepository;
   videoFace: VideoFaceRepository;
   personCover: PersonCoverRepository;
+  albumTag: AlbumTagRepository;
 };
 
 export const getGalleryMocks = (loggerMock: { setContext: () => void }) => {
@@ -108,6 +110,7 @@ export const getGalleryMocks = (loggerMock: { setContext: () => void }) => {
     dataSaverVideo: automock(DataSaverVideoRepository, { strict: false }),
     videoFace: automock(VideoFaceRepository, { strict: false }),
     personCover: automock(PersonCoverRepository, { strict: false }),
+    albumTag: automock(AlbumTagRepository, { strict: false }),
   };
 
   mocks.galleryAsset.getOwnedManifestAssets.mockResolvedValue([]);
@@ -174,5 +177,6 @@ export const newGalleryRepositories = (
     overrides.dataSaverVideo || (mocks.dataSaverVideo as As<DataSaverVideoRepository>),
     overrides.videoFace || (mocks.videoFace as As<VideoFaceRepository>),
     overrides.personCover || (mocks.personCover as As<PersonCoverRepository>),
+    overrides.albumTag || (mocks.albumTag as As<AlbumTagRepository>),
   );
 };

@@ -5039,6 +5039,22 @@ export type TagUpsertDto = {
     /** Tag names to upsert */
     tags: string[];
 };
+export type TagBulkAlbumsDto = {
+    /** Album IDs */
+    albumIds: string[];
+    /** Tag IDs */
+    tagIds: string[];
+};
+export type TagBulkAlbumsResponseDto = {
+    /** Number of albums tagged/untagged */
+    count: number;
+};
+export type TagAlbumsResponseDto = {
+    /** Albums the tag itself is on, not those of the tags below it */
+    albumIds: string[];
+    /** Tag ID */
+    tagId: string;
+};
 export type TagBulkAssetsDto = {
     /** Asset IDs */
     assetIds: string[];
@@ -12139,6 +12155,47 @@ export function upsertTags({ tagUpsertDto }: {
         ...opts,
         method: "PUT",
         body: tagUpsertDto
+    })));
+}
+/**
+ * Untag albums
+ */
+export function bulkUntagAlbums({ tagBulkAlbumsDto }: {
+    tagBulkAlbumsDto: TagBulkAlbumsDto;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: TagBulkAlbumsResponseDto;
+    }>("/tags/albums", oazapfts.json({
+        ...opts,
+        method: "DELETE",
+        body: tagBulkAlbumsDto
+    })));
+}
+/**
+ * Retrieve tagged albums
+ */
+export function getTagAlbums(opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: TagAlbumsResponseDto[];
+    }>("/tags/albums", {
+        ...opts
+    }));
+}
+/**
+ * Tag albums
+ */
+export function bulkTagAlbums({ tagBulkAlbumsDto }: {
+    tagBulkAlbumsDto: TagBulkAlbumsDto;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: TagBulkAlbumsResponseDto;
+    }>("/tags/albums", oazapfts.json({
+        ...opts,
+        method: "PUT",
+        body: tagBulkAlbumsDto
     })));
 }
 /**

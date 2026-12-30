@@ -25,6 +25,7 @@
   import LinkAlbumToSpaceMenuOption from '#lib/gallery/LinkAlbumToSpaceMenuOption.svelte';
   import ArchiveAction from '#lib/gallery/actions/ArchiveAction.svelte';
   import FavoriteAction from '#lib/gallery/actions/FavoriteAction.svelte';
+  import AlbumTagChips from '#lib/gallery/album/AlbumTagChips.svelte';
   import FilteredTimeline from '#lib/gallery/filtered-timeline/FilteredTimeline.svelte';
   import { createAlbumPickerFilters, createAlbumTimeline } from '#lib/gallery/filtered-timeline/album-timeline.ts';
   import AlbumStackBulkActions from '#lib/gallery/stack/AlbumStackBulkActions.svelte';
@@ -439,6 +440,8 @@
               {/if}
 
               <AlbumDescription id={album.id} {isEditor} description={album.description} />
+
+              <AlbumTagChips albumId={album.id} />
             </section>
           {/if}
 

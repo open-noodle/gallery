@@ -31,6 +31,8 @@ export const galleryHandlers = (data: MockData): Handlers => ({
   getSpatialSceneChoices: () => ({ json: { count: 0 } }),
   // Every page asks an admin's server whether it used FUTO Backups; not here.
   getFutoBackupsStatus: () => ({ json: { wasUsed: false } }),
+  // Wherever tags are on, the album pages ask which albums carry one; none here.
+  getTagAlbums: () => ({ json: [] }),
   // Every mounted thumbnail asks which spaces hold its asset (the space badge); none here.
   getAssetSpaces: () => ({ json: { assets: [] } }),
   getFilterSuggestions: () => ({

@@ -1,6 +1,7 @@
 <script lang="ts">
   import AlbumCardGroup from '#lib/components/album-page/AlbumCardGroup.svelte';
   import AlbumsTable from '#lib/components/album-page/AlbumsTable.svelte';
+  import type { AlbumTags } from '#lib/gallery/album/album-tags.svelte.ts';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
   import { handleDeleteAlbum, isAlbumOwner } from '#lib/services/album.service.ts';
   import {
@@ -33,6 +34,8 @@
     showOwner?: boolean;
     albumGroupIds?: string[];
     empty?: Snippet;
+    /** Gallery: the user's tags on albums, for the tag filter and to search by tag name. */
+    albumTags?: AlbumTags;
   }
 
   let {
@@ -45,6 +48,7 @@
 
     albumGroupIds = $bindable([]),
     empty,
+    albumTags,
   }: Props = $props();
 
   interface AlbumGroupOption {
@@ -133,14 +137,16 @@
     }
   });
   const normalizedSearchQuery = $derived(normalizeSearchString(searchQuery));
+  const taggedAlbums = $derived(albumTags ? albums.filter(({ id }) => albumTags.isShown(id)) : albums);
   let filteredAlbums = $derived(
     normalizedSearchQuery
-      ? albums.filter(
-          ({ albumName, description }) =>
+      ? taggedAlbums.filter(
+          ({ id, albumName, description }) =>
             normalizeSearchString(albumName).includes(normalizedSearchQuery) ||
-            normalizeSearchString(description).includes(normalizedSearchQuery),
+            normalizeSearchString(description).includes(normalizedSearchQuery) ||
+            albumTags?.matches(id, normalizedSearchQuery),
         )
-      : albums,
+      : taggedAlbums,
   );
 
   let albumGroupOption = $derived(getSelectedAlbumGroupOption(userSettings));

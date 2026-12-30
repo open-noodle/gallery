@@ -100,6 +100,7 @@ export abstract class GalleryBaseService {
   declare protected dataSaverVideoRepository: GalleryRepositories['dataSaverVideoRepository'];
   declare protected videoFaceRepository: GalleryRepositories['videoFaceRepository'];
   declare protected personCoverRepository: GalleryRepositories['personCoverRepository'];
+  declare protected albumTagRepository: GalleryRepositories['albumTagRepository'];
 
   declare protected identityMergePropagationService: IdentityMergePropagationService;
   declare protected faceAssignmentService: FaceAssignmentService;

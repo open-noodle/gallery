@@ -5,6 +5,8 @@
   import EmptyPlaceholder from '#lib/components/shared-components/EmptyPlaceholder.svelte';
   import GroupTab from '#lib/elements/GroupTab.svelte';
   import SearchBar from '#lib/elements/SearchBar.svelte';
+  import AlbumTagFilter from '#lib/gallery/album/AlbumTagFilter.svelte';
+  import { createAlbumTags } from '#lib/gallery/album/album-tags.svelte.ts';
   import { getAllAlbumsQuery } from '#lib/queries/album.query.ts';
   import { createPreloadedQuery } from '#lib/queries/client.ts';
   import { Route } from '#lib/route.ts';
@@ -25,6 +27,7 @@
     sharedAlbums: createPreloadedQuery(() => getAllAlbumsQuery({ isShared: true })),
   };
 
+  const albumTags = createAlbumTags();
   let searchQuery = $state('');
   let albumGroups: string[] = $state([]);
 </script>
@@ -32,7 +35,7 @@
 <UserPageLayout title={data.meta.title} {@attach scrollMemory({ routeStartsWith: Route.albums() })}>
   {#snippet buttons()}
     <div class="flex place-items-center gap-2">
-      <AlbumsControls {albumGroups} bind:searchQuery />
+      <AlbumsControls {albumGroups} {albumTags} bind:searchQuery />
     </div>
   {/snippet}
 
@@ -45,8 +48,11 @@
         onSelect={(selected) => ($albumViewSettings.filter = selected)}
       />
     </div>
-    <div class="w-60">
-      <SearchBar placeholder={$t('search_albums')} bind:name={searchQuery} showLoadingSpinner={false} />
+    <div class="flex flex-wrap items-center gap-2">
+      <div class="w-60">
+        <SearchBar placeholder={$t('search_albums')} bind:name={searchQuery} showLoadingSpinner={false} />
+      </div>
+      <AlbumTagFilter {albumTags} />
     </div>
   </div>
 
@@ -56,6 +62,7 @@
     userSettings={$albumViewSettings}
     allowEdit
     {searchQuery}
+    {albumTags}
     bind:albumGroupIds={albumGroups}
   >
     {#snippet empty()}
