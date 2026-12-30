@@ -362,11 +362,39 @@ export class BackendMediaServer {
   }
 
   /**
-  Moves a just-created upload (and its sidecar) to an S3 write backend. It uploads both files, saves both rows at the
-  keys in one transaction that changes them only while they still name the local files, and then unlinks the local
-  files itself. A queued deletion could run long after a storage migration to disk had adopted the local file again.
-  Nothing is undone once the transaction has committed: an unlink that fails is logged and that file stays on disk.
-  On success `file` and `sidecarFile` name the keys, so a later failure in the caller queues the uploaded objects.
+  Moves a just-created upload (and its sidecar) to an S3 write backend. Returns whether there is one: the caller must
+  then keep the asset and its files from here on, whatever fails later.
+
+  The asset exists before its file is sent, which can take minutes. Meanwhile any other upload of the same file by the
+  same user is answered as a duplicate of it, and a client may delete its own copy on that answer (the CLI's
+  `--delete`), so removing the asset afterwards could remove the last copy of a photo. A failed move is therefore
+  logged, not thrown, and the asset stays where its row says. That is normally the server's disk, until an admin runs a
+  storage migration to S3. It is elsewhere if another writer moved the file first, or in the bucket if a save that
+  reported an error had in fact committed.
+  */
+  async moveUploadToBackend(
+    asset: { id: string; ownerId: string },
+    file: Pick<UploadFile, 'originalPath'>,
+    sidecarFile?: Pick<UploadFile, 'originalPath'>,
+  ): Promise<boolean> {
+    const writeBackend = await this.getRemoteWriteBackend();
+    if (!writeBackend) {
+      return false;
+    }
+
+    try {
+      await this.sendUpload(writeBackend, asset, file, sidecarFile);
+    } catch (error: Error | any) {
+      this.deps.logger.error(`Failed to move upload ${asset.id} to the storage backend: ${error}`, error?.stack);
+    }
+    return true;
+  }
+
+  /**
+  Uploads both files, saves both rows at the keys in one transaction that changes them only while they still name the
+  local files, and then unlinks the local files itself. A queued deletion could run long after a storage migration to
+  disk had adopted the local file again. Nothing is undone once the transaction has committed: an unlink that fails is
+  logged and that file stays on disk.
 
   A failure before the commit (an upload that failed, or rows another writer changed first) changes no row and deletes
   no local file, and is rethrown: the asset is where its row says. The objects sent so far are then deleted only where
@@ -376,20 +404,14 @@ export class BackendMediaServer {
   fresh read of the asset shows that no row names it.
 
   A save that throws has an unknown outcome, since it may have committed: this method deletes nothing, in the bucket or
-  on disk, logs both keys and both local paths, and rethrows. What happens to the files is then up to the caller. A
-  resumable upload keeps them all. A multipart upload (`uploadAsset`) fails: it removes the asset row and queues the
-  local files for deletion, the client uploads again, and only the objects stay in the bucket.
+  on disk, logs both keys and both local paths, and rethrows.
   */
-  async moveUploadToBackend(
+  private async sendUpload(
+    writeBackend: StorageBackend,
     asset: { id: string; ownerId: string },
     file: Pick<UploadFile, 'originalPath'>,
     sidecarFile?: Pick<UploadFile, 'originalPath'>,
   ) {
-    const writeBackend = await this.getRemoteWriteBackend();
-    if (!writeBackend) {
-      return;
-    }
-
     const { galleryAssetRepository, logger } = this.deps;
     const key = getRelativeNestedPath(
       StorageFolder.Upload,
@@ -442,11 +464,6 @@ export class BackendMediaServer {
         logger.error(`Failed to delete ${localPath} after moving upload ${asset.id} to the storage backend: ${error}`);
       }
     }
-
-    file.originalPath = key;
-    if (sidecarFile && sidecar) {
-      sidecarFile.originalPath = sidecar.to;
-    }
   }
 
   /** After a move that saved nothing: deletes each object it sent that no other job can come to name (see above). */
@@ -487,13 +504,11 @@ export class BackendMediaServer {
 
   /**
   Resumable uploads (immich-34070) finish on disk in the upload folder, as multipart uploads do, but after the asset
-  row exists. Move them to the write backend the same way. A sidecar sits next to the file as `<path>.xmp`. A failed
-  move is logged rather than failing an upload the client already finished, and the asset is where its row says: on
-  disk, unless another writer moved it, or a save whose outcome was unknown had in fact committed. The objects it sent
-  stay in the bucket. The original's object is at the key a storage migration to S3 computes for the local file, so
-  that migration adopts it. The sidecar's key (`<id>.xmp`) is not the key that migration computes for the local
-  `<path>.xmp` (`<id><ext>.xmp`), so a kept sidecar object is found only by the sidecar check's `<dir>/<name>.xmp`
-  candidate, beside the original's key.
+  row exists. Move them to the write backend the same way. A sidecar sits next to the file as `<path>.xmp`. The objects
+  a failed move sent stay in the bucket. The original's object is at the key a storage migration to S3 computes for the
+  local file, so that migration adopts it. The sidecar's key (`<id>.xmp`) is not the key that migration computes for the
+  local `<path>.xmp` (`<id><ext>.xmp`), so a kept sidecar object is found only by the sidecar check's
+  `<dir>/<name>.xmp` candidate, beside the original's key.
   */
   async moveResumableUploadToBackend(asset: { id: string; ownerId: string }, path: string) {
     if (!(await this.getRemoteWriteBackend())) {
@@ -502,15 +517,11 @@ export class BackendMediaServer {
 
     const sidecarPath = `${path}.xmp`;
     const hasSidecar = await this.deps.storageRepository.checkFileExists(sidecarPath);
-    try {
-      await this.moveUploadToBackend(
-        asset,
-        { originalPath: path },
-        hasSidecar ? { originalPath: sidecarPath } : undefined,
-      );
-    } catch (error: Error | any) {
-      this.deps.logger.error(`Failed to move upload ${asset.id} to the storage backend: ${error}`, error?.stack);
-    }
+    await this.moveUploadToBackend(
+      asset,
+      { originalPath: path },
+      hasSidecar ? { originalPath: sidecarPath } : undefined,
+    );
   }
 
   /**

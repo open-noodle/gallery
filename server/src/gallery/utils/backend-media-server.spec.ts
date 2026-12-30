@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import type { Readable } from 'node:stream';
-import { isDiskPath } from 'src/backends/disk-storage.backend.js';
+import { DiskStorageBackend, isDiskPath } from 'src/backends/disk-storage.backend.js';
 import { S3StorageBackend } from 'src/backends/s3-storage.backend.js';
 import { StorageCore } from 'src/cores/storage.core.js';
 import { BackendMediaServer } from 'src/gallery/utils/backend-media-server.js';
@@ -24,6 +24,9 @@ describe(BackendMediaServer.name, () => {
     // vitest.config.mjs sets no restoreMocks, so a StorageService spy would leak into later tests
     vi.restoreAllMocks();
   });
+
+  const expectFailureLogged = (message: string) =>
+    expect(mocks.logger.error).toHaveBeenCalledWith(expect.stringContaining(message), expect.anything());
 
   describe('persistFile', () => {
     it('uploads to the write backend and removes the local temp (S3 mode)', async () => {
@@ -107,7 +110,7 @@ describe(BackendMediaServer.name, () => {
     it('moves the file and its sidecar when the write backend is remote', async () => {
       vi.spyOn(StorageService, 'getWriteBackend').mockReturnValue({ put: vi.fn() } as any);
       mocks.storage.checkFileExists.mockResolvedValue(true);
-      const move = vi.spyOn(sut, 'moveUploadToBackend').mockResolvedValue(void 0);
+      const move = vi.spyOn(sut, 'moveUploadToBackend').mockResolvedValue(true);
 
       await sut.moveResumableUploadToBackend(asset, '/upload/asset-1.jpg');
 
@@ -122,19 +125,11 @@ describe(BackendMediaServer.name, () => {
     it('moves the file alone when there is no sidecar', async () => {
       vi.spyOn(StorageService, 'getWriteBackend').mockReturnValue({ put: vi.fn() } as any);
       mocks.storage.checkFileExists.mockResolvedValue(false);
-      const move = vi.spyOn(sut, 'moveUploadToBackend').mockResolvedValue(void 0);
+      const move = vi.spyOn(sut, 'moveUploadToBackend').mockResolvedValue(true);
 
       await sut.moveResumableUploadToBackend(asset, '/upload/asset-1.jpg');
 
       expect(move).toHaveBeenCalledWith(asset, { originalPath: '/upload/asset-1.jpg' }, undefined);
-    });
-
-    it('keeps the finished upload on disk when the move fails', async () => {
-      vi.spyOn(StorageService, 'getWriteBackend').mockReturnValue({ put: vi.fn() } as any);
-      mocks.storage.checkFileExists.mockResolvedValue(false);
-      vi.spyOn(sut, 'moveUploadToBackend').mockRejectedValue(new Error('S3 down'));
-
-      await expect(sut.moveResumableUploadToBackend(asset, '/upload/asset-1.jpg')).resolves.toBeUndefined();
     });
   });
 
@@ -306,6 +301,9 @@ describe(BackendMediaServer.name, () => {
       expect(backend.delete).not.toHaveBeenCalled();
     };
 
+    const moveMultipart = () =>
+      sut.moveUploadToBackend(asset, { originalPath: localOriginal }, { originalPath: localSidecar });
+
     describe('through the resumable caller', () => {
       it('saves both keys, unlinks both local files and queues no FileDelete', async () => {
         await setUp({ kind: 'resumable', withSidecar: true });
@@ -414,18 +412,28 @@ describe(BackendMediaServer.name, () => {
       );
     });
 
+    // the caller (AssetMediaService.uploadAsset) keeps the asset and its files on `true`, whether or not the move worked
     describe('through the multipart caller (the asset service)', () => {
-      it('points `file` and `sidecarFile` at the keys on success', async () => {
+      it('does nothing and leaves the asset to the caller when the write backend is disk', async () => {
         await setUp({ kind: 'multipart', withSidecar: true });
-        const file = { originalPath: localOriginal };
-        const sidecarFile = { originalPath: localSidecar };
+        vi.mocked(StorageService.getWriteBackend).mockReturnValue(new DiskStorageBackend(mediaLocation, {} as any));
 
-        await sut.moveUploadToBackend(asset, file, sidecarFile);
+        await expect(moveMultipart()).resolves.toBe(false);
 
-        expect(file.originalPath).toBe(originalKey);
-        expect(sidecarFile.originalPath).toBe(sidecarKey);
+        expect(backend.put).not.toHaveBeenCalled();
+        expect(row).toEqual({ originalPath: localOriginal, sidecarPath: localSidecar });
+        expectNothingDeleted();
+      });
+
+      it('saves both keys and unlinks both local files', async () => {
+        await setUp({ kind: 'multipart', withSidecar: true });
+
+        await expect(moveMultipart()).resolves.toBe(true);
+
         expect(row).toEqual({ originalPath: originalKey, sidecarPath: sidecarKey });
         expect(deleted.values().toArray().toSorted()).toEqual([localOriginal, localSidecar].toSorted());
+        expect(mocks.logger.error).not.toHaveBeenCalled();
+        expectRowsResolve({ withSidecar: true });
       });
 
       it.each<Fault>(['originalPutStoresThenThrows', 'sidecarPut'])(
@@ -433,22 +441,20 @@ describe(BackendMediaServer.name, () => {
         async (fault) => {
           await setUp({ kind: 'multipart', withSidecar: true, fault });
 
-          await expect(
-            sut.moveUploadToBackend(asset, { originalPath: localOriginal }, { originalPath: localSidecar }),
-          ).rejects.toThrow();
+          await expect(moveMultipart()).resolves.toBe(true);
 
           expect(bucket.size).toBe(0);
           expect(deleted.size).toBe(0);
           expect(row).toEqual({ originalPath: localOriginal, sidecarPath: localSidecar });
+          expectFailureLogged(`Failed to move upload ${assetId}`);
+          expectRowsResolve({ withSidecar: true });
         },
       );
 
       it('counts a missing asset as no row naming the objects', async () => {
         await setUp({ kind: 'multipart', withSidecar: true, fault: 'sidecarPut', reads: 'assetGone' });
 
-        await expect(
-          sut.moveUploadToBackend(asset, { originalPath: localOriginal }, { originalPath: localSidecar }),
-        ).rejects.toThrow();
+        await expect(moveMultipart()).resolves.toBe(true);
 
         expect(backend.delete).toHaveBeenCalledWith(originalKey);
         expect(bucket.size).toBe(0);
@@ -462,10 +468,9 @@ describe(BackendMediaServer.name, () => {
           reads: 'unreadable',
         });
 
-        await expect(
-          sut.moveUploadToBackend(asset, { originalPath: localOriginal }, { originalPath: localSidecar }),
-        ).rejects.toThrow('S3 put timed out after storing');
+        await expect(moveMultipart()).resolves.toBe(true);
 
+        expectFailureLogged('S3 put timed out after storing');
         expect(backend.delete).not.toHaveBeenCalled();
         expect(bucket.keys().toArray()).toEqual([originalKey]);
       });
@@ -478,25 +483,24 @@ describe(BackendMediaServer.name, () => {
           otherWriter: { originalPath: originalKey },
         });
 
-        await expect(
-          sut.moveUploadToBackend(asset, { originalPath: localOriginal }, { originalPath: localSidecar }),
-        ).rejects.toThrow('was changed by another writer');
+        await expect(moveMultipart()).resolves.toBe(true);
 
+        expectFailureLogged('was changed by another writer');
         expect(row).toEqual({ originalPath: originalKey, sidecarPath: localSidecar });
         expect(bucket.keys().toArray()).toEqual([originalKey]);
         expect(deleted.size).toBe(0);
         expectRowsResolve({ withSidecar: true });
       });
 
-      it('rejects and deletes nothing when the save has an unknown outcome', async () => {
+      it('deletes nothing when the save has an unknown outcome', async () => {
         await setUp({ kind: 'multipart', withSidecar: true, fault: 'saveThrows' });
 
-        await expect(
-          sut.moveUploadToBackend(asset, { originalPath: localOriginal }, { originalPath: localSidecar }),
-        ).rejects.toThrow('connection lost during COMMIT');
+        await expect(moveMultipart()).resolves.toBe(true);
 
+        expectFailureLogged('connection lost during COMMIT');
         expect(bucket.size).toBe(2);
         expectNothingDeleted();
+        expectRowsResolve({ withSidecar: true });
       });
     });
   });
