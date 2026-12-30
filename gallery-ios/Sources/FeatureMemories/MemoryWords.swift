@@ -25,6 +25,11 @@ public struct MemoryWords: Sendable {
     return text(title, memory)
   }
 
+  /// The country of the place in the reader's language.
+  private func trip(_ key: StringKey, _ place: String) -> String {
+    strings(key, ["location": .text(CountryNames.placeLabel(place, in: strings.locale.locale))])
+  }
+
   /// In the list many are the same number of years ago.
   public func listTitle(_ memory: Memory) -> String {
     text(MemoryFacts(json: memory.data).title(memory.kind, thisYear: today().year, prefersDate: true), memory)
@@ -54,8 +59,8 @@ public struct MemoryWords: Sendable {
       strings(S.memory_season_recap_title, ["season": .text(strings(Self.season(season))), "year": .text("\(year)")])
     case let .theme(theme, year): strings(S.memory_themed_title, ["theme": .text(strings(Self.theme(theme))), "year": .text("\(year)")])
     case let .onThisDay(place): strings(S.memory_on_this_day_place_title, ["city": .text(place)])
-    case let .recentTrip(place): strings(S.memory_recent_trip_title, ["location": .text(place)])
-    case let .tripAnniversary(place): strings(S.memory_trip_anniversary_title, ["location": .text(place)])
+    case let .recentTrip(place): trip(S.memory_recent_trip_title, place)
+    case let .tripAnniversary(place): trip(S.memory_trip_anniversary_title, place)
     case let .happyBirthday(name): strings(S.memory_birthday_title, ["name": .text(name)])
     case let .together(a, b): strings(S.memory_people_together_title, ["nameA": .text(a), "nameB": .text(b)])
     case let .person(name): strings(S.memory_person_throwback_title, ["name": .text(name)])

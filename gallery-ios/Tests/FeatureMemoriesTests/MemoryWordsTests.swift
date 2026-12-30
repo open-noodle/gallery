@@ -35,6 +35,13 @@ struct MemoryWordsTests {
     words(locale).title(memory(1, #"{"ruleId":"\#(rule)","context":\#(facts)}"#, .rule))
   }
 
+  /// The country of a trip in the reader's language, the rest of its place as the server wrote it.
+  @Test func aTripsCountryIsInTheReadersLanguage() {
+    for trip in ["trip_anniversary", "recent_trip"] {
+      #expect(title(trip, #"{"placeLabel":"Lausanne, Switzerland"}"#, "de").contains("Lausanne, Schweiz"), "\(trip)")
+    }
+  }
+
   @Test(arguments: [
     ("month_recap", #"{"year":2025,"month":9,"count":12}"#, "September 2025"),
     ("season_recap", #"{"seasonYear":2025,"season":"autumn","count":20}"#, "Autumn 2025"),

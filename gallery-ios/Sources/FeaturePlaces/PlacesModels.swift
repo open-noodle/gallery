@@ -77,7 +77,7 @@ enum Loaded<Value> {
   public init(_ services: PlacesServices) { self.services = services }
 
   /// By fuzzy matching on the city or its country, in the list's order.
-  var shown: [Place] { places.value.map { placesMatching($0, search) } ?? [] }
+  var shown: [Place] { places.value.map { placesMatching($0, search, locale: strings.locale.locale) } ?? [] }
   /// Known, and there are some: the Library shows its shelf.
   public var hasSome: Bool { places.value?.isEmpty == false }
   var strings: Strings { services.strings }
@@ -231,9 +231,9 @@ enum Loaded<Value> {
   private func find() {
     finding?.cancel()
     guard let all else { return }
-    let typed = search
+    let typed = search, locale = services.strings.locale.locale
     finding = Task { [weak self] in
-      let found = await Task.detached(priority: .userInitiated) { mapPlacesMatching(all, typed) }.value
+      let found = await Task.detached(priority: .userInitiated) { mapPlacesMatching(all, typed, locale: locale) }.value
       guard let self, !Task.isCancelled else { return }
       if found != places { await narrow(all, to: found) }
       // Letters that name the same places keep the map where it went for them.
@@ -282,8 +282,8 @@ enum Loaded<Value> {
           // Under another page what was there stays; the next look reads it again.
           if isCovered { continue }
           all = list
-          let typed = search
-          let found = await Task.detached(priority: .userInitiated) { mapPlacesMatching(list, typed) }.value
+          let typed = search, locale = services.strings.locale.locale
+          let found = await Task.detached(priority: .userInitiated) { mapPlacesMatching(list, typed, locale: locale) }.value
           await narrow(list, to: found)
           // Typed meanwhile: that search looked through the photos of before.
           if typed != search { find() }

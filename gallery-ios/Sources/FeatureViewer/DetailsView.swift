@@ -148,7 +148,7 @@ struct DetailsView: View {
             }
           }
           if let note = pencil?.note { Text(note).font(.footnote).foregroundStyle(.secondary) }
-          if let f, let place = DetailsText.place(f) { Text(place).foregroundStyle(.secondary).copies(place, s) }
+          if let f, let place = text.place(f) { Text(place).foregroundStyle(.secondary).copies(place, s) }
           if let f, let at = text.coordinates(f) { Text(at).font(.footnote).foregroundStyle(.secondary).copies(at, s) }
           if let name = f?.ownerName {
             Text(s(S.shared_by_user, ["user": .text(name)])).font(.footnote).foregroundStyle(.secondary)

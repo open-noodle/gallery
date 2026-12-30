@@ -60,6 +60,8 @@ public enum WidgetSize: String, CaseIterable, Codable, Sendable {
 public enum WidgetText: Hashable, Sendable {
   /// A name from the library, shown as it is.
   case verbatim(String)
+  /// A country, by the English name the server stores: the screen says it in the reader's language.
+  case country(String)
   /// A string key of `i18n`.
   case key(String)
   /// At least this many stars.
@@ -91,8 +93,13 @@ public struct WidgetOption: Hashable, Sendable {
     self.parent = parent
   }
 
-  /// A verbatim label as it reads.
-  var name: String { if case let .verbatim(name) = label { name } else { "" } }
+  /// A verbatim label as it reads, a country as the server stores it.
+  var name: String {
+    switch label {
+    case let .verbatim(name), let .country(name): name
+    default: ""
+    }
+  }
 }
 
 /// One active value in the field: removable on its own.
@@ -160,6 +167,8 @@ public struct SearchWidget: Sendable {
   let listing: @Sendable (SearchOptions) -> [WidgetOption]?
   let choosing: @Sendable (SearchFilters) -> Set<String>
   let selecting: @Sendable (WidgetOption, inout SearchFilters) -> Void
+  /// What an option's parent says, by its id: a country, or a make as it is.
+  let parentText: @Sendable (String) -> WidgetText
   let without: @Sendable (SearchOptions) -> Int?
   let activeSymbol: @Sendable (SearchFilters) -> String?
   let has: @Sendable (SearchAvailability, _ wholeScope: Bool) -> Bool?
@@ -181,6 +190,7 @@ public struct SearchWidget: Sendable {
     options: @escaping @Sendable (SearchOptions) -> [WidgetOption]? = { _ in [] },
     selected: @escaping @Sendable (SearchFilters) -> Set<String> = { _ in [] },
     select: @escaping @Sendable (WidgetOption, inout SearchFilters) -> Void = { _, _ in },
+    parentText: @escaping @Sendable (String) -> WidgetText = { .verbatim($0) },
     countWithout: @escaping @Sendable (SearchOptions) -> Int? = { _ in nil },
     activeIcon: @escaping @Sendable (SearchFilters) -> String? = { _ in nil },
     has: @escaping @Sendable (SearchAvailability, Bool) -> Bool?,
@@ -211,6 +221,7 @@ public struct SearchWidget: Sendable {
     listing = options
     choosing = selected
     selecting = select
+    self.parentText = parentText
     without = countWithout
     activeSymbol = activeIcon
     self.has = has
@@ -297,7 +308,10 @@ public struct SearchWidget: Sendable {
       switch (optionsFrom, kind) {
       case (.server, _):
         found = (listing(options) ?? []).compactMap { option in
-          Fuzzy.score(option.name, text).map { TypedOption(option, name: option.name, score: $0) }
+          // A country answers to the name shown and to the one stored; the first of two equal ones counts.
+          let names = if case .country = option.label { [words.name(option.label), option.name] } else { [option.name] }
+          return names.compactMap { name in Fuzzy.score(name, text).map { TypedOption(option, name: name, score: $0) } }
+            .max { $0.score < $1.score }
         }
       case (.fixed, _), (_, .toggle):
         guard typed.joined().count >= 3 else { return [] }
@@ -321,7 +335,7 @@ public struct SearchWidget: Sendable {
     let option = typed.option
     let icon: TypingIcon = faces ? .face(option.face, isPet: option.symbol == "pawprint") : .symbol(option.symbol ?? self.icon)
     var item = TypingItem(
-      id: "\(id.rawValue):\(option.id)", title: .plain(option.label), subtitle: option.parent.map { .plain(.verbatim($0)) },
+      id: "\(id.rawValue):\(option.id)", title: .plain(option.label), subtitle: option.parent.map { .plain(parentText($0)) },
       icon: icon, count: option.count, primary: .addFilter(id, option)
     )
     item.isChosen = selected(filters).contains(option.id)
@@ -488,10 +502,10 @@ extension SearchWidget {
     sizes: [.tile, .small, .medium, .large], defaultSize: .medium, content: .custom([.small, .medium, .large]),
     customPicker: true, searchable: true, optionsFrom: .server,
     isActive: { $0.place != nil }, clear: { $0.place = nil },
-    tokens: { filters in filters.place.map { [FieldToken(.places, id: "place", text: .verbatim($0.label))] } ?? [] },
+    tokens: { filters in filters.place.map { [FieldToken(.places, id: "place", text: $0.text)] } ?? [] },
     options: { options in
       options.lists.countries?.flatMap { country in
-        [WidgetOption(id: country.name, label: .verbatim(country.name), count: country.count)]
+        [WidgetOption(id: country.name, label: .country(country.name), count: country.count)]
           + (country.cities ?? []).map {
             WidgetOption(id: joined(country.name, $0.name), label: .verbatim($0.name), count: $0.count, parent: country.name)
           }
@@ -502,6 +516,7 @@ extension SearchWidget {
       let (country, city) = split(option.id)
       filters.place = PlacesSheet.toggled(SearchPlace(country: country, city: city), filters.place)
     },
+    parentText: { .country($0) },
     has: { a, _ in a.hasPlaces }
   )
 

@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import CoreModel
 
@@ -138,6 +139,11 @@ struct ListSearchTests {
     #expect(placesMatching(all, "kyto").map(\.city) == ["Kyoto"])
     #expect(placesMatching(all, "zurich").map(\.city) == ["Zürich"])
     #expect(placesMatching(all, "").count == 4)
+    let abroad = [Place(city: "Berlin", cover: cover, country: "Germany"), Place(city: "Kyoto", cover: cover, country: "Japan")]
+    let hungarian = Locale(identifier: "hu")
+    #expect(placesMatching(abroad, "németország", locale: hungarian).map(\.city) == ["Berlin"], "as the reader calls it")
+    #expect(placesMatching(abroad, "germany", locale: hungarian).map(\.city) == ["Berlin"], "and as it is stored")
+    #expect(placesMatching(abroad, "németország").isEmpty)
   }
 
   /// Given the map's photos, then a city, a country or a near miss names the places to show, and a word that is no place names
@@ -154,5 +160,9 @@ struct ListSearchTests {
     #expect(found("lisbn") == [2])
     #expect(mapPlacesMatching(all, "dog") == [] && found("dog").isEmpty)
     #expect(mapPlacesMatching(all, " ") == nil && found("").count == 5)
+    let abroad = [marker(1, "Berlin", "Germany"), marker(2, "Turkey", "United States")], hungarian = Locale(identifier: "hu")
+    #expect(mapPlacesMatching(abroad, "németország", locale: hungarian) == ["Germany"], "by the reader's name, told by the stored one")
+    #expect(mapPlacesMatching(abroad, "germany", locale: hungarian) == ["Germany"])
+    #expect(mapPlacesMatching(abroad, "törökország", locale: hungarian) == [], "a city is no country of the same name")
   }
 }

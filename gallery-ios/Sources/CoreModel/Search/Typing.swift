@@ -153,7 +153,7 @@ public struct TypingWords: Sendable {
   /// Names as they are, keys as themselves: for what has no screen.
   public static let plain = TypingWords(name: { text in
     switch text {
-    case let .verbatim(name), let .key(name): name
+    case let .verbatim(name), let .country(name), let .key(name): name
     case let .stars(n): "\(n)"
     case let .date(date): "\(date)"
     }

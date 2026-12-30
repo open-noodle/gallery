@@ -440,7 +440,7 @@ struct PlacesWidget: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 4) {
-      WidgetHeader(c: c, value: c.size == .small ? nil : c.filters.place?.label)
+      WidgetHeader(c: c, value: c.size == .small ? nil : c.filters.place.map { SearchWords.text($0.text, tr) })
       if let all = c.all {
         switch c.size {
         case .medium:

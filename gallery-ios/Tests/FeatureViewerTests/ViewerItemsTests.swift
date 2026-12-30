@@ -204,8 +204,10 @@ struct DetailsTextTests {
   }
 
   @Test func places() {
-    #expect(DetailsText.place(facts { $0.city = "Corvara"; $0.state = ""; $0.country = "Italy" }) == "Corvara, Italy")
-    #expect(DetailsText.place(PhotoDetails()) == nil)
+    let corvara = facts { $0.city = "Corvara"; $0.state = ""; $0.country = "Italy" }
+    #expect(text.place(corvara) == "Corvara, Italy" && text.place(PhotoDetails()) == nil)
+    let hungarian = DetailsText(StringCatalog.shared.strings(AppLocale("hu")))
+    #expect(hungarian.place(corvara) == "Corvara, Olaszország", "the country in the reader's language")
     #expect(text.coordinates(facts { $0.latitude = 46.495971; $0.longitude = -11.8 }) == "46.4960, -11.8000")
     #expect(text.coordinates(facts { $0.latitude = 46 }) == nil)
   }

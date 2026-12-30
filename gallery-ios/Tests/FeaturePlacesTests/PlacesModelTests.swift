@@ -53,9 +53,10 @@ import UIMotion
   }
 
   private func services(
-    _ library: Library = Library(), _ server: Server = Server(), toasts: Toasts = Toasts(), offline: Bool = false, readOnly: Bool = false
+    _ library: Library = Library(), _ server: Server = Server(), toasts: Toasts = Toasts(), offline: Bool = false, readOnly: Bool = false,
+    language: AppLocale = .english
   ) -> PlacesServices {
-    var s = PlacesServices(library: library, server: server, strings: StringCatalog.shared.strings(.english), toasts: toasts)
+    var s = PlacesServices(library: library, server: server, strings: StringCatalog.shared.strings(language), toasts: toasts)
     s.user = { Self.me }
     s.isOffline = { offline }
     s.isReadOnly = { readOnly }
@@ -228,6 +229,15 @@ import UIMotion
     #expect(model.shown.map(\.city) == ["Lisbon"])
     model.endSearch()
     #expect(!model.isSearching && model.search.isEmpty && model.shown == before)
+    let abroad = places + [Place(city: "Berlin", cover: cover, country: "Germany")]
+    let hungarian = PlacesModel(services(Library(places: abroad), language: AppLocale("hu")))
+    hungarian.appear()
+    await settle()
+    hungarian.startSearch()
+    for typed in ["németország", "germany"] {
+      hungarian.search = typed
+      #expect(hungarian.shown.map(\.city) == ["Berlin"], "\(typed)")
+    }
   }
 
   // MARK: the map's search

@@ -78,7 +78,7 @@ public struct PlacesPage: View {
                   Text(place.city).font(.body).foregroundStyle(.primary).multilineTextAlignment(.leading)
                   // While searching, the country a city may have been found by.
                   if model.isSearching, let country = place.country {
-                    Text(country).font(.footnote).foregroundStyle(.secondary)
+                    Text(CountryNames.shown(country, in: strings.locale.locale)).font(.footnote).foregroundStyle(.secondary)
                   }
                 }
                 Spacer(minLength: 0)

@@ -299,7 +299,7 @@ struct PlacesInSight: View {
   }
 
   private func name(_ g: PlaceGroup) -> String {
-    switch (g.city, g.country) {
+    switch (g.city, g.country.map { CountryNames.shown($0, in: strings.locale.locale) }) {
     case let (city?, country?): city + ", " + country
     case let (city?, nil): city
     case let (nil, country?): country

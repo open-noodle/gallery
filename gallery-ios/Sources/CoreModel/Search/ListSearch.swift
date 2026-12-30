@@ -1,3 +1,5 @@
+import Foundation
+
 // List search: on the Albums, Spaces, People and Places lists, Search searches the list. It is not a session:
 // what is typed filters the list by fuzzy matching in the list's own order, so its sort is kept, and "@" offers the people
 // whose tokens narrow it (an album's owner, a space's member).
@@ -108,22 +110,25 @@ public func peopleMatching(_ people: [Person], _ typed: String) -> [Person] {
   ListMatch.kept(people, typed) { $0.hasName ? [$0.name] : [] }
 }
 
-/// The places page's search: a city by its own name or by its country's.
-public func placesMatching(_ places: [Place], _ typed: String) -> [Place] {
-  ListMatch.kept(places, typed) { [$0.city] + ($0.country.map { [$0] } ?? []) }
+/// The places page's search: a city by its own name or by its country's, in English or as a reader of `locale` says it.
+public func placesMatching(_ places: [Place], _ typed: String, locale: Locale = Locale(identifier: "en")) -> [Place] {
+  ListMatch.kept(places, typed) { [$0.city] + ($0.country.map { [$0, CountryNames.shown($0, in: locale)] } ?? []) }
 }
 
 /// The map's search: which cities and countries of `markers` what is typed names, matched as the places page matches them.
 /// Nil with nothing typed: every photo shows, those the server named no place for too. The pins and the photos listed below
 /// them are both narrowed by these names, so they are always the same photos.
-public func mapPlacesMatching(_ markers: [MapMarker], _ typed: String) -> Set<String>? {
+public func mapPlacesMatching(
+  _ markers: [MapMarker], _ typed: String, locale: Locale = Locale(identifier: "en")
+) -> Set<String>? {
   guard !Fuzzy.words(typed).isEmpty else { return nil }
-  var names: Set<String> = []
+  var cities: Set<String> = [], countries: Set<String> = []
   for marker in markers {
-    if let city = marker.city { names.insert(city) }
-    if let country = marker.country { names.insert(country) }
+    if let city = marker.city { cities.insert(city) }
+    if let country = marker.country { countries.insert(country) }
   }
-  return Set(ListMatch.kept(Array(names), typed) { [$0] })
+  return Set(ListMatch.kept(Array(cities), typed) { [$0] })
+    .union(ListMatch.kept(Array(countries), typed) { [$0, CountryNames.shown($0, in: locale)] })
 }
 
 /// The photos taken in one of `places`, by the city or the country; nil is all of them.

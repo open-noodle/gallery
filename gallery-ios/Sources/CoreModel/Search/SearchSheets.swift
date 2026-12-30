@@ -1,3 +1,5 @@
+import Foundation
+
 // What the chip sheets list, from options already loaded; nothing here asks the server.
 
 public struct PeopleSheet: Hashable, Sendable {
@@ -61,6 +63,8 @@ extension SearchPerson {
 public struct PlacesSheet: Hashable, Sendable {
   public struct Row: Hashable, Sendable {
     public let country: SearchCountry
+    /// What the reader sees; `country` has the stored one.
+    public let name: String
     /// In order; only those that match while a city does.
     public let cities: [SearchNamedCount]
     public let isOpen: Bool
@@ -71,19 +75,22 @@ public struct PlacesSheet: Hashable, Sendable {
   public let rows: [Row]
 
   /// Countries are folded, so one large one does not push the others out of reach. `open` holds those opened by hand; what
-  /// was typed opens a country at the cities it matches.
+  /// was typed opens a country at the cities it matches. A country is listed under its name in `locale`, and found by that and
+  /// by the stored one.
   public init(
-    _ countries: [SearchCountry]?, place: SearchPlace?, open: Set<String>, sort: SearchSheetPrefs.ListSort, typed: String
+    _ countries: [SearchCountry]?, place: SearchPlace?, open: Set<String>, sort: SearchSheetPrefs.ListSort, typed: String,
+    locale: Locale = Locale(identifier: "en")
   ) {
     let isTyped = !Fuzzy.words(typed).isEmpty
     func hit(_ name: String) -> Bool { Fuzzy.score(name, typed) != nil }
-    let ordered = sort == .name ? sortedByFoldedName(countries ?? []) { $0.name } : countries ?? []
+    let ordered = sort == .name ? sortedByFoldedName(countries ?? []) { CountryNames.shown($0.name, in: locale) } : countries ?? []
     rows = ordered.compactMap { country in
+      let name = CountryNames.shown(country.name, in: locale)
       let cities = sort == .name ? sortedByFoldedName(country.cities ?? []) { $0.name } : country.cities ?? []
       let hits = isTyped ? cities.filter { hit($0.name) } : []
-      guard hit(country.name) || !hits.isEmpty else { return nil }
+      guard hit(name) || hit(country.name) || !hits.isEmpty else { return nil }
       return Row(
-        country: country, cities: hits.isEmpty ? cities : hits, isOpen: !hits.isEmpty || open.contains(country.name),
+        country: country, name: name, cities: hits.isEmpty ? cities : hits, isOpen: !hits.isEmpty || open.contains(country.name),
         isSelected: place?.country == country.name && place?.city == nil, canOpen: !cities.isEmpty
       )
     }

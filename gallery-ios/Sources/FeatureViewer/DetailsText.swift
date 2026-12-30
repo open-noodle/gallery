@@ -86,8 +86,9 @@ struct DetailsText: Sendable {
 
   // MARK: where
 
-  static func place(_ f: PhotoDetails) -> String? {
-    let parts = [f.city, f.state, f.country].compactMap { $0?.isEmpty == false ? $0 : nil }
+  func place(_ f: PhotoDetails) -> String? {
+    let country = f.country.map { CountryNames.shown($0, in: strings.locale.locale) }
+    let parts = [f.city, f.state, country].compactMap { $0?.isEmpty == false ? $0 : nil }
     return parts.isEmpty ? nil : parts.joined(separator: ", ")
   }
 

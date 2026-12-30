@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import CoreModel
 
@@ -358,6 +359,9 @@ struct SearchListsTests {
     #expect(
       SearchPlace(country: "c", state: "s", city: "x").label == "x" && SearchPlace(country: "c", state: "s").label == "s"
         && SearchPlace(country: "c").label == "c")
+    #expect(
+      SearchPlace(country: "c", city: "x").text == .verbatim("x") && SearchPlace(country: "c", state: "s").text == .verbatim("s")
+        && SearchPlace(country: "c").text == .country("c"))
   }
 
   @Test func aSmartSearchEditsNoFileNameAndMatchesAllTags() {
@@ -512,6 +516,17 @@ struct SearchListsTests {
       row.country.name + (row.isSelected ? "*" : "") + (row.canOpen ? "" : "!")
         + (row.isOpen ? "(" + row.cities.map(\.name).joined(separator: " ") + ")" : "")
     }
+  }
+
+  /// In another language a country is listed, sorted and found by its name there, and still found by the stored one.
+  @Test func placesInTheReadersLanguage() {
+    let europe = ["Austria", "Germany", "Hungary"].map { SearchCountry($0, count: 1, cities: []) }
+    func rows(_ typed: String = "") -> [PlacesSheet.Row] {
+      PlacesSheet(europe, place: SearchPlace(country: "Germany"), open: [], sort: .name, typed: typed, locale: Locale(identifier: "hu")).rows
+    }
+    #expect(rows().map(\.name) == ["Ausztria", "Magyarország", "Németország"])
+    #expect(rows("nemetorszag").map(\.country.name) == ["Germany"])
+    #expect(rows("germany").map(\.name) == ["Németország"] && rows("germany").first?.isSelected == true)
   }
 
   @Test func placesFoldAndOpenAtWhatIsTyped() {
