@@ -32,7 +32,7 @@ jobs:
   pick:
     name: Pick a runner
     permissions: {}
-    uses: ./.github/workflows/gallery-pick-mac-runner.yml
+    uses: $/.github/workflows/gallery-pick-mac-runner.yml
 
   core:
     name: Core tests, fixtures, module graph, source rules
