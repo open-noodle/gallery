@@ -24,6 +24,11 @@ A Space's photos bring their owners' tags. Two people may both have `Trips/Ski`,
 with both ids, the viewer's own first, and asks for photos with any of them. Smart search wants every tag it is given on one photo, so a
 text search on the page takes the viewer's own id only.
 
+## Selecting on iPhone
+
+Lists like Favorites and Places select photos on iPhone only while searching. A tag's list has its own selection bar, because sharing
+the photos of a tag is a main reason to open it. An archived photo stays in the list, so Archive does not take it away there.
+
 ## The server call
 
 `GET /tags/overview` answers `[{ value, tagIds, assetCount, coverAssetId? }]`: the tags of `GET /tags`, grouped by path, with the count
@@ -40,13 +45,13 @@ photo the server names and the phone does not have is left out.
 
 ## Which versions meet
 
-| App                | Server                    | What is seen                                                                                          |
-| ------------------ | ------------------------- | ----------------------------------------------------------------------------------------------------- |
-| older Gallery app  | with `/tags/overview`     | as before; it never asks for it                                                                       |
-| this app           | Gallery without it        | the tags by name from `GET /tags`, without counts and covers                                          |
-| this app           | Gallery up to 6.0.0       | the same, and a tag's photos without the viewer's archived ones: that server refuses the wider question |
-| this app           | Immich                    | the tags by name; photos are asked for one tag at a time (`tagId`), since Immich ignores `tagIds`      |
-| Immich's app       | with `/tags/overview`     | as before                                                                                             |
+| App               | Server                | What is seen                                                                                                                                                                                                                              |
+| ----------------- | --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| older Gallery app | with `/tags/overview` | as before; it never asks for it                                                                                                                                                                                                           |
+| this app          | Gallery without it    | the tags by name from `GET /tags`, without counts and covers                                                                                                                                                                              |
+| this app          | Gallery up to 6.0.0   | the same, and a tag's photos without the viewer's archived ones: that server refuses the wider question. A parent tag that only somebody else in a Space has is not in its `GET /tags`, so "All photos" of that level misses those photos |
+| this app          | Immich                | the tags by name; photos are asked for one tag at a time (`tagId`), since Immich ignores `tagIds`                                                                                                                                         |
+| Immich's app      | with `/tags/overview` | as before                                                                                                                                                                                                                                 |
 
 ## Left out
 
