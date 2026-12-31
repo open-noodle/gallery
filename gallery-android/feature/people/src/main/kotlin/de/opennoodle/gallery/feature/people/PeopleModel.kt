@@ -72,9 +72,11 @@ class PeopleState(
   val rules: EditRules = EditRules(CollectionContext(null)),
   /** How big the faces are, as last pinched or chosen. */
   val density: CardDensity = CardDensity.Medium,
+  /** The server lists a pet that [list] does not have. */
+  otherPets: Boolean = false,
 ) {
-  /** Only a Gallery server knows pets: with one choice there is nothing to choose. */
-  val canFilter: Boolean get() = rules.hasSpaces
+  /** Only a Gallery server knows pets, and people and pets are told apart only while there is a pet or a choice to undo, as in search. */
+  val canFilter: Boolean = rules.hasSpaces && (query.filter != PeopleFilter.All || otherPets || list.people.any { it.isPet })
 
   /** The server was asked for something the app has to show without it. */
   val isStale: Boolean get() = list.origin != PeopleOrigin.Nowhere && list.error != null
@@ -124,8 +126,23 @@ class PeopleModel(
   private val spaces: Flow<List<Space>> = list.map { (_, list) -> space != null || list.people.any { it.ref.space != null } }
     .distinctUntilChanged().flatMapLatest { if (it) collections.spaces else flowOf(emptyList()) }.onStart { emit(emptyList()) }
 
-  val state: StateFlow<PeopleState> = combine(list, spaces, context, settings.state.map { it.cards.people }.distinctUntilChanged()) { (query, list), spaces, context, density ->
-    PeopleState(list, query, EditRules(context, spaces.associateBy { it.id }, space), density)
+  /**
+   * The list of everybody leaves out a pet without a name on few photos, which the pets' own list has. That one is asked for only where
+   * the first shows no pet: otherwise nothing would lead to them.
+   */
+  private val otherPets: Flow<Boolean> = combine(list, context) { (query, list), context ->
+    fixed == null && Capability.SharedSpaces in context.capabilities && query.filter == PeopleFilter.All &&
+      list.origin == PeopleOrigin.Server && list.people.none { it.isPet }
+  }.distinctUntilChanged().flatMapLatest { isAsked ->
+    // An older server answers with everybody, so they are looked at.
+    if (isAsked) collections.people.list(PeopleQuery(filter = PeopleFilter.Pets), space).map { pets -> pets.people.any { it.isPet } }.onStart { emit(false) }
+    else flowOf(false)
+  }.distinctUntilChanged()
+
+  private val density = settings.state.map { it.cards.people }.distinctUntilChanged()
+
+  val state: StateFlow<PeopleState> = combine(list, spaces, context, density, otherPets) { (query, list), spaces, context, density, otherPets ->
+    PeopleState(list, query, EditRules(context, spaces.associateBy { it.id }, space), density, otherPets)
   }.stateIn(scope, SharingStarted.WhileSubscribed(KEPT_MS), PeopleState())
 
   fun sort(by: PeopleSort) = settings.change { it.copy(peopleSort = by) }

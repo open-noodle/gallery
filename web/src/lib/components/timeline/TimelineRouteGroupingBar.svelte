@@ -3,6 +3,7 @@
   import {
     buildFilterContext,
     createFilterState,
+    getActiveFilterCount,
     type FilterState,
   } from '#lib/components/filter-panel/filter-panel.ts';
   import FilterToolbar from '#lib/components/filter-panel/filter-toolbar.svelte';
@@ -45,6 +46,7 @@
   }));
 
   let hasActiveTemporalFilters = $derived(buildFilterContext(temporalFilters) !== undefined);
+  let filtersActive = $derived(!!filters && getActiveFilterCount(filters) > 0);
   let showAddAll = $derived(!!onAddAllToCollection && (resultCount ?? 0) > 0);
 
   const removeTemporalFilter = (type: string) => {
@@ -59,6 +61,7 @@
     {grouping}
     {onGroupingChange}
     showFilters={hasActiveTemporalFilters || showAddAll}
+    {filtersActive}
     class={twMerge('hidden md:flex', className)}
   >
     {#snippet filters()}

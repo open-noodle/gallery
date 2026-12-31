@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { StorageCore } from 'src/cores/storage.core.js';
 import { OnJob } from 'src/decorators.js';
 import { AssetFileType, JobName, JobStatus, QueueName } from 'src/enum.js';
-import { toS3Key } from 'src/gallery/utils/s3-key.js';
+import { storageFolderOfKey, toS3Key } from 'src/gallery/utils/s3-key.js';
 import { StorageMigrationDirection } from 'src/repositories/storage-migration.repository.js';
 import { BaseService } from 'src/services/base.service.js';
 import { StorageService } from 'src/services/storage.service.js';
@@ -48,10 +48,10 @@ export class StorageMigrationService extends BaseService {
     }
   }
 
-  async getEstimate(direction: StorageMigrationDirection) {
+  async getEstimate(direction: StorageMigrationDirection, includeExternalLibraries = false) {
     const [fileCounts, estimatedSizeBytes] = await Promise.all([
-      this.storageMigrationRepository.getFileCounts(direction),
-      this.storageMigrationRepository.getOriginalsSizeEstimate(direction),
+      this.storageMigrationRepository.getFileCounts(direction, includeExternalLibraries),
+      this.storageMigrationRepository.getOriginalsSizeEstimate(direction, includeExternalLibraries),
     ]);
 
     const total =
@@ -76,11 +76,15 @@ export class StorageMigrationService extends BaseService {
     deleteSource: boolean;
     fileTypes: StorageMigrationFileTypes;
     concurrency: number;
+    includeExternalLibraries?: boolean;
   }) {
     this.validateBackendConfig(options.direction);
     await this.validateS3Connection();
 
-    const fileCounts = await this.storageMigrationRepository.getFileCounts(options.direction);
+    const fileCounts = await this.storageMigrationRepository.getFileCounts(
+      options.direction,
+      options.includeExternalLibraries,
+    );
     const total =
       fileCounts.originals +
       fileCounts.thumbnails +
@@ -94,7 +98,7 @@ export class StorageMigrationService extends BaseService {
       throw new BadRequestException('No files to migrate');
     }
 
-    const isActive = await this.jobRepository.isActive(QueueName.StorageBackendMigration);
+    const { isActive } = await this.getStatus();
     if (isActive) {
       throw new BadRequestException('A storage migration is already in progress');
     }
@@ -110,17 +114,17 @@ export class StorageMigrationService extends BaseService {
   }
 
   async getStatus() {
-    const [isActive, counts] = await Promise.all([
-      this.jobRepository.isActive(QueueName.StorageBackendMigration),
-      this.jobRepository.getJobCounts(QueueName.StorageBackendMigration),
-    ]);
+    const counts = await this.jobRepository.getJobCounts(QueueName.StorageBackendMigration);
+    // A batch is in progress while any of its jobs is active, waiting or delayed. Between two jobs, behind a busy
+    // worker or on a paused queue (whose jobs count as waiting) none is active.
+    const isActive = counts.active > 0 || counts.waiting > 0 || counts.delayed > 0;
 
     return { isActive, ...counts };
   }
 
   @OnJob({ name: JobName.StorageBackendMigrationQueueAll, queue: QueueName.StorageBackendMigration })
   async handleQueueAll(job: JobOf<JobName.StorageBackendMigrationQueueAll>): Promise<JobStatus> {
-    const { direction, deleteSource, fileTypes, concurrency, batchId } = job;
+    const { direction, deleteSource, fileTypes, concurrency, batchId, includeExternalLibraries } = job;
 
     this.validateBackendConfig(direction);
     this.jobRepository.setConcurrency(QueueName.StorageBackendMigration, concurrency);
@@ -150,7 +154,7 @@ export class StorageMigrationService extends BaseService {
 
     // Stream originals
     if (fileTypes.originals) {
-      for await (const row of this.storageMigrationRepository.streamOriginals(direction)) {
+      for await (const row of this.storageMigrationRepository.streamOriginals(direction, includeExternalLibraries)) {
         await enqueue({
           entityType: 'asset',
           entityId: row.id,
@@ -159,6 +163,7 @@ export class StorageMigrationService extends BaseService {
           batchId,
           direction,
           deleteSource,
+          includeExternalLibraries,
         });
       }
     }
@@ -179,7 +184,11 @@ export class StorageMigrationService extends BaseService {
     }
 
     if (assetFileTypes.length > 0) {
-      for await (const row of this.storageMigrationRepository.streamAssetFiles(direction, assetFileTypes)) {
+      for await (const row of this.storageMigrationRepository.streamAssetFiles(
+        direction,
+        assetFileTypes,
+        includeExternalLibraries,
+      )) {
         await enqueue({
           entityType: 'assetFile',
           entityId: row.id,
@@ -188,6 +197,7 @@ export class StorageMigrationService extends BaseService {
           batchId,
           direction,
           deleteSource,
+          includeExternalLibraries,
         });
       }
     }
@@ -291,12 +301,61 @@ export class StorageMigrationService extends BaseService {
 
   @OnJob({ name: JobName.StorageBackendMigrationSingle, queue: QueueName.StorageBackendMigration })
   async handleMigration(job: JobOf<JobName.StorageBackendMigrationSingle>): Promise<JobStatus> {
-    const { entityType, entityId, fileType, sourcePath, batchId, direction, deleteSource } = job;
+    const { entityType, entityId, fileType, sourcePath, batchId, direction, deleteSource, includeExternalLibraries } =
+      job;
 
     try {
+      // An original waits for the asset's lock, which a resumable upload holds while it moves the file to S3 at the key
+      // computed here and then deletes the local file, the target a migration to disk computes. Other files take none.
+      const isOriginal = entityType === 'asset' && fileType === 'original';
+      await using _lock = isOriginal ? await this.lockRepository.lock(entityId) : undefined;
       const sourceBackend = this.resolveSourceBackend(direction);
       const targetBackend = this.resolveTargetBackend(direction);
-      const targetPath = this.computeTargetPath(sourcePath, direction);
+      const library = await this.getLibrary(entityType, entityId, fileType);
+      const targetPath = this.computeTargetPath(sourcePath, direction, !!library);
+
+      // An external library stays on disk unless the admin asked for it: a job queued by a build without that choice
+      // must not copy its file, re-point its row or delete the source
+      if (library && direction === 'toS3' && !includeExternalLibraries) {
+        this.logger.log(`Skipping a file of an external library: ${sourcePath}`);
+        return JobStatus.Skipped;
+      }
+
+      // A deleted library's photos wait for their own delete jobs, which leave the files where they are: its folder is
+      // to stay as it is, and this job may have waited since before the library was deleted. A migration to disk goes
+      // on, because it puts the file back in that folder.
+      if (library?.deletedAt && direction === 'toS3') {
+        this.logger.log(`Skipping a file of a deleted external library: ${sourcePath}`);
+        return JobStatus.Skipped;
+      }
+
+      // A library file's key is its path without the leading slash. Under a folder named like one of Gallery's own
+      // (/library, /upload, ...) that is a key Gallery gives its own files, an uploaded photo's for one, and nothing
+      // keeps the two apart: isLibraryFileInUse sees only library photos. This job could adopt or overwrite the other
+      // file, and deleting either photo for good would delete the object both name. So the file stays in its folder,
+      // and neither backend is asked anything.
+      const ownFolder = library && direction === 'toS3' ? storageFolderOfKey(targetPath) : undefined;
+      if (ownFolder) {
+        this.logger.error(
+          `Not migrating ${sourcePath} to S3: its key ${targetPath} would be inside ${ownFolder}/, where Gallery keeps its own files. The file stays in its folder.`,
+        );
+        return JobStatus.Failed;
+      }
+
+      // The disk backend creates missing folders. For a library folder that is not mounted that is a folder inside the
+      // container, lost with it, and one outside the import paths is trashed by the next scan. The file stays on S3.
+      if (library && direction === 'toDisk' && !(await this.isInImportPath(targetPath, library.importPaths))) {
+        this.logger.error(
+          `Not migrating ${sourcePath} to ${targetPath}: it is not inside an import path of its library that exists on disk`,
+        );
+        return JobStatus.Failed;
+      }
+
+      // Several photos can name one library file (see isLibraryFileInUse, which keeps the source until the last one has
+      // moved). Their jobs run one at a time, so that the first copies the file and the others reuse the copy.
+      await using _fileLock = library
+        ? await this.lockRepository.lock(`library-file:${direction === 'toS3' ? targetPath : sourcePath}`)
+        : undefined;
 
       // Check source exists
       const sourceExists = await sourceBackend.exists(sourcePath);
@@ -357,7 +416,9 @@ export class StorageMigrationService extends BaseService {
       // Optionally delete source
       if (deleteSource) {
         try {
-          await sourceBackend.delete(sourcePath);
+          if (!(await this.keepsSource(job, !!library))) {
+            await sourceBackend.delete(sourcePath);
+          }
         } catch (error: any) {
           this.logger.warn(`Failed to delete source file after migration: ${sourcePath}: ${error.message}`);
         }
@@ -379,6 +440,19 @@ export class StorageMigrationService extends BaseService {
 
     for (const entry of entries) {
       try {
+        // A batch to disk is rolled back to keys. A library file's old key inside one of Gallery's own folders (see
+        // handleMigration) can be an uploaded photo's by now: the storage template finds it free once the library file
+        // is back on disk and its object deleted. Pointed back at it, two rows would name one object, and deleting
+        // either photo for good would delete it. The row stays on disk, where the file is.
+        const ownFolder = storageFolderOfKey(entry.oldPath);
+        if (ownFolder && (await this.getLibrary(entry.entityType, entry.entityId, entry.fileType))) {
+          this.logger.error(
+            `Rollback: not pointing ${entry.entityType}/${entry.entityId} back at ${entry.oldPath}: a library file must not have a key inside ${ownFolder}/, where Gallery keeps its own files`,
+          );
+          failed++;
+          continue;
+        }
+
         const updated = await this.updatePath(
           entry.entityType,
           entry.entityId,
@@ -429,12 +503,82 @@ export class StorageMigrationService extends BaseService {
     return StorageService.getDiskBackend();
   }
 
-  private computeTargetPath(sourcePath: string, direction: StorageMigrationDirection): string {
+  /**
+  The library of an external library's own file: an original or a sidecar. Its thumbnails and other generated files
+  are Gallery's, so they have none, and neither has any file of an uploaded photo.
+  */
+  private async getLibrary(entityType: string, entityId: string, fileType: string | null) {
+    const isOriginal = entityType === 'asset' && fileType === 'original';
+    const isSidecar = entityType === 'assetFile' && fileType === AssetFileType.Sidecar;
+    return isOriginal || isSidecar
+      ? this.storageMigrationRepository.getExternalLibrary(entityType, entityId)
+      : undefined;
+  }
+
+  /** Whether a job that was told to delete its source has to leave it, after the file has moved and its row is saved. */
+  private async keepsSource(
+    { entityType, entityId, fileType, sourcePath, direction }: JobOf<JobName.StorageBackendMigrationSingle>,
+    isLibraryFile: boolean,
+  ): Promise<boolean> {
+    // To disk, the source is an object. At a key inside one of Gallery's own folders (a migration of an earlier release
+    // could give a library file such a key) an uploaded photo can name the same object, and a library file's job cannot
+    // see that: isLibraryFileInUse looks at library photos only. The object stays, for good. If no photo names it,
+    // nothing lists it.
+    const ownFolder = isLibraryFile && direction === 'toDisk' ? storageFolderOfKey(sourcePath) : undefined;
+    if (ownFolder) {
+      this.logger.log(`Keeping ${sourcePath}: one of Gallery's own files can have a key inside ${ownFolder}/ too`);
+      return true;
+    }
+
+    // Several library photos can name one file, and the last of them to move deletes it. To disk this is asked for
+    // every file: the object of one of Gallery's own files can be a library photo's too (see above), and the job of
+    // Gallery's file must not take it from that photo.
+    if (
+      (isLibraryFile || direction === 'toDisk') &&
+      (await this.storageMigrationRepository.isLibraryFileInUse(sourcePath))
+    ) {
+      this.logger.debug(`Keeping ${sourcePath}: ${isLibraryFile ? 'another' : 'a library'} photo still uses it`);
+      return true;
+    }
+
+    // To S3, the source is the file in the library's folder. The library was read when the job began, and it can be
+    // deleted while the file is sent or while the job waits for the file's lock. Its photos' delete jobs leave the
+    // files in the folder, so this job does too, also for a photo whose row is gone by now. It asks last, so that as
+    // little as possible happens between the answer and the delete. The copy in the bucket stays.
+    if (isLibraryFile && direction === 'toS3') {
+      const library = await this.getLibrary(entityType, entityId, fileType);
+      if (!library || library.deletedAt) {
+        this.logger.log(`Keeping ${sourcePath}: its library or its photo has been deleted`);
+        return true;
+      }
+    }
+
+    return false;
+  }
+
+  /** whether `path` is inside one of `importPaths`, and that folder is there */
+  private async isInImportPath(path: string, importPaths: string[]): Promise<boolean> {
+    for (const importPath of importPaths) {
+      const folder = join(importPath, '/');
+      if (path.startsWith(folder) && (await StorageService.getDiskBackend().exists(folder))) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  private computeTargetPath(sourcePath: string, direction: StorageMigrationDirection, isLibraryFile: boolean): string {
     const mediaLocation = StorageCore.getMediaLocation();
     if (direction === 'toS3') {
-      // e.g. /usr/src/app/upload/library/user/file.jpg -> library/user/file.jpg. A path outside the media location (an
-      // external library) has no key of its own: it keeps the whole path without its leading slash, as it always has
+      // e.g. /usr/src/app/upload/library/user/file.jpg -> library/user/file.jpg. A path outside the media location has
+      // no key of its own (an external library): it keeps the whole path without its leading slash, as it always has
       return toS3Key(sourcePath, mediaLocation) ?? sourcePath.slice(1);
+    }
+
+    // The reverse of the fallback above. Under the media location the next library scan would not find the file in an
+    // import path and would trash the photo.
+    if (isLibraryFile) {
+      return `/${sourcePath}`;
     }
 
     // toDisk: e.g. library/user/file.jpg -> /usr/src/app/upload/library/user/file.jpg

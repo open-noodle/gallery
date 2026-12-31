@@ -285,13 +285,18 @@ public final class CleanupSeriesSession {
         step()
       }
       for batch in batches {
-        let resolved = try await server.resolve(batch.map(\.request))
-        for (series, request) in batch where resolved.contains(series.id) {
-          result.trashed += request.trash
-          finish(series, kept: request.keep.count)
+        let answer = await resolve(batch.map(\.request))
+        for (series, request) in batch {
+          if answer.resolved.contains(series.id) {
+            result.trashed += request.trash
+            finish(series, kept: request.keep.count)
+          } else if answer.gone.contains(series.id) {
+            // Another device may have decided it, and Undo is for what this one trashed.
+            finish(series, kept: 0)
+          }
         }
         step()
-        if !batch.allSatisfy({ resolved.contains($0.series.id) }) { throw AppError.validation(nil) }
+        if let failure = answer.failure { throw failure }
       }
       for series in dismissed {
         try await server.dismiss(series.id)
@@ -310,6 +315,37 @@ public final class CleanupSeriesSession {
     loadMoreIfNeeded()
     result.canUndoTrash = trashEnabled() && !result.trashed.isEmpty
     return result
+  }
+
+  /// What became of a request's groups. `gone`: the server has them no more, without having said that it resolved them now.
+  private struct Resolved {
+    var resolved: Set<String> = []
+    var gone: Set<String> = []
+    var failure: (any Error)?
+  }
+
+  /// Sends `batch`. When not all of it is answered as resolved, the server's list says which groups are done all the same:
+  /// it works through a request to the end after the answer is lost, and a group may have been resolved elsewhere. An older
+  /// server refuses a whole request that names one of those, so what is left is then sent once more.
+  private func resolve(_ batch: [CleanupResolve]) async -> Resolved {
+    var answer = Resolved()
+    do { answer.resolved = try await server.resolve(batch) } catch { answer.failure = error }
+    let open = batch.filter { !answer.resolved.contains($0.group) }
+    guard !open.isEmpty else { return answer }
+    let refused = if case AppError.validation? = answer.failure { true } else { false }
+    answer.failure = answer.failure ?? AppError.validation(nil)
+    guard let listed = try? await server.duplicates() else { return answer }
+    let ids = Set(listed.map(\.id)), left = open.filter { ids.contains($0.group) }
+    answer.gone = Set(open.map(\.group)).subtracting(ids)
+    if left.isEmpty {
+      answer.failure = nil
+    } else if refused, !answer.gone.isEmpty {
+      let again = await resolve(left)
+      answer.resolved = again.resolved
+      answer.gone.formUnion(again.gone)
+      answer.failure = again.failure
+    }
+    return answer
   }
 
   /// A burst comes back with the photos that did, while there are two: those kept stay decided. Duplicates come back only

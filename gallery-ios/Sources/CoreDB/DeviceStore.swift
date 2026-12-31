@@ -30,11 +30,12 @@ public struct DeviceStore: DeviceIndexStore {
   private func known(_ sql: Sql, _ which: String, _ args: [(any Bindable)?]) throws -> [DeviceKey: KnownPhoto] {
     var out: [DeviceKey: KnownPhoto] = [:]
     try sql.each("""
-      SELECT id, modified_at, created_at, width, height, is_favorite, is_shared, available FROM device_asset \(which)
+      SELECT id, modified_at, created_at, width, height, is_favorite, is_shared, available, burst_id, burst_role
+      FROM device_asset \(which)
       """, args) { row in
       let look = PhotoLook(
         modifiedAt: row.longOrNil(1), createdAt: row.long(2), width: row.longOrNil(3).map(Int.init),
-        height: row.longOrNil(4).map(Int.init), isFavorite: row.bool(5)
+        height: row.longOrNil(4).map(Int.init), isFavorite: row.bool(5), burst: burstPlace(row, 8)
       )
       out[DeviceKey(row.text(0))] = KnownPhoto(look: look, isShared: row.bool(6), isAvailable: row.bool(7))
     }
@@ -290,11 +291,13 @@ private let inCloudReason = "inCloud"
 private let longestWait: Int64 = 86_400_000
 
 private let recentsStatement = """
-  SELECT a.id, a.name, a.kind, c.selection, (SELECT count(*) FROM device_asset d WHERE d.is_shared = 0 AND d.available = 1),
+  SELECT a.id, a.name, a.kind, c.selection, (
+    SELECT count(*) FROM device_asset d WHERE d.is_shared = 0 AND d.available = 1 AND \(isShownByPhotos("d"))
+  ),
     n.created_at, n.id
   FROM device_album a LEFT JOIN device_album_choice c ON c.account = ?2 AND c.album_id = a.id
   LEFT JOIN (
-    SELECT id, created_at FROM device_asset WHERE is_shared = 0 AND available = 1 ORDER BY created_at DESC, row_key DESC LIMIT 1
+    SELECT id, created_at FROM device_asset d WHERE is_shared = 0 AND available = 1 AND \(isShownByPhotos("d")) ORDER BY created_at DESC, row_key DESC LIMIT 1
   ) n
   WHERE a.kind = 'library'
   """
@@ -303,7 +306,7 @@ private let albumsStatement = """
   SELECT a.id, a.name, a.kind, c.selection, count(d.row_key), max(d.created_at), d.id
   FROM device_album a LEFT JOIN device_album_choice c ON c.account = ?2 AND c.album_id = a.id
   LEFT JOIN device_album_asset m ON m.album_key = a.album_key
-  LEFT JOIN device_asset d ON d.row_key = m.row_key AND d.available = 1
+  LEFT JOIN device_asset d ON d.row_key = m.row_key AND d.available = 1 AND \(isShownByPhotos("d"))
   WHERE a.kind <> 'library' GROUP BY a.album_key
   """
 

@@ -8,6 +8,7 @@ import { StorageMigrationController } from 'src/controllers/storage-migration.co
 import { UserGroupController } from 'src/controllers/user-group.controller.js';
 import { CleanupController } from 'src/gallery/controllers/cleanup.controller.js';
 import { CreationController } from 'src/gallery/controllers/creation.controller.js';
+import { FutoBackupsAdminController } from 'src/gallery/controllers/futo-backups-admin.controller.js';
 import { GalleryAlbumController } from 'src/gallery/controllers/gallery-album.controller.js';
 import { GalleryAssetController } from 'src/gallery/controllers/gallery-asset.controller.js';
 import { GalleryClusterGroupController } from 'src/gallery/controllers/gallery-cluster-group.controller.js';
@@ -24,6 +25,7 @@ import { CreationRepository } from 'src/gallery/repositories/creation.repository
 import { DataSaverVideoRepository } from 'src/gallery/repositories/data-saver-video.repository.js';
 import { FaceSearchRepository } from 'src/gallery/repositories/face-search.repository.js';
 import { FilterSuggestionRepository } from 'src/gallery/repositories/filter-suggestion.repository.js';
+import { FutoBackupsRepository } from 'src/gallery/repositories/futo-backups.repository.js';
 import { GalleryAssetRepository } from 'src/gallery/repositories/gallery-asset.repository.js';
 import { GalleryDuplicateRepository } from 'src/gallery/repositories/gallery-duplicate.repository.js';
 import { GalleryMachineLearningRepository } from 'src/gallery/repositories/gallery-machine-learning.repository.js';
@@ -96,6 +98,7 @@ export const galleryControllers = [
   CreationController,
   FaceRepairAdminController,
   FaceSuggestionController,
+  FutoBackupsAdminController,
   GalleryAlbumController,
   GalleryAssetController,
   GalleryClusterGroupController,
@@ -142,6 +145,7 @@ export const galleryRepositories = [
   SpatialSceneRepository,
   StorageUsageRepository,
   SwitchToImmichRepository,
+  FutoBackupsRepository,
   GalleryDuplicateRepository,
   GalleryAssetRepository,
   GalleryPersonRepository,

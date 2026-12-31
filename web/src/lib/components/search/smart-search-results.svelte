@@ -7,6 +7,8 @@
 
   interface Props {
     searchQuery: string;
+    /** Without a `searchQuery`: show the photos that resemble this one. */
+    queryAssetId?: string;
     filters: FilterState;
     spaceId?: string;
     /**
@@ -31,18 +33,22 @@
     undone delete, since undo hands back TimelineAssets rather than full AssetResponseDtos.
     */
     reloadToken?: number;
+    /** Clears the text and the filters, offered when nothing matches. */
+    onClear?: () => void;
     /** Reports the results grid's scroll offset — see `SpaceSearchResults` (#1028). */
     onScroll?: (scrollTop: number) => void;
   }
 
   let {
     searchQuery,
+    queryAssetId,
     filters,
     spaceId,
     albumIds,
     space,
     withSharedSpaces,
     language,
+    onClear,
     isShared,
     isLoading = $bindable(false),
     total,
@@ -76,7 +82,7 @@
 
   const executeSearch = async (page: number, append: boolean) => {
     const query = searchQuery.trim();
-    if (!query) {
+    if (!query && !queryAssetId) {
       return;
     }
 
@@ -88,7 +94,7 @@
     try {
       const { assets } = await searchSmart({
         smartSearchDto: {
-          ...buildSmartSearchParams({ query, filters, spaceId, albumIds, withSharedSpaces, language }),
+          ...buildSmartSearchParams({ query, queryAssetId, filters, spaceId, albumIds, withSharedSpaces, language }),
           page,
           size: 100,
         },
@@ -135,6 +141,7 @@
     // Track everything that should trigger a re-search, and key the results on screen by it.
     const searchKey = JSON.stringify([
       searchQuery,
+      queryAssetId,
       // Navigating straight from one album to a sibling keeps this component mounted and only swaps
       // the scope, so it has to re-search like any other narrowing change. Tracked by CONTENT via
       // `albumScopeKey` — see its doc comment for why the array itself must not be read here.
@@ -148,6 +155,7 @@
       filters.rating,
       filters.mediaType,
       filters.aspectClasses,
+      filters.hasUnidentifiedPeople,
       filters.dateAfter,
       filters.dateBefore,
       filters.selectedYear,
@@ -161,7 +169,7 @@
     // re-runs the SAME search (restoring results after an undone delete) and must not blank the grid.
     const _ = [reloadToken];
 
-    if (!searchQuery.trim()) {
+    if (!searchQuery.trim() && !queryAssetId) {
       return;
     }
 
@@ -196,6 +204,7 @@
   totalLoaded={searchResults.length}
   onLoadMore={handleLoadMore}
   onReload={handleReload}
+  {onClear}
   {spaceId}
   {space}
   {isShared}

@@ -1,3 +1,4 @@
+import { mediaQueryManager } from '#lib/stores/media-query-manager.svelte.ts';
 import { flushSync } from 'svelte';
 import { expect } from 'vitest';
 import { render } from 'vitest-browser-svelte';
@@ -68,6 +69,15 @@ describe('PersonTile', () => {
 
     mouse('mouseleave');
     expect(actions().query()).toBeNull();
+  });
+
+  it('keeps the action menu away under a finger', async () => {
+    vi.spyOn(mediaQueryManager, 'pointerCoarse', 'get').mockReturnValue(true);
+    await render(PersonTileWrapper, { person: basePerson(), showActionMenu: true });
+
+    mouse('mouseenter');
+    expect(actions().query()).toBeNull();
+    vi.restoreAllMocks();
   });
 
   it('keeps actions visible on mouse leave while focus remains inside and hides them after focus leaves', async () => {

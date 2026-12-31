@@ -16,6 +16,7 @@ import de.opennoodle.gallery.core.db.CoreDatabase
 import de.opennoodle.gallery.core.db.DatabaseBackupFacts
 import de.opennoodle.gallery.core.db.DatabaseServerCache
 import de.opennoodle.gallery.core.db.DeviceStore
+import de.opennoodle.gallery.core.db.completedAt
 import de.opennoodle.gallery.core.db.openTestDatabase
 import de.opennoodle.gallery.core.device.DeviceIndex
 import de.opennoodle.gallery.core.device.DeviceScanner
@@ -51,6 +52,7 @@ import java.io.File
 import java.security.MessageDigest
 import java.time.Duration
 import java.time.ZoneId
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicLong
 
@@ -93,9 +95,12 @@ class App(
     override fun fingerprint() = "home"
   }
   val db: CoreDatabase = runBlocking { openTestDatabase(File(install.folder, "core.sqlite").path) }
+  /** Runs before a session is saved, which a sign-in waits for. */
+  var onSessionSave: suspend () -> Unit = {}
   private val store = object : SessionStore {
     override suspend fun load() = install.stored
     override suspend fun save(stored: StoredSession) {
+      onSessionSave()
       install.stored = stored
     }
 
@@ -157,7 +162,9 @@ class App(
     waits = ServerWaits(patience = LONG, probe = LONG),
   )
   private val zone = MutableStateFlow(ZoneId.of("UTC"))
-  val sync = SyncCoordinator(scope, sessions, connection, db, cache, MutableStateFlow(false), zone, { level, text, e -> logged += "$level $text ${e ?: ""}" }, now = { syncClock.incrementAndGet() })
+  /** Times of the syncs of this app, and not of another one over the same files. */
+  private val ownSyncs = ConcurrentHashMap.newKeySet<Long>()
+  val sync = SyncCoordinator(scope, sessions, connection, db, cache, MutableStateFlow(false), zone, { level, text, e -> logged += "$level $text ${e ?: ""}" }, now = { syncClock.incrementAndGet().also(ownSyncs::add) })
   private val deviceStore = DeviceStore(db) { zone.value }
   private val signals = object : DeviceSignals {
     override val foreground = MutableStateFlow(false)
@@ -265,13 +272,25 @@ class App(
   }
 
   suspend fun syncs() {
-    val before = syncClock.get()
     check(sync.sync()) { logged.joinToString("\n") }
-    // The status hears of it from the database a moment later; whatever starts next would take that for news.
-    withTimeout(LONG) { sync.status.first { (it.completedAt ?: 0) > before } }
+    synced()
   }
 
-  suspend fun run(reason: RunReason = RunReason.App, budget: Budget = Budget.Unlimited): RunResult = engine.run(reason, budget)
+  suspend fun run(reason: RunReason = RunReason.App, budget: Budget = Budget.Unlimited): RunResult {
+    synced()
+    return engine.run(reason, budget)
+  }
+
+  /**
+   * The status hears of a sync from the database a moment later. A run that begins before that counts the sync as not there yet and
+   * leaves what depends on it to the run after it, and whatever else starts next would take it for news. It never hears of the sync of
+   * another process.
+   */
+  private suspend fun synced() {
+    val session = (sessions.state.value as? SessionState.Active)?.session ?: return
+    val at = db.read { completedAt(session) }?.takeIf { it in ownSyncs } ?: return
+    withTimeout(LONG) { sync.status.first { (it.completedAt ?: 0) >= at } }
+  }
 
   /** Everything there is, with the index first. */
   suspend fun backUp(): RunResult {

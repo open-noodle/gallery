@@ -3,7 +3,6 @@
   import {
     liveTypedSearchChoiceValue,
     type LiveTypedSearchChoice,
-    type LiveTypedSearchKey,
     type LiveTypedSearchPersonPreview,
     type LiveTypedSearchStatus,
   } from '#lib/utils/typed-search/typed-search-live-suggestions.ts';
@@ -21,20 +20,6 @@
       ? ('cmdk_filter_match_tag' as Translations)
       : (`cmdk_filter_match_${status.key}` as Translations),
   );
-  const entity = $derived(status.status === 'idle' ? '' : status.key);
-
-  function pluralEntity(key: LiveTypedSearchKey) {
-    if (key === 'person') {
-      return 'people';
-    }
-    if (key === 'country') {
-      return 'countries';
-    }
-    if (key === 'city') {
-      return 'cities';
-    }
-    return 'tags';
-  }
 
   function getPersonPreview(choice: LiveTypedSearchChoice): LiveTypedSearchPersonPreview | null {
     return choice.preview?.kind === 'person' ? choice.preview.data : null;
@@ -88,19 +73,19 @@
         {/each}
       {:else if status.status === 'loading'}
         <div class="px-3 py-2 text-xs text-gray-500 dark:text-gray-400">
-          {$t('cmdk_filter_match_loading', { values: { entity } })}
+          {$t('cmdk_filter_match_loading')}
         </div>
       {:else if status.status === 'empty'}
         <div class="px-3 py-2 text-xs text-gray-500 dark:text-gray-400">
-          {$t('cmdk_filter_match_none', { values: { entity: pluralEntity(status.key) } })}
+          {$t('cmdk_filter_match_none')}
         </div>
       {:else if status.status === 'timeout'}
         <div class="px-3 py-2 text-xs text-gray-500 dark:text-gray-400">
-          {$t('cmdk_filter_match_timeout', { values: { entity } })}
+          {$t('cmdk_filter_match_timeout')}
         </div>
       {:else}
         <div class="px-3 py-2 text-xs text-gray-500 dark:text-gray-400">
-          {$t('cmdk_filter_match_error', { values: { entity } })}
+          {$t('cmdk_filter_match_error')}
         </div>
       {/if}
     </Command.GroupItems>

@@ -31,6 +31,7 @@ import android.content.ComponentCallbacks2
 import android.content.Intent
 import android.content.res.Configuration
 import android.os.Build
+import android.os.PowerManager
 import androidx.core.net.toUri
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import de.opennoodle.gallery.app.background.AndroidHealth
@@ -435,7 +436,7 @@ class AppCore(
   /** Photos of this phone, with or without a server. */
   private val originals = AndroidOriginals(app)
   private val events = AndroidMediaEvents(app).also { events ->
-    locked.watch(foreground.state, events.screenOn)
+    locked.watch(foreground.state, events.screenOn, app.getSystemService(PowerManager::class.java)::isInteractive)
     scope.forgetLocked(lockedPhotos, images::forget)
   }
   val device: DeviceCatalogPort = events.let { events ->
@@ -638,7 +639,7 @@ class AppCore(
       }
     }
   }
-  private val lockedTransfers = AppLockedTransfers(
+  val lockedTransfers = AppLockedTransfers(
     app, scope,
     OutgoingShares(scope, sessions, connection, app.cacheDir.resolve("outgoing-locked"), tasks).also { shares ->
       scope.launch { shares.clearLeftovers() }

@@ -34,6 +34,9 @@ describe('photos timeline library view', () => {
     expect(config.timelineOptions(filters)).toMatchObject({ libraryView: LibraryView.Personal });
     expect(config.collectTerms!(filters, '')).toMatchObject({ libraryView: LibraryView.Personal });
     expect(config.collectTerms!(filters, 'beach')).not.toHaveProperty('libraryView');
+    const similar = config.collectTerms!(filters, '', 'asset-1');
+    expect(similar).toMatchObject({ queryAssetId: 'asset-1', withSharedSpaces: true });
+    expect(similar).not.toHaveProperty('libraryView');
   });
 
   it('offers the view, and applies it, only while a space is on my timeline', () => {

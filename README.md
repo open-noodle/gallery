@@ -247,10 +247,6 @@ Pre-built Docker images are published to GitHub Container Registry (GHCR) under 
 - `v6`: floats to the latest v6.x.x release. Set `IMMICH_VERSION=v6` to auto-update within the major version
 - `v6.0.0`: a pinned version, using [semantic versioning](https://semver.org/)
 
-### Publishing
-
-Gallery maintainers ship releases from manually triggered GitHub Actions workflows. [CONTRIBUTING.md](CONTRIBUTING.md#releases) documents the two-phase (mobile plus server) flow and the server-only fast path.
-
 ## Contributing
 
 Gallery is a community fork and contributions are welcome: bug fixes, features, docs, translations. Come say hi on [Discord](https://discord.gg/cxBfbuxyG4) if you want to talk an idea through first.
@@ -320,8 +316,8 @@ mise sql                        # regenerates SQL query docs (needs DB running)
 ### Opening a Pull Request
 
 - Branch off `main` and keep PRs focused on one change.
-- Follow [Conventional Commits](https://www.conventionalcommits.org/) for your commit messages (`feat:`, `fix:`, `docs:`, `chore:`, etc.). The release workflow reads them to compute version bumps.
-- Include a short description of what changed and why, plus screenshots or screen recordings for UI work.
+- Follow [Conventional Commits](https://www.conventionalcommits.org/) for your commit messages (`feat:`, `fix:`, `docs:`, `chore:`, etc.).
+- Fill out the PR template: what you built, why, and how you tested it, plus screenshots or screen recordings for UI work.
 - Make sure CI is green before requesting review.
 
 ## How Gallery is Built

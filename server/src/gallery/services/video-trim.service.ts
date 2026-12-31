@@ -1,10 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import AsyncLock from 'async-lock';
-import { randomUUID } from 'node:crypto';
 import { OnJob } from 'src/decorators.js';
 import { SystemConfig } from 'src/dtos/config.dto.js';
 import { AssetFileType, JobName, JobStatus, QueueName } from 'src/enum.js';
 import { getEditedEncodedVideoPath, getRelativeEditedEncodedVideoPath } from 'src/gallery/utils/storage-keys.js';
+import { trimFramePath, trimWorkPath } from 'src/gallery/utils/work-files.js';
 import { AssetJobRepository } from 'src/repositories/asset-job.repository.js';
 import { MediaService } from 'src/services/media.service.js';
 import type { JobOf } from 'src/types.js';
@@ -87,7 +87,7 @@ export class VideoTrimService extends MediaService {
     // Trim to a unique temp path and atomically rename into place — ffmpeg writing
     // the final path in place would let a concurrent reader (probe / frame extraction
     // in another worker process) open a partial file (issue #743 item 2).
-    const trimTempPath = `${outputPath}.tmp-${randomUUID()}.mp4`;
+    const trimTempPath = trimWorkPath(outputPath);
     try {
       await this.videoTrimRepository.trim(inputPath, trimTempPath, params.startTime, duration);
       await this.storageRepository.rename(trimTempPath, outputPath);
@@ -104,7 +104,7 @@ export class VideoTrimService extends MediaService {
     // The frame path is unique per invocation: the in-process trim lock does not cover other
     // worker processes, and a fixed name would let one job's cleanup unlink the frame another
     // job is still reading (issue #743 item 2).
-    const framePath = `${outputPath}.frame-${randomUUID()}.jpg`;
+    const framePath = trimFramePath(outputPath);
     try {
       // Re-probe for the actual trimmed duration. It is committed to the DB only after the
       // trimmed video is durably persisted (below), so a mid-op failure can't leave the trim's

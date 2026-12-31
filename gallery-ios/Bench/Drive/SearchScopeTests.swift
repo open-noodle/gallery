@@ -62,7 +62,7 @@ final class SearchScopeTests: XCTestCase {
     field.typeText("kyoto\n")
     let inKyoto = changes(from: all)
     startTyping()
-    id("search-prefix-@").tap()
+    field.typeText("@")
     let anna = row("people:", "Anna")
     XCTAssertTrue(anna.waitToExist(timeout: 5), "Anna is listed")
     anna.tap()

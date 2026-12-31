@@ -209,7 +209,8 @@ class SessionManager private constructor(
         task.cancel()
         currentCoroutineContext().ensureActive()
       }
-      if (isCurrent(session)) throw e
+      // Signing in again to the same account stops the work while this session is still the current one.
+      if (isCurrent(session) && live.job.isActive) throw e
       Outcome.Dropped
     }
   }

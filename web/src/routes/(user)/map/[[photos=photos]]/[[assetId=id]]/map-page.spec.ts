@@ -327,7 +327,7 @@ describe('Map page query intersection', () => {
     await renderPage();
     await click(page.getByTestId('map-mobile-filter-toggle'));
     await click(page.getByTestId('filter-panel-set-year'));
-    await click(page.getByLabelText('Close filters'));
+    await click(page.getByRole('button', { name: 'close', exact: true }));
     await click(page.getByTestId('clear-all-btn'));
     await click(page.getByTestId('map-mobile-filter-toggle'));
 

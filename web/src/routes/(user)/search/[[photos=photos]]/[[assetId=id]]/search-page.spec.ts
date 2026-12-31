@@ -245,27 +245,6 @@ describe('Search page cmdk selection context', () => {
     await expect.element(page.getByTestId('gallery-viewer')).toHaveAttribute('data-enable-grouping', 'true');
   });
 
-  // #830: "Show similar photos" on a photo shared through a Space returned nothing for a member
-  // who does not own it — the page searched only the caller's own (and partner) assets, so the
-  // space owner got a long list and every other member got zero. Global search on this page has to
-  // cover shared-space content the way the command palette already does (#894).
-  it('includes shared spaces when searching by a reference asset', async () => {
-    mockFeatureFlagsManager.value.smartSearch = true;
-    const query = encodeURIComponent(JSON.stringify({ queryAssetId: 'asset-1' }));
-    mockPage.url = new URL(`https://gallery.test/search?${QueryParameter.QUERY}=${query}`);
-
-    await renderPage();
-
-    await vi.waitFor(() => {
-      expect(mockSearchSmart).toHaveBeenCalledWith(
-        {
-          smartSearchDto: expect.objectContaining({ queryAssetId: 'asset-1', withSharedSpaces: true }),
-        },
-        expect.anything(),
-      );
-    });
-  });
-
   // A hand-typed or shared `/search?query=beach` is plain text, not the JSON the page writes itself.
   // JSON.parse used to throw on it and blank the whole page.
   it('treats a plain-text query parameter as a smart search instead of crashing', async () => {

@@ -70,6 +70,7 @@
     () => current && `/memories/${current.memory.id}`,
     () => void goto(memoryManager.memoriesHref, { replace: true, reset: false }),
   );
+  const isMemoryOwner = $derived(current?.memory.ownerId === authManager.user.id);
   const currentAssetId = $derived(current?.asset.id);
   // where the asset sits in its memory, for the progress bar and counter
   const assetIndex = $derived(current ? current.memory.assets.findIndex(({ id }) => id === currentAssetId) : -1);
@@ -501,7 +502,8 @@
               class:opacity-0={galleryInView}
               class:opacity-100={!galleryInView}
             >
-              <div class="flex items-center">
+              <!-- Gallery: Space members and partners see memories too, but only the owner may change one (#1193) -->
+              <div class="flex items-center" style:visibility={isMemoryOwner ? undefined : 'hidden'}>
                 <IconButton
                   icon={current.memory.isSaved ? mdiHeart : mdiHeartOutline}
                   shape="round"

@@ -25,6 +25,19 @@ describe('timeline zoom navigation helpers', () => {
     });
   });
 
+  it('zooms a bar of a year to its month, which is pointed out', () => {
+    expect(getTimelineBucketZoomTarget({ grouping: 'year', date: { year: 2015, month: 8 } })).toEqual({
+      grouping: 'month',
+      anchor: { year: 2015, month: 8, mark: true },
+    });
+  });
+
+  it('zooms a photo of a month to that photo', () => {
+    expect(
+      getTimelineBucketZoomTarget({ grouping: 'month', date: { year: 2015, month: 8 }, assetId: 'photo' }),
+    ).toEqual({ grouping: 'day', anchor: { year: 2015, month: 8, assetId: 'photo' } });
+  });
+
   it('does not zoom day buckets', () => {
     expect(
       getTimelineBucketZoomTarget({
@@ -55,6 +68,19 @@ describe('timeline zoom navigation helpers', () => {
     expect(getTimelineManagerTimeBuckets(manager)).toEqual([
       { timeBucket: '2015-01-01', count: 438 },
       { timeBucket: '2007-01-01', count: 12 },
+    ]);
+  });
+
+  it('reads a year as its months, so a date picker does not count it all as January', () => {
+    const months = [
+      { month: 12, count: 20 },
+      { month: 9, count: 41 },
+    ];
+    expect(
+      getTimelineManagerTimeBuckets({ timelineBuckets: [{ timeBucket: '2024-01-01', count: 61, months }], months: [] }),
+    ).toEqual([
+      { timeBucket: '2024-12-01', count: 20 },
+      { timeBucket: '2024-09-01', count: 41 },
     ]);
   });
 

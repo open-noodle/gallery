@@ -79,11 +79,12 @@ let deletedOnServerStatement = """
 func backupItemOf(_ task: String) -> String {
   """
   d.row_key, d.id, \(task), d.name, d.checksum, d.paired_checksum, d.previous_checksum,
-    d.adjusted_at, d.created_at, d.width, d.height, d.resource_name, d.playback_style = 'livePhoto', d.in_cloud, d.type, d.inherited
+    d.adjusted_at, d.created_at, d.width, d.height, d.resource_name, d.playback_style = 'livePhoto', d.in_cloud, d.type, d.inherited,
+    d.burst_id IS NOT NULL
   """
 }
 
-let backupItemColumns: Int32 = 16
+let backupItemColumns: Int32 = 17
 
 func backupItem(_ row: Row) -> BackupItem {
   BackupItem(
@@ -94,7 +95,8 @@ func backupItem(_ row: Row) -> BackupItem {
       adjustedAt: row.longOrNil(7), createdAt: row.long(8), width: row.longOrNil(9).map(Int.init),
       height: row.longOrNil(10).map(Int.init), resourceName: row.text(11)
     ),
-    isLivePhoto: row.bool(12), inCloud: row.bool(13), type: DeviceAssetType(rawValue: row.text(14)) ?? .image, isInherited: row.bool(15)
+    isLivePhoto: row.bool(12), inCloud: row.bool(13), type: DeviceAssetType(rawValue: row.text(14)) ?? .image, isInherited: row.bool(15),
+    isInBurst: row.bool(16)
   )
 }
 

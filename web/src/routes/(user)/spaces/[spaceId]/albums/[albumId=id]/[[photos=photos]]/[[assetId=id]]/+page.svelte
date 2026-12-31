@@ -15,7 +15,9 @@
   import Timeline from '#lib/components/timeline/Timeline.svelte';
   import TimelineGroupingControl from '#lib/components/timeline/TimelineGroupingControl.svelte';
   import { addAssetsToAlbumWithOutcome } from '#lib/gallery/album/album-add.ts';
+  import FilteredEmptyState from '#lib/gallery/filtered-timeline/FilteredEmptyState.svelte';
   import { createAlbumPickerFilters, createAlbumTimeline } from '#lib/gallery/filtered-timeline/album-timeline.ts';
+  import { HeldTimeBuckets } from '#lib/gallery/filtered-timeline/held-time-buckets.ts';
   import AlbumStackEvents from '#lib/gallery/stack/AlbumStackEvents.svelte';
   import AlbumStackMenuOptions from '#lib/gallery/stack/AlbumStackMenuOptions.svelte';
   import { AssetMultiSelectManager, assetMultiSelectManager } from '#lib/managers/asset-multi-select-manager.svelte.ts';
@@ -32,7 +34,6 @@
   import { buildAlbumAssetPickerOptions, buildSpaceAlbumAssetPickerOptions } from '#lib/utils/album-filter-options.ts';
   import { handleError } from '#lib/utils/handle-error.ts';
   import { isSpaceAlbumRoute } from '#lib/utils/navigation.ts';
-  import { getTimelineManagerTimeBuckets } from '#lib/utils/timeline-zoom-navigation.ts';
   import {
     AlbumUserRole,
     SharedSpaceRole,
@@ -111,6 +112,12 @@
     ),
   );
   const canManage = $derived(isSpaceEditor || isAlbumEditor);
+  // #996: only people added to the album itself may comment (ActivityAccess.checkCreateAccess), so only they get the
+  // comments and likes in the viewer, by the album page's own rule. Not `album.shared`: a share link sets it too, and
+  // it stays true for a Space member who is not in the album.
+  const hasAlbumActivity = $derived(
+    album.albumUsers.length > 1 && album.albumUsers.some(({ user }) => user.id === authManager.user.id),
+  );
 
   // Match the regular album flow: an abandoned empty + unnamed album (created here and left without a
   // title or any photos) is cleaned up on navigate-away. Deleting it also drops the shared_space_album
@@ -134,7 +141,8 @@
   const showPickerFilteredEmpty = $derived(
     pickerTimelineManager?.isInitialized && !pickerHasMonths && pickerTotal === 0 && picker.activeCount > 0,
   );
-  const pickerTimeBuckets = $derived(getTimelineManagerTimeBuckets(pickerTimelineManager));
+  const heldPickerTimeBuckets = new HeldTimeBuckets();
+  const pickerTimeBuckets = $derived(heldPickerTimeBuckets.read(pickerTimelineManager, album.id));
 
   // 'mine' = the caller's own timeline (the long-standing behaviour). 'space' = the space pool,
   // which also surfaces other members' photos; adding those goes through the #764 contribution
@@ -349,6 +357,7 @@
             <ActiveFiltersBar
               filters={filtered.filters}
               resultCount={filtered.resultCount}
+              showCount={!filtered.showSearchResults}
               personNames={filtered.personNames}
               tagNames={filtered.tagNames}
               onRemoveFilter={filtered.onRemoveFilter}
@@ -372,21 +381,11 @@
             space={{ id: space.id, canWrite: isSpaceEditor }}
             isShared={album.shared}
             total={filtered.smartFacetTotal}
+            onClear={filtered.clearSearchAndFilters}
           />
-        {:else if showBrowseFilteredEmpty}
-          <div class="flex flex-1 flex-col items-center justify-center gap-2" data-testid="browse-filtered-empty">
-            <p class="text-sm text-gray-500 dark:text-gray-400">{$t('space_album_no_photos_match_filters')}</p>
-            <!-- The filters are URL-backed: onClearAll writes the URL, or a refresh restores them. -->
-            <button
-              type="button"
-              data-testid="browse-clear-filters"
-              class="text-sm text-(--primary)"
-              onclick={filtered.onClearAll}
-            >
-              {$t('space_album_clear_all_filters')}
-            </button>
-          </div>
         {:else}
+          <!-- Never unmounted while empty (the message goes in its `empty` snippet): leaving unmounts the timeline,
+               which resets its manager, so the page would mount it again and loop on a blank screen. -->
           <Timeline
             enableRouting={true}
             options={filtered.options}
@@ -395,6 +394,8 @@
             isSelectionMode={false}
             singleSelect={false}
             space={{ id: space.id, canWrite: isSpaceEditor }}
+            album={hasAlbumActivity ? album : undefined}
+            isShared={hasAlbumActivity}
             withStacked
             {...filtered.timelineProps}
           >
@@ -411,22 +412,31 @@
             </section>
 
             {#snippet empty()}
-              <section class="mt-50 flex place-content-center place-items-center">
-                <div class="flex flex-col items-center gap-4 text-center">
-                  <Icon icon={mdiImageOutline} size="3.5em" class="text-gray-400" />
-                  <p class="text-lg text-gray-500 dark:text-gray-400">{$t('no_assets_to_show')}</p>
-                  {#if canManage}
-                    <button
-                      type="button"
-                      data-testid="empty-add-photos-button"
-                      class="text-sm text-(--primary)"
-                      onclick={enterAddMode}
-                    >
-                      {$t('add_photos')}
-                    </button>
-                  {/if}
-                </div>
-              </section>
+              {#if showBrowseFilteredEmpty}
+                <FilteredEmptyState
+                  message={$t('space_album_no_photos_match_filters')}
+                  description={$t('filtered_empty_clear_hint')}
+                  clearLabel={$t('timeline_empty_clear_filters')}
+                  onClear={filtered.onClearAll}
+                />
+              {:else}
+                <section class="mt-50 flex place-content-center place-items-center">
+                  <div class="flex flex-col items-center gap-4 text-center">
+                    <Icon icon={mdiImageOutline} size="3.5em" class="text-gray-400" />
+                    <p class="text-lg text-gray-500 dark:text-gray-400">{$t('no_assets_to_show')}</p>
+                    {#if canManage}
+                      <button
+                        type="button"
+                        data-testid="empty-add-photos-button"
+                        class="text-sm text-(--primary)"
+                        onclick={enterAddMode}
+                      >
+                        {$t('add_photos')}
+                      </button>
+                    {/if}
+                  </div>
+                </section>
+              {/if}
             {/snippet}
           </Timeline>
         {/if}
@@ -553,18 +563,14 @@
           {/if}
 
           {#if showPickerFilteredEmpty}
-            <div class="flex flex-1 flex-col items-center justify-center gap-2" data-testid="picker-filtered-empty">
-              <p class="text-sm text-gray-500 dark:text-gray-400">{$t('space_album_no_photos_to_add_match_filters')}</p>
-              <button
-                type="button"
-                data-testid="picker-clear-filters"
-                class="text-sm text-(--primary)"
-                onclick={picker.onClearAll}
-              >
-                {$t('space_album_clear_all_filters')}
-              </button>
-            </div>
-          {:else}
+            <FilteredEmptyState
+              message={$t('space_album_no_photos_match_filters')}
+              description={$t('filtered_empty_clear_hint')}
+              clearLabel={$t('timeline_empty_clear_filters')}
+              onClear={picker.onClearAll}
+            />
+          {/if}
+          <div class={showPickerFilteredEmpty ? 'hidden' : 'contents'}>
             <Timeline
               enableRouting={false}
               options={pickerOptions}
@@ -573,7 +579,7 @@
               isSelectionMode={true}
               singleSelect={false}
             />
-          {/if}
+          </div>
         </div>
       </div>
     </main>

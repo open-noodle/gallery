@@ -72,6 +72,7 @@ const SHARED_LINK_ROUTES = new Set([
   'GET timeline/bucket',
   // fork-only: same auth as its upstream siblings above (AssetRead + sharedLink)
   'GET timeline/bucket-covers',
+  'GET timeline/bucket-highlights',
   'GET timeline/buckets',
   'GET uploads/:id',
   'PATCH uploads/:id',

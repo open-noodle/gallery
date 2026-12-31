@@ -28,6 +28,7 @@ struct FixtureCoverageTests {
       functions: ["applyLook", "designOf", "encodeGif", "flipbookOrder", "flipbookSize", "makesFor"], tags: ["fork"]
     ),
     Runner(file: "album_sort/album_sort.json", test: "AlbumSortFixtureTests", functions: ["sortAlbums"], tags: ["native-differs"]),
+    Runner(file: "details_page/details_page.json", test: "DetailsPageFixtureTests", functions: ["page", "rest", "rise"], tags: []),
     Runner(file: "actions/appendix-b.json", test: "SelectionActionFixtureTests", functions: [], tags: []),
     Runner(file: "actions/viewer-eligibility.json", test: "ViewerActionFixtureTests", functions: [], tags: []),
   ]

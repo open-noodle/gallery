@@ -1131,11 +1131,12 @@ from
 where
   "libraryId" = $1
   and "isExternal" = $2
-  and "originalPath" > $3
+  and "originalPath" like $3
+  and "originalPath" > $4
 order by
   "originalPath"
 limit
-  $4
+  $5
 
 -- AssetRepository.setOffline
 update "asset"
@@ -1145,6 +1146,7 @@ set
 where
   "id" = any ($3::uuid[])
   and "createdAt" < $4
+  and "originalPath" like $5
 
 -- AssetRepository.setOnline
 update "asset"

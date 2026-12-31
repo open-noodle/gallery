@@ -35,6 +35,8 @@ export const galleryHandlers = (data: MockData): Handlers => ({
   getPersonFaceSuggestions: () => ({ json: { items: [], total: 0 } }),
   // The machine learning settings show how many Spatial Scene choices are stored; none here.
   getSpatialSceneChoices: () => ({ json: { count: 0 } }),
+  // Every page asks an admin's server whether it used FUTO Backups; not here.
+  getFutoBackupsStatus: () => ({ json: { wasUsed: false } }),
   // Every mounted thumbnail asks which spaces hold its asset (the space badge); none here.
   getAssetSpaces: () => ({ json: { assets: [] } }),
   getFilterSuggestions: () => ({

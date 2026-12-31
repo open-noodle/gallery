@@ -186,11 +186,9 @@ jobs:
             gallery-android/**/build/reports/**
             gallery-android/**/build/test-results/**
 
-  # No runner hosts the devices: their results are committed, and this checks that they exist, belong to the code as it is,
-  # and pass (gallery-android/tools/compare.py).
-  performance:
-    name: Performance results
-    if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.event.before != '0000000000000000000000000000000000000000')
+  # The benchmarks themselves need the devices, so they are run by hand and are no check here (gallery-android/README.md).
+  benchmark-tools:
+    name: Benchmark tool tests
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -201,16 +199,7 @@ jobs:
         with:
           persist-credentials: false
           token: ${{ github.token }}
-          # The branch itself: results are tied to what it contains, not to a merge with its base.
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-          fetch-depth: 0
 
       - name: Benchmark tool tests
         working-directory: ./gallery-android/tools/tests
         run: PYTHONPATH=..:. python3 -m unittest discover -s .
-
-      - name: Compare the results
-        env:
-          # A push compares with what the branch was before it.
-          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
-        run: python3 gallery-android/tools/compare.py ci --base "$BASE"

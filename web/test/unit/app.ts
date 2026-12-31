@@ -317,7 +317,7 @@ export const createApp = () => {
       },
       partners: {
         addButton: button('add_partner'),
-        removeButton: button('stop_sharing_photos_with_user'),
+        removeButton: button('partner_card_stop_sharing'),
         showInTimelineSwitch: page.getByRole('switch', { name: 'show_in_timeline', exact: true }),
       },
       clusterGroup: {

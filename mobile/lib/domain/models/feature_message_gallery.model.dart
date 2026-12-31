@@ -56,4 +56,9 @@ const List<FeatureHighlight> galleryFeatureMessageHighlights = [
   FeatureHighlight.personSearch,
   FeatureHighlight.createCollages,
   FeatureHighlight.madeForYou,
+  FeatureHighlight.placeSearch,
+  FeatureHighlight.backupPictures,
+  FeatureHighlight.largeDuplicates,
+  // Not on iOS: these are fixes of the Android app.
+  FeatureHighlight.androidFixes,
 ];

@@ -247,8 +247,8 @@ struct JournalTests {
     let id = try await journal.deviceId()
     await journal.close()
     let sql = try JournalSql(path: path)
-    try sql.script("PRAGMA user_version = 7")
-    await #expect(throws: NewerJournal(found: 7)) { _ = try await Journal.open(path: path) }
+    try sql.script("PRAGMA user_version = 8")
+    await #expect(throws: NewerJournal(found: 8)) { _ = try await Journal.open(path: path) }
     #expect(try sql.single("SELECT device_id FROM install") { $0.text(0) } == id)
   }
 
@@ -316,7 +316,7 @@ struct JournalTests {
       "accepted", "account", "attempt", "collection", "followup", "handed", "install", "kept_off", "manual", "run",
       "without_motion",
     ])
-    #expect(try sql.long("PRAGMA user_version") == 6 && sql.long("PRAGMA integrity_check") == 0)
+    #expect(try sql.long("PRAGMA user_version") == 7 && sql.long("PRAGMA integrity_check") == 0)
     #expect(try sql.single("PRAGMA journal_mode") { $0.text(0) } == "wal")
   }
 
@@ -344,7 +344,7 @@ struct JournalTests {
     try await journal.accept(anna, accepted(bytes), [key], [.albums(key)])
     #expect(try await journal.followups(anna).count == 1, "off: no album follow-up")
     await journal.close()
-    #expect(try JournalSql(path: path).long("PRAGMA user_version") == 6)
+    #expect(try JournalSql(path: path).long("PRAGMA user_version") == 7)
   }
 
   @Test func whatIsKeptOffStaysSoAcrossARestartUntilItIsAllowedAgain() async throws {

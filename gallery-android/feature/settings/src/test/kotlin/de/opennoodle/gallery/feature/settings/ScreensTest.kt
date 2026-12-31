@@ -578,7 +578,7 @@ class ScreensTest {
   @Test
   fun `several are gone through, or skipped`() {
     var shown by mutableStateOf(true)
-    compose.setContent { Host { if (shown) WhatsNewDialog(List(3) { WhatsNew.highlights.first() }) { shown = false } } }
+    compose.setContent { Host { if (shown) WhatsNewDialog(List(3) { Highlight.BackupPictures }) { shown = false } } }
     repeat(2) {
       compose.onNodeWithTag("skip").assertIsDisplayed()
       compose.onNodeWithTag("next").assert(hasText("Next")).performClick()

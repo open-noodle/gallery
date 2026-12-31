@@ -7,6 +7,8 @@ export type ActivatableTimelineBucket = {
     month?: number;
     day?: number;
   };
+  /** A photo of the bucket: zooms to the photo rather than to the start of the bucket. */
+  assetId?: string;
 };
 
 export type TimelineZoomActivationResult = {
@@ -15,7 +17,11 @@ export type TimelineZoomActivationResult = {
 };
 
 type TemporalBucketSource = {
-  timelineBuckets?: Array<{ timeBucket: string; count: number }>;
+  timelineBuckets?: Array<{
+    timeBucket: string;
+    count: number;
+    months?: readonly { month: number; count: number }[];
+  }>;
   months?: Array<{ yearMonth: { year: number; month: number }; assetsCount: number }>;
 };
 
@@ -23,9 +29,10 @@ export function getTimelineBucketZoomTarget(
   bucket: ActivatableTimelineBucket,
 ): TimelineZoomActivationResult | undefined {
   if (bucket.grouping === 'year') {
+    const { year, month } = bucket.date;
     return {
       grouping: 'month',
-      anchor: { year: bucket.date.year },
+      anchor: month === undefined ? { year } : { year, month, mark: true },
     };
   }
 
@@ -36,7 +43,11 @@ export function getTimelineBucketZoomTarget(
 
     return {
       grouping: 'day',
-      anchor: { year: bucket.date.year, month: bucket.date.month },
+      anchor: {
+        year: bucket.date.year,
+        month: bucket.date.month,
+        ...(bucket.assetId && { assetId: bucket.assetId }),
+      },
     };
   }
 }
@@ -47,7 +58,15 @@ export function getTimelineManagerTimeBuckets(source: TemporalBucketSource | und
   }
 
   if (source.timelineBuckets && source.timelineBuckets.length > 0) {
-    return source.timelineBuckets.map(({ timeBucket, count }) => ({ timeBucket, count }));
+    // A year stands for its months: a date picker fed whole years would count them all as January.
+    return source.timelineBuckets.flatMap(({ timeBucket, count, months }) =>
+      months
+        ? months.map(({ month, count }) => ({
+            timeBucket: `${timeBucket.slice(0, 5)}${String(month).padStart(2, '0')}-01`,
+            count,
+          }))
+        : { timeBucket, count },
+    );
   }
 
   return (

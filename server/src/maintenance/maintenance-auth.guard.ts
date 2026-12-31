@@ -1,5 +1,4 @@
-import { controllers as futoBackupsControllers } from '@futo-org/backups-orchestrator-api';
-import { CanActivate, ExecutionContext, Injectable, SetMetadata, Type, applyDecorators } from '@nestjs/common';
+import { CanActivate, ExecutionContext, Injectable, SetMetadata, applyDecorators } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { Request } from 'express';
 import { MaintenanceAuthDto } from 'src/dtos/maintenance.dto.js';
@@ -35,8 +34,7 @@ export class MaintenanceAuthGuard implements CanActivate {
       targets,
     );
 
-    const isFutoBackupsRoute = (futoBackupsControllers as Type[]).includes(context.getClass());
-    if (!options && !isFutoBackupsRoute) {
+    if (!options) {
       return true;
     }
 
