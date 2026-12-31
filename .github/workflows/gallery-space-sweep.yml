@@ -11,7 +11,8 @@ on:
         default: ''
         type: string
   schedule:
-    - cron: '43 3 * * *'
+    # GitHub starts this repository's schedules six to ten hours late (December 2026), so this one runs at night.
+    - cron: '43 17 * * *'
   # A change to the sweep itself runs it.
   pull_request:
     paths:

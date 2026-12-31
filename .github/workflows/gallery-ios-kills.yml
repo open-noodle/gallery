@@ -6,7 +6,8 @@
 name: Gallery iOS backup kills
 on:
   schedule:
-    - cron: '23 2 * * *'
+    # GitHub starts this repository's schedules six to ten hours late (December 2026), so this one runs at night.
+    - cron: '3 18 * * *'
   workflow_dispatch:
     inputs:
       runs:
