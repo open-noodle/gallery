@@ -26,6 +26,10 @@ dependencies {
 tasks.test {
   systemProperty("gallery.contracts", layout.settingsDirectory.dir("contracts").asFile.path)
   inputs.dir(layout.settingsDirectory.dir("contracts"))
+  // And what the server in this repository says it has.
+  val openapi = layout.settingsDirectory.file("../open-api/immich-openapi-specs.json")
+  systemProperty("gallery.openapi", openapi.asFile.path)
+  inputs.file(openapi)
   // What the real server answered Library Cleanup, recorded for the Flutter app and replayed here.
   val recorded = layout.settingsDirectory.dir("../mobile/test/fixtures/cleanup_contract")
   systemProperty("gallery.contracts.dir", recorded.asFile.parentFile.path)
