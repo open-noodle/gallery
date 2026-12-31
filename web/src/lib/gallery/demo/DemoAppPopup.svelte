@@ -3,11 +3,12 @@
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
   import { isAssetViewerRoute } from '#lib/utils/navigation.ts';
   import { detectPlatform, isDismissed } from '#lib/utils/open-in-app.ts';
-  import { IconButton, appStoreBadge, playStoreBadge } from '@immich/ui';
+  import { IconButton } from '@immich/ui';
   import { mdiClose } from '@mdi/js';
   import { onMount } from 'svelte';
   import { t } from 'svelte-i18n';
   import { page } from '$app/state';
+  import StoreBadge from './StoreBadge.svelte';
 
   // Demo only: invites visitors to open the same demo in the mobile app, whose sign-in screen has a demo button.
   // It floats over the page on purpose. The earlier full-width banner moved every page's layout and was removed.
@@ -17,8 +18,6 @@
 
   let { delay = 6000 }: Props = $props();
 
-  const APP_STORE_URL = 'https://apps.apple.com/us/app/noodle-gallery/id6761776289';
-  const PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=de.opennoodle.gallery';
   const DISMISSAL_KEY = 'gallery.demoAppPopup.dismissedUntil';
   const DISMISSAL_DAYS = 7;
 
@@ -27,7 +26,12 @@
   let dismissed = $state(isDismissed(localStorage.getItem(DISMISSAL_KEY), new Date()));
 
   const visible = $derived(
-    ready && !dismissed && authManager.isDemo && authManager.authenticated && !isAssetViewerRoute(page),
+    ready &&
+      !dismissed &&
+      authManager.isDemo &&
+      authManager.authenticated &&
+      !isAssetViewerRoute(page) &&
+      page.url.pathname !== '/get-app',
   );
 
   onMount(() => {
@@ -70,19 +74,15 @@
     <div class="mt-3 flex items-center gap-4">
       {#if !platform}
         <div class="shrink-0 overflow-hidden rounded-lg border bg-white dark:border-transparent">
-          <Qrcode value={`${page.url.origin}/install`} width={112} alt={$t('demo_app_popup_scan')} />
+          <Qrcode value={`${page.url.origin}/get-app?from=qr`} width={112} alt={$t('demo_app_popup_scan')} />
         </div>
       {/if}
       <div class={['flex min-w-0 flex-1 flex-col gap-2', platform && 'items-center']}>
         {#if platform !== 'android'}
-          <a href={APP_STORE_URL} target="_blank" rel="noreferrer">
-            <img src={appStoreBadge} alt="App Store" class="h-11 w-auto" />
-          </a>
+          <StoreBadge platform="ios" from="popup" />
         {/if}
         {#if platform !== 'ios'}
-          <a href={PLAY_STORE_URL} target="_blank" rel="noreferrer">
-            <img src={playStoreBadge} alt="Google Play" class="h-11 w-auto" />
-          </a>
+          <StoreBadge platform="android" from="popup" />
         {/if}
       </div>
     </div>

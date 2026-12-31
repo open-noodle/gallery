@@ -1,6 +1,7 @@
 import { authManager } from '#lib/managers/auth-manager.svelte.ts';
 import { factory } from '#test/unit/factories.ts';
 import { resetAuth } from '#test/unit/gallery-auth.ts';
+import QRCode from 'qrcode';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import { page } from 'vitest/browser';
@@ -85,6 +86,30 @@ describe('DemoAppPopup', () => {
     await visit(DESKTOP);
     await new Promise((resolve) => setTimeout(resolve, 50));
     await expect.element(popup()).not.toBeInTheDocument();
+  });
+
+  it('counts which store was clicked', async () => {
+    const track = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal('umami', { track });
+    await visit(DESKTOP);
+    for (const link of [appStore(), googlePlay()]) {
+      document.addEventListener('click', (event) => event.preventDefault(), { once: true });
+      await link.click();
+    }
+    await expect
+      .poll(() => track.mock.calls)
+      .toEqual([
+        ['App Store opened', { from: 'popup' }],
+        ['Google Play opened', { from: 'popup' }],
+      ]);
+    vi.unstubAllGlobals();
+  });
+
+  it('puts the public app page in the QR code', async () => {
+    const toDataURL = vi.spyOn(QRCode, 'toDataURL');
+    await visit(DESKTOP);
+    await expect.element(qr()).toBeVisible();
+    expect(toDataURL.mock.calls[0][0]).toBe('https://demo.example.com/get-app?from=qr');
   });
 
   it('waits before showing', async () => {
