@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Build a review-only PR that shows a rolling upstream rebase as a normal diff against main.
 #
-#   commit A = git's automatic merge of the new upstream base into main (conflict markers left in)
+#   commit A = the merge of the new upstream base into main, from the Immich release main is on
+#              (conflict markers left in)
 #   commit B = the rolling branch's exact tree on top of A  -> B's diff is every rebase decision
 #
 # The GitHub PR for the rolling branch itself diffs against the OLD upstream base and re-adds the
@@ -53,8 +54,15 @@ if [ -z "$BASE" ]; then
   done
 fi
 NB=$(git rev-parse "$BASE^{commit}")
-OB=$(git merge-base "$MAIN_REF" "$NB")
-if [ "$OB" = "$NB" ]; then
+# The old base is the Immich release main is on. Git's own merge base is wrong here: Immich cuts releases
+# on side branches, so git goes back to where that branch left Immich's main and shows false conflicts.
+OB_VERSION=$(git show "$MAIN_REF:branding/config.json" | sed -n '/"upstream"/,/}/s/.*"version": *"\([^"]*\)".*/\1/p')
+OB_REF="refs/upstream/v$OB_VERSION"
+OB=$(git rev-parse -q --verify "$OB_REF^{commit}") || {
+  echo "missing $OB_REF; run: git fetch https://github.com/immich-app/immich.git refs/tags/v$OB_VERSION:$OB_REF" >&2
+  exit 1
+}
+if git merge-base --is-ancestor "$NB" "$MAIN_REF"; then
   echo "upstream base $NB is already in $MAIN_REF — nothing upstream to review." >&2
   exit 1
 fi
@@ -65,10 +73,10 @@ short() { git rev-parse --short=11 "$1"; }
 label() { git describe --tags --exact-match "$1" 2>/dev/null || short "$1"; }
 
 # merge-tree exits 1 when there are conflicts; the tree (with markers) is still written on line 1.
-T=$( { git merge-tree --write-tree "$M" "$NB" || true; } | head -1)
+T=$( { git merge-tree --write-tree --merge-base="$OB" "$M" "$NB" || true; } | head -1)
 A=$(git commit-tree "$T" -p "$M" -p "$NB" -m "review: upstream base $(label "$NB") auto-merged into main
 
-Tree is git's automatic merge (git merge-tree). Conflicted files still contain
+Tree is git merge-tree's, from the old upstream base. Conflicted files still contain
 conflict markers. Review-only commit; never merged.
 
 [skip ci]")
