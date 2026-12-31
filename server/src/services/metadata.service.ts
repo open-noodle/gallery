@@ -268,16 +268,16 @@ export class MetadataService extends BaseService {
     }
 
     await using localOriginal = await this.backendMedia.ensureLocalFile(asset.originalPath);
-    const { sidecarFile } = getAssetFiles(asset.files);
-    await using localSidecar = sidecarFile ? await this.backendMedia.ensureLocalFile(sidecarFile.path) : undefined;
 
     const isRaw = asset.type === AssetType.Image && mimeTypes.isRaw(asset.originalPath);
     const [exifResult, stats, dimensions] = await Promise.all([
-      this.getExifTags(asset, localOriginal.localPath, localSidecar?.localPath),
+      this.getExifTags(asset, localOriginal.localPath),
       this.storageRepository.stat(localOriginal.localPath),
       // The EXIF dimensions of RAW files are unreliable as they can hold the size of a preview or padding
       isRaw ? this.mediaRepository.getImageMetadata(localOriginal.localPath).catch(() => null) : null,
     ]);
+    // a storage migration can move the photo meanwhile, which then has no tags: fail rather than save that it has none
+    await this.storageRepository.stat(localOriginal.localPath);
     const { tags: exifTags, audio, video, packets, format } = exifResult;
     this.logger.verbose('Exif Tags', exifTags);
 
@@ -598,18 +598,18 @@ export class MetadataService extends BaseService {
   }
 
   private async getExifTags(
-    asset: { originalPath: string; files: AssetFile[]; type: AssetType },
+    asset: { id: string; originalPath: string; files: AssetFile[]; type: AssetType },
     localOriginalPath?: string,
-    localSidecarPath?: string,
   ) {
     const { sidecarFile } = getAssetFiles(asset.files);
     const shouldProbe = asset.type === AssetType.Video || asset.originalPath.toLowerCase().endsWith('.gif');
     const effectiveOriginalPath = localOriginalPath || asset.originalPath;
-    const effectiveSidecarPath = localSidecarPath || sidecarFile?.path;
 
     const [mediaTags, sidecarTags, videoResult] = await Promise.all([
       this.metadataRepository.readTags(effectiveOriginalPath),
-      effectiveSidecarPath ? this.metadataRepository.readTags(effectiveSidecarPath) : null,
+      sidecarFile
+        ? this.backendMedia.readSidecar(asset.id, sidecarFile.path, (path) => this.metadataRepository.readTags(path))
+        : null,
       shouldProbe ? this.getVideoTags(effectiveOriginalPath) : null,
     ]);
 

@@ -9,8 +9,9 @@ The fake backend keeps objects in memory; the fake exiftool (`write`) merges its
 holds, the way exiftool merges into an existing XMP and creates a fresh one when there is none.
 
 A storage migration, and the nightly retry with it, moves a sidecar between the disk and S3 and then deletes the file it
-copied. The second part runs the real job that writes a sidecar against the real one that moves it.
+copied. The second part runs the real jobs that write and read a sidecar against the real one that moves it.
 */
+import type { Stats } from 'node:fs';
 import { Readable } from 'node:stream';
 import { setTimeout as sleep } from 'node:timers/promises';
 import type { Mock } from 'vitest';
@@ -24,6 +25,7 @@ import { BaseService } from 'src/services/base.service.js';
 import { MetadataService } from 'src/services/metadata.service.js';
 import { StorageMigrationService } from 'src/services/storage-migration.service.js';
 import { StorageService } from 'src/services/storage.service.js';
+import { AssetFactory } from 'test/factories/asset.factory.js';
 import { ServiceMocks, newTestService } from 'test/utils.js';
 
 const KEY = 'library/user-1/2024/IMG.jpg.xmp';
@@ -192,10 +194,11 @@ describe(`${BackendMediaServer.name} writeSidecar on S3`, () => {
   });
 });
 
-describe('a sidecar that is written while a storage migration moves it', () => {
+describe('a sidecar that is written or read while a storage migration moves it', () => {
   const ORIGINAL = '/data/library/user-1/2024/IMG.jpg';
   const DISK_PATH = `${ORIGINAL}.xmp`;
   const EDIT = 'an edited description';
+  const EDITED_SIDECAR = `${USER_SIDECAR}${EDIT}`;
 
   let metadata: MetadataService;
   let migration: StorageMigrationService;
@@ -206,10 +209,13 @@ describe('a sidecar that is written while a storage migration moves it', () => {
   let row: string | undefined;
   /** runs before each file is sent to the other storage */
   let beforePut: () => Promise<unknown>;
-  /** runs before exiftool writes */
+  /** runs before exiftool writes, and before it reads the sidecar */
   let beforeWrite: () => Promise<unknown>;
-  /** runs once the job that writes the sidecar has read its row */
+  let beforeTags: () => Promise<unknown>;
+  /** runs once a job of the metadata service has read the sidecar's row */
   let afterRead: () => Promise<unknown>;
+  /** the description that the last metadata extraction saved in the database */
+  let description: string | undefined;
   let lock: ServiceMocks['lock']['lock'];
 
   const at = (path: string) => (path.startsWith('/') ? disk : bucket);
@@ -233,6 +239,7 @@ describe('a sidecar that is written while a storage migration moves it', () => {
   });
 
   const edit = () => metadata.handleSidecarWrite({ id: 'asset-1' });
+  const extract = () => metadata.handleMetadataExtraction({ id: 'asset-1' });
   const move = (direction: 'toS3' | 'toDisk') =>
     migration.handleMigration({
       entityType: 'assetFile',
@@ -256,7 +263,9 @@ describe('a sidecar that is written while a storage migration moves it', () => {
     bucket = new Map();
     beforePut = () => Promise.resolve();
     beforeWrite = () => Promise.resolve();
+    beforeTags = () => Promise.resolve();
     afterRead = () => Promise.resolve();
+    description = undefined;
 
     const s3 = newBackend(() => bucket) as unknown as S3StorageBackend;
     storageBackends.s3Backend = s3;
@@ -270,6 +279,22 @@ describe('a sidecar that is written while a storage migration moves it', () => {
     mocks.metadata.writeTags.mockImplementation(async (path, { Description }) => {
       await beforeWrite();
       disk.set(path, `${disk.get(path) ?? ''}${Description}`);
+    });
+
+    // as the real one, without an error for a file that is not there
+    mocks.metadata.readTags.mockImplementation(async (path) => {
+      if (!path.endsWith('.xmp')) {
+        return {};
+      }
+      await beforeTags();
+      return { Description: disk.get(path) };
+    });
+    mocks.storage.stat.mockResolvedValue({ size: 1, mtime: new Date(), birthtimeMs: 1, mtimeMs: 1 } as Stats);
+    mocks.asset.upsertExif.mockImplementation(({ exif }) => Promise.resolve(void (description = exif.description)));
+    mocks.assetJob.getForMetadataExtraction.mockImplementation(async () => {
+      const asset = { ...AssetFactory.create({ id: 'asset-1', originalPath: ORIGINAL }), files: files(), faces: [] };
+      await afterRead();
+      return asset as never;
     });
 
     mocks.assetJob.getLockedPropertiesForMetadataExtraction.mockImplementation(async () => {
@@ -310,10 +335,10 @@ describe('a sidecar that is written while a storage migration moves it', () => {
       at(from).set(from, USER_SIDECAR);
     });
 
-    /** the sidecar is in its new place with everything in it, and nowhere else */
-    const expectMovedWithEdit = () => {
+    /** the sidecar is in its new place, nowhere else, and no temporary copy is left */
+    const expectMoved = (content: string) => {
       expect(row).toBe(to);
-      expect(at(to).get(to)).toBe(`${USER_SIDECAR}${EDIT}`);
+      expect(at(to).get(to)).toBe(content);
       expect([...disk.keys(), ...bucket.keys()]).toEqual([to]);
     };
 
@@ -327,7 +352,7 @@ describe('a sidecar that is written while a storage migration moves it', () => {
       await expect(move(direction)).resolves.toBe(JobStatus.Success);
       await expect(edited).resolves.toBe(JobStatus.Success);
 
-      expectMovedWithEdit();
+      expectMoved(EDITED_SIDECAR);
     });
 
     // no comparison before and after the copy can see this edit: the sidecar changes once it has been moved
@@ -341,7 +366,7 @@ describe('a sidecar that is written while a storage migration moves it', () => {
       await expect(edit()).resolves.toBe(JobStatus.Success);
       await expect(moved).resolves.toBe(JobStatus.Success);
 
-      expectMovedWithEdit();
+      expectMoved(EDITED_SIDECAR);
     });
 
     it('keeps an edit whose job read the row before the move and gets to write after it', async () => {
@@ -349,7 +374,31 @@ describe('a sidecar that is written while a storage migration moves it', () => {
 
       await expect(edit()).resolves.toBe(JobStatus.Success);
 
-      expectMovedWithEdit();
+      expectMoved(EDITED_SIDECAR);
+    });
+
+    // the refresh that follows every edit: with no tags it would empty the description in the database
+    it('finds a sidecar that has moved since the metadata extraction read the row', async () => {
+      afterRead = () => move(direction);
+
+      await extract();
+
+      expectMoved(USER_SIDECAR);
+      expect(description).toBe(USER_SIDECAR);
+    });
+
+    it('moves a sidecar only once the metadata extraction has read it', async () => {
+      let moved: Promise<unknown> | undefined;
+      beforeTags = () => {
+        moved ??= move(direction);
+        return sleep(20);
+      };
+
+      await extract();
+      await expect(moved).resolves.toBe(JobStatus.Success);
+
+      expectMoved(USER_SIDECAR);
+      expect(description).toBe(USER_SIDECAR);
     });
   });
 
@@ -364,7 +413,7 @@ describe('a sidecar that is written while a storage migration moves it', () => {
     await expect(edit()).resolves.toBe(JobStatus.Success);
 
     expect(row).toBe(KEY);
-    expect([...bucket]).toEqual([[KEY, `${USER_SIDECAR}${EDIT}`]]);
+    expect([...bucket]).toEqual([[KEY, EDITED_SIDECAR]]);
     expect([...disk]).toEqual([]);
   });
 

@@ -4,8 +4,10 @@ found through `GalleryAssetRepository.saveSidecarCheck`, which changes the row o
 read. These tests keep the sidecar row in a small stateful fake with that condition, let another writer save a newer
 row while the check is probing (hooked into the mocked existence check), and assert that the newer save survives.
 */
+import type { Stats } from 'node:fs';
 import { AssetFileType } from 'src/enum.js';
 import { MetadataService } from 'src/services/metadata.service.js';
+import { AssetFactory } from 'test/factories/asset.factory.js';
 import { factory } from 'test/small.factory.js';
 import { ServiceMocks, newTestService } from 'test/utils.js';
 
@@ -158,5 +160,31 @@ describe(`${MetadataService.name} handleSidecarCheck against a concurrent sideca
     await sut.handleSidecarCheck({ id: assetId });
 
     expect(sidecarRow).toBeNull();
+  });
+});
+
+describe(`${MetadataService.name} handleMetadataExtraction of a photo that a storage migration moves`, () => {
+  it('fails, and does not save that the photo has no camera and no dates', async () => {
+    const { sut, mocks } = newTestService(MetadataService);
+    const asset = AssetFactory.create();
+    let isOnDisk = true;
+    mocks.assetJob.getForMetadataExtraction.mockResolvedValue({ ...asset, files: [], faces: [] } as never);
+    mocks.storage.stat.mockImplementation(() =>
+      isOnDisk
+        ? Promise.resolve({ size: 1, mtime: new Date(), mtimeMs: 1, birthtimeMs: 1 } as Stats)
+        : Promise.reject(Object.assign(new Error('ENOENT: no such file or directory'), { code: 'ENOENT' })),
+    );
+    // the real one gives no tags for a file that is gone when exiftool opens it
+    mocks.metadata.readTags.mockImplementation(async () => {
+      await Promise.resolve();
+      isOnDisk = false;
+      return {};
+    });
+
+    await expect(sut.handleMetadataExtraction({ id: asset.id })).rejects.toThrow('ENOENT');
+
+    expect(mocks.asset.upsertExif).not.toHaveBeenCalled();
+    expect(mocks.asset.update).not.toHaveBeenCalled();
+    expect(mocks.asset.upsertJobStatus).not.toHaveBeenCalled();
   });
 });
