@@ -3,7 +3,7 @@
 # new virtual machine, which takes that one job and is then deleted. See README.md.
 set -uo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
-# shellcheck source=settings.sh
+# shellcheck source=settings.sh disable=SC1091
 source "$here/settings.sh"
 # shellcheck source=/dev/null
 source "$here/config" # GH_ACCOUNT, TRUSTED_ACTORS

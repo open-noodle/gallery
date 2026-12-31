@@ -3,7 +3,7 @@
 # check-network.sh <vm>
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
-# shellcheck source=settings.sh
+# shellcheck source=settings.sh disable=SC1091
 source "$here/settings.sh"
 vm=$1
 

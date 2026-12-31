@@ -3,7 +3,7 @@
 # Run it in a terminal: the first time it asks for the Mac's password, to install softnet as root.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
-# shellcheck source=settings.sh
+# shellcheck source=settings.sh disable=SC1091
 source "$here/settings.sh"
 
 DIR=$HOME/gallery-vm-runner

@@ -2,7 +2,7 @@
 # Makes the VM every job starts from: the pinned image with the Actions runner and the job check added. See README.md.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
-# shellcheck source=settings.sh
+# shellcheck source=settings.sh disable=SC1091
 source "$here/settings.sh"
 softnet_ok || { echo "softnet is not installed: run install.sh" >&2; exit 1; }
 
