@@ -24,10 +24,10 @@ struct EditorAccessTests {
   enum Server: String, CaseIterable { case stockOld, stock, gallery58, gallery510 }
 
   static let support: [Server: EditorSupport] = [
-    .stockOld: EditorSupport(version: (2, 5, 9, nil), declaredSyncTypes: nil),
-    .stock: EditorSupport(version: (3, 4, 2, nil), declaredSyncTypes: nil),
-    .gallery58: EditorSupport(version: (5, 8, 0, nil), declaredSyncTypes: ["SharedSpacesV1", "AssetEditsV1"]),
-    .gallery510: EditorSupport(version: (5, 10, 0, nil), declaredSyncTypes: ["SharedSpacesV1", "AssetEditsV1"]),
+    .stockOld: EditorSupport(.stock, version: (2, 5, 9, nil), declaredSyncTypes: nil),
+    .stock: EditorSupport(.stock, version: (3, 4, 2, nil), declaredSyncTypes: nil),
+    .gallery58: EditorSupport(.gallery, version: (5, 8, 0, nil), declaredSyncTypes: ["SharedSpacesV1", "AssetEditsV1"]),
+    .gallery510: EditorSupport(.gallery, version: (5, 10, 0, nil), declaredSyncTypes: ["SharedSpacesV1", "AssetEditsV1"]),
   ]
 
   enum Kind: String, CaseIterable { case image, video, shortVideo, motion, animated, panorama }
@@ -121,8 +121,8 @@ struct EditorAccessTests {
 
   /// Each Gallery release added one part; the server's version and declared types decide (rule 6: absent means hidden).
   @Test func versionsDecideTheParts() {
-    func s(_ v: (Int, Int, Int, Int?), _ types: Set<String>? = nil) -> EditorSupport {
-      EditorSupport(version: (v.0, v.1, v.2, v.3), declaredSyncTypes: types)
+    func s(_ v: (Int, Int, Int, Int?), _ types: Set<String>? = nil, _ kind: ServerKind = .gallery) -> EditorSupport {
+      EditorSupport(kind, version: (v.0, v.1, v.2, v.3), declaredSyncTypes: types)
     }
     #expect(s((2, 5, 9, nil)) == .none)
     #expect(s((2, 6, 0, nil)) == EditorSupport(edits: true))
@@ -132,6 +132,6 @@ struct EditorAccessTests {
     #expect(s((5, 9, 0, 1)) == EditorSupport(edits: true, trim: true, adjust: true, asksWhoMayEdit: true))
     #expect(s((5, 9, 0, nil)).adjust && s((5, 11, 1, nil)).trim)
     #expect(!s((5, 11, 1, nil), ["SharedSpacesV1"]).edits, "a server that declares its types and not edits has none")
-    #expect(!s((5, 0, 0, nil)).asksWhoMayEdit && !s((4, 9, 0, nil)).trim, "stock Immich is below 5")
+    #expect(s((6, 0, 0, nil), nil, .stock) == EditorSupport(edits: true), "Immich has Immich's tools, whatever its number")
   }
 }

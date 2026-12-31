@@ -34,9 +34,9 @@ import UITimeline
     let support = UserDefaults.standard.string(forKey: "server") ?? "5.10"
     s.support = {
       switch support {
-      case "stock": EditorSupport(version: (3, 4, 2, nil), declaredSyncTypes: nil)
-      case "5.8": EditorSupport(version: (5, 8, 0, nil), declaredSyncTypes: ["AssetEditsV1"])
-      default: EditorSupport(version: (5, 10, 0, nil), declaredSyncTypes: ["AssetEditsV1"])
+      case "stock": EditorSupport(.stock, version: (3, 4, 2, nil), declaredSyncTypes: nil)
+      case "5.8": EditorSupport(.gallery, version: (5, 8, 0, nil), declaredSyncTypes: ["AssetEditsV1"])
+      default: EditorSupport(.gallery, version: (5, 10, 0, nil), declaredSyncTypes: ["AssetEditsV1"])
       }
     }
     s.isOffline = { o.offline }

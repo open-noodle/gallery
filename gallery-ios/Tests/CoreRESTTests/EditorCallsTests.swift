@@ -94,8 +94,7 @@ struct EditorCallsTests {
     #expect(ServerFacts().editorSupport == .none, "nothing before the server was heard")
     let gallery = ServerFacts(version: ServerVersion(5, 11, 1), features: ServerFeatures(syncRequestTypes: ["AssetEditsV1"]))
     #expect(gallery.editorSupport == EditorSupport(edits: true, trim: true, adjust: true, asksWhoMayEdit: true))
-    #expect(ServerFacts(version: ServerVersion(3, 4, 2)).editorSupport == EditorSupport(edits: true))
-    #expect(ServerFacts(version: ServerVersion("5.9.0-rc.0")).editorSupport.trim)
-    #expect(!ServerFacts(version: ServerVersion("5.9.0-rc.0")).editorSupport.adjust)
+    #expect(ServerFacts(version: ServerVersion(3, 4, 2)).editorSupport == .none, "nor before its features were")
+    #expect(ServerFacts(version: ServerVersion(3, 4, 2), features: ServerFeatures()).editorSupport == EditorSupport(edits: true))
   }
 }

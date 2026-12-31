@@ -49,6 +49,8 @@ public struct ServerFeatures: Hashable, Codable, Sendable {
   public var ocr: Bool?
   /// Absent is not empty: a server that does not declare its types is asked by version.
   public var syncRequestTypes: Set<String>?
+  /// That it is said at all is a mark of a Gallery server (`ServerKind`), so one of another form still counts as said.
+  public var peopleStatistics: Bool?
   public var localTakenRange: Bool?
   public var searchOptions: Bool?
   public var spatialScene: Bool?
@@ -56,10 +58,11 @@ public struct ServerFeatures: Hashable, Codable, Sendable {
   /// `POST /assets/raw`, which the upload extension needs. Absent on older Gallery servers and stock Immich: 9b uploads.
   public var rawUpload: Bool?
 
-  public init(passwordLogin: Bool? = nil, oauth: Bool? = nil, syncRequestTypes: Set<String>? = nil) {
+  public init(passwordLogin: Bool? = nil, oauth: Bool? = nil, syncRequestTypes: Set<String>? = nil, peopleStatistics: Bool? = nil) {
     self.passwordLogin = passwordLogin
     self.oauth = oauth
     self.syncRequestTypes = syncRequestTypes
+    self.peopleStatistics = peopleStatistics
   }
 
   public init(from decoder: any Decoder) throws {
@@ -71,6 +74,7 @@ public struct ServerFeatures: Hashable, Codable, Sendable {
     smartSearch = box.lenient(Bool.self, .smartSearch)
     ocr = box.lenient(Bool.self, .ocr)
     syncRequestTypes = box.lenient(Set<String>.self, .syncRequestTypes).map { Set($0.filter { $0.utf8.count <= 100 }.sorted().prefix(500)) }
+    peopleStatistics = box.contains(.peopleStatistics) ? box.lenient(Bool.self, .peopleStatistics) ?? false : nil
     localTakenRange = box.lenient(Bool.self, .localTakenRange)
     searchOptions = box.lenient(Bool.self, .searchOptions)
     spatialScene = box.lenient(Bool.self, .spatialScene)
@@ -143,11 +147,17 @@ public struct ServerFacts: Hashable, Codable, Sendable {
     )
   }
 
+  public var kind: ServerKind {
+    ServerKind(featuresRead: features != nil, declaredSyncTypes: features?.syncRequestTypes, peopleStatistics: features?.peopleStatistics)
+  }
+
   public var capabilities: Capabilities {
     guard let features, let version else { return .unknown }
-    // Fork servers count from 5.0; stock Immich is below. 5.0.0 itself has no spaces.
-    let isGallery = version > ServerVersion(5, 0, 0)
-    func syncs(_ type: String) -> Bool { features.syncRequestTypes?.contains(type) ?? isGallery }
+    let isGallery = kind == .gallery
+    /// Declared, or undeclared by a Gallery from `release` on.
+    func syncs(_ type: String, from release: ServerVersion) -> Bool {
+      features.syncRequestTypes?.contains(type) ?? (isGallery && version >= release)
+    }
     var available: Set<Capability> = [.memories]
     if features.trash == true { available.insert(.trash) }
     if features.map == true { available.insert(.map) }
@@ -158,12 +168,12 @@ public struct ServerFacts: Hashable, Codable, Sendable {
     if version >= ServerVersion(2, 6, 2) { available.insert(.albumEditors) }
     // The PIN and the session's elevation came together; an older server answers neither.
     if version >= ServerVersion(1, 133, 0) { available.insert(.lockedFolder) }
-    if syncs("SharedSpacesV1") { available.insert(.sharedSpaces) }
-    if syncs("SharedSpaceAlbumsV1") { available.insert(.spaceAlbums) }
+    // As the sync asks for them (`requestTypes`): 5.0.0 has no spaces.
+    if syncs("SharedSpacesV1", from: ServerVersion(5, 0, 1)) { available.insert(.sharedSpaces) }
+    if syncs("SharedSpaceAlbumsV1", from: ServerVersion(5, 2, 0)) { available.insert(.spaceAlbums) }
+    if syncs("SharedSpaceAlbumHiddensV1", from: ServerVersion(5, 6, 0)) { available.insert(.spaceAlbumHiding) }
     // Only a server that declares the folders has them: 5.1 takes the calls' neighbours and answers 404 to these.
     if features.syncRequestTypes?.contains("SharedSpaceAlbumFoldersV1") == true { available.insert(.spaceAlbumFolders) }
-    // Undeclared, it came with 5.6.0, which is when the sync asks for what is hidden (`requestTypes`).
-    if features.syncRequestTypes?.contains("SharedSpaceAlbumHiddensV1") ?? (version >= ServerVersion(5, 6, 0)) { available.insert(.spaceAlbumHiding) }
     // By the level alone, as the sync asks for `AlbumsV3` (`SyncRequests.swift`) and the Flutter app offers it
     // (`supportsAlbumPinning`): a Gallery server's level is Immich's.
     if (featureLevel ?? 0) >= DTO.ServerFeatureLevel.albumPinning.rawValue { available.insert(.albumPinning) }
@@ -211,9 +221,10 @@ public struct SpokenVersions: Hashable, Sendable {
 public enum VersionMismatch: Sendable {
   case appTooOld, serverTooOld
 
-  /// Gallery counts from 5 on, stock Immich is below and has its own numbers.
-  public init?(server: ServerVersion, speaks: SpokenVersions) {
-    self.init(server: server, app: server.major >= 5 ? speaks.gallery : speaks.immich)
+  /// Gallery and Immich number on their own. A server of which only the version could be read is compared with neither.
+  public init?(server: ServerFacts, speaks: SpokenVersions) {
+    guard let version = server.version, server.kind != .unknown else { return nil }
+    self.init(server: version, app: server.kind == .gallery ? speaks.gallery : speaks.immich)
   }
 
   init?(server: ServerVersion, app: ServerVersion) {

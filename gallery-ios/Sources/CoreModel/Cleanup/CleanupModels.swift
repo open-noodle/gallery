@@ -304,23 +304,6 @@ public struct CleanupDayPhotos: Hashable, Sendable {
 
 // MARK: Support
 
-public enum CleanupServerKind: Sendable {
-  /// Nothing has been heard of it yet, so nothing is asked.
-  case unknown
-  case stock, gallery
-
-  /// The sync types it declared decide, else a version above Immich's own.
-  public init(version: (major: Int, minor: Int, patch: Int), declaredSyncTypes: Set<String>?) {
-    if let declaredSyncTypes {
-      self = declaredSyncTypes.contains("SharedSpacesV1") ? .gallery : .stock
-    } else if version == (0, 0, 0) {
-      self = .unknown
-    } else {
-      self = version > (5, 0, 0) ? .gallery : .stock
-    }
-  }
-}
-
 public enum CleanupSupport: Hashable, Sendable {
   case unknown
   /// The calendar is the probe's answer, which the overview shows without asking again.
@@ -330,7 +313,7 @@ public enum CleanupSupport: Hashable, Sendable {
   case unavailable
 
   /// One request to a Gallery server, none to any other. No such path or no permission is a lasting no.
-  public static func probe(_ kind: CleanupServerKind, _ server: any CleanupServer) async -> CleanupSupport {
+  public static func probe(_ kind: ServerKind, _ server: any CleanupServer) async -> CleanupSupport {
     switch kind {
     case .unknown: return .unknown
     case .stock: return .unsupported

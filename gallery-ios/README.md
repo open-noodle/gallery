@@ -93,8 +93,13 @@ store. Promoting a build to the App Store is manual.
   and filter is kept in `server_cache` and faces on disk (`KeptPeopleLists`, `KeptFaces`) for offline use.
 - **Sessions:** a 401 ends a session only when it is the server's own: its correlation id (`X-Correlation-ID`, `x-immich-cid`
   on Immich 2, or in the body) or "Invalid user token". A proxy's 401 does not sign anyone out.
+- **Which server it is** is decided in one place, `ServerKind`, by what `GET /server/features` says and never by a version
+  number: Immich will reach numbers that a Gallery has. While its features were not read, nothing of Gallery's is offered or
+  asked for. What each release can do is in `gallery-android/fixtures/server_facts`, which both apps replay.
 - **Server versions:** a stock server is compared with the Immich version this app is based on (`ImmichVersion` in
   `project.yml`), a Gallery server with the Gallery version.
+- **Changing photos, people and the account** goes by `PATCH`, which every Gallery from 5.0.0 and Immich from 3.0 has: Immich
+  removes the `PUT` calls of the same paths in version 5. Older servers refuse these changes.
 
 ## Platform pitfalls
 

@@ -40,7 +40,7 @@ import Testing
 
   @Test func aFailureOrAnUnknownServerIsAskedAgain() async {
     let h = Harness()
-    let kind = Shared(CleanupServerKind.unknown)
+    let kind = Shared(ServerKind.unknown)
     let probe = CleanupProbe(h.server) { kind.value }
     #expect(await probe.support() == .unknown)
     #expect(h.server.calls.isEmpty)
@@ -50,16 +50,6 @@ import Testing
     h.server.change { $0.refuseCalendar = nil }
     guard case .supported = await probe.support() else { return #expect(Bool(false)) }
     #expect(calendars(h) == 2)
-  }
-
-  @Test func theKindIsTheServersFacts() {
-    #expect(ServerFacts().cleanupKind == .unknown)
-    var facts = ServerFacts(version: ServerVersion(3, 4, 2), features: ServerFeatures())
-    #expect(facts.cleanupKind == .stock)
-    facts.version = ServerVersion(5, 11, 1)
-    #expect(facts.cleanupKind == .gallery)
-    facts.features = ServerFeatures(syncRequestTypes: ["AssetsV1"])
-    #expect(facts.cleanupKind == .stock)
   }
 
   @Test func theRowSaysTodaysPhotosAndYears() async {

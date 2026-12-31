@@ -105,7 +105,7 @@ struct SearchFlowContractTests {
   /// When the Photos tab first shows: what the server can do, then the Library's availability and every list, each its own
   /// recorded request, kept for the first search.
   @Test func theWarmUpAsksForTheLibrarysOptions() async throws {
-    let names = ["server-version", "server-features"]
+    let names = ["server-features"]
       + ["availability", "total", "time", "people", "tags", "places", "cameras", "ratings", "mediaTypes"].map { "dimension-photos-\($0)" }
     let server = ContractServer(Self.set.named(names))
     let device = try await Device(user: Self.set.id("user:me"))

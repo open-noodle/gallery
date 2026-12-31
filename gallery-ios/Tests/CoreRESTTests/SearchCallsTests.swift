@@ -262,21 +262,20 @@ struct SearchCallsTests {
   @Test func whichServerItIs() async throws {
     let features = try JSONSerialization.data(
       withJSONObject: (SearchContractTests.set["server-features"].answer as! [String: Any]))
-    func ask(_ version: String, _ change: (inout [String: Any]) -> Void) async throws -> SearchServer {
+    func ask(_ change: (inout [String: Any]) -> Void) async throws -> SearchServer {
       var json = try JSONSerialization.jsonObject(with: features) as! [String: Any]
       change(&json)
       let text = String(decoding: try JSONSerialization.data(withJSONObject: json), as: UTF8.self)
-      let v = version.split(separator: ".")
-      let answer = "{\"featureLevel\":1,\"major\":\(v[0]),\"minor\":\(v[1]),\"patch\":\(v[2]),\"prerelease\":null}"
-      return try await SearchCalls(ApiCaller(Server(["server/version": answer, "server/features": text]))).capabilities()
+      return try await SearchCalls(ApiCaller(Server(["server/features": text]))).capabilities()
     }
-    // Declared sync types decide, whatever the version says; without them it has to be above Immich's own.
-    #expect(try await ask("3.4.2") { _ in }.isGallery)
-    #expect(try await !ask("6.0.0") { $0["syncRequestTypes"] = ["AssetsV1"] }.isGallery)
-    #expect(try await ask("5.0.1") { $0["syncRequestTypes"] = nil }.isGallery)
-    #expect(try await !ask("5.0.0") { $0["syncRequestTypes"] = nil }.isGallery)
-    #expect(try await !ask("4.9.9") { $0["syncRequestTypes"] = nil }.isGallery)
-    let off = try await ask("6.0.0") {
+    // What it says of itself decides (`ServerKind`).
+    #expect(try await ask { _ in }.isGallery)
+    #expect(try await ask { $0["syncRequestTypes"] = nil }.isGallery)
+    #expect(try await !ask { $0["syncRequestTypes"] = nil; $0["peopleStatistics"] = nil }.isGallery)
+    // A server from before 5.10.0 lacks a key the generated type requires, and still has the others.
+    let older = try await ask { $0["s3Storage"] = nil; $0["localTakenRange"] = true }
+    #expect(older.isGallery && older.localTakenRange && older.features.contains("map"))
+    let off = try await ask {
       $0["searchOptions"] = false; $0["localTakenRange"] = nil; $0["searchFavoritesAcrossSpaces"] = true
     }
     #expect(!off.hasOptions && !off.localTakenRange && off.favoritesAcrossSpaces)
@@ -285,12 +284,9 @@ struct SearchCallsTests {
       off.features.contains("searchFavoritesAcrossSpaces") && off.features.contains("map")
         && !off.features.contains("searchOptions") && !off.features.contains("localTakenRange")
         && !off.features.contains("smartSearch") && !off.features.contains("syncRequestTypes"))
-    #expect(try await ask("6.0.0") { $0["smartSearch"] = true }.features.contains("smartSearch"))
-    // Features that cannot be read are stock's; features that could not be asked for are a failure to tell.
-    await #expect(throws: AppError.self) {
-      try await SearchCalls(
-        ApiCaller(Server(["server/version": #"{"featureLevel":1,"major":6,"minor":0,"patch":0,"prerelease":null}"#]))
-      ).capabilities()
-    }
+    #expect(try await ask { $0["smartSearch"] = true }.features.contains("smartSearch"))
+    // Features that cannot be read offer nothing of Gallery's; features that could not be asked for are a failure to tell.
+    #expect(try await !SearchCalls(ApiCaller(Server(["server/features": "[]"]))).capabilities().isGallery)
+    await #expect(throws: AppError.self) { try await SearchCalls(ApiCaller(Server())).capabilities() }
   }
 }

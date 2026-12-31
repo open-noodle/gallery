@@ -1,6 +1,5 @@
 import CoreAPI
 import CoreModel
-import CoreREST
 import Foundation
 import GalleryStrings
 import Observation
@@ -9,22 +8,14 @@ import Synchronization
 // What the app needs to show cleanup in the Library: the probe, kept for the session, the row's line, and the marks' folder
 // cleared with the account.
 
-extension ServerFacts {
-  /// Unknown until the version was read: nothing is asked of a server nobody knows yet.
-  public var cleanupKind: CleanupServerKind {
-    guard let version else { return .unknown }
-    return CleanupServerKind(version: (version.major, version.minor, version.patch), declaredSyncTypes: features?.syncRequestTypes)
-  }
-}
-
 /// The probe for one session. A lasting answer is kept; one that failed, or came before the server was known, is asked
 /// again the next time (Flutter's `refreshIfFailed` when the Library opens). Two asking at once share one request.
 public final class CleanupProbe: Sendable {
   private let server: any CleanupServer
-  private let kind: @Sendable () -> CleanupServerKind
+  private let kind: @Sendable () -> ServerKind
   private let asked = Mutex<Task<CleanupSupport, Never>?>(nil)
 
-  public init(_ server: any CleanupServer, kind: @escaping @Sendable () -> CleanupServerKind) {
+  public init(_ server: any CleanupServer, kind: @escaping @Sendable () -> ServerKind) {
     self.server = server
     self.kind = kind
   }

@@ -445,6 +445,7 @@ struct SyncEngineTests {
       server.set {
         $0.version = (parts[0], parts[1], parts[2])
         $0.types = nil
+        if parts[0] < 5 { $0.peopleStatistics = nil }
         $0.streams = Strict(unknown)
       }
       let result = try await rig.sync()

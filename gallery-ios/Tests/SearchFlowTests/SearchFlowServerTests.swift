@@ -188,8 +188,7 @@ struct SearchFlowServerTests {
     let rows = ServerRows()
     let feature = await SearchFeature(ports(anna, device, rows))
     let server = await feature.capabilities()
-    // Stock's features cannot be read as ours, so it has none to gate on: every gated widget stays hidden.
-    #expect(!server.isGallery && server.features.isEmpty)
+    #expect(!server.isGallery && !server.hasOptions && !server.localTakenRange && !server.favoritesAcrossSpaces)
     let source = await feature.timeline(.photos(), SearchState(), on: server, beside: .main(.both))
     #expect(source.plan.source == .metadata)
     try await Self.indexed(SearchCalls(ApiCaller(anna)), source.plan, 2)

@@ -82,6 +82,8 @@ final class SyncServerModel: Sendable {
     var featureLevel: Int?
     /// Nil: the server does not declare its types.
     var types: [String]?
+    /// What tells a Gallery that declares nothing from Immich. Nil: not said.
+    var peopleStatistics: Bool? = false
     var streams: any Streams = Model()
     var features: ModelAnswer?
     var ping: ModelAnswer = alive
@@ -273,7 +275,10 @@ final class SyncServerModel: Sendable {
       json["featureLevel"] = settings.featureLevel.map { J($0) }
       return .json(json)
     case "/api/server/features":
-      return settings.features ?? .json(settings.types.map { ["syncRequestTypes": J($0)] } ?? [:])
+      var said: J = [:]
+      said["syncRequestTypes"] = settings.types.map { J($0) }
+      said["peopleStatistics"] = settings.peopleStatistics.map { .bool($0) }
+      return settings.features ?? .json(said)
     case "/api/sync/stream":
       let types = request.json["types"]?.items.compactMap(\.string) ?? []
       let answer = settings.streams.stream(types, reset: request.json["reset"] == true)
