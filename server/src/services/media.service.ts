@@ -511,7 +511,7 @@ export class MediaService extends BaseService {
     // Persist person thumbnail to S3 if needed
     const { format } = image.thumbnail;
     const relativeKey = getRelativePersonThumbnailPath({ ownerId, personGroupId }, format);
-    const finalPath = await this.backendMedia.persistFile(thumbnailPath, relativeKey, `image/${format}`);
+    const finalPath = await this.backendMedia.persistOrKeep(thumbnailPath, relativeKey, data.thumbnailPath);
 
     await this.personRepository.update({ ownerId, personGroupId, thumbnailPath: finalPath });
     if (data.thumbnailPath && data.thumbnailPath !== thumbnailPath && data.thumbnailPath !== finalPath) {
@@ -707,8 +707,8 @@ export class MediaService extends BaseService {
     this.logger.log(`Successfully encoded ${asset.id}`);
 
     // Persist encoded video to S3 if needed
-    const relativeKey = getRelativeEncodedVideoPath(asset);
-    const finalPath = await this.backendMedia.persistFile(output, relativeKey, 'video/mp4');
+    const current = getAssetFile(asset.files, AssetFileType.EncodedVideo, { isEdited: false });
+    const finalPath = await this.backendMedia.persistOrKeep(output, getRelativeEncodedVideoPath(asset), current?.path);
 
     await this.assetRepository.upsertFile({
       assetId: asset.id,

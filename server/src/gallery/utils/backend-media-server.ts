@@ -319,9 +319,14 @@ export class BackendMediaServer {
 
   /**
   After generating a file locally, uploads it to S3 if the write backend is S3.
-  Returns the key to store in the DB.
+  Returns the key to store in the DB. With `unlink: false` the uploaded file is left for the caller to delete.
   */
-  async persistFile(localPath: string, relativeKey: string, contentType?: string): Promise<string> {
+  async persistFile(
+    localPath: string,
+    relativeKey: string,
+    contentType?: string,
+    { unlink = true }: { unlink?: boolean } = {},
+  ): Promise<string> {
     const writeBackend = await this.getRemoteWriteBackend();
     if (!writeBackend) {
       // Disk mode: the file was already written to the final path
@@ -331,10 +336,40 @@ export class BackendMediaServer {
     const stream = this.deps.storageRepository.createPlainReadStream(localPath);
     await writeBackend.put(relativeKey, stream, { contentType });
     // Clean up local temp file
-    await this.deps.storageRepository.unlink(localPath).catch(() => {
-      /* ignore */
-    });
+    if (unlink) {
+      await this.deps.storageRepository.unlink(localPath).catch(() => {
+        /* ignore */
+      });
+    }
     return relativeKey;
+  }
+
+  /**
+  `persistFile` for the files an upload is not finished without: one the bucket refuses stays on disk, as the upload
+  itself does (see `moveUploadToBackend`), until an admin runs a storage migration to S3, and its local path is
+  returned. Failing the job would be final, because jobs are not retried, and an uploaded photo's smart search, face
+  and text recognition are only queued after a thumbnail job that succeeded.
+
+  `currentPath` is the path the file's row names now, if it has one. When that is an S3 key, a refused file fails the
+  job as before: the object is still good, and a row moved to the disk would leave it in the way of a later migration.
+  */
+  async persistOrKeep(
+    localPath: string,
+    relativeKey: string,
+    currentPath?: string | null,
+    options?: { unlink?: boolean },
+  ): Promise<string> {
+    try {
+      return await this.persistFile(localPath, relativeKey, mimeTypes.lookup(localPath), options);
+    } catch (error) {
+      const isInBucket = !!currentPath && !isDiskPath(currentPath);
+      // another job that makes the same file may have uploaded and unlinked it already: then there is nothing to keep
+      if (isInBucket || !(await this.deps.storageRepository.checkFileExists(localPath))) {
+        throw error;
+      }
+      this.deps.logger.error(`Failed to move ${localPath} to the storage backend, so it stays on disk: ${error}`);
+      return localPath;
+    }
   }
 
   /**
@@ -343,7 +378,7 @@ export class BackendMediaServer {
   trim thumbnails ended up unpersisted on S3 (gh#671).
   */
   async persistImageFiles(
-    asset: ThumbnailPathEntity,
+    asset: ThumbnailPathEntity & { files: { path: string; type: AssetFileType; isEdited: boolean }[] },
     files: { path: string; type: AssetFileType; isEdited: boolean }[],
   ): Promise<void> {
     for (const file of files) {
@@ -352,7 +387,11 @@ export class BackendMediaServer {
         format: file.path.split('.').pop() as ImageFormat,
         isEdited: file.isEdited,
       });
-      file.path = await this.persistFile(file.path, relativeKey, mimeTypes.lookup(file.path));
+      const current = asset.files.find(({ type, isEdited }) => type === file.type && isEdited === file.isEdited);
+      // A local file its row still names stays until the row is saved, because the job can fail before that. `syncFiles`
+      // then queues its deletion, as for every path it replaces.
+      const unlink = current?.path !== file.path;
+      file.path = await this.persistOrKeep(file.path, relativeKey, current?.path, { unlink });
     }
   }
 
