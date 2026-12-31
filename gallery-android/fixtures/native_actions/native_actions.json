@@ -1,0 +1,869 @@
+{
+  "format": 1,
+  "suite": "native_actions",
+  "source": "the server (access-grants.ts, asset.service.ts, gallery-asset.service.ts) and both apps' action rules",
+  "notes": "Actions the Flutter app does not have, and selections its recording has no row for. See fixtures/README.md, \"Native actions\".",
+  "datasets": {
+    "stock Immich": {"transform": true, "adjust": false, "trim": false, "othersPhotos": false},
+    "gallery 5.2": {"transform": true, "adjust": false, "trim": false, "othersPhotos": false},
+    "gallery 5.8": {"transform": true, "adjust": false, "trim": false, "othersPhotos": true},
+    "gallery 5.9": {"transform": true, "adjust": true, "trim": true, "othersPhotos": true},
+    "immich 2.5": {"transform": false, "adjust": false, "trim": false, "othersPhotos": false}
+  },
+  "cases": [
+    {
+      "id": "selection > videos: own",
+      "steps": [
+        {
+          "fn": "selection",
+          "input": {"surface": "videos", "selection": ["own"], "trash": true, "tags": true, "spaces": 2, "readOnly": false},
+          "expected": {
+            "offers": ["share", "shareLink", "download", "delete", "favorite", "archive", "tag", "editDateTime", "editLocation", "lock"],
+            "delete": "trash",
+            "picker": "albums_and_spaces"
+          }
+        }
+      ]
+    },
+    {
+      "id": "selection > videos: own_merged",
+      "steps": [
+        {
+          "fn": "selection",
+          "input": {"surface": "videos", "selection": ["own_merged"], "trash": true, "tags": true, "spaces": 2, "readOnly": false},
+          "expected": {
+            "offers": ["share", "shareLink", "download", "delete", "favorite", "archive", "tag", "editDateTime", "editLocation", "lock", "removeDeviceCopy"],
+            "delete": "trash",
+            "picker": "albums_and_spaces"
+          }
+        }
+      ]
+    },
+    {
+      "id": "selection > videos: other",
+      "steps": [
+        {
+          "fn": "selection",
+          "input": {"surface": "videos", "selection": ["other"], "trash": true, "tags": true, "spaces": 2, "readOnly": false},
+          "expected": {"offers": ["share", "shareLink", "download", "favorite"], "delete": null, "picker": "albums_and_spaces"}
+        }
+      ]
+    },
+    {
+      "id": "selection > videos: local",
+      "steps": [
+        {
+          "fn": "selection",
+          "input": {"surface": "videos", "selection": ["local"], "trash": true, "tags": true, "spaces": 2, "readOnly": false},
+          "expected": {"offers": ["share", "delete", "upload"], "delete": "device", "picker": "albums_and_spaces"}
+        }
+      ]
+    },
+    {
+      "id": "selection > videos: own+other",
+      "steps": [
+        {
+          "fn": "selection",
+          "input": {"surface": "videos", "selection": ["own", "other"], "trash": true, "tags": true, "spaces": 2, "readOnly": false},
+          "expected": {
+            "offers": ["share", "shareLink", "download", "delete", "favorite", "archive", "tag", "editDateTime", "editLocation", "lock"],
+            "delete": "trash",
+            "picker": "albums_and_spaces"
+          }
+        }
+      ]
+    },
+    {
+      "id": "selection > videos: own_archived+own_favorite",
+      "steps": [
+        {
+          "fn": "selection",
+          "input": {"surface": "videos", "selection": ["own_archived", "own_favorite"], "trash": true, "tags": true, "spaces": 2, "readOnly": false},
+          "expected": {
+            "offers": ["share", "shareLink", "download", "delete", "favorite", "archive", "tag", "editDateTime", "editLocation", "lock", "stack"],
+            "delete": "trash",
+            "picker": "albums_and_spaces"
+          }
+        }
+      ]
+    },
+    {
+      "id": "selection > videos: own+own_stacked",
+      "steps": [
+        {
+          "fn": "selection",
+          "input": {"surface": "videos", "selection": ["own", "own_stacked"], "trash": true, "tags": true, "spaces": 2, "readOnly": false},
+          "expected": {
+            "offers": ["share", "shareLink", "download", "delete", "favorite", "archive", "tag", "editDateTime", "editLocation", "lock", "stack"],
+            "delete": "trash",
+            "picker": "albums_and_spaces"
+          }
+        }
+      ]
+    },
+    {
+      "id": "selection > recently_added: own",
+      "steps": [
+        {
+          "fn": "selection",
+          "input": {"surface": "recently_added", "selection": ["own"], "trash": true, "tags": true, "spaces": 2, "readOnly": false},
+          "expected": {
+            "offers": ["share", "shareLink", "download", "delete", "favorite", "archive", "tag", "editDateTime", "editLocation", "lock"],
+            "delete": "trash",
+            "picker": "albums_and_spaces"
+          }
+        }
+      ]
+    },
+    {
+      "id": "selection > recently_added: own_merged",
+      "steps": [
+        {
+          "fn": "selection",
+          "input": {"surface": "recently_added", "selection": ["own_merged"], "trash": true, "tags": true, "spaces": 2, "readOnly": false},
+          "expected": {
+            "offers": ["share", "shareLink", "download", "delete", "favorite", "archive", "tag", "editDateTime", "editLocation", "lock", "removeDeviceCopy"],
+            "delete": "trash",
+            "picker": "albums_and_spaces"
+          }
+        }
+      ]
+    },
+    {
+      "id": "selection > recently_added: other",
+      "steps": [
+        {
+          "fn": "selection",
+          "input": {"surface": "recently_added", "selection": ["other"], "trash": true, "tags": true, "spaces": 2, "readOnly": false},
+          "expected": {"offers": ["share", "shareLink", "download", "favorite"], "delete": null, "picker": "albums_and_spaces"}
+        }
+      ]
+    },
+    {
+      "id": "selection > recently_added: local",
+      "steps": [
+        {
+          "fn": "selection",
+          "input": {"surface": "recently_added", "selection": ["local"], "trash": true, "tags": true, "spaces": 2, "readOnly": false},
+          "expected": {"offers": ["share", "delete", "upload"], "delete": "device", "picker": "albums_and_spaces"}
+        }
+      ]
+    },
+    {
+      "id": "selection > recently_added: own+other",
+      "steps": [
+        {
+          "fn": "selection",
+          "input": {"surface": "recently_added", "selection": ["own", "other"], "trash": true, "tags": true, "spaces": 2, "readOnly": false},
+          "expected": {
+            "offers": ["share", "shareLink", "download", "delete", "favorite", "archive", "tag", "editDateTime", "editLocation", "lock"],
+            "delete": "trash",
+            "picker": "albums_and_spaces"
+          }
+        }
+      ]
+    },
+    {
+      "id": "selection > recently_added: own_archived+own_favorite",
+      "steps": [
+        {
+          "fn": "selection",
+          "input": {"surface": "recently_added", "selection": ["own_archived", "own_favorite"], "trash": true, "tags": true, "spaces": 2, "readOnly": false},
+          "expected": {
+            "offers": ["share", "shareLink", "download", "delete", "favorite", "archive", "tag", "editDateTime", "editLocation", "lock", "stack"],
+            "delete": "trash",
+            "picker": "albums_and_spaces"
+          }
+        }
+      ]
+    },
+    {
+      "id": "selection > recently_added: own+own_stacked",
+      "steps": [
+        {
+          "fn": "selection",
+          "input": {"surface": "recently_added", "selection": ["own", "own_stacked"], "trash": true, "tags": true, "spaces": 2, "readOnly": false},
+          "expected": {
+            "offers": ["share", "shareLink", "download", "delete", "favorite", "archive", "tag", "editDateTime", "editLocation", "lock", "stack"],
+            "delete": "trash",
+            "picker": "albums_and_spaces"
+          }
+        }
+      ]
+    },
+    {
+      "id": "selection > recently_taken: own",
+      "steps": [
+        {
+          "fn": "selection",
+          "input": {"surface": "recently_taken", "selection": ["own"], "trash": true, "tags": true, "spaces": 2, "readOnly": false},
+          "expected": {
+            "offers": ["share", "shareLink", "download", "delete", "favorite", "archive", "tag", "editDateTime", "editLocation", "lock"],
+            "delete": "trash",
+            "picker": "albums_and_spaces"
+          }
+        }
+      ]
+    },
+    {
+      "id": "selection > recently_taken: own_merged",
+      "steps": [
+        {
+          "fn": "selection",
+          "input": {"surface": "recently_taken", "selection": ["own_merged"], "trash": true, "tags": true, "spaces": 2, "readOnly": false},
+          "expected": {
+            "offers": ["share", "shareLink", "download", "delete", "favorite", "archive", "tag", "editDateTime", "editLocation", "lock", "removeDeviceCopy"],
+            "delete": "trash",
+            "picker": "albums_and_spaces"
+          }
+        }
+      ]
+    },
+    {
+      "id": "selection > recently_taken: other",
+      "steps": [
+        {
+          "fn": "selection",
+          "input": {"surface": "recently_taken", "selection": ["other"], "trash": true, "tags": true, "spaces": 2, "readOnly": false},
+          "expected": {"offers": ["share", "shareLink", "download", "favorite"], "delete": null, "picker": "albums_and_spaces"}
+        }
+      ]
+    },
+    {
+      "id": "selection > recently_taken: local",
+      "steps": [
+        {
+          "fn": "selection",
+          "input": {"surface": "recently_taken", "selection": ["local"], "trash": true, "tags": true, "spaces": 2, "readOnly": false},
+          "expected": {"offers": ["share", "delete", "upload"], "delete": "device", "picker": "albums_and_spaces"}
+        }
+      ]
+    },
+    {
+      "id": "selection > recently_taken: own+other",
+      "steps": [
+        {
+          "fn": "selection",
+          "input": {"surface": "recently_taken", "selection": ["own", "other"], "trash": true, "tags": true, "spaces": 2, "readOnly": false},
+          "expected": {
+            "offers": ["share", "shareLink", "download", "delete", "favorite", "archive", "tag", "editDateTime", "editLocation", "lock"],
+            "delete": "trash",
+            "picker": "albums_and_spaces"
+          }
+        }
+      ]
+    },
+    {
+      "id": "selection > recently_taken: own_archived+own_favorite",
+      "steps": [
+        {
+          "fn": "selection",
+          "input": {"surface": "recently_taken", "selection": ["own_archived", "own_favorite"], "trash": true, "tags": true, "spaces": 2, "readOnly": false},
+          "expected": {
+            "offers": ["share", "shareLink", "download", "delete", "favorite", "archive", "tag", "editDateTime", "editLocation", "lock", "stack"],
+            "delete": "trash",
+            "picker": "albums_and_spaces"
+          }
+        }
+      ]
+    },
+    {
+      "id": "selection > recently_taken: own+own_stacked",
+      "steps": [
+        {
+          "fn": "selection",
+          "input": {"surface": "recently_taken", "selection": ["own", "own_stacked"], "trash": true, "tags": true, "spaces": 2, "readOnly": false},
+          "expected": {
+            "offers": ["share", "shareLink", "download", "delete", "favorite", "archive", "tag", "editDateTime", "editLocation", "lock", "stack"],
+            "delete": "trash",
+            "picker": "albums_and_spaces"
+          }
+        }
+      ]
+    },
+    {
+      "id": "selection > photos: own, in a space",
+      "steps": [
+        {
+          "fn": "selection",
+          "input": {"surface": "photos", "selection": ["own"], "trash": true, "tags": true, "spaces": 2, "readOnly": false},
+          "expected": {
+            "offers": ["share", "shareLink", "download", "delete", "favorite", "archive", "removeFromSpaces", "tag", "editDateTime", "editLocation", "lock"],
+            "delete": "trash",
+            "picker": "albums_and_spaces"
+          }
+        }
+      ]
+    },
+    {
+      "id": "selection > photos: own, without a trash",
+      "steps": [
+        {
+          "fn": "selection",
+          "input": {"surface": "photos", "selection": ["own"], "trash": false, "tags": true, "spaces": 0, "readOnly": false},
+          "expected": {
+            "offers": ["share", "shareLink", "download", "delete", "favorite", "archive", "tag", "editDateTime", "editLocation", "lock"],
+            "delete": "forever",
+            "picker": "albums_and_spaces"
+          }
+        }
+      ]
+    },
+    {
+      "id": "selection > photos: local, without a trash",
+      "steps": [
+        {
+          "fn": "selection",
+          "input": {"surface": "photos", "selection": ["local"], "trash": false, "tags": true, "spaces": 0, "readOnly": false},
+          "expected": {"offers": ["share", "delete", "upload"], "delete": "device", "picker": "albums_and_spaces"}
+        }
+      ]
+    },
+    {
+      "id": "selection > photos: own+local, without a trash",
+      "steps": [
+        {
+          "fn": "selection",
+          "input": {"surface": "photos", "selection": ["own", "local"], "trash": false, "tags": true, "spaces": 0, "readOnly": false},
+          "expected": {
+            "offers": ["share", "shareLink", "download", "delete", "favorite", "archive", "tag", "editDateTime", "editLocation", "lock", "upload"],
+            "delete": "forever",
+            "picker": "albums_and_spaces"
+          }
+        }
+      ]
+    },
+    {
+      "id": "selection > photos: other, without a trash",
+      "steps": [
+        {
+          "fn": "selection",
+          "input": {"surface": "photos", "selection": ["other"], "trash": false, "tags": true, "spaces": 0, "readOnly": false},
+          "expected": {"offers": ["share", "shareLink", "download", "favorite"], "delete": null, "picker": "albums_and_spaces"}
+        }
+      ]
+    },
+    {
+      "id": "selection > favorites: own_favorite, without a trash",
+      "steps": [
+        {
+          "fn": "selection",
+          "input": {"surface": "favorites", "selection": ["own_favorite"], "trash": false, "tags": true, "spaces": 0, "readOnly": false},
+          "expected": {
+            "offers": ["share", "shareLink", "favorite", "archive", "download", "delete", "editDateTime", "editLocation", "lock"],
+            "delete": "forever",
+            "picker": "albums_and_spaces"
+          }
+        }
+      ]
+    },
+    {
+      "id": "selection > archive: own_archived, without a trash",
+      "steps": [
+        {
+          "fn": "selection",
+          "input": {"surface": "archive", "selection": ["own_archived"], "trash": false, "tags": true, "spaces": 0, "readOnly": false},
+          "expected": {
+            "offers": ["share", "shareLink", "archive", "favorite", "download", "delete", "editDateTime", "editLocation", "lock"],
+            "delete": "forever",
+            "picker": "albums_and_spaces"
+          }
+        }
+      ]
+    },
+    {
+      "id": "selection > album_owner: own_merged, without a trash",
+      "steps": [
+        {
+          "fn": "selection",
+          "input": {"surface": "album_owner", "selection": ["own_merged"], "trash": false, "tags": true, "spaces": 0, "readOnly": false},
+          "expected": {
+            "offers": [
+              "share", "shareLink", "archive", "favorite", "download", "delete", "editDateTime", "editLocation", "lock", "removeDeviceCopy",
+              "removeFromAlbum", "setAlbumCover"
+            ],
+            "delete": "forever",
+            "picker": "albums_and_spaces"
+          }
+        }
+      ]
+    },
+    {
+      "id": "selection > device_album: local, without a trash",
+      "steps": [
+        {
+          "fn": "selection",
+          "input": {"surface": "device_album", "selection": ["local"], "trash": false, "tags": true, "spaces": 0, "readOnly": false},
+          "expected": {"offers": ["share", "delete", "upload"], "delete": "device", "picker": "albums_and_spaces"}
+        }
+      ]
+    },
+    {
+      "id": "selection > trash: own_trashed",
+      "steps": [
+        {
+          "fn": "selection",
+          "input": {"surface": "trash", "selection": ["own_trashed"], "trash": true, "tags": true, "spaces": 0, "readOnly": false},
+          "expected": {"offers": ["delete", "restore"], "delete": "forever", "picker": "none"}
+        }
+      ]
+    },
+    {
+      "id": "selection > locked: own_locked",
+      "steps": [
+        {
+          "fn": "selection",
+          "input": {"surface": "locked", "selection": ["own_locked"], "trash": true, "tags": true, "spaces": 0, "readOnly": false},
+          "expected": {"offers": ["share", "download", "delete", "lock"], "delete": "forever", "picker": "none"}
+        }
+      ]
+    },
+    {
+      "id": "selection > photos: own+own_trashed",
+      "steps": [
+        {
+          "fn": "selection",
+          "input": {"surface": "photos", "selection": ["own", "own_trashed"], "trash": true, "tags": true, "spaces": 0, "readOnly": false},
+          "expected": {
+            "offers": ["share", "shareLink", "download", "delete", "favorite", "archive", "tag", "editDateTime", "editLocation", "lock", "stack"],
+            "delete": "trash",
+            "picker": "albums_and_spaces"
+          }
+        }
+      ]
+    },
+    {
+      "id": "selection > photos: own_locked+own_trashed",
+      "steps": [
+        {
+          "fn": "selection",
+          "input": {"surface": "photos", "selection": ["own_locked", "own_trashed"], "trash": true, "tags": true, "spaces": 0, "readOnly": false},
+          "expected": {
+            "offers": ["share", "shareLink", "download", "delete", "favorite", "archive", "tag", "editDateTime", "editLocation", "lock", "stack"],
+            "delete": "forever",
+            "picker": "albums_and_spaces"
+          }
+        }
+      ]
+    },
+    {
+      "id": "selection > photos: own, without tags",
+      "steps": [
+        {
+          "fn": "selection",
+          "input": {"surface": "photos", "selection": ["own"], "trash": true, "tags": false, "spaces": 0, "readOnly": false},
+          "expected": {
+            "offers": ["share", "shareLink", "download", "delete", "favorite", "archive", "editDateTime", "editLocation", "lock"],
+            "delete": "trash",
+            "picker": "albums_and_spaces"
+          }
+        }
+      ]
+    },
+    {
+      "id": "selection > photos: own, read-only",
+      "steps": [
+        {
+          "fn": "selection",
+          "input": {"surface": "photos", "selection": ["own"], "trash": true, "tags": true, "spaces": 1, "readOnly": true},
+          "expected": {"offers": [], "delete": null, "picker": "none"}
+        }
+      ]
+    },
+    {
+      "id": "selection > space_owner: own, read-only",
+      "steps": [
+        {
+          "fn": "selection",
+          "input": {"surface": "space_owner", "selection": ["own"], "trash": true, "tags": true, "spaces": 1, "readOnly": true},
+          "expected": {"offers": [], "delete": null, "picker": "none"}
+        }
+      ]
+    },
+    {
+      "id": "selection > album_owner: own, read-only",
+      "steps": [
+        {
+          "fn": "selection",
+          "input": {"surface": "album_owner", "selection": ["own"], "trash": true, "tags": true, "spaces": 1, "readOnly": true},
+          "expected": {"offers": [], "delete": null, "picker": "none"}
+        }
+      ]
+    },
+    {
+      "id": "selection > locked: own, read-only",
+      "steps": [
+        {
+          "fn": "selection",
+          "input": {"surface": "locked", "selection": ["own"], "trash": true, "tags": true, "spaces": 1, "readOnly": true},
+          "expected": {"offers": [], "delete": null, "picker": "none"}
+        }
+      ]
+    },
+    {
+      "id": "selection > space_unknown_role: own",
+      "steps": [
+        {
+          "fn": "selection",
+          "input": {"surface": "space_unknown_role", "selection": ["own"], "trash": true, "tags": true, "spaces": 0, "readOnly": false},
+          "expected": {"offers": ["share", "download", "favorite"], "delete": null, "picker": "albums_and_other_spaces"}
+        }
+      ]
+    },
+    {
+      "id": "selection > space_album_unknown_role: own",
+      "steps": [
+        {
+          "fn": "selection",
+          "input": {"surface": "space_album_unknown_role", "selection": ["own"], "trash": true, "tags": true, "spaces": 0, "readOnly": false},
+          "expected": {"offers": ["share", "download"], "delete": null, "picker": "albums_and_spaces"}
+        }
+      ]
+    },
+    {
+      "id": "spaceCover > a photo on the server",
+      "steps": [
+        {
+          "fn": "spaceCover",
+          "input": {"photo": "server"},
+          "expected": {"owner": "allowed", "editor": "allowed", "viewer": "hidden", "unknown": "hidden"}
+        }
+      ]
+    },
+    {
+      "id": "spaceCover > a photo on this device only",
+      "steps": [
+        {
+          "fn": "spaceCover",
+          "input": {"photo": "device"},
+          "expected": {"owner": "hidden", "editor": "hidden", "viewer": "hidden", "unknown": "hidden"}
+        }
+      ]
+    },
+    {
+      "id": "spaceCover > without a connection",
+      "steps": [
+        {
+          "fn": "spaceCover",
+          "input": {"photo": "server", "online": false},
+          "expected": {"owner": "offline", "editor": "offline", "viewer": "hidden", "unknown": "hidden"}
+        }
+      ]
+    },
+    {
+      "id": "spaceCover > read-only mode",
+      "steps": [
+        {
+          "fn": "spaceCover",
+          "input": {"photo": "server", "readOnly": true},
+          "expected": {"owner": "hidden", "editor": "hidden", "viewer": "hidden", "unknown": "hidden"}
+        }
+      ]
+    },
+    {
+      "id": "personPicture > a photo on the server",
+      "note": "Whoever may name the person chooses it. While the person's space is not read yet, the server decides.",
+      "steps": [
+        {
+          "fn": "personPicture",
+          "input": {"photo": "server"},
+          "expected": {"own": "allowed", "spaceOwner": "allowed", "spaceEditor": "allowed", "spaceViewer": "hidden", "spaceNotReadYet": "allowed"}
+        }
+      ]
+    },
+    {
+      "id": "personPicture > a photo on this device only",
+      "steps": [
+        {
+          "fn": "personPicture",
+          "input": {"photo": "device"},
+          "expected": {"own": "hidden", "spaceOwner": "hidden", "spaceEditor": "hidden", "spaceViewer": "hidden", "spaceNotReadYet": "hidden"}
+        }
+      ]
+    },
+    {
+      "id": "personPicture > a photo that a link opened over the page",
+      "note": "It need not show the page's person.",
+      "steps": [
+        {
+          "fn": "personPicture",
+          "input": {"photo": "server", "opened": "link"},
+          "expected": {"own": "hidden", "spaceOwner": "hidden", "spaceEditor": "hidden", "spaceViewer": "hidden", "spaceNotReadYet": "hidden"}
+        }
+      ]
+    },
+    {
+      "id": "personPicture > without a connection",
+      "steps": [
+        {
+          "fn": "personPicture",
+          "input": {"photo": "server", "online": false},
+          "expected": {"own": "offline", "spaceOwner": "offline", "spaceEditor": "offline", "spaceViewer": "hidden", "spaceNotReadYet": "offline"}
+        }
+      ]
+    },
+    {
+      "id": "personPicture > read-only mode",
+      "steps": [
+        {
+          "fn": "personPicture",
+          "input": {"photo": "server", "readOnly": true},
+          "expected": {"own": "hidden", "spaceOwner": "hidden", "spaceEditor": "hidden", "spaceViewer": "hidden", "spaceNotReadYet": "hidden"}
+        }
+      ]
+    },
+    {
+      "id": "personPicture > stock Immich",
+      "note": "It does not list the person's faces, one of which the picture is.",
+      "steps": [
+        {
+          "fn": "personPicture",
+          "input": {"photo": "server", "server": "stock"},
+          "expected": {"own": "hidden", "spaceOwner": "hidden", "spaceEditor": "hidden", "spaceViewer": "hidden", "spaceNotReadYet": "hidden"}
+        }
+      ]
+    },
+    {
+      "id": "editor > every actor and every kind of photo on gallery 5.9",
+      "steps": [
+        {
+          "fn": "editor",
+          "input": {"server": {"dataset": "gallery 5.9"}, "photo": "image"},
+          "expected": {
+            "owner": ["transform", "adjust"],
+            "spaceOwner": ["transform", "adjust"],
+            "spaceEditor": ["transform", "adjust"],
+            "spaceViewer": [],
+            "partner": [],
+            "notAnswered": []
+          }
+        },
+        {
+          "fn": "editor",
+          "input": {"server": {"dataset": "gallery 5.9"}, "photo": "video"},
+          "expected": {"owner": ["trim"], "spaceOwner": ["trim"], "spaceEditor": ["trim"], "spaceViewer": [], "partner": [], "notAnswered": []}
+        },
+        {
+          "fn": "editor",
+          "input": {"server": {"dataset": "gallery 5.9"}, "photo": "shortVideo"},
+          "expected": {"owner": [], "spaceOwner": [], "spaceEditor": [], "spaceViewer": [], "partner": [], "notAnswered": []}
+        },
+        {
+          "fn": "editor",
+          "input": {"server": {"dataset": "gallery 5.9"}, "photo": "motion"},
+          "expected": {"owner": [], "spaceOwner": [], "spaceEditor": [], "spaceViewer": [], "partner": [], "notAnswered": []}
+        },
+        {
+          "fn": "editor",
+          "input": {"server": {"dataset": "gallery 5.9"}, "photo": "animated"},
+          "expected": {"owner": [], "spaceOwner": [], "spaceEditor": [], "spaceViewer": [], "partner": [], "notAnswered": []}
+        },
+        {
+          "fn": "editor",
+          "input": {"server": {"dataset": "gallery 5.9"}, "photo": "panorama"},
+          "expected": {"owner": [], "spaceOwner": [], "spaceEditor": [], "spaceViewer": [], "partner": [], "notAnswered": []}
+        }
+      ]
+    },
+    {
+      "id": "editor > every actor and every kind of photo on gallery 5.8",
+      "steps": [
+        {
+          "fn": "editor",
+          "input": {"server": {"dataset": "gallery 5.8"}, "photo": "image"},
+          "expected": {"owner": ["transform"], "spaceOwner": ["transform"], "spaceEditor": ["transform"], "spaceViewer": [], "partner": [], "notAnswered": []}
+        },
+        {
+          "fn": "editor",
+          "input": {"server": {"dataset": "gallery 5.8"}, "photo": "video"},
+          "expected": {"owner": [], "spaceOwner": [], "spaceEditor": [], "spaceViewer": [], "partner": [], "notAnswered": []}
+        },
+        {
+          "fn": "editor",
+          "input": {"server": {"dataset": "gallery 5.8"}, "photo": "shortVideo"},
+          "expected": {"owner": [], "spaceOwner": [], "spaceEditor": [], "spaceViewer": [], "partner": [], "notAnswered": []}
+        },
+        {
+          "fn": "editor",
+          "input": {"server": {"dataset": "gallery 5.8"}, "photo": "motion"},
+          "expected": {"owner": [], "spaceOwner": [], "spaceEditor": [], "spaceViewer": [], "partner": [], "notAnswered": []}
+        },
+        {
+          "fn": "editor",
+          "input": {"server": {"dataset": "gallery 5.8"}, "photo": "animated"},
+          "expected": {"owner": [], "spaceOwner": [], "spaceEditor": [], "spaceViewer": [], "partner": [], "notAnswered": []}
+        },
+        {
+          "fn": "editor",
+          "input": {"server": {"dataset": "gallery 5.8"}, "photo": "panorama"},
+          "expected": {"owner": [], "spaceOwner": [], "spaceEditor": [], "spaceViewer": [], "partner": [], "notAnswered": []}
+        }
+      ]
+    },
+    {
+      "id": "editor > every actor and every kind of photo on gallery 5.2",
+      "steps": [
+        {
+          "fn": "editor",
+          "input": {"server": {"dataset": "gallery 5.2"}, "photo": "image"},
+          "expected": {"owner": ["transform"], "spaceOwner": [], "spaceEditor": [], "spaceViewer": [], "partner": [], "notAnswered": []}
+        },
+        {
+          "fn": "editor",
+          "input": {"server": {"dataset": "gallery 5.2"}, "photo": "video"},
+          "expected": {"owner": [], "spaceOwner": [], "spaceEditor": [], "spaceViewer": [], "partner": [], "notAnswered": []}
+        },
+        {
+          "fn": "editor",
+          "input": {"server": {"dataset": "gallery 5.2"}, "photo": "shortVideo"},
+          "expected": {"owner": [], "spaceOwner": [], "spaceEditor": [], "spaceViewer": [], "partner": [], "notAnswered": []}
+        },
+        {
+          "fn": "editor",
+          "input": {"server": {"dataset": "gallery 5.2"}, "photo": "motion"},
+          "expected": {"owner": [], "spaceOwner": [], "spaceEditor": [], "spaceViewer": [], "partner": [], "notAnswered": []}
+        },
+        {
+          "fn": "editor",
+          "input": {"server": {"dataset": "gallery 5.2"}, "photo": "animated"},
+          "expected": {"owner": [], "spaceOwner": [], "spaceEditor": [], "spaceViewer": [], "partner": [], "notAnswered": []}
+        },
+        {
+          "fn": "editor",
+          "input": {"server": {"dataset": "gallery 5.2"}, "photo": "panorama"},
+          "expected": {"owner": [], "spaceOwner": [], "spaceEditor": [], "spaceViewer": [], "partner": [], "notAnswered": []}
+        }
+      ]
+    },
+    {
+      "id": "editor > every actor and every kind of photo on stock Immich",
+      "steps": [
+        {
+          "fn": "editor",
+          "input": {"server": {"dataset": "stock Immich"}, "photo": "image"},
+          "expected": {"owner": ["transform"], "spaceOwner": [], "spaceEditor": [], "spaceViewer": [], "partner": [], "notAnswered": []}
+        },
+        {
+          "fn": "editor",
+          "input": {"server": {"dataset": "stock Immich"}, "photo": "video"},
+          "expected": {"owner": [], "spaceOwner": [], "spaceEditor": [], "spaceViewer": [], "partner": [], "notAnswered": []}
+        },
+        {
+          "fn": "editor",
+          "input": {"server": {"dataset": "stock Immich"}, "photo": "shortVideo"},
+          "expected": {"owner": [], "spaceOwner": [], "spaceEditor": [], "spaceViewer": [], "partner": [], "notAnswered": []}
+        },
+        {
+          "fn": "editor",
+          "input": {"server": {"dataset": "stock Immich"}, "photo": "motion"},
+          "expected": {"owner": [], "spaceOwner": [], "spaceEditor": [], "spaceViewer": [], "partner": [], "notAnswered": []}
+        },
+        {
+          "fn": "editor",
+          "input": {"server": {"dataset": "stock Immich"}, "photo": "animated"},
+          "expected": {"owner": [], "spaceOwner": [], "spaceEditor": [], "spaceViewer": [], "partner": [], "notAnswered": []}
+        },
+        {
+          "fn": "editor",
+          "input": {"server": {"dataset": "stock Immich"}, "photo": "panorama"},
+          "expected": {"owner": [], "spaceOwner": [], "spaceEditor": [], "spaceViewer": [], "partner": [], "notAnswered": []}
+        }
+      ]
+    },
+    {
+      "id": "editor > every actor and every kind of photo on immich 2.5",
+      "steps": [
+        {
+          "fn": "editor",
+          "input": {"server": {"dataset": "immich 2.5"}, "photo": "image"},
+          "expected": {"owner": [], "spaceOwner": [], "spaceEditor": [], "spaceViewer": [], "partner": [], "notAnswered": []}
+        },
+        {
+          "fn": "editor",
+          "input": {"server": {"dataset": "immich 2.5"}, "photo": "video"},
+          "expected": {"owner": [], "spaceOwner": [], "spaceEditor": [], "spaceViewer": [], "partner": [], "notAnswered": []}
+        },
+        {
+          "fn": "editor",
+          "input": {"server": {"dataset": "immich 2.5"}, "photo": "shortVideo"},
+          "expected": {"owner": [], "spaceOwner": [], "spaceEditor": [], "spaceViewer": [], "partner": [], "notAnswered": []}
+        },
+        {
+          "fn": "editor",
+          "input": {"server": {"dataset": "immich 2.5"}, "photo": "motion"},
+          "expected": {"owner": [], "spaceOwner": [], "spaceEditor": [], "spaceViewer": [], "partner": [], "notAnswered": []}
+        },
+        {
+          "fn": "editor",
+          "input": {"server": {"dataset": "immich 2.5"}, "photo": "animated"},
+          "expected": {"owner": [], "spaceOwner": [], "spaceEditor": [], "spaceViewer": [], "partner": [], "notAnswered": []}
+        },
+        {
+          "fn": "editor",
+          "input": {"server": {"dataset": "immich 2.5"}, "photo": "panorama"},
+          "expected": {"owner": [], "spaceOwner": [], "spaceEditor": [], "spaceViewer": [], "partner": [], "notAnswered": []}
+        }
+      ]
+    },
+    {
+      "id": "editor > nobody edits, trashed",
+      "steps": [
+        {
+          "fn": "editor",
+          "input": {"server": {"dataset": "gallery 5.9"}, "photo": "image", "state": "trashed"},
+          "expected": {"owner": [], "spaceOwner": [], "spaceEditor": [], "spaceViewer": [], "partner": [], "notAnswered": []}
+        },
+        {
+          "fn": "editor",
+          "input": {"server": {"dataset": "gallery 5.9"}, "photo": "video", "state": "trashed"},
+          "expected": {"owner": [], "spaceOwner": [], "spaceEditor": [], "spaceViewer": [], "partner": [], "notAnswered": []}
+        }
+      ]
+    },
+    {
+      "id": "editor > nobody edits, locked",
+      "steps": [
+        {
+          "fn": "editor",
+          "input": {"server": {"dataset": "gallery 5.9"}, "photo": "image", "state": "locked"},
+          "expected": {"owner": [], "spaceOwner": [], "spaceEditor": [], "spaceViewer": [], "partner": [], "notAnswered": []}
+        },
+        {
+          "fn": "editor",
+          "input": {"server": {"dataset": "gallery 5.9"}, "photo": "video", "state": "locked"},
+          "expected": {"owner": [], "spaceOwner": [], "spaceEditor": [], "spaceViewer": [], "partner": [], "notAnswered": []}
+        }
+      ]
+    },
+    {
+      "id": "editor > nobody edits, deviceOnly",
+      "steps": [
+        {
+          "fn": "editor",
+          "input": {"server": {"dataset": "gallery 5.9"}, "photo": "image", "state": "deviceOnly"},
+          "expected": {"owner": [], "spaceOwner": [], "spaceEditor": [], "spaceViewer": [], "partner": [], "notAnswered": []}
+        },
+        {
+          "fn": "editor",
+          "input": {"server": {"dataset": "gallery 5.9"}, "photo": "video", "state": "deviceOnly"},
+          "expected": {"owner": [], "spaceOwner": [], "spaceEditor": [], "spaceViewer": [], "partner": [], "notAnswered": []}
+        }
+      ]
+    },
+    {
+      "id": "editor > nobody edits, readOnly",
+      "steps": [
+        {
+          "fn": "editor",
+          "input": {"server": {"dataset": "gallery 5.9"}, "photo": "image", "state": "readOnly"},
+          "expected": {"owner": [], "spaceOwner": [], "spaceEditor": [], "spaceViewer": [], "partner": [], "notAnswered": []}
+        },
+        {
+          "fn": "editor",
+          "input": {"server": {"dataset": "gallery 5.9"}, "photo": "video", "state": "readOnly"},
+          "expected": {"owner": [], "spaceOwner": [], "spaceEditor": [], "spaceViewer": [], "partner": [], "notAnswered": []}
+        }
+      ]
+    }
+  ]
+}

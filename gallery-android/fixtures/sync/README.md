@@ -16,7 +16,8 @@ sync/<scenario>/sync-N-stream-M.ndjson   stream M of sync call N, byte for byte 
 ## What a runner does
 
 For each scenario: start a fresh account with `currentUserId` signed in against a server described by `server` (`version`;
-`syncRequestTypes`, where `null` means the field is absent and `[]` means declared empty). For each entry of `syncs`, call the
+`syncRequestTypes`, where `null` means the field is absent and `[]` means declared empty; `peopleStatistics`,
+added by hand and unknown to the Dart exporter, on an undeclared Gallery, whose mark it is). For each entry of `syncs`, call the
 app's sync once, serving `streams[0]` to the first stream request and `streams[1]` to the second (a call makes two requests only when
 the first stream contains `SyncResetV1`). Then compare with `expected`:
 
