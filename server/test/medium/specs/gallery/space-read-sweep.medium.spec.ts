@@ -8,8 +8,8 @@ reports it. The viewers and their Spaces are in space-read-sweep.fixtures.ts, th
     test/medium/specs/gallery/space-read-sweep.medium.spec.ts
 
 SPACE_SWEEP_ONLY='^small space: buckets' keeps the reads whose viewer and name match. A summary goes next to the report,
-as .md. SPACE_SWEEP_ASSETS=400000 measures a larger server. The Gallery Space Sweep workflow runs all of it nightly, at
-both sizes.
+as .md. SPACE_SWEEP_ASSETS=400000 measures a larger server, MEDIUM_POSTGRES_IMAGE another Postgres. The Gallery Space
+Sweep workflow runs all of it nightly, at both sizes, on Postgres 14 and 19.
 
 Each read runs twice with the plan Postgres makes for its parameters (`custom`) and twice with the one it can settle on
 once a long-running server has cached it (`generic`); the second run counts. Run nothing else meanwhile. Timings

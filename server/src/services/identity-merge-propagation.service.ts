@@ -137,6 +137,8 @@ type ExecutedPlanFollowUps = {
   featureFaceRepairJobs: MergePropagationFollowUpJob[];
 };
 
+const MERGE_IDENTITY_GONE = 'A face identity of this merge was merged away';
+
 @Injectable()
 export class IdentityMergePropagationService {
   constructor(private deps: IdentityMergePropagationDependencies) {}
@@ -248,7 +250,14 @@ export class IdentityMergePropagationService {
     } catch (error: unknown) {
       const code = (error as { code?: string })?.code;
       const message = error instanceof Error ? error.message : '';
-      if (code === '23505' || message.includes('unresolved profile conflicts')) {
+      // 23503 and 40P01: another merge or save changed the same people first, or deadlocked with this one.
+      if (
+        code === '23505' ||
+        code === '23503' ||
+        code === '40P01' ||
+        message.includes('unresolved profile conflicts') ||
+        message === MERGE_IDENTITY_GONE
+      ) {
         throw new ConflictException({
           code: MERGE_ERROR_CODE.conflict,
           message: 'This merge conflicts with a concurrent change to the same people. Please try again.',
@@ -274,6 +283,12 @@ export class IdentityMergePropagationService {
 
   private async lockPlanForExecution(plan: IdentityMergePropagationPlan, db: Transaction<DB>): Promise<void> {
     await this.lockMergeIdentities([plan.targetIdentityId, ...plan.sourceIdentityIds], db);
+    // The row locks every merge takes before its first write (FaceIdentityRepository.ensurePersonIdentity).
+    const locked = await this.deps.faceIdentityRepository.lockIdentitiesForMerge(plan, db);
+    if (locked && locked.length < new Set([plan.targetIdentityId, ...plan.sourceIdentityIds]).size) {
+      // an automatic merge deleted one of them after the plan read it
+      throw new Error(MERGE_IDENTITY_GONE);
+    }
 
     const personIds = [
       ...plan.personalProfileMerges.flatMap((step) => [step.targetPersonId, ...step.sourcePersonIds]),
@@ -478,6 +493,9 @@ export class IdentityMergePropagationService {
   ): Promise<IdentityMergePropagationPlan> {
     const sourcePersonIds = [...new Set(input.sourcePersonIds)].filter((id) => id !== input.targetPersonId);
     const originPersonIds = [input.targetPersonId, ...sourcePersonIds];
+    if (db) {
+      await this.deps.faceIdentityRepository.lockProfileIdentitiesForMerge({ personIds: originPersonIds }, db);
+    }
     await this.deps.galleryPersonRepository.lockPeopleForMerge(originPersonIds, db);
     const originProfiles = await this.deps.faceIdentityRepository.getMergePropagationProfiles(
       {
@@ -553,6 +571,9 @@ export class IdentityMergePropagationService {
     const originProfiles = [targetOrigin, ...uniqueSourceOrigins];
     const personIds = originProfiles.filter(({ kind }) => kind === 'person').map(({ id }) => id);
     const spacePersonIds = originProfiles.filter(({ kind }) => kind === 'space-person').map(({ id }) => id);
+    if (db) {
+      await this.deps.faceIdentityRepository.lockProfileIdentitiesForMerge({ personIds, spacePersonIds }, db);
+    }
     if (personIds.length > 0) {
       await this.deps.galleryPersonRepository.lockPeopleForMerge(personIds, db);
     }
@@ -778,6 +799,9 @@ export class IdentityMergePropagationService {
   ): Promise<IdentityMergePropagationPlan> {
     const sourcePersonIds = [...new Set(input.sourcePersonIds)].filter((id) => id !== input.targetPersonId);
     const originPersonIds = [input.targetPersonId, ...sourcePersonIds];
+    if (db) {
+      await this.deps.faceIdentityRepository.lockProfileIdentitiesForMerge({ spacePersonIds: originPersonIds }, db);
+    }
     await this.deps.sharedSpaceRepository.lockSpacePeopleForMerge(originPersonIds, db);
 
     const target = await this.deps.sharedSpaceRepository.getPersonById(input.targetPersonId, db);

@@ -99,6 +99,27 @@ struct ManualTests {
     }
   }
 
+  @Test func askedForWhileAnotherWithItsBytesWaitsInTheQueueTheyAreSentOnce() async throws {
+    var limits = UploadLimits()
+    limits.inFront = 1
+    try await app(limits: limits) { app, cloud async throws in
+      app.phone.add("a.HEIC", content: "same")
+      app.phone.add("copy.HEIC", content: "same")
+      app.phone.add("b.HEIC")
+      try await app.scan()
+      let first = Shared(true), photo = try await ref(app, "a.HEIC")
+      cloud.before.value = { [engine = app.engine] request in
+        guard request.path == "/api/assets", first.value else { return nil }
+        first.value = false
+        _ = try? await engine.upload([photo])
+        return nil
+      }
+      try await app.run()
+      #expect(cloud.uploads == ["b.HEIC", "a.HEIC"])
+      #expect(try await app.engine.manualUploads().isEmpty)
+    }
+  }
+
   @Test func whatTheServerHasIsNotSent() async throws {
     try await app(["a.HEIC", "b.HEIC"], isOn: false) { app, cloud async throws in
       cloud.store("anna", bytes("a.HEIC"))

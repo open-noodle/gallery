@@ -39,7 +39,7 @@ final class SearchTests: XCTestCase {
   }
 
   private func openSearch(line: UInt = #line) {
-    tap("Search", line: line)
+    XCTAssertTrue(app.tapSearchInBar(), "nothing called Search", line: line)
     XCTAssertTrue(field.waitToExist(timeout: 10), "the field came", line: line)
     XCTAssertTrue(count.waitToExist(timeout: 10), "the count came", line: line)
   }
@@ -149,7 +149,7 @@ final class SearchTests: XCTestCase {
     tap("Dolomites")
     XCTAssertTrue(id("album-header").waitToExist(timeout: 10))
     openSearch()
-    id("search-back").tap()
+    id("BackButton").tap()
     XCTAssertTrue(field.waitToGo(timeout: 5), "the search ended")
     XCTAssertTrue(id("album-header").exists, "the album stayed")
     app.navigationBars.buttons.firstMatch.tap()

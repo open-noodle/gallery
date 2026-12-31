@@ -13,6 +13,7 @@ import de.opennoodle.gallery.core.image.Squares
 import de.opennoodle.gallery.core.image.Tiles
 import de.opennoodle.gallery.core.model.AssetRef
 import de.opennoodle.gallery.core.model.RemoteId
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -38,6 +39,9 @@ internal class FakeCovers(var serving: Serving = Serving.Photos, var now: () -> 
   private val scope = CoroutineScope(Job())
   val requested = ArrayList<Pair<Long, Int>>()
 
+  /** While set, pictures wait for it, as those of a slow server. */
+  var held: CompletableDeferred<Unit>? = null
+
   /** Rows that were looked up. */
   var asked = 0
   val tiles = OverviewTiles { onReady ->
@@ -45,6 +49,7 @@ internal class FakeCovers(var serving: Serving = Serving.Photos, var now: () -> 
       scope, SoftwareGraphics, { rows -> asked += rows.size; rows.map { ImageSubject.Photo(AssetRef(it, RemoteId(1, it.low)), 1) } },
       { photo, side, _ ->
         requested += photo.ref.row.low to side
+        held?.await()
         when (serving) {
           Serving.Photos -> Loaded(photo(photo.ref.row.low, side), true)
           Serving.Nothing -> awaitCancellation()

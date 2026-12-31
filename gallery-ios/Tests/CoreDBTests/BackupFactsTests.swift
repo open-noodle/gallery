@@ -34,6 +34,21 @@ struct BackupFactsTests {
     }
   }
 
+  /// Wherever its bytes are and whether they were read: in one order, page after page.
+  @Test func whatIsLeftIsAllTheServerLacksNewestFirst() async throws {
+    try await synced { w, facts async throws in
+      try await w.photo("cloud", in: "selected", at: "2024-01-01T00:00:00Z", checksum: .some(nil), inCloud: true)
+      try await w.photo("unread", in: "selected", at: "2024-02-01T00:00:00Z", checksum: .some(nil))
+      try await w.photo("read", in: "selected", at: "2024-03-01T00:00:00Z")
+      try await w.photo("there", in: "selected", at: "2024-04-01T00:00:00Z")
+      try await w.asset("there")
+      try await w.photo("elsewhere", at: "2024-05-01T00:00:00Z")
+      guard case let .page(first, next) = try await facts.left(w.session, after: nil, limit: 2) else { throw Silence() }
+      #expect(first.map(\.device.localIdentifier) == ["read", "unread"])
+      #expect(names(try await facts.left(w.session, after: next, limit: 2)) == ["cloud"])
+    }
+  }
+
   @Test func beforeACompleteSyncNothingIsKnown() async throws {
     try await world { w in
       let facts = DatabaseBackupFacts(w.db)
@@ -43,6 +58,7 @@ struct BackupFactsTests {
       for part in BackupPart.allCases {
         #expect(names(try await facts.work(w.session, part, after: nil, limit: 9)) == ["checking"])
       }
+      #expect(names(try await facts.left(w.session, after: nil, limit: 9)) == ["checking"])
       #expect(try await facts.counts(w.session, sha1s: [], keys: []) == nil)
       #expect(try await !facts.isWork(w.session, DeviceKey("a")))
       #expect(try await facts.copies(w.session, [sha1("bytes of a")]).map(\.copy) == [.none])
@@ -124,6 +140,28 @@ struct BackupFactsTests {
         ("yes", true), ("unhashed", true), ("excluded", false), ("there", false), ("live", true), ("type", false),
         ("nothing", false),
       ] { #expect(try await facts.isWork(w.session, DeviceKey(name)) == expected, "\(name)") }
+    }
+  }
+
+  @Test func aBurstIsAllItsFramesTheCoverFirstWithWhatTheServerHas() async throws {
+    try await synced { w, facts async throws in
+      #expect(try await facts.burst(w.session, of: DeviceKey("cover")) == nil, "no scan has seen it")
+      try await w.photo("late", at: "2024-01-03T00:00:00Z", checksum: .some(nil), burst: BurstPlace(id: "b", role: .rest))
+      try await w.photo("cover", at: "2024-01-02T00:00:00Z", burst: BurstPlace(id: "b", role: .cover))
+      try await w.photo("early", at: "2024-01-01T00:00:00Z", burst: BurstPlace(id: "b", role: .picked))
+      try await w.photo("another", burst: BurstPlace(id: "c", role: .cover))
+      try await w.photo("single")
+      try await w.asset("other")
+      try await w.stack("stack", cover: "other")
+      try await w.asset("early", stack: "stack")
+      try await w.asset("cover", deleted: true)
+      let frames = try #require(try await facts.burst(w.session, of: DeviceKey("late")))
+      #expect(frames.map(\.device.localIdentifier) == ["cover", "early", "late"] && frames.map(\.isCover) == [true, false, false])
+      #expect(frames.map(\.copy.copy) == [.trashed, .untrashed, .none] && frames.map(\.sha1) == [sha1("bytes of cover"), sha1("bytes of early"), nil])
+      #expect(frames.map(\.stackCover) == [nil, w.id("other"), nil])
+      #expect(try await facts.burst(w.session, of: DeviceKey("single")) == [])
+      #expect(try await facts.find(DeviceKey("late"))?.isInBurst == true)
+      #expect(try await facts.find(DeviceKey("single"))?.isInBurst == false)
     }
   }
 

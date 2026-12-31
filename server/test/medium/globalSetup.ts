@@ -9,9 +9,13 @@ import { getKyselyConfig } from 'src/utils/database.js';
 const globalSetup = async () => {
   const templateName = 'mich';
   const postgresContainer = await new GenericContainer(
-    'ghcr.io/immich-app/postgres:14-vectorchord0.4.3@sha256:dbf18b3ffea4a81434c65b71e20d27203baf903a0275f4341e4c16dfd901fd67',
+    // gallery-fork: the Space sweep also runs on the Postgres of new installs
+    process.env.MEDIUM_POSTGRES_IMAGE ||
+      'ghcr.io/immich-app/postgres:14-vectorchord0.4.3@sha256:dbf18b3ffea4a81434c65b71e20d27203baf903a0275f4341e4c16dfd901fd67',
   )
     .withExposedPorts(5432)
+    // gallery-fork: what docker-compose.yml gives the database, so the Space sweep fails when a read needs more (#1639)
+    .withSharedMemorySize(128 * 1024 ** 2)
     .withEnvironment({
       POSTGRES_PASSWORD: 'postgres',
       POSTGRES_USER: 'postgres',
@@ -38,8 +42,6 @@ const globalSetup = async () => {
       // PostgresError 53300 "sorry, too many clients already" in whichever specs happen to run last.
       '-c',
       'max_connections=200',
-      '-c',
-      'config_file=/var/lib/postgresql/data/postgresql.conf',
     ])
     .withWaitStrategy(Wait.forAll([Wait.forLogMessage('database system is ready to accept connections', 2)]))
     .start();

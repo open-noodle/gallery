@@ -429,6 +429,7 @@ export class QueueMaintenanceRepository {
             : 'shared-space-face-match';
         return {
           jobId: `${prefix}/${item.data.spaceId}/${item.data.assetId}`,
+          delay: item.data.delay,
           removeOnComplete: true,
         };
       }
@@ -515,17 +516,24 @@ export class QueueMaintenanceRepository {
       // A handler that throws fails its job (immich-32860), and a kept failed job holds its id: BullMQ would ignore this
       // add. The failure stays visible until the same work is queued again. Upstream's own jobs are left to upstream.
       if (!options.removeOnFail && this.getJobOptions(item)) {
-        await this.removeFailedStableJob(queue, options.jobId);
+        const state = await this.removeFailedStableJob(queue, options.jobId);
+        // A running match has read the faces of its photo already, so an edit saved since then needs another (#1227).
+        // One is enough: it waits for the running one, and until it starts it reads every later edit too.
+        if (state === 'active' && item.name === JobName.SharedSpaceFaceMatch) {
+          options = { ...options, jobId: `${options.jobId}/next` };
+          await this.removeFailedStableJob(queue, options.jobId!);
+        }
       }
       if (this.isSharedSpaceFacePipelineJob(item.name)) {
-        await this.removePausedStableJob(queue, options.jobId);
+        await this.removePausedStableJob(queue, options.jobId!);
       }
     }
 
     return options;
   }
 
-  private async removeFailedStableJob(queue: Queue, jobId: string) {
+  /** Removes the job if it failed. Returns the state it was in, if it exists. */
+  private async removeFailedStableJob(queue: Queue, jobId: string): Promise<string | undefined> {
     const existingJob = await queue.getJob(jobId);
     if (!existingJob) {
       return;
@@ -535,6 +543,7 @@ export class QueueMaintenanceRepository {
     if (state === 'failed') {
       await existingJob.remove();
     }
+    return state;
   }
 
   private async removePausedStableJob(queue: Queue, jobId: string) {

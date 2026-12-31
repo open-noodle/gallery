@@ -13,7 +13,8 @@ import { FilteredTimelineController, type FilteredTimelineConfig } from './filte
 
 const scope = { withSharedSpaces: true };
 // The map's panel config is the same suggestion scope: every section, own + partners + shown spaces.
-const browseConfig = buildMapFilterConfig();
+// Plus the "Shared favorites" chip, which the map does not offer.
+const browseConfig = buildMapFilterConfig(undefined, { sharedFavorites: true });
 
 /** `/photos`: my timeline plus partners and the spaces I show on it, narrowed to the library view. */
 export const photosTimelineConfig = (
@@ -30,10 +31,14 @@ export const photosTimelineConfig = (
   browseConfig: () => browseConfig,
   // Replays the filters (and query) against search so the collector can page every matching id;
   // browse mode mirrors buildPhotosTimelineOptions' shared-space scope.
-  collectTerms: (filters, query) => ({
+  collectTerms: (filters, query, similarTo) => ({
     ...filterStateToSearchTerms(filters),
     visibility: AssetVisibility.Timeline,
-    ...(query ? { query } : { withSharedSpaces: true, ...libraryViewOptions() }),
+    ...(query
+      ? { query }
+      : similarTo
+        ? { queryAssetId: similarTo, withSharedSpaces: true }
+        : { withSharedSpaces: true, ...libraryViewOptions() }),
   }),
 });
 

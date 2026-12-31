@@ -54,6 +54,9 @@ export const cropFacesFromAsset = persisted<boolean>('crop-faces-from-asset', tr
 /** Whether timeline thumbnails mark photos that are in one of the user's spaces (SpaceBadge). On by default. */
 export const showSpaceBadges = persisted<boolean>('show-space-badges', true, {});
 
+/** Every page with a filter panel opens it closed. Off by default: the panel stays as it was left. */
+export const filterPanelStartsClosed = persisted<boolean>('filter-panel-starts-closed', false, {});
+
 export const recentSpacesDropdown = persisted<boolean>('recent-spaces-open', true, {});
 
 export const recentSpaceAlbumsExpanded = persisted<Record<string, boolean>>('recent-space-albums-open', {}, {});

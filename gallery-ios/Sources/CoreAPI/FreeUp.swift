@@ -116,6 +116,7 @@ public enum FreeUpRemoval {
         let found = await deletion.check(piece)
         checked.sure.merge(found.sure) { a, _ in a }
         checked.kept.merge(found.kept) { a, _ in a }
+        checked.frames.merge(found.frames) { a, _ in a }
         checkedSoFar += piece.count
         progress(checkedSoFar)
       }

@@ -248,6 +248,9 @@ final class LateFacts: BackupFacts {
     await read()
     return work
   }
+  func left(_ session: Session, after: BackupCursor?, limit: Int) async throws -> BackupWork {
+    try await facts.left(session, after: after, limit: limit)
+  }
   func counts(_ session: Session, sha1s: [Data], keys: [DeviceKey]) async throws -> (
     counts: BackupCounts, bySha1: [WaitingCounts], byKey: [Bool]
   )? { try await facts.counts(session, sha1s: sha1s, keys: keys) }
@@ -265,6 +268,7 @@ final class LateFacts: BackupFacts {
   }
   func hasSelection(_ account: AccountKey) async throws -> Bool { try await facts.hasSelection(account) }
   func albums(_ account: AccountKey, of keys: [DeviceKey]) async throws -> [[String]] { try await facts.albums(account, of: keys) }
+  func burst(_ session: Session, of key: DeviceKey) async throws -> [BurstFrame]? { try await facts.burst(session, of: key) }
   func linkedAlbums(_ session: Session, of keys: [DeviceKey]) async throws -> [[RemoteId]]? {
     try await facts.linkedAlbums(session, of: keys)
   }

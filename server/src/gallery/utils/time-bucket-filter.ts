@@ -3,6 +3,7 @@ import { AssetStatus, TimeBucketSize } from 'src/enum.js';
 import { withAlbumStackCollapse } from 'src/gallery/utils/album-stack-collapse.js';
 import { withOwnArchiveOnly } from 'src/gallery/utils/favorites-scope.js';
 import { withLibraryView } from 'src/gallery/utils/library-view.js';
+import { favoriteFilterFor } from 'src/gallery/utils/shared-favorites.js';
 import type { PersonPageOptions } from 'src/gallery/utils/timeline-scope.js';
 import { inViewerAlbum } from 'src/gallery/utils/viewer-albums.js';
 import { getBoundingCircle, withBoundingBox, type TimeBucketOptions } from 'src/repositories/asset.repository.js';
@@ -19,7 +20,6 @@ import {
   withCoordinatesFilter,
   withDefaultVisibility,
 } from 'src/utils/database.js';
-import { favoriteExistsFor } from 'src/utils/favorite.js';
 import { hasFaceIdentities, hasSpacePeople } from 'src/utils/people-filter.js';
 import {
   albumMembership,
@@ -93,7 +93,8 @@ function ownerArmWithHiddenSubtraction(
 
 export function withTimeBucketAssetFilters<O>(
   qb: SelectQueryBuilder<DB, 'asset', O>,
-  options: TimeBucketOptions & PersonPageOptions,
+  // `probeAlbum`: look each asset up in the album, for a query that runs once per row and reads a few assets.
+  options: TimeBucketOptions & PersonPageOptions & { probeAlbum?: boolean },
   // Upstream (immich-30739) widens the owner check for person-scoped timelines so a viewer also sees
   // the person's faces on assets shared with them through an album. The fork normalises upstream's
   // single `personId` to `personIds` in timeline.service (see "Normalize deprecated single-value
@@ -157,21 +158,29 @@ export function withTimeBucketAssetFilters<O>(
           .where('asset.deletedAt', 'is', null)
           // #764: contributions come in only when the service resolved albumSpaceIds (the viewer's
           // live member-spaces linking this album); album_user shares and departed members resolve none.
-          .innerJoin(
-            (eb) =>
+          .$call((qb) => {
+            const members = (eb: ExpressionBuilder<DB, keyof DB>) =>
               albumMembership(
                 eb,
                 [options.albumId!],
                 options.albumSpaceIds?.length ? { spaceIds: options.albumSpaceIds } : undefined,
-              ).as('album_members'),
-            (join) => join.onRef('album_members.assetId', '=', 'asset.id'),
-          ),
+              ).as('album_members');
+            // IS TRUE keeps it a lookup: as a join Postgres 19 lists the whole album again for every row.
+            return options.probeAlbum
+              ? qb.where((eb) => {
+                  const member = eb.exists(eb.selectFrom(members).whereRef('album_members.assetId', '=', 'asset.id'));
+                  return sql<SqlBool>`(${member}) is true`;
+                })
+              : qb.innerJoin(members, (join) => join.onRef('album_members.assetId', '=', 'asset.id'));
+          }),
       )
       .$if(!!options.isNotInAlbum && !options.albumId, (qb) =>
         // #1162: albums the caller can see, not any album.
-        qb.where((eb) => eb.not(inViewerAlbum(eb, options.authUserId))),
+        qb.where((eb) => eb.not(inViewerAlbum(eb, options.authUserId, options.wholeScope))),
       )
-      .$if(!!options.isInAlbum && !options.albumId, (qb) => qb.where((eb) => inViewerAlbum(eb, options.authUserId)))
+      .$if(!!options.isInAlbum && !options.albumId, (qb) =>
+        qb.where((eb) => inViewerAlbum(eb, options.authUserId, options.wholeScope)),
+      )
       .$if(!!options.spaceId, (qb) =>
         qb.where((eb) =>
           // Fork RBAC (Fix A): the space-membership predicate is intersected with an
@@ -251,11 +260,7 @@ export function withTimeBucketAssetFilters<O>(
       )
       .$call((qb) => withLibraryView(qb, options))
       .$if(options.isFavorite !== undefined, (qb) =>
-        qb.where((eb) =>
-          options.isFavorite
-            ? favoriteExistsFor(eb, options.authUserId!)
-            : eb.not(favoriteExistsFor(eb, options.authUserId!)),
-        ),
+        qb.where((eb) => favoriteFilterFor(eb, options.authUserId!, options)),
       )
       .$if(!!options.assetType, (qb) => qb.where('asset.type', '=', options.assetType!))
       .$if(options.isDuplicate !== undefined, (qb) =>

@@ -94,7 +94,7 @@ final class EditorMarkupTests: XCTestCase {
     screenStill()
     let high = tools.frame.minY
     XCTAssertLessThan(high, low - 100, "the panel is up")
-    XCTAssertEqual(whole - high, whole * 0.56, accuracy: 40, "as high as the details of a photo")
+    XCTAssertEqual(whole - high, whole * 0.56, accuracy: 40, "over half of the screen")
     XCTAssertEqual(stage.frame.height, room - (low - high), accuracy: 2, "the photo keeps to what is left")
     id("editor-tab-looks").tapWhenStill()
     screenStill()

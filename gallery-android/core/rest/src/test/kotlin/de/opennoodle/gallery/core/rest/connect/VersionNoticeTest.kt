@@ -38,6 +38,17 @@ class VersionNoticeTest {
   }
 
   @Test
+  fun `an app ahead of the newest server release says nothing, as there is no server update to get`() {
+    for (admin in listOf(true, false)) {
+      assertNull(notice("6.0.0", "6.0.0", admin, app = "6.0.1"))
+      assertNull(notice("6.0.0", "6.0.0", admin, app = "6.1.0"))
+      assertNull(notice("6.0.0", "5.12.0", admin, app = "6.0.1"))
+      // A release there is still is.
+      assertEquals(VersionNotice.ServerOutOfDate.takeIf { admin }, notice("5.12.0", "6.0.0", admin, app = "6.0.1"))
+    }
+  }
+
+  @Test
   fun `an outdated app is everybody's, except by a patch`() {
     for (admin in listOf(true, false)) {
       assertEquals(VersionNotice.AppOutOfDate, notice("5.12.0", null, admin))

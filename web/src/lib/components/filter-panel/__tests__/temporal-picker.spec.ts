@@ -383,3 +383,33 @@ describe('TemporalPicker component', () => {
     expect(monthView.getByTestId('month-btn-6').element().className).toContain('motion-reduce:transition-none');
   });
 });
+
+describe('TemporalPicker year and month transition', () => {
+  const timeBuckets = [
+    { timeBucket: '2023-06-01', count: 3 },
+    { timeBucket: '2024-03-01', count: 5 },
+  ];
+
+  it('eases the frame to the height of whichever grid it holds', async () => {
+    const screen = await render(TemporalPicker, { timeBuckets });
+    const frame = () => screen.getByTestId('temporal-grid-frame').element() as HTMLElement;
+    const contentHeight = () => (frame().firstElementChild as HTMLElement).offsetHeight;
+    await vi.waitFor(() => expect(frame().style.height).toBe(`${contentHeight()}px`));
+    const years = contentHeight();
+
+    await screen.rerender({ timeBuckets, selectedYear: 2024 });
+
+    await vi.waitFor(() => expect(contentHeight()).not.toBe(years));
+    await vi.waitFor(() => expect(frame().style.height).toBe(`${contentHeight()}px`));
+    expect(getComputedStyle(frame()).transitionProperty).toBe('height');
+    expect(screen.getByTestId('year-grid').query()).toBeNull();
+  });
+
+  it('leaves room around the buttons for their focus outline', async () => {
+    const screen = await render(TemporalPicker, { timeBuckets });
+    const frame = screen.getByTestId('temporal-grid-frame').element();
+    // Tailwind is not loaded here, so the classes are what can be checked.
+    expect(frame.className).toContain('-m-1');
+    expect(frame.firstElementChild!.className).toContain('p-1');
+  });
+});

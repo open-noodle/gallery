@@ -24,8 +24,6 @@ fork_surface:
       - server/test/gallery/**
     web:
       - web/src/lib/gallery/**
-      # FUTO Backups is hidden: its pages redirect (web/src/lib/gallery/futo-backups.ts)
-      - web/src/routes/admin/backups/+layout.ts
       - web/src/**/*.gallery.spec.ts
       # the i18n overlay; web and mobile both read it, i18n/*.json stay upstream's
       - i18n/gallery/**
@@ -533,6 +531,7 @@ features:
       - web/src/lib/components/user-settings-page/group-settings.svelte
       - web/src/lib/modals/UserGroupModal.svelte
       - .github/workflows/gallery-*.yml
+      - .github/scripts/openvino-builder-tag*.mjs
       - .github/workflows/storage-migration*.yml
       - .github/workflows/docs-build.yml
       - .github/workflows/docs-deploy.yml
@@ -767,13 +766,10 @@ ci_invariants:
       - .github/workflows/merge-translations.yml
       # Upstream's release-line workflows, kept as upstream's text (OD-4) so upstream edits to them
       # apply cleanly instead of stopping the replay on a modify/delete. None of them can run here:
-      # draft-release/prepare-release are workflow_dispatch only (draft-release also passes two
-      # app-token secrets the fork's build-mobile.yml no longer declares, so a manual run fails at
-      # validation), backport needs a `backport:release/*` label, and docs-destroy is disabled in
+      # prepare-release is workflow_dispatch only, backport needs a `backport:release/*` label, and docs-destroy is disabled in
       # the repository settings (see the docs-destroy note below).
       - .github/workflows/backport.yml
       - .github/workflows/docs-destroy.yml
-      - .github/workflows/draft-release.yml
       - .github/workflows/prepare-release.yml
   # Upstream builds some ML variants on its own self-hosted `pokedex-*` runners (immich-32020 put
   # OpenVINO on `pokedex-large` when it moved to an onnxruntime source build). The fork has no such

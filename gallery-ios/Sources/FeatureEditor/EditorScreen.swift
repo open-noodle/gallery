@@ -129,12 +129,11 @@ public struct EditorScreen: View {
       let height = $0.size.height, around = $0.safeAreaInsets.top + $0.safeAreaInsets.bottom
       if isLow { return [height, height] }
       let low = min(max(height * 0.38, 200), 272)
-      // As high as the details of a photo in the viewer.
-      return [low, max((height + around) * Approved.Viewer.panel - $0.safeAreaInsets.bottom, low)]
+      return [low, max((height + around) * PanelPull.share - $0.safeAreaInsets.bottom, low)]
     } action: { if !isTyping { (panel, tall) = ($0[0], $0[1]) } }
   }
 
-  /// The panel can be pulled up, as the details of a photo can: the photo gets smaller above it and stays whole.
+  /// The panel can be pulled up. The photo gets smaller above it and stays whole, so that one sees what a slider does.
   private var canPull: Bool { !isLow && !isTyping && !model.isSaving && model.tool != .trim && !(model.tool == .markup && model.markup.isSigning) }
 
   private func pull(_ on: Bool) {
@@ -143,12 +142,12 @@ public struct EditorScreen: View {
 
   private func pulled(_ state: UIGestureRecognizer.State, _ way: CGFloat, _ speed: CGFloat) {
     let start = isUp ? tall : panel, over = max(tall - panel, 1)
-    let share = (start - way - panel) / over, was = ((pulled ?? start) - panel) / over, at = Approved.Viewer.detailsAt
+    let share = (start - way - panel) / over, was = ((pulled ?? start) - panel) / over, at = PanelPull.staysAt
     switch state {
     case .began, .changed:
       pulled = panel + min(max(share, 0), 1) * over
       if (was < at) != (share < at) { model.services.feel(.threshold) }
-    case .ended: pull(speed < -Approved.Viewer.detailsSpeed || (share > at && speed < Approved.Viewer.detailsSpeed))
+    case .ended: pull(speed < -PanelPull.speed || (share > at && speed < PanelPull.speed))
     default: pull(isUp)
     }
   }

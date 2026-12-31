@@ -1,5 +1,10 @@
 package de.opennoodle.gallery.feature.collections.spaces
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -88,6 +93,8 @@ import de.opennoodle.gallery.ui.design.strings.S
 import de.opennoodle.gallery.ui.design.strings.Strings
 import de.opennoodle.gallery.ui.design.strings.tr
 import de.opennoodle.gallery.ui.design.theme.OnPhoto
+import de.opennoodle.gallery.ui.motion.Duration
+import de.opennoodle.gallery.ui.motion.LocalMotionPolicy
 import kotlinx.coroutines.launch
 
 /** What a removal from a space has to say (`space_removal.dart`). */
@@ -135,8 +142,18 @@ fun SpacePage(model: SpaceModel, collections: CollectionsPort, grid: PhotoGrid, 
     docked = true,
     canSelect = space != null && !state.context.policy.readOnly,
     onOpen = space?.let { shown -> hooks.openSpacePhoto?.let { open -> { id: RemoteId -> open(id, shown.id) } } } ?: hooks.openPhoto?.let { open -> { id: RemoteId -> open(id, null) } },
-    actions = {
+    actions = { headerShown ->
       if (space == null) return@PhotosPage
+      // The space's people: on the bar while the header is on screen, in the menu otherwise, never in both.
+      val people = if (hooks.canOpen(Route.SpacePeople(space.id))) access(SpaceOperation.ViewPeople) else CollectionAccess.Hidden
+      val openPeople = { hooks.open(Route.SpacePeople(space.id)) }
+      // It fades where it stands, as long as the cover's own fade, and the name takes its room meanwhile: the buttons after it stay put.
+      val policy = LocalMotionPolicy.current
+      AnimatedVisibility(
+        headerShown && people != CollectionAccess.Hidden,
+        enter = fadeIn(policy.fade(Duration.Base)) + expandHorizontally(policy.movement(Duration.Base), Alignment.End, clip = false),
+        exit = fadeOut(policy.fade(Duration.Base)) + shrinkHorizontally(policy.movement(Duration.Base), Alignment.End, clip = false),
+      ) { BarIcon(Icons.Person, tr(S.people), "space-view-people", people == CollectionAccess.Allowed, openPeople) }
       if (state.context.isOnline) hooks.search?.let { search -> BarIcon(Icons.Search, tr(S.search), "space-search") { search(null, space.id, space.name) } }
       val add = access(SpaceOperation.AddPhotos)
       if (add != CollectionAccess.Hidden) BarIcon(CollectionIcons.AddPhoto, tr(S.add_photos), "space-add", add == CollectionAccess.Allowed) {
@@ -146,21 +163,9 @@ fun SpacePage(model: SpaceModel, collections: CollectionsPort, grid: PhotoGrid, 
         BarIcon(CollectionIcons.More, tr(S.options), "space-menu") { menu = true }
         DropdownMenu(menu, { menu = false }, ResourceIds) {
           fun pick(then: () -> Unit) = { menu = false; then() }
-          MenuEntry(
-            tr(if (space.showsInTimeline) S.spaces_hide_from_timeline else S.spaces_show_on_timeline), if (space.showsInTimeline) Icons.Hide else Icons.Show,
-            "menu-timeline", access(SpaceOperation.ShowInTimeline),
-            pick {
-              val show = !space.showsInTimeline
-              scope.launch {
-                val done = model.showInTimeline(show).await()
-                say(strings.get(if (!done.isSuccess) S.space_album_timeline_update_failed else if (show) S.spaces_added_to_timeline else S.spaces_removed_from_timeline))
-              }
-            },
-          )
+          MenuEntry(tr(S.spaces_your_preferences), Icons.Tune, "menu-preferences", access(SpaceOperation.SetPreferences), pick { hooks.open(Route.SpacePreferences(space.id)) })
           MenuEntry(tr(S.members), CollectionIcons.Group, "menu-members", access(SpaceOperation.ViewMembers), pick { hooks.open(Route.SpaceMembers(space.id)) })
-          if (hooks.canOpen(Route.SpacePeople(space.id))) {
-            MenuEntry(tr(S.people), Icons.Person, "menu-people", access(SpaceOperation.ViewPeople), pick { hooks.open(Route.SpacePeople(space.id)) })
-          }
+          if (!headerShown) MenuEntry(tr(S.people), Icons.Person, "menu-people", people, pick(openPeople))
           MenuEntry(tr(S.space_albums_page_title), CollectionIcons.Folder, "menu-albums", access(SpaceOperation.ViewAlbums), pick { hooks.open(Route.SpaceAlbums(space.id)) })
           MenuEntry(tr(S.spaces_edit), CollectionIcons.Edit, "menu-edit", access(SpaceOperation.Edit), pick { dialog = SpaceDialog.Edit })
           // One of its photos: there are some to choose from.

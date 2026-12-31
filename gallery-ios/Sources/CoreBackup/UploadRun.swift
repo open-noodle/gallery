@@ -421,7 +421,14 @@ actor UploadRun {
           again = true
           continue
         }
-        if try await isStillWanted(job) { return .upload(job) }
+        if try await isStillWanted(job) {
+          // One answer is good for one send: another photo with the same bytes that waits here is asked about again once this one
+          // has ended.
+          let waiting = ready.count
+          ready.removeAll { $0.sha1 == job.sha1 }
+          if ready.count < waiting { again = true }
+          return .upload(job)
+        }
       }
       let facts = try await gates.now()
       if let photos = facts.reason(.automatic, .image), facts.reason(.automatic, .video) != nil { return .blocked(photos) }
@@ -831,7 +838,7 @@ extension BackupItem {
     BackupItem(
       row: row, device: device, task: task, name: name, sha1: sha1, pairedSha1: pairedSha1, previousSha1: previousSha1,
       version: version,
-      isLivePhoto: isLivePhoto, inCloud: inCloud, type: type, isInherited: isInherited
+      isLivePhoto: isLivePhoto, inCloud: inCloud, type: type, isInherited: isInherited, isInBurst: isInBurst
     )
   }
 }

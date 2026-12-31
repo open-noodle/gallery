@@ -116,7 +116,7 @@ fun QuickBar(
         Arriving(i + 1) {
           QuickIcon(model, shown, state.filters, words, onEdit) {
             haptics.play(Haptic.Tick)
-            val widget = shown.id.descriptor
+            val widget = shown.descriptor
             if (widget.kind == SearchWidget.Kind.Toggle) model.flip(shown.id) else onPicker(shown.id)
           }
         }
@@ -167,7 +167,7 @@ private fun FiltersButton(bar: SearchQuickBar, words: Words, modifier: Modifier,
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun QuickIcon(model: SearchModel, shown: SearchWidgetState, filters: de.opennoodle.gallery.core.rest.search.Filters, words: Words, onEdit: () -> Unit, onClick: () -> Unit) {
-  val widget = shown.id.descriptor
+  val widget = shown.descriptor
   val colors = MaterialTheme.colorScheme
   val haptics = LocalHaptics.current
   val policy = LocalMotionPolicy.current

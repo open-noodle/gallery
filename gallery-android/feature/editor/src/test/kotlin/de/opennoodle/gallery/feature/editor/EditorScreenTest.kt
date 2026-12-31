@@ -640,7 +640,7 @@ class EditorScreenTest {
     assertGone("editor-notice")
   }
 
-  /** As the details of a photo: a finger pulls it up, and the photo keeps to what is left. */
+  /** A finger pulls it up, and the photo keeps to what is left. */
   @Test
   fun `the panel is pulled up for more of its tools, and down again from their top`() {
     showNewest()

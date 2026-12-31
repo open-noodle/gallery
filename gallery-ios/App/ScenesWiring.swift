@@ -35,22 +35,29 @@ extension Features {
       spatial.shown(row)
     }
 
-    let moments = VideoMoments(calls)
-    moments.hooks.isOffline = { link.value?.isAvailable != true }
-    moments.hooks.seek = { [weak self] video, m in
+    var hooks = MomentsHooks()
+    hooks.isOffline = { link.value?.isAvailable != true }
+    hooks.seek = { [weak self] video, m in
       self?.open?.showMoment(of: video, at: m.time, box: CGRect(x: m.box.x1, y: m.box.y1, width: m.box.x2 - m.box.x1, height: m.box.y2 - m.box.y1))
     }
-    moments.hooks.clear = { [weak self] video in self?.open?.clearMoment(of: video) }
+    hooks.clear = { [weak self] video in self?.open?.clearMoment(of: video) }
     let faces = ServerFacePictures(connection, session)
-    moments.hooks.face = { person in
+    hooks.face = { person in
       guard let data = await faces.picture(of: PersonRef(person), version: nil) else { return nil }
       return await Task.detached(priority: .userInitiated) { PictureFile(data).decode(long: 96) }.value
     }
-    viewer.details.append(ViewerDetailsSection("moments", order: 155) { row, _ in AnyView(MomentsSection(moments, video: row.ref.remote)) })
+    // Of the video in front, and of those beside it.
+    let moments = Recent { [hooks] (_: RemoteId?) -> VideoMoments in
+      let m = VideoMoments(calls)
+      m.hooks = hooks
+      return m
+    }
+    forgets.append { moments.clear() }
+    viewer.details.append(ViewerDetailsSection("moments", order: 155) { row, _ in AnyView(MomentsSection(moments.of(row.ref.remote), video: row.ref.remote)) })
     let detailsShown = viewer.detailsShown
     viewer.detailsShown = { row in
       detailsShown?(row)
-      moments.show(row)
+      moments.of(row.ref.remote).show(row)
     }
   }
 }

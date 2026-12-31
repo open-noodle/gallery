@@ -23,6 +23,7 @@ import {
 import { withoutClearedLocation } from 'src/gallery/utils/cleared-location.js';
 import { resolveAssumedUtcVideoZone, resolveDatelessFileDates } from 'src/gallery/utils/metadata-time-zone.js';
 import { isExtractedMotionPath } from 'src/gallery/utils/motion-path.js';
+import { recountSpacePeopleAfter } from 'src/gallery/utils/space-person-recount.js';
 import { getMotionVideoPath } from 'src/gallery/utils/storage-keys.js';
 import type { ArgOf } from 'src/repositories/event.repository.js';
 import { ReverseGeocodeResult } from 'src/repositories/map.repository.js';
@@ -501,9 +502,11 @@ export class MetadataService extends BaseService {
       return JobStatus.Skipped;
     }
 
-    await (sidecarPath === null
-      ? this.assetRepository.deleteFile({ assetId: asset.id, type: AssetFileType.Sidecar })
-      : this.assetRepository.upsertFile({ assetId: asset.id, type: AssetFileType.Sidecar, path: sidecarPath }));
+    await this.galleryAssetRepository.saveSidecarCheck({
+      assetId: asset.id,
+      readPath: sidecarFile?.path ?? null,
+      foundPath: sidecarPath,
+    });
 
     return JobStatus.Success;
   }
@@ -952,7 +955,7 @@ export class MetadataService extends BaseService {
       id: string;
       ownerId: string;
       clusterGroupId: string;
-      faces: { id: string; sourceType: SourceType }[];
+      faces: { id: string; sourceType: SourceType; personGroupId: string | null }[];
       originalPath: string;
     },
     tags: ImmichTags,
@@ -1041,7 +1044,16 @@ export class MetadataService extends BaseService {
     }
 
     if (facesToRemove.length > 0 || facesToAdd.length > 0) {
-      await this.personRepository.refreshFaces(facesToAdd, facesToRemove);
+      // Somebody who is still named is counted by the match that follows.
+      const named = new Set<string | null>(facesToAdd.map((face) => face.personGroupId));
+      const facesNoLongerNamed = asset.faces
+        .filter((face) => face.sourceType === SourceType.Exif && !named.has(face.personGroupId))
+        .map((face) => face.id);
+      await recountSpacePeopleAfter(
+        { sharedSpaceRepository: this.sharedSpaceRepository, logger: this.logger },
+        facesNoLongerNamed,
+        () => this.personRepository.refreshFaces(facesToAdd, facesToRemove),
+      );
     }
 
     if (missingWithFaceAsset.length > 0) {

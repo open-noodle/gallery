@@ -47,6 +47,8 @@
   let showAll = $state(false);
   let expandedCityLists = $state<Record<string, boolean>>({});
   let cityCache = $state<Record<string, string[]>>({});
+  // The cities last shown per country: they stay on screen while a changed filter refetches them.
+  let staleCities = $state<Record<string, string[]>>({});
   let loadingCitiesByCountry = $state<Record<string, boolean>>({});
   let cityFetchErrors = $state<Record<string, boolean>>({});
   let latestCityFetchIds = $state<Record<string, number>>({});
@@ -69,27 +71,15 @@
     );
   });
 
-  // Clear search when countries list changes (e.g. temporal filter refetch)
-  let previousCountriesLength = 0;
-  $effect(() => {
-    const currentLength = countries.length;
-    if (previousCountriesLength > 0 && currentLength !== previousCountriesLength) {
-      searchQuery = '';
-      showAll = false;
-    }
-    previousCountriesLength = currentLength;
-  });
-
   $effect(() => {
     const nextKey = JSON.stringify({ countries, context });
     if (cityCacheKey && nextKey !== cityCacheKey) {
       cityFetchSequence += 1;
+      staleCities = untrack(() => ({ ...staleCities, ...cityCache }));
       cityCache = {};
       loadingCitiesByCountry = {};
       cityFetchErrors = {};
       latestCityFetchIds = {};
-      expandedCityLists = {};
-      cities = [];
     }
     cityCacheKey = nextKey;
   });
@@ -106,7 +96,7 @@
       const countryMatches = countryMatchesQuery(country, $locale, normalizedSearchQuery);
       const cityMatches =
         shouldFetchCitiesForSearch &&
-        (cityCache[country] ?? []).some((city) => city.toLowerCase().includes(normalizedSearchQuery));
+        (citiesFor(country) ?? []).some((city) => city.toLowerCase().includes(normalizedSearchQuery));
       return countryMatches || cityMatches || selectedCountry === country;
     });
   });
@@ -137,7 +127,6 @@
   let remainingCount = $derived(Math.max(0, filteredCountries.length - visibleCountries.length));
 
   let expandedCountry = $state<string | undefined>(undefined);
-  let cities = $state<string[]>([]);
 
   // Orphaned country: selected but not in current results
   let orphanedCountry = $derived(selectedCountry && !countries.includes(selectedCountry) ? selectedCountry : undefined);
@@ -153,6 +142,15 @@
     expandedCityLists = { ...expandedCityLists, [selectedCountry]: false };
   });
 
+  function citiesFor(country: string): string[] | undefined {
+    return cityCache[country] ?? staleCities[country];
+  }
+
+  /** Loading with nothing to show in the meantime. */
+  function isCityListPending(country: string) {
+    return loadingCitiesByCountry[country] && staleCities[country] === undefined;
+  }
+
   function ensureCities(country: string) {
     if (Object.hasOwn(cityCache, country) || loadingCitiesByCountry[country]) {
       return;
@@ -165,9 +163,6 @@
     latestCityFetchIds = { ...latestCityFetchIds, [requestedCountry]: requestId };
     loadingCitiesByCountry = { ...loadingCitiesByCountry, [requestedCountry]: true };
     cityFetchErrors = { ...cityFetchErrors, [requestedCountry]: false };
-    if (expandedCountry === requestedCountry) {
-      cities = [];
-    }
 
     void onCityFetch(requestedCountry, _context)
       .then((result) => {
@@ -178,10 +173,6 @@
         cityCache = { ...cityCache, [requestedCountry]: result };
         loadingCitiesByCountry = { ...loadingCitiesByCountry, [requestedCountry]: false };
         cityFetchErrors = { ...cityFetchErrors, [requestedCountry]: false };
-
-        if (expandedCountry === requestedCountry) {
-          cities = result;
-        }
 
         // Cascade child auto-clear: if selected city is not in new results, clear it
         if (
@@ -200,18 +191,15 @@
 
         loadingCitiesByCountry = { ...loadingCitiesByCountry, [requestedCountry]: false };
         cityFetchErrors = { ...cityFetchErrors, [requestedCountry]: true };
-        if (expandedCountry === requestedCountry) {
-          cities = [];
-        }
+        const { [requestedCountry]: _, ...rest } = staleCities;
+        staleCities = rest;
       });
   }
 
   $effect(() => {
-    if (expandedCountry) {
-      cities = cityCache[expandedCountry] ?? [];
+    // Reading the cache here is what refetches the open country after an invalidation.
+    if (expandedCountry && cityCache[expandedCountry] === undefined) {
       untrack(() => ensureCities(expandedCountry!));
-    } else {
-      cities = [];
     }
   });
 
@@ -239,7 +227,7 @@
   });
 
   function getFilteredCities(country: string): string[] {
-    const cachedCities = cityCache[country] ?? (expandedCountry === country ? cities : []);
+    const cachedCities = citiesFor(country) ?? [];
     if (!normalizedSearchQuery) {
       return cachedCities;
     }
@@ -290,7 +278,7 @@
     for (const country of visibleCountries) {
       const cityRowsVisible =
         (expandedCountry === country || (normalizedSearchQuery && getVisibleCities(country).length > 0)) &&
-        !loadingCitiesByCountry[country];
+        !isCityListPending(country);
       if (cityRowsVisible && getVisibleCities(country).includes(selectedCity)) {
         return true;
       }
@@ -471,7 +459,7 @@
       {/if}
 
       <!-- Cities (indented when country is expanded) -->
-      {#if (expandedCountry === country || (normalizedSearchQuery && visibleCities.length > 0)) && !loadingCitiesByCountry[country]}
+      {#if (expandedCountry === country || (normalizedSearchQuery && visibleCities.length > 0)) && !isCityListPending(country)}
         {#each visibleCities as city (city)}
           {const isCitySelected = $derived(selectedCity === city && (!selectedCountry || selectedCountry === country))}
           <button

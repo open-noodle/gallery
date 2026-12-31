@@ -68,15 +68,15 @@ import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-/** Pulled up, the panel is as high as the details of a photo in the viewer. */
+/** Pulled up, the panel takes this share of the screen. */
 internal const val PULLED_UP = .56f
 
-/** Pulled up this far of the way, or this fast in dp a second, it stays up, as the details do. */
+/** Pulled up this far of the way, or this fast in dp a second, it stays up. */
 private const val STAYS_AT = .35f
 private const val FLING = 600f
 
 /**
- * The panel of the tools, which can be pulled up as the details of a photo can: the photo gets smaller above it and stays whole. It
+ * The panel of the tools, which can be pulled up: the photo gets smaller above it and stays whole, so that one sees what a slider does. It
  * follows a finger on its handle and tabs, and on what scrolls in it: up before that scrolls, and down from its top.
  */
 @Stable
@@ -151,8 +151,7 @@ internal fun rememberPanelPull(low: Dp, tall: Dp): PanelPull {
   var wasUp by rememberSaveable { mutableStateOf(false) }
   val pull = remember(policy, haptics) { PanelPull(scope, policy, haptics, wasUp, with(density) { FLING.dp.toPx() }) }
   LaunchedEffect(pull.isUp) { wasUp = pull.isUp }
-  remember(pull, low, tall, density) { with(density) { pull.fits(low.toPx(), tall.toPx()) } }
-  return pull
+  return remember(pull, low, tall, density) { pull.apply { with(density) { fits(low.toPx(), tall.toPx()) } } }
 }
 
 @Composable

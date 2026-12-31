@@ -1,3 +1,4 @@
+import type { FilterState } from '#lib/components/filter-panel/filter-panel.ts';
 import type { TimelineManager } from '#lib/managers/timeline-manager/timeline-manager.svelte.ts';
 import type { SearchTerms } from '#lib/services/search.service.ts';
 import { filterStateToSearchTerms } from '#lib/utils/filter-search-terms.ts';
@@ -5,6 +6,12 @@ import { buildMapFilterConfig } from '#lib/utils/map-filter-config.ts';
 import { buildSpaceTimelineOptions, handleSpaceRemoveFilter } from '#lib/utils/space-filter-options.ts';
 import type { SharedSpaceMemberResponseDto, SharedSpaceResponseDto } from '@immich/sdk';
 import { FilteredTimelineController } from './filtered-timeline-controller.svelte';
+
+/** Space timelines scope people via `spacePersonIds`, not `personIds` (see `buildSpaceTimelineOptions`). */
+export const spaceSearchTerms = (spaceId: string, filters: FilterState): SearchTerms => {
+  const { personIds, ...terms } = filterStateToSearchTerms(filters);
+  return { ...terms, spaceId, ...(personIds && { spacePersonIds: personIds }) };
+};
 
 type SpaceTimelineOptions = {
   getSpace: () => SharedSpaceResponseDto;
@@ -32,22 +39,11 @@ export const createSpaceTimeline = ({
     scope,
     timelineOptions: (filters) => buildSpaceTimelineOptions(getSpace().id, filters),
     // Same scoped suggestions as the map inside a space; people keyed by their space id.
-    browseConfig: () => buildMapFilterConfig(getSpace().id),
+    browseConfig: () => buildMapFilterConfig(getSpace().id, { sharedFavorites: true }),
     removeFilter: handleSpaceRemoveFilter,
     // An owner chip inside a space is always a member, already in scope: no lookup needed.
     ownerNameSeed: () => getMembers().map(({ userId, name }) => ({ id: userId, name })),
-    collectTerms: (filters, query) => {
-      const terms: SearchTerms = { ...filterStateToSearchTerms(filters), spaceId: getSpace().id };
-      // Space timelines scope people via spacePersonIds, not personIds (see buildSpaceTimelineOptions).
-      if (terms.personIds) {
-        terms.spacePersonIds = terms.personIds;
-        delete terms.personIds;
-      }
-      if (query) {
-        terms.query = query;
-      }
-      return terms;
-    },
+    collectTerms: (filters, query) => ({ ...spaceSearchTerms(getSpace().id, filters), ...(query && { query }) }),
     onQueryChange,
   });
 };

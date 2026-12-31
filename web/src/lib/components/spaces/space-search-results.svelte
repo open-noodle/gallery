@@ -3,15 +3,22 @@
   import LoadingSpinner from '#lib/components/shared-components/LoadingSpinner.svelte';
   import GalleryViewer from '#lib/components/shared-components/gallery-viewer/GalleryViewer.svelte';
   import Portal from '#lib/elements/Portal.svelte';
+  import FilteredEmptyState from '#lib/gallery/filtered-timeline/FilteredEmptyState.svelte';
+  import { photoSize, sizePhotos } from '#lib/gallery/timeline/photo-size.svelte.ts';
+  import { pinchSteps } from '#lib/gallery/timeline/pinch-steps.ts';
   import { setViewerSpace } from '#lib/gallery/viewer-space.ts';
   import { assetMultiSelectManager } from '#lib/managers/asset-multi-select-manager.svelte.ts';
+  import { assetViewerManager } from '#lib/managers/asset-viewer-manager.svelte.ts';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
   import type { Viewport } from '#lib/managers/timeline-manager/types.ts';
+  import { mediaQueryManager } from '#lib/stores/media-query-manager.svelte.ts';
   import { handlePromiseError } from '#lib/utils.ts';
   import { lazyComponent } from '#lib/utils/lazy-component.svelte.ts';
   import { navigate } from '#lib/utils/navigation.ts';
   import { getAssetInfo, type AssetResponseDto } from '@immich/sdk';
+  import { onDestroy, tick } from 'svelte';
   import { t } from 'svelte-i18n';
+  import { afterNavigate } from '$app/navigation';
   import { page } from '$app/state';
 
   interface Props {
@@ -28,6 +35,8 @@
     total?: number;
     /** Re-runs the current search — used to restore results after an undone delete. */
     onReload?: () => void;
+    /** Clears the text and the filters, offered when nothing matches. */
+    onClear?: () => void;
     /**
     Reports the scroll offset of the results grid. This section is the only scrolling element on
     the surface, so a host that shrinks its chrome as the reader scrolls — the space shell
@@ -48,15 +57,25 @@
     sortMode,
     total,
     onReload,
+    onClear,
     onScroll,
   }: Props = $props();
   setViewerSpace(() => ({ spaceId, space }));
+  sizePhotos();
 
   let isViewerOpen = $state(false);
   let sentinelElement: HTMLElement | undefined = $state();
   let scrollContainer: HTMLElement | undefined = $state();
   let observer: IntersectionObserver | undefined;
   const viewport: Viewport = $state({ width: 0, height: 0 });
+
+  // The photos have the size chosen in Photos, and pinching changes it here as it does there.
+  $effect.pre(() => photoSize.fit(viewport.width, mediaQueryManager.maxMd));
+  $effect(() => {
+    if (scrollContainer) {
+      return pinchSteps((step, at) => photoSize.set(photoSize.size + step, at))(scrollContainer);
+    }
+  });
 
   $effect(() => {
     if (!(sentinelElement && scrollContainer)) {
@@ -82,7 +101,11 @@
 
   let cursor = $state<AssetCursor | undefined>();
 
+  // Bumped on every request, on close and on destroy: an answer that arrives late is dropped.
+  let cursorRequest = 0;
+
   const buildCursor = async (assetId: string) => {
+    const request = ++cursorRequest;
     const idx = results.findIndex((a) => a.id === assetId);
     if (idx === -1) {
       return;
@@ -92,10 +115,20 @@
       idx > 0 ? getFullAsset(results[idx - 1].id) : Promise.resolve(undefined),
       idx < results.length - 1 ? getFullAsset(results[idx + 1].id) : Promise.resolve(undefined),
     ]);
+    if (request !== cursorRequest || !isViewerOpen) {
+      return;
+    }
     cursor = { current, previousAsset: prev, nextAsset: next };
+    // The route layout hides the page and the page's Escape action stands down only while the manager
+    // says a photo is open. Results open without a route change, so tell it here.
+    assetViewerManager.setAsset(current);
   };
 
+  // `display: none` on the page (see the route layout) forgets the scroll offset of this grid.
+  let scrollTopBeforeViewer = 0;
+
   const openAsset = async (asset: AssetResponseDto) => {
+    scrollTopBeforeViewer = scrollContainer?.scrollTop ?? 0;
     isViewerOpen = true;
     await buildCursor(asset.id);
   };
@@ -108,11 +141,36 @@
     }
   });
 
-  const handleClose = async () => {
+  const closeViewer = () => {
     isViewerOpen = false;
+    cursorRequest++;
     cursor = undefined;
-    await navigate({ targetRoute: 'current', assetId: null });
+    assetViewerManager.showAssetViewer(false);
   };
+
+  // The photo opens over the results without a page of its own: a link followed from it ("View similar photos") can
+  // land on this same page with another search, and must not leave the photo on top.
+  afterNavigate(({ to, shallow }) => {
+    if (isViewerOpen && to && !shallow && !to.params?.assetId) {
+      closeViewer();
+    }
+  });
+
+  const handleClose = async () => {
+    closeViewer();
+    await navigate({ targetRoute: 'current', assetId: null });
+    await tick();
+    scrollContainer?.scrollTo({ top: scrollTopBeforeViewer });
+  };
+
+  // Leaving while a photo is open (the search was cleared) must not leave the page hidden.
+  onDestroy(() => {
+    cursorRequest++;
+    if (isViewerOpen) {
+      isViewerOpen = false;
+      assetViewerManager.showAssetViewer(false);
+    }
+  });
 
   const resultCount = $derived(total ?? totalLoaded);
   const hasExactTotal = $derived(total !== undefined);
@@ -137,9 +195,14 @@
       <LoadingSpinner />
     </div>
   {:else if results.length === 0}
-    <p class="mt-8 text-center text-gray-500 dark:text-gray-400" data-testid="search-empty">
-      {$t('search_no_result')}
-    </p>
+    <div data-testid="search-empty">
+      <FilteredEmptyState
+        message={$t('space_album_no_photos_match_filters')}
+        description={onClear && $t('filtered_empty_clear_hint')}
+        clearLabel={$t('timeline_empty_clear_filters')}
+        {onClear}
+      />
+    </div>
   {:else}
     <div class="mb-4 flex items-center gap-2">
       <span class="text-sm text-gray-500 dark:text-gray-400" data-testid="result-count">
@@ -169,6 +232,8 @@
         bind:assets={results}
         assetInteraction={assetMultiSelectManager}
         scrollElement={scrollContainer}
+        rowHeight={photoSize.rowHeight}
+        resizedAt={() => photoSize.at}
         onAssetOpen={(asset) => handlePromiseError(openAsset(asset))}
         withAssetViewer={false}
         showArchiveIcon={true}

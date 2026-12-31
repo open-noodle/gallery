@@ -48,6 +48,11 @@ struct ShortNote: View {
 
 /// A finger that pulls the panel up, or down again from the top of what scrolls in it. What scrolls waits until it is neither.
 struct PanelPull: UIGestureRecognizerRepresentable {
+  /// Pulled up, the panel takes this share of the screen.
+  static let share = 0.56
+  /// Pulled up this far of the way, or this fast in points a second, it stays up.
+  static let staysAt = 0.35, speed = 600.0
+
   let isOn: Bool
   let isUp: Bool
   let isAtTop: Bool

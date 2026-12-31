@@ -17,7 +17,6 @@ describe('Route.search call sites', () => {
   // today; if one appears, this guard will not see it.
   const ALLOWED = new Set([
     'lib/components/asset-viewer/DetailPanel.svelte',
-    'lib/services/asset.service.ts',
     // Full paths use the existing metadata results page: timeline buckets have no path predicate.
     'lib/gallery/search/full-path-search.ts',
     'routes/(user)/explore/+page.svelte',
@@ -47,7 +46,7 @@ describe('Route.search call sites', () => {
   it('are a subset of the allowlist', async () => {
     const found = await walk();
     // Control on the scan itself: the allowlisted call sites are found.
-    expect(found).toContain('lib/services/asset.service.ts');
+    expect(found).toContain('lib/gallery/search/full-path-search.ts');
     const unexpected = found
       .filter((file) => DORMANT.every((prefix) => !file.startsWith(prefix)))
       .filter((file) => !ALLOWED.has(file));

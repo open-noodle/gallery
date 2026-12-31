@@ -1437,19 +1437,20 @@ describe('Photos page — empty state under active filters (#763)', () => {
     timelineStubGlobals.__timelineStubAssetCount = undefined;
   });
 
-  it('says there are no results when filters are active, and offers no upload affordance', async () => {
+  it('shows the shared no-match screen when filters are active, and offers no upload affordance', async () => {
     mockPage.reset('https://gallery.test/photos?make=Canon&model=Canon+EOS+R6', {
       routeId: '/(user)/photos/[[assetId=id]]',
     });
 
     await renderPage();
 
-    const placeholder =
-      (await expect.element(page.getByTestId('empty-placeholder')).toBeInTheDocument(),
-      page.getByTestId('empty-placeholder').element());
-    expect(page.getByTestId('empty-placeholder-text').element()).toMatchTextContent('no_results');
+    await expect
+      .element(page.getByTestId('empty-state-message'))
+      .toMatchTextContent('space_album_no_photos_match_filters');
+    await expect.element(page.getByTestId('empty-state-message')).toMatchTextContent('filtered_empty_clear_hint');
+    await expect.element(page.getByTestId('empty-state-clear')).toBeInTheDocument();
     // "Click to upload your first photo" is a call to action; a filter that matched nothing is not.
-    expect(placeholder).toHaveAttribute('data-clickable', 'false');
+    expect(page.getByTestId('empty-placeholder').element().closest('.hidden')).not.toBeNull();
   });
 
   it('still invites the first upload when the timeline is empty with no filters', async () => {
