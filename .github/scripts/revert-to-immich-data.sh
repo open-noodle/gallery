@@ -139,7 +139,7 @@ poll() {
 seed_category() {
   local config
   config=$(api GET /system-config "$1" | jq -c '.classification.categories = [{
-    "name": "Revert Category", "prompts": ["a dog"], "similarity": 0.3, "action": "tag", "enabled": false,
+    "name": "Revert Category", "prompts": ["a dog"], "similarity": 0.3, "action": "tag_and_archive", "enabled": false,
     "faceExclusion": "off"}]')
   api PUT /system-config "$1" "$config" >/dev/null
 }
@@ -160,7 +160,7 @@ seed() {
   # Media is generated with the server image's own ffmpeg; distinct sizes keep checksums distinct.
   local media=$STATE_DIR/media
   mkdir -p "$media"
-  for size in 64x48 80x60 96x72 112x84 128x96 144x108 160x120; do
+  for size in 64x48 80x60 96x72 112x84 128x96 144x108 160x120 176x132; do
     docker exec server ffmpeg -loglevel error -y -f lavfi -i "testsrc=size=$size" -frames:v 1 "/tmp/$size.jpg"
     docker cp "server:/tmp/$size.jpg" "$media/$size.jpg"
   done
@@ -177,6 +177,11 @@ seed() {
   partner_photo=$(upload "$partner" "$media/112x84.jpg")
   partner_archived=$(upload "$partner" "$media/128x96.jpg")
   api PUT /assets "$partner" "{\"ids\":[\"$partner_archived\"],\"visibility\":\"archive\"}" >/dev/null
+
+  # Before the workflow below exists, which would add it to the space.
+  local receipt
+  receipt=$(upload "$owner" "$media/176x132.jpg")
+  api PUT /assets "$owner" "{\"ids\":[\"$receipt\"],\"visibility\":\"archive\"}" >/dev/null
 
   # Trim needs the extracted duration. The trim job records the trimmed length in asset_video_trim;
   # asset.duration keeps the original's, which is what a stock server plays.
@@ -307,6 +312,12 @@ seed() {
     >/dev/null
 
   seed_category "$owner"
+  # The category tagged and archived this photo. Classification needs the ML service, so the tag is written directly.
+  local tag
+  tag=$(api PUT /tags "$owner" '{"tags":["Auto/Revert Category"]}' | jq -r '.[0].id')
+  # Metadata extraction replaces a photo's tags with the ones in its file.
+  poll 180 "SELECT count(*) FROM asset_job_status WHERE \"assetId\" = '$receipt' AND \"metadataExtractedAt\" IS NOT NULL" '^1$' >/dev/null
+  psql_q "INSERT INTO tag_asset (\"tagId\", \"assetId\") VALUES ('$tag', '$receipt')" >/dev/null
 
   # The same stock request against Gallery itself: the gating, not the revert, keeps these out.
   failed=0
@@ -332,6 +343,7 @@ VIEWER_ALBUM=$viewer_album
 PARTNER_PHOTO=$partner_photo
 PARTNER_ARCHIVED=$partner_archived
 PARTNER_LINK=$partner_link
+RECEIPT=$receipt
 PHOTO_A_SHA=$(sha1sum "$media/64x48.jpg" | cut -d' ' -f1)
 EOF
   echo "::notice::seed: Gallery data written"
@@ -445,7 +457,7 @@ stock_assert() {
   psql_q "UPDATE \"user\" SET \"clusterGroupId\" = '$member_cluster' WHERE id = '$member_id'" >/dev/null
 
   # A settings save keeps only the settings stock knows, so Gallery's classification category goes.
-  # Last here: nothing above depends on the config, and gallery-assert checks the loss.
+  # Last here: nothing above depends on the config, and gallery-assert checks that Gallery puts it back.
   local config
   config=$(api GET /system-config "$owner")
   api PUT /system-config "$owner" "$config" >/dev/null
@@ -488,15 +500,18 @@ gallery_assert() {
   check gallery 'plugin workflow step kept' "$(psql_q "
     SELECT count(*) FROM workflow_step s JOIN plugin_method m ON m.id = s.\"pluginMethodId\"
       JOIN plugin p ON p.id = m.\"pluginId\" WHERE p.name = 'gallery-core'")" 1
-  # The guide's caveat: the stock settings save erased it. Saved again, for the revert to strip.
-  check gallery 'classification category lost to the stock settings save' \
-    "$(api GET /system-config "$owner" | jq '.classification.categories | length')" 0
-  seed_category "$owner"
+  check gallery 'classification category restored after the stock settings save' \
+    "$(api GET /system-config "$owner" | jq -c '[.classification.categories[].name]')" '["Revert Category"]'
 
   # The workflow runs again: a new upload lands in the space through the Gallery plugin.
   local uploaded
   uploaded=$(upload "$owner" "$STATE_DIR/media/144x108.jpg")
   poll 120 "SELECT count(*) FROM shared_space_asset WHERE \"spaceId\" = '$SPACE' AND \"assetId\" = '$uploaded'" '^1$' >/dev/null
+
+  # After the workflow ran: the microservices worker compares the categories at start, before it loads plugins.
+  check gallery 'auto-tagged photo still tagged and archived' "$(psql_q "
+    SELECT a.visibility::text || ' ' || t.value FROM asset a JOIN tag_asset ta ON ta.\"assetId\" = a.id JOIN tag t ON t.id = ta.\"tagId\"
+    WHERE a.id = '$RECEIPT'")" 'archive Auto/Revert Category'
 
   shared_people_split_checks gallery
 
@@ -597,6 +612,8 @@ assert() {
 
   check assert 'Gallery settings stripped' \
     "$(psql_q "SELECT coalesce(bool_or(value ? 'classification'), false) FROM system_metadata WHERE key = 'system-config'")" f
+  check assert 'copy of the Gallery settings removed' \
+    "$(psql_q "SELECT count(*) FROM system_metadata WHERE key = 'gallery-settings-copy'")" 0
   check assert 'stock finds no unknown config keys' "$(docker logs server 2>&1 | grep -c 'Unknown keys found' || true)" 0
 
   stock_sync_checks assert "$owner"
