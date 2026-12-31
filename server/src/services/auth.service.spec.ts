@@ -784,6 +784,8 @@ describe(AuthService.name, () => {
       '/api/system-config/storage-template-options',
       '/api/system-metadata/version-check-state',
       '/api/server/statistics',
+      '/api/storage-migration/estimate',
+      '/api/storage-migration/status',
       '/api/admin/integrity/summary',
       '/api/admin/integrity/report',
       '/api/admin/database-backups',
@@ -811,6 +813,16 @@ describe(AuthService.name, () => {
 
       await expect(authenticateAdmin('GET', '/api/admin/notifications')).rejects.toBeInstanceOf(ForbiddenException);
     });
+
+    it.each(['/api/storage-migration/start', '/api/storage-migration/rollback/batch-id'])(
+      'blocks the configured demo user from %s',
+      async (uri) => {
+        setDemoMode(true);
+        mockSessionFor(demoUser);
+
+        await expect(authenticateAdmin('POST', uri)).rejects.toBeInstanceOf(ForbiddenException);
+      },
+    );
 
     // The maintenance allowlist entries are anchored so that only the summary/list endpoints open up.
     // Their sub-routes serve actual file content (a database dump, a flagged file, a CSV export) and

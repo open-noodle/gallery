@@ -79,6 +79,7 @@ const DEMO_ADMIN_PREVIEW_READ_ROUTES = [
   /^\/api\/system-config\/storage-template-options$/,
   /^\/api\/system-metadata\/version-check-state$/,
   /^\/api\/server\/statistics$/,
+  /^\/api\/storage-migration\/(estimate|status)$/,
   // Maintenance console. Anchored on purpose: the sub-routes of these two prefixes serve real file
   // content (`/database-backups/:filename`, `/integrity/report/:id/file`, `/integrity/report/:type/csv`)
   // and must stay closed to the demo user.

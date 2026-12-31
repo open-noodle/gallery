@@ -124,6 +124,22 @@ describe('UserSidebar', () => {
     });
   });
 
+  // Opening it means creating a PIN, which the read-only demo refuses.
+  it('leaves the locked folder out of the demo', async () => {
+    mocks.authManager.isDemo = true;
+
+    await render(UserSidebar);
+
+    await expect.element(page.getByRole('link', { name: /archive/i })).toBeInTheDocument();
+    await expect.element(page.getByRole('link', { name: /locked/i })).not.toBeInTheDocument();
+  });
+
+  it('shows the locked folder outside the demo', async () => {
+    await render(UserSidebar);
+
+    await expect.element(page.getByRole('link', { name: /locked/i })).toBeInTheDocument();
+  });
+
   it('shows a memories link under Library when memories are enabled and the sidebar is on', async () => {
     mocks.authManager.preferences.memories.enabled = true;
     mocks.authManager.preferences.memories.sidebarWeb = true;

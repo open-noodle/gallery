@@ -4,7 +4,7 @@ import { executeMutation, queryClient } from '#lib/queries/client.ts';
 import { getAdminConfigQuery } from '#lib/queries/config-admin.query.ts';
 import { getUserConfigQuery } from '#lib/queries/config-user.query.ts';
 import { QueryKeys } from '#lib/queries/query-keys.ts';
-import { getAboutInfoQuery } from '#lib/queries/server-info.query.ts';
+import { getAboutInfoQuery, getServerConfigQuery } from '#lib/queries/server-info.query.ts';
 import { getMyPreferencesQuery, getMyUserQuery } from '#lib/queries/user.query.ts';
 import { Route } from '#lib/route.ts';
 import { isSharedLinkRoute } from '#lib/utils/navigation.ts';
@@ -80,6 +80,7 @@ class AuthManager {
 
   async load() {
     if (authManager.authenticated) {
+      await this.#loadDemoPreview().catch(() => {});
       return;
     }
 
@@ -93,8 +94,8 @@ class AuthManager {
         queryClient.query(getMyPreferencesQuery()),
         queryClient.query(getUserConfigQuery()),
       ]);
-      // The demo user previews the admin pages, which read this config from the cache.
-      if (user.isAdmin || this.isDemo) {
+      await this.#loadDemoPreview();
+      if (user.isAdmin) {
         await queryClient.query(getAdminConfigQuery());
       }
 
@@ -127,6 +128,16 @@ class AuthManager {
       await goto(redirectUri);
     } else {
       location.assign(redirectUri);
+    }
+  }
+
+  // The demo user previews the admin pages, which read this config from the cache. A page's own load runs alongside
+  // the root layout's, so it cannot rely on the layout having set isDemo yet.
+  async #loadDemoPreview() {
+    const { demoMode } = await queryClient.query(getServerConfigQuery());
+    this.isDemo ||= demoMode;
+    if (this.isDemo) {
+      await queryClient.query(getAdminConfigQuery());
     }
   }
 
