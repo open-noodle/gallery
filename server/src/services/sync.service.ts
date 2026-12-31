@@ -5,27 +5,63 @@ import { Writable } from 'node:stream';
 import { TransactionHandle } from 'src/database.js';
 import { OnJob } from 'src/decorators.js';
 import { AuthDto } from 'src/dtos/auth.dto.js';
-import { SyncAckDeleteDto, SyncAckSetDto, SyncStreamDto, syncAlbumV3ToV2 } from 'src/dtos/sync.dto.js';
+import {
+  SyncAckDeleteDto,
+  SyncAckSetDto,
+  SyncAssetV2,
+  SyncItem,
+  SyncStreamDto,
+  syncAlbumV3ToV2,
+} from 'src/dtos/sync.dto.js';
 import { JobName, MemoryType, QueueName, SyncEntityType, SyncRequestType } from 'src/enum.js';
 import { GallerySyncStreams } from 'src/gallery/utils/gallery-sync.streams.js';
 import { SyncQueryOptions } from 'src/repositories/sync.repository.js';
 import { SessionSyncCheckpointTable } from 'src/schema/tables/sync-checkpoint.table.js';
 import { BaseService } from 'src/services/base.service.js';
-import { ClientDisconnectedError } from 'src/utils/response.js';
-import {
-  COMPLETE_ID,
-  CheckpointMap,
-  fromAck,
-  getStartId,
-  isEntityBackfillComplete,
-  mapSyncAssetV2,
-  send,
-  sendEntityBackfillCompleteAck,
-  toAck,
-} from 'src/utils/sync.js';
+import type { SyncAck } from 'src/types.js';
+import { hexOrBufferToBase64 } from 'src/utils/bytes.js';
+import { ClientDisconnectedError, waitForDrain } from 'src/utils/response.js';
+import { SerializeOptions, fromAck, serialize, toAck } from 'src/utils/sync.js';
 
+type CheckpointMap = Partial<Record<SyncEntityType, SyncAck>>;
+type AssetLike = Omit<SyncAssetV2, 'checksum' | 'thumbhash'> & {
+  checksum: Buffer<ArrayBufferLike>;
+  thumbhash: Buffer<ArrayBufferLike> | null;
+};
+
+const COMPLETE_ID = 'complete';
 const MAX_DAYS = 30;
 const MAX_DURATION = Duration.fromObject({ days: MAX_DAYS });
+
+const mapSyncAssetV2 = ({ checksum, thumbhash, ...data }: AssetLike): SyncAssetV2 => ({
+  ...data,
+  checksum: hexOrBufferToBase64(checksum),
+  thumbhash: thumbhash ? hexOrBufferToBase64(thumbhash) : null,
+});
+
+const isEntityBackfillComplete = (createId: string, checkpoint: SyncAck | undefined): boolean =>
+  createId === checkpoint?.updateId && checkpoint.extraId === COMPLETE_ID;
+
+const getStartId = (createId: string, checkpoint: SyncAck | undefined): string | undefined =>
+  createId === checkpoint?.updateId ? checkpoint?.extraId : undefined;
+
+export const send = async <T extends keyof SyncItem, D extends SyncItem[T]>(
+  response: Writable,
+  item: SerializeOptions<T, D>,
+) => {
+  if (response.destroyed || response.writableEnded) {
+    throw new ClientDisconnectedError();
+  }
+
+  // indicates back pressure, so we wait for 'drain' event
+  if (!response.write(serialize(item))) {
+    await waitForDrain(response);
+  }
+};
+
+const sendEntityBackfillCompleteAck = async (response: Writable, ackType: SyncEntityType, id: string) => {
+  await send(response, { type: SyncEntityType.SyncAckV1, data: {}, ackType, ids: [id, COMPLETE_ID] });
+};
 
 const isSyncedMemoryType = (
   type: MemoryType,
@@ -155,8 +191,7 @@ export class SyncService extends BaseService {
     }
 
     const { nowId } = await this.syncCheckpointRepository.getNow(trx);
-    const forkAwareClient = GallerySyncStreams.isForkAwareClient(dto);
-    const options: SyncQueryOptions = { trx, nowId, userId: auth.user.id, forkAwareClient };
+    const options: SyncQueryOptions = { trx, nowId, userId: auth.user.id };
 
     const handlers: Record<SyncRequestType, () => Promise<void>> = {
       [SyncRequestType.AuthUsersV1]: () => this.syncAuthUsersV1(options, response, checkpointMap),
@@ -192,12 +227,17 @@ export class SyncService extends BaseService {
       ...GallerySyncStreams.handlers({
         repository: this.gallerySyncRepository,
         upsertBackfillCheckpoint: (item) => this.upsertBackfillCheckpoint(trx, item),
+        send: (item) => send(response, item),
+        sendEntityBackfillCompleteAck: (ackType, id) => sendEntityBackfillCompleteAck(response, ackType, id),
+        isEntityBackfillComplete,
+        getStartId,
         options,
-        response,
         checkpointMap,
         sessionId,
       }),
     } as const;
+    // Here, and not where upstream builds the options, so that an upstream edit there merges cleanly.
+    options.forkAwareClient = GallerySyncStreams.isForkAwareClient(dto);
 
     for (const type of SYNC_TYPES_ORDER) {
       if (!dto.types.includes(type)) {
