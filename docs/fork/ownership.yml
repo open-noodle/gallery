@@ -88,6 +88,7 @@ features:
       # is replayed by hand and recorded in that cycle's specs/upstream-reports/ entry.
       - server/src/services/person.service.ts
       - server/src/repositories/person.repository.ts
+      - web/src/routes/*/people/**
       - web/src/lib/components/SchemaSpacePicker.svelte
       - web/src/lib/components/SchemaSpacePicker.test-wrapper.svelte
       - web/src/lib/components/SchemaSpacePicker.spec.ts

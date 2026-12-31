@@ -47,12 +47,12 @@ make upstream-merge TARGET=refs/upstream/vX.Y.Z
 
 The command settles the conflicts that have one right answer:
 
-| Files                                                                                                       | What it does                                                              |
-| ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| Paths Gallery deleted on purpose (`FORK_DELETED_PATHS` in `tools/upstream-preflight/src/fork-deletions.ts`) | They stay deleted, also when Immich adds files under them                 |
-| Files Gallery replaced (`KEEP_OURS` in `src/upstream-merge.ts`): translated readmes, artwork                | They stay as Gallery has them                                             |
-| Lockfiles, API spec, SDK, SQL query docs                                                                    | It takes Immich's side, to be generated again                             |
-| Import lists in `.ts` and `.svelte`                                                                         | It merges them as sets: what each side added, minus what one side removed |
+| Files                                                                                                              | What it does                                                              |
+| ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------- |
+| Paths Gallery deleted on purpose (`FORK_DELETED_PATHS` in `tools/upstream-preflight/src/fork-deletions.ts`)        | They stay deleted, also when Immich adds files under them                 |
+| Files Gallery replaced (`KEEP_OURS` in `src/upstream-merge.ts`): translated readmes, artwork, the two People pages | They stay as Gallery has them                                             |
+| Lockfiles, API spec, SDK, SQL query docs                                                                           | It takes Immich's side, to be generated again                             |
+| Import lists in `.ts` and `.svelte`                                                                                | It merges them as sets: what each side added, minus what one side removed |
 
 It prints what it settled and what Immich changed in every file it kept or left
 deleted. **Read that part.** Those files no longer conflict, so nothing else will

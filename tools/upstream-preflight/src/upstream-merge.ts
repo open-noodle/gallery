@@ -21,6 +21,9 @@ export const KEEP_OURS = [
   'design/immich-text-*.png',
   'docs/static/img/{color-logo,favicon,immich-logo*}.*',
   'web/static/{apple-icon-180,favicon,icon,manifest-icon-*}.*',
+  // Thin wrappers: port what Immich changed to PeoplePage.svelte and PersonPage.svelte in lib/gallery/people.
+  'web/src/routes/*/people/+page.svelte',
+  'web/src/routes/*/people/*/*/*/+page.svelte',
 ];
 
 /** Generated files: a conflict takes Immich's side, and the command rebuilds the file with Gallery's part. */

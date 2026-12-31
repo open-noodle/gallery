@@ -1,8 +1,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import micromatch from 'micromatch';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createTempRepo, type TempRepo } from '../test/fixtures';
 import { FORK_DELETED_PATHS } from './fork-deletions';
+import { runGit } from './git';
 import {
   finishUpstreamMerge,
   GENERATED,
@@ -187,13 +189,21 @@ describe('make upstream-merge', () => {
   });
 });
 
-it('no path is under two rules', async () => {
-  const { default: micromatch } = await import('micromatch');
+describe('the rules match real files', () => {
   const generated = GENERATED.flatMap(({ paths }) => paths);
-  expect(micromatch(generated, KEEP_OURS)).toEqual([]);
-  expect(
-    FORK_DELETED_PATHS.filter(({ path: file }) =>
-      micromatch.isMatch(file, [...KEEP_OURS, ...generated]),
-    ),
-  ).toEqual([]);
+  // Also catches a glob that git would read but micromatch does not, such as `(user)`.
+  it.each(KEEP_OURS)('%s', (glob) => {
+    const root = path.resolve(process.cwd(), '../..');
+    const files = runGit(root, ['ls-files', glob.split('/')[0]]);
+    expect(micromatch(files.split('\n'), glob)).not.toEqual([]);
+  });
+
+  it('and never the same file twice', () => {
+    expect(micromatch(generated, KEEP_OURS)).toEqual([]);
+    expect(
+      FORK_DELETED_PATHS.filter(({ path: file }) =>
+        micromatch.isMatch(file, [...KEEP_OURS, ...generated]),
+      ),
+    ).toEqual([]);
+  });
 });

@@ -4,6 +4,8 @@ const MOBILE_SEARCH =
   "upstream's mobile search page and filter sheet, replaced by the fork's filter-parity search (#654, #758)";
 const PEOPLE_PAGE =
   "upstream's people-page pieces, replaced when people management was unified for Spaces in dce1a886dd4 (#450)";
+const PERSON_PAGE =
+  "parts of upstream's person page, moved to web/src/lib/gallery/people/ with PersonPage.svelte (OD-9)";
 const CLUSTER_GROUPS_UI =
   "upstream's cluster-groups UI, dropped in 20a28718040; cluster groups stay inert under Option M";
 
@@ -262,6 +264,22 @@ export const FORK_DELETED_PATHS: { path: string; why: string }[] = [
   {
     path: 'web/src/routes/(user)/people/[personId]/[[photos=photos]]/[[assetId=id]]/MergeFaceSelector.svelte',
     why: PEOPLE_PAGE,
+  },
+  {
+    path: 'web/src/routes/(user)/people/[personId]/[[photos=photos]]/[[assetId=id]]/EditNameInput.svelte',
+    why: PERSON_PAGE,
+  },
+  {
+    path: 'web/src/routes/(user)/people/[personId]/[[photos=photos]]/[[assetId=id]]/FaceThumbnail.svelte',
+    why: PERSON_PAGE,
+  },
+  {
+    path: 'web/src/routes/(user)/people/[personId]/[[photos=photos]]/[[assetId=id]]/PeopleList.svelte',
+    why: PERSON_PAGE,
+  },
+  {
+    path: 'web/src/routes/(user)/people/[personId]/[[photos=photos]]/[[assetId=id]]/UnmergeFaceSelector.svelte',
+    why: PERSON_PAGE,
   },
 ];
 
