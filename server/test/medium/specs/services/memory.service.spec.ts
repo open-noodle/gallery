@@ -480,9 +480,8 @@ describe(MemoryService.name, () => {
       ]);
     });
 
-    // OD-3: birthday memories reach every client upstream sends them to; only a Gallery app older than 5.8.0, whose
-    // generated client lacks the type, is spared them in the list and the count.
-    it('should list and count birthday memories, saved or not, except to a Gallery app older than 5.8.0', async () => {
+    // OD-3: birthday memories reach every client upstream sends them to.
+    it('should list and count birthday memories, saved or not', async () => {
       const { sut, ctx } = setup();
       const { user } = await ctx.newUser();
       const auth = factory.auth({ user });
@@ -519,11 +518,6 @@ describe(MemoryService.name, () => {
         [onThisDay.id, birthday.id, savedBirthday.id].toSorted(),
       );
       await expect(total({ ...auth, stockClient: true })).resolves.toBe(3);
-
-      const legacyApp = { ...auth, legacyGalleryApp: true as const };
-      await expect(ids(legacyApp)).resolves.toEqual([onThisDay.id]);
-      await expect(total(legacyApp)).resolves.toBe(1);
-      await expect(sut.get(legacyApp, birthday.id!)).resolves.toEqual(expect.objectContaining({ id: birthday.id }));
     });
 
     it('should list a birthday memory reached through a shared space', async () => {

@@ -57,7 +57,8 @@ favourite does not move `asset.updateId`, so it gets upstream's owner-only value
 */
 export const syncFavoriteFor = (eb: ExpressionBuilder<DB, 'asset'>, userId: string, forkAwareClient?: boolean) =>
   forkAwareClient
-    ? favoriteExistsFor(eb as ExpressionBuilder<DB, keyof DB>, userId)
+    ? // Postgres returns a boolean for EXISTS; SqlBool also allows MySQL's 0 and 1, which the sync payload does not.
+      (favoriteExistsFor(eb as ExpressionBuilder<DB, keyof DB>, userId) as AliasableExpression<boolean>)
     : eb.case().when('asset.ownerId', '=', userId).then(eb.ref('asset.isFavorite')).else(eb.val(false)).end();
 
 /**

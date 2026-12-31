@@ -1,51 +1,27 @@
 import { IncomingHttpHeaders } from 'node:http';
-import { SemVer, coerce, lt } from 'semver';
+import type { SemVer } from 'semver';
 import { immichVersion, serverVersion } from 'src/constants.js';
 import type { AuthDto } from 'src/dtos/auth.dto.js';
-import { getAppVersionFromUA } from 'src/utils/request.js';
 
 /** Sent by the Gallery web, mobile and CLI clients on every request; the value is the client version. */
 export const GALLERY_APP_HEADER = 'x-gallery-app';
-export const GALLERY_CLIENT_VARY = 'User-Agent, X-Gallery-App';
+export const GALLERY_CLIENT_VARY = 'X-Gallery-App';
 
 /** Socket.io room holding every stock Immich client socket; `stockClientRoom(room)` scopes it to a user/session. */
 export const STOCK_CLIENT_ROOM = 'stock-immich-client';
 export const stockClientRoom = (room?: string) => (room ? `${STOCK_CLIENT_ROOM}:${room}` : STOCK_CLIENT_ROOM);
 
-// shortcut: Gallery apps ship as 5.x+ and stock Immich apps are below 5 (base v3.3.1); revisit before Immich reaches 5.0.
-const GALLERY_APP_MIN_MAJOR = 5;
-
 /**
-A Gallery client sends `x-gallery-app` (socket.io browsers cannot set headers, so the web sends it in the
-handshake auth payload) or a Gallery app User-Agent (`immich-android/5.x`). Everything else, including stock
-Immich apps, the stock CLI, third-party tools and plain browsers, is a stock client.
+A Gallery client sends `x-gallery-app` (socket.io browsers cannot set headers, so the web sends it in the handshake auth
+payload). Everything else, including Immich apps, the Immich CLI, third-party tools and plain browsers, is a stock
+client. So are Gallery apps before 5.9.0, which do not send it: their User-Agent looks like that of an Immich 5 app.
 */
-export const isGalleryClient = (headers: IncomingHttpHeaders, socketAuth?: Record<string, unknown>): boolean => {
-  if (headers[GALLERY_APP_HEADER] || socketAuth?.[GALLERY_APP_HEADER]) {
-    return true;
-  }
+export const isGalleryClient = (headers: IncomingHttpHeaders, socketAuth?: Record<string, unknown>): boolean =>
+  !!(headers[GALLERY_APP_HEADER] || socketAuth?.[GALLERY_APP_HEADER]);
 
-  const appVersion = coerce(getAppVersionFromUA(headers['user-agent'] ?? ''));
-  return (appVersion?.major ?? 0) >= GALLERY_APP_MIN_MAJOR;
-};
-
-// immich-30831's `birthday` memory type first reached the Gallery app's generated client in 5.8.0.
-const BIRTHDAY_MEMORY_MIN_APP = '5.8.0';
-
-/**
-`AuthService.authenticate`'s client class. Every build that sends `x-gallery-app` decodes `birthday` memories, so
-only a Gallery app that identifies by User-Agent alone can be older than 5.8.0.
-*/
-export const classifyClient = (headers: IncomingHttpHeaders, auth: AuthDto): AuthDto => {
-  if (!isGalleryClient(headers)) {
-    return { ...auth, stockClient: true };
-  }
-
-  const appVersion = coerce(getAppVersionFromUA(headers['user-agent'] ?? ''));
-  return !headers[GALLERY_APP_HEADER] && appVersion && lt(appVersion, BIRTHDAY_MEMORY_MIN_APP)
-    ? { ...auth, legacyGalleryApp: true }
-    : auth;
-};
+/** `AuthService.authenticate`'s client class. */
+export const classifyClient = (headers: IncomingHttpHeaders, auth: AuthDto): AuthDto =>
+  isGalleryClient(headers) ? auth : { ...auth, stockClient: true };
 
 /** Stock clients see the Immich version Gallery is based on, so they do not treat Gallery's 5.x as a newer server. */
 export const getClientServerVersion = (headers: IncomingHttpHeaders): SemVer =>

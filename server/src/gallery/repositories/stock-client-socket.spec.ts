@@ -58,7 +58,7 @@ describe(WebsocketRepository.name, () => {
     });
 
     it.each([
-      ['a Gallery app', { 'user-agent': 'immich-ios/5.4.0' }, {}],
+      ['a Gallery app', { 'user-agent': 'immich-ios/6.0.0', 'x-gallery-app': '6.0.0' }, {}],
       ['the Gallery web', { 'user-agent': 'Mozilla/5.0' }, { 'x-gallery-app': '5.4.0' }],
     ])('keeps %s out of the stock rooms', async (_, headers, auth) => {
       const socket = newSocket(headers, auth);

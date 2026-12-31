@@ -2,6 +2,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { defaults } from 'src/dtos/config.dto.js';
+import { SystemMetadataKey } from 'src/enum.js';
 import * as forkConfig from 'src/gallery/dtos/config.dto.js';
 import { galleryDataSaverVideoDefaults } from 'src/gallery/dtos/data-saver-video.dto.js';
 import { personGroupRejoinStatements } from 'src/gallery/utils/person-group-split.js';
@@ -194,6 +195,18 @@ describe('revert-to-immich.sql', () => {
     expect(hygiene).toBeGreaterThan(favorites);
     // A per-viewer nickname, never a name for the person.
     expect(sql.slice(convert, hygiene)).not.toContain('shared_space_person_alias');
+  });
+
+  it('deletes every Gallery-only system_metadata row', () => {
+    const types = readFileSync(join(serverRoot, 'src', 'gallery', 'types.ts'), 'utf8');
+    const keys = types
+      .matchAll(/^ {2}\[SystemMetadataKey\.(\w+)\]/gm)
+      .map(([, name]) => SystemMetadataKey[name as keyof typeof SystemMetadataKey])
+      .toArray();
+    expect(keys).toContain(SystemMetadataKey.GallerySettingsCopy);
+    const start = sql.indexOf('DELETE FROM "system_metadata"');
+    const block = sql.slice(start, sql.indexOf(');', start));
+    expect(keys.filter((key) => !block.includes(`'${key}'`))).toEqual([]);
   });
 
   it('drops the fork migration ledger and its lock table', () => {

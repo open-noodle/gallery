@@ -10,6 +10,7 @@ import {
   foldLegacyFaceSuggestionConfig,
   migrateLegacyPetDetectionModel,
 } from 'src/gallery/utils/config-migrations.js';
+import { saveGallerySettingsCopy } from 'src/gallery/utils/gallery-settings-copy.js';
 import { applyGalleryPasskeyPolicy } from 'src/gallery/utils/passkeys.js';
 import { ConfigRepository } from 'src/repositories/config.repository.js';
 import { LoggingRepository } from 'src/repositories/logging.repository.js';
@@ -92,6 +93,7 @@ export const updateConfig = async (repos: RepoDeps, newConfig: SystemConfig): Pr
     set(partialConfig, property, newValue);
   }
 
+  await saveGallerySettingsCopy(metadataRepo, partialConfig);
   await metadataRepo.set(SystemMetadataKey.SystemConfig, partialConfig);
 
   return getConfig(repos, { withCache: false });

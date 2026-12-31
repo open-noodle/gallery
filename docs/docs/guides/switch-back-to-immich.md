@@ -35,9 +35,11 @@ Immich shows each user their own photos and videos, with their own favorites. Wo
 
 While you try Immich, do not do any of these, or going back to Gallery loses data:
 
-- **Do not change settings in Immich**, neither under **Administration > Settings** nor in a user's own settings. Immich saves only the settings it knows, so the first save erases every Gallery setting: classification categories, pet detection and recognition, memory settings and the other Gallery-only options. A user's settings save erases their Gallery memory type choices the same way. Back on Gallery, those settings are back at their defaults, and classification categories have no other copy.
+- **Do not save a user's own settings in Immich**, the page behind their account picture. Immich saves only the settings it knows, so the save erases that user's Gallery memory type choices. Back on Gallery they are at their defaults.
 - **Do not share a person with another user.** Immich's person sharing fails with a server error on a Gallery database, because of an index Gallery keeps on the `person` table. Nothing is saved. After you leave Gallery it works.
 - **Do not run face detection again in Immich**: no **Refresh faces** on a photo, no photo edits, and no **Refresh** or **Reset** for **Face Detection** under **Administration > Job Queues** (**Missing** is safe). Gallery stores pet faces as faces, and Immich deletes every face its own detection does not find again, so the pet faces on those photos are lost. Back on Gallery, they come back only when pet detection runs on those photos again.
+
+You can change settings under **Administration > Settings**. Immich erases every Gallery setting when it saves there: classification categories, pet detection and recognition, memory settings and the other Gallery-only options. Gallery keeps a copy, puts them back at its next start and keeps what you changed in Immich. The copy exists in Gallery releases from January 2027, once the release has started on your database. With an earlier release, do not save settings in Immich. Its next start would take your classification categories as deleted: it removes their tags from all photos and moves the photos they archived back to the timeline. Named pets are deleted too if you had chosen another pet recognition model than the default.
 
 Never run Gallery and Immich on the same database at the same time. If both change the favorite on the same photo at the same moment, the database can stop one of the two changes with a deadlock error.
 
@@ -209,7 +211,7 @@ Here is what the command, and the script it runs, change:
 - It deletes album links made from a space to albums the link creator neither owns nor was added to as an editor, the same rule Immich uses for sharing an album. Being a member of the space is not enough: Immich does not know about spaces. Album links made outside a space are kept.
 - It removes Gallery-only settings rows from `system_metadata` and Gallery-only permissions from API keys.
 - It drops the Gallery-only functions and triggers that reference the dropped tables.
-- It strips every Gallery setting out of the `system-config` row in `system_metadata`, including the classification categories, and Gallery's memory type choices out of each user's preferences.
+- It strips every Gallery setting out of the `system-config` row in `system_metadata`, including the classification categories, and deletes Gallery's copy of those settings. It also strips Gallery's memory type choices out of each user's preferences.
 - It deletes the sync checkpoints of Gallery's own sync streams from `session_sync_checkpoint`.
 - It resets the `jit = off` setting Gallery puts on the database to the PostgreSQL default.
 - It drops Gallery's own migration history table, `gallery_migrations`, and deletes fork rows from `kysely_migrations` (where older Gallery versions recorded them) and `migration_overrides`, so upstream Immich's migrator does not see them as unknown migrations.

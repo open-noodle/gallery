@@ -113,11 +113,11 @@ describe(VersionService.name, () => {
 
     it('should respond the Gallery version to Gallery clients', () => {
       expect(sut.getVersion({ 'x-gallery-app': '3.0.0' })).toEqual(galleryVersion);
-      expect(sut.getVersion({ 'user-agent': 'immich-android/5.1.0' })).toEqual(galleryVersion);
     });
 
     it('should respond the upstream base version to stock clients', () => {
       expect(sut.getVersion({ 'user-agent': 'immich-ios/3.3.1' })).toEqual(baseVersion);
+      expect(sut.getVersion({ 'user-agent': 'immich-ios/5.0.1' })).toEqual(baseVersion);
       expect(sut.getVersion({})).toEqual(baseVersion);
     });
   });
