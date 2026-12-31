@@ -15,7 +15,6 @@ import hashlib
 import json
 import pathlib
 import re
-import statistics
 import subprocess
 import sys
 import tempfile
@@ -51,14 +50,14 @@ def percentile(values, part):
 
 
 def summary(data):
-    """One number a pass for every metric. Of the frames: what they took, how late they were (above zero), and how many were."""
+    """One number a pass for every metric. How late frames were is LateFrames.kt's, not `frameOverrunMs`."""
     [measured] = data['benchmarks']
     kept = {name: metric['runs'] for name, metric in measured['metrics'].items()}
     for name, metric in measured.get('sampledMetrics', {}).items():
+        if name == 'frameOverrunMs':
+            continue
         for label, value in (('p50', lambda v: percentile(v, .5)), ('p99', lambda v: percentile(v, .99)), ('max', max)):
             kept[f'{name}:{label}'] = [round(value(frames), 2) for frames in metric['runs']]
-        if name == 'frameOverrunMs':
-            kept['lateFramesPercent'] = [round(100 * statistics.mean(late > 0 for late in frames), 2) for frames in metric['runs']]
     return kept
 
 

@@ -26,7 +26,7 @@ ROWS = [
         ('searchFilter', 'Search by a filter'), ('searchName', 'Search by a file name'),
     ) for metric, what in (
         ('frameDurationCpuMs:p50', 'frame, median, ms'), ('frameDurationCpuMs:p99', 'frame, 99th percentile, ms'),
-        ('lateFramesPercent', 'late frames, %'), ('frameOverrunMs:max', 'latest frame, ms late'), ('memoryRssAnonMaxKb', 'memory, KB'),
+        ('lateFramesPercent', 'frames shown late or dropped, %'), ('latestFrameMs', 'slowest of them, ms'), ('memoryRssAnonMaxKb', 'memory, KB'),
     )),
 ]
 

@@ -20,7 +20,7 @@ PASSED = 'INSTRUMENTATION_STATUS_CODE: 0\n\nOK (1 test)\n'
 
 def benchmark_json(name):
     return json.dumps({'benchmarks': [{'name': name, 'metrics': {'timeMs': {'runs': [3.0, 1.0, 2.0]}}, 'sampledMetrics': {
-        'frameOverrunMs': {'runs': [[-5.0, 10.0], [-4.0, -3.0], [-2.0, -1.0]]}}}]})
+        'frameDurationCpuMs': {'runs': [[-5.0, 10.0], [-4.0, -3.0], [-2.0, -1.0]]}}}]})
 
 
 class FakeDevice:
@@ -137,11 +137,10 @@ class RunTest(unittest.TestCase):
 
 
 class SummaryTest(unittest.TestCase):
-    def test_frames_are_counted_for_each_pass(self):
+    def test_frames_are_told_for_each_pass(self):
         kept = run.summary(json.loads(benchmark_json('it')))
         self.assertEqual([3.0, 1.0, 2.0], kept['timeMs'])
-        self.assertEqual([50.0, 0.0, 0.0], kept['lateFramesPercent'])
-        self.assertEqual([10.0, -3.0, -1.0], kept['frameOverrunMs:max'])
+        self.assertEqual([10.0, -3.0, -1.0], kept['frameDurationCpuMs:max'])
 
 
 if __name__ == '__main__':

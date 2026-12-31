@@ -139,7 +139,7 @@ class RealAppBenchmark {
     var started = false
     rule.measureRepeated(
       packageName = RealApp.APP,
-      metrics = listOf(FrameTimingMetric(), MemoryUsageMetric(MemoryUsageMetric.Mode.Max)) + more,
+      metrics = listOf(FrameTimingMetric(), LateFrames(), MemoryUsageMetric(MemoryUsageMetric.Mode.Max)) + more,
       compilationMode = COMPILED,
       iterations = iterations(5),
       setupBlock = {
