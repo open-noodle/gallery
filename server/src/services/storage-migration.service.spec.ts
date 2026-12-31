@@ -5,11 +5,16 @@ import { Readable } from 'node:stream';
 import { Mock } from 'vitest';
 import { DiskStorageBackend } from 'src/backends/disk-storage.backend.js';
 import { StorageCore } from 'src/cores/storage.core.js';
-import { AssetFileType, JobName, JobStatus, QueueName, StorageFolder } from 'src/enum.js';
+import { defaults } from 'src/dtos/config.dto.js';
+import { AssetFileType, ImmichWorker, JobName, JobStatus, QueueName, StorageFolder } from 'src/enum.js';
+import { ConfigRepository } from 'src/repositories/config.repository.js';
+import { JobRepository } from 'src/repositories/job.repository.js';
 import { LoggingRepository } from 'src/repositories/logging.repository.js';
 import { StorageRepository } from 'src/repositories/storage.repository.js';
+import { QueueService } from 'src/services/queue.service.js';
 import { StorageMigrationService } from 'src/services/storage-migration.service.js';
 import { StorageService } from 'src/services/storage.service.js';
+import type { JobOf } from 'src/types.js';
 import { mockEnvData } from 'test/repositories/config.repository.mock.js';
 import { ServiceMocks, automock, makeStream, newTestService } from 'test/utils.js';
 
@@ -281,6 +286,9 @@ describe(StorageMigrationService.name, () => {
       // Verify the jobs were queued
       const queuedJobs = mocks.job.queueAll.mock.calls.flat().flat();
       expect(queuedJobs).toHaveLength(8);
+      for (const job of queuedJobs) {
+        expect(job).toHaveProperty('data.concurrency', baseJob.concurrency);
+      }
       expect(queuedJobs).toContainEqual(
         expect.objectContaining({
           data: expect.objectContaining({
@@ -2020,5 +2028,116 @@ describe(`${StorageMigrationService.name} upload lock`, () => {
 
     expect(mocks.lock.lock).not.toHaveBeenCalled();
     expect(order).toEqual(['exists']);
+  });
+});
+
+describe(`${StorageMigrationService.name} chosen concurrency`, () => {
+  let sut: StorageMigrationService;
+  let mocks: ServiceMocks;
+  let queueService: QueueService;
+  let source: { exists: Mock<() => Promise<boolean>>; get: Mock<() => Promise<unknown>> };
+  let target: { exists: Mock<() => Promise<boolean>>; put: Mock<() => Promise<void>> };
+
+  /** a server process: it keeps nothing of the one before */
+  const boot = () => {
+    ({ sut, mocks } = newTestService(StorageMigrationService));
+    ({ sut: queueService } = newTestService(QueueService, {
+      config: mocks.config as unknown as ConfigRepository,
+      job: mocks.job as unknown as JobRepository,
+    }));
+    mocks.config.getWorker.mockReturnValue(ImmichWorker.Microservices);
+    mocks.config.getEnv.mockReturnValue(mockEnvData({ storage: { backend: 's3' } }));
+    mocks.storageMigration.getExternalLibrary.mockResolvedValue(undefined);
+    mocks.storageMigration.updateAssetOriginalPath.mockResolvedValue(true);
+    mocks.storageMigration.createLogEntry.mockResolvedValue({} as any);
+  };
+
+  /** lists the one file of a run with 5 at once and returns the job queued for it */
+  const startRun = async () => {
+    mocks.storageMigration.streamOriginals.mockReturnValue(
+      makeStream([{ id: 'asset-1', originalPath: '/usr/src/app/upload/library/user/file.jpg' }]),
+    );
+    await sut.handleQueueAll({
+      direction: 'toS3',
+      deleteSource: false,
+      fileTypes: {
+        originals: true,
+        thumbnails: false,
+        previews: false,
+        fullsize: false,
+        encodedVideos: false,
+        sidecars: false,
+        personThumbnails: false,
+        profileImages: false,
+      },
+      concurrency: 5,
+      batchId: 'batch-1',
+    });
+    return mocks.job.queueAll.mock.calls[0][0][0].data as JobOf<JobName.StorageBackendMigrationSingle>;
+  };
+
+  /** the numbers this process gave the migration queue, in order */
+  const concurrencies = () =>
+    mocks.job.setConcurrency.mock.calls
+      .filter(([queue]) => queue === QueueName.StorageBackendMigration)
+      .map(([, concurrency]) => concurrency);
+
+  beforeEach(() => {
+    source = {
+      exists: vi.fn(() => Promise.resolve(true)),
+      get: vi.fn(() => Promise.resolve({ stream: Readable.from([]) })),
+    };
+    target = { exists: vi.fn(() => Promise.resolve(false)), put: vi.fn(() => Promise.resolve()) };
+    vi.spyOn(StorageCore, 'getMediaLocation').mockReturnValue('/usr/src/app/upload');
+    vi.spyOn(StorageService, 'getDiskBackend').mockReturnValue(
+      source as unknown as ReturnType<typeof StorageService.getDiskBackend>,
+    );
+    vi.spyOn(StorageService, 'getS3Backend').mockReturnValue(
+      target as unknown as ReturnType<typeof StorageService.getS3Backend>,
+    );
+    boot();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('should outlast a settings save while files are moving', async () => {
+    const job = await startRun();
+    target.put.mockImplementation(() => {
+      queueService.onConfigUpdate({ newConfig: defaults, oldConfig: defaults });
+      return Promise.resolve();
+    });
+
+    await expect(sut.handleMigration(job)).resolves.toBe(JobStatus.Success);
+
+    // set by the start of the run, by the save, and by the file when it ends
+    expect(concurrencies()).toEqual([5, 1, 5]);
+  });
+
+  it.each([
+    { outcome: JobStatus.Success, arrange: () => {} },
+    { outcome: JobStatus.Skipped, arrange: () => source.exists.mockResolvedValue(false) },
+    { outcome: JobStatus.Failed, arrange: () => target.put.mockRejectedValue(new Error('bucket unavailable')) },
+  ])('should be back after a restart once the first file ends ($outcome)', async ({ outcome, arrange }) => {
+    const job = await startRun();
+    arrange();
+
+    boot();
+    await queueService.onConfigInit({ newConfig: defaults });
+    await expect(sut.handleMigration(job)).resolves.toBe(outcome);
+
+    expect(concurrencies()).toEqual([1, 5]);
+  });
+
+  it('should move the file of a job queued by an older build, which does not carry the number', async () => {
+    const { concurrency: _, ...job } = await startRun();
+
+    boot();
+    await queueService.onConfigInit({ newConfig: defaults });
+    await expect(sut.handleMigration(job)).resolves.toBe(JobStatus.Success);
+
+    expect(target.put).toHaveBeenCalled();
+    expect(concurrencies()).toEqual([1]);
   });
 });
