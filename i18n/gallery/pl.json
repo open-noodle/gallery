@@ -477,6 +477,7 @@
     "spatial_scene_job_description": "Obliczaj mapę głębi dla każdego zdjęcia, używaną przez scenę przestrzenną",
     "spatial_scene_offer_all": "Wszystkie zdjęcia",
     "spatial_scene_offer_suitable": "Odpowiednie zdjęcia",
+    "storage_migration": "Migracja pamięci masowej",
     "storage_migration_active": "Migracja jest obecnie w toku",
     "storage_migration_active_jobs": "Aktywne zadania",
     "storage_migration_batch_id": "ID partii",

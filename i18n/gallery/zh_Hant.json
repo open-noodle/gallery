@@ -486,6 +486,7 @@
     "spatial_scene_job_description": "為每張相片計算空間場景所用的深度圖",
     "spatial_scene_offer_all": "所有相片",
     "spatial_scene_offer_suitable": "合適的相片",
+    "storage_migration": "儲存遷移",
     "storage_migration_active": "遷移正在進行中",
     "storage_migration_active_jobs": "進行中的作業",
     "storage_migration_batch_id": "批次 ID",

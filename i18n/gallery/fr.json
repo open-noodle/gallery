@@ -477,6 +477,7 @@
     "spatial_scene_job_description": "Calculer une carte de profondeur pour chaque photo, utilisée par la scène spatiale",
     "spatial_scene_offer_all": "Toutes les photos",
     "spatial_scene_offer_suitable": "Photos adaptées",
+    "storage_migration": "Migration du stockage",
     "storage_migration_active": "Une migration est en cours",
     "storage_migration_active_jobs": "Tâches actives",
     "storage_migration_batch_id": "Identifiant de lot",
