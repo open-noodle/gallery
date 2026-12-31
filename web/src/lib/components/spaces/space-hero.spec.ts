@@ -3,6 +3,7 @@
 import SpaceHero from '#lib/components/spaces/space-hero.test-wrapper.svelte';
 import type { SharedSpaceResponseDto } from '@immich/sdk';
 import { tick } from 'svelte';
+import { addMessages } from 'svelte-i18n';
 import { render } from 'vitest-browser-svelte';
 import { page, userEvent } from 'vitest/browser';
 
@@ -104,8 +105,11 @@ describe('SpaceHero component', () => {
   // --- Photo count on the cover ---
 
   it('renders the photo count on the cover when assetCount is provided', async () => {
-    await render(SpaceHero, { space: makeSpace(), assetCount: 35 });
-    expect(page.getByTestId('hero-photo-count').element()).toMatchTextContent('35');
+    addMessages('dev', { space_album_photo_count: '{count, plural, one {# photo} other {# photos}}' });
+    const screen = await render(SpaceHero, { space: makeSpace(), assetCount: 35 });
+    await expect.element(page.getByTestId('hero-photo-count')).toHaveTextContent('35 photos');
+    await screen.rerender({ space: makeSpace(), assetCount: 1 });
+    await expect.element(page.getByTestId('hero-photo-count')).toHaveTextContent('1 photo');
   });
 
   it('does not render a photo count when assetCount is not provided', async () => {

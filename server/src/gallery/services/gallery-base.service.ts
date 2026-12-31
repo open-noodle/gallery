@@ -149,6 +149,7 @@ export abstract class GalleryBaseService {
       jobRepository: this.jobRepository,
       machineLearningRepository: this.machineLearningRepository,
       mediaRepository: this.mediaRepository,
+      sharedSpaceRepository: this.sharedSpaceRepository,
       videoFaceRepository: this.videoFaceRepository,
       backendMedia: this.backendMedia,
       logger: this.logger,

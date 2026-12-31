@@ -41,7 +41,7 @@ describe('PersonService resource events', () => {
     const auth = AuthFactory.create();
     const id = newUuid();
     mocks.access.person.checkFaceOwnerAccess.mockResolvedValue(new Set([id]));
-    mocks.sharedSpace.getPersonIdsHoldingFace.mockResolvedValue([]);
+    mocks.sharedSpace.getPersonIdsHoldingFaces.mockResolvedValue([]);
     mocks.sharedSpace.recountPersons.mockResolvedValue();
 
     await sut.deleteFace(auth, id, { force: true });

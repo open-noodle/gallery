@@ -113,7 +113,12 @@ internal class UploadQueue(
           again = true
           continue
         }
-        if (stillWanted(job)) return Next.Upload(job)
+        if (stillWanted(job)) {
+          // One answer is good for one send: what waits here with the same bytes, as when the user asks for a photo that is in the
+          // queue already, is asked about again once this one has ended.
+          if (ready.removeAll { it.sha1 == job.sha1 }) again = true
+          return Next.Upload(job)
+        }
       }
       gate(UploadKind.Automatic, DeviceFileType.Image)?.let { photos ->
         if (gate(UploadKind.Automatic, DeviceFileType.Video) != null) return Next.Blocked(photos)

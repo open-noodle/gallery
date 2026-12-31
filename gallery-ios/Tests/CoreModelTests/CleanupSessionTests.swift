@@ -17,6 +17,12 @@ final class FakeCleanup: CleanupServer {
     var failPages: Set<Int> = []
     var failLoad: AppError?
     var refusesGroups: Set<String> = []
+    /// Groups the server is done with: it lists them no more, and refuses a whole request that names one, as servers
+    /// before `not_found` do.
+    var finished: Set<String> = []
+    /// The answer to the first request is lost, after the server finished `finished`.
+    var losesFirstAnswer = false
+    var failRelist = false
     var failStack = false
     /// This page is answered only when released.
     var holdPage = -1
@@ -101,15 +107,18 @@ final class FakeCleanup: CleanupServer {
   }
 
   func duplicates() async throws -> [CleanupSeries] {
-    try call("duplicates") { w, _ in
+    try call("duplicates") { w, log in
       if let error = w.failLoad { throw error }
-      return w.groups
+      if w.failRelist, !log.resolves.isEmpty { throw AppError.unreachable }
+      return log.resolves.isEmpty ? w.groups : w.groups.filter { !w.finished.contains($0.id) }
     }
   }
 
   func resolve(_ groups: [CleanupResolve]) async throws -> Set<String> {
     try call("resolve") { w, log in
       log.resolves.append(groups)
+      if w.losesFirstAnswer, log.resolves.count == 1 { throw AppError.unreachable }
+      if groups.contains(where: { w.finished.contains($0.group) }) { throw AppError.validation("Not found") }
       return Set(groups.map(\.group)).subtracting(w.refusesGroups)
     }
   }
@@ -815,10 +824,10 @@ private func until(_ done: @MainActor () -> Bool) async throws {
     s.decide("g51-")
     let r = await s.apply()
     #expect(
-      server.log.resolves.map(\.count) == [50, 1]
+      server.log.resolves.map(\.count) == [10, 10, 10, 10, 10, 1]
         && server.log.resolves[0][0] == CleanupResolve(group: "g0-", keep: ["g0-1"], trash: ["g0-2"]))
     #expect(
-      server.log.calls.contains("dismiss g51-") && server.log.commits.isEmpty && r.progress == CleanupProgress(done: 3, total: 3))
+      server.log.calls.contains("dismiss g51-") && server.log.commits.isEmpty && r.progress == CleanupProgress(done: 7, total: 7))
     #expect(r.trashed.count == 51 && r.kept == 53 && s.state.series.isEmpty)
   }
 
@@ -834,6 +843,45 @@ private func until(_ done: @MainActor () -> Bool) async throws {
     #expect(
       r.status == .failed && r.trashed == ["a1", "a3"] && s.state.series.map(\.id) == ["b", "c"] && s.state.pendingCount == 2)
     #expect(!server.log.calls.contains { $0.hasPrefix("dismiss") } && r.progress == CleanupProgress(done: 1, total: 2))
+  }
+
+  @Test func duplicatesWhoseAnswerWasLostLeaveAsFarAsTheServerGot() async {
+    let all = (0..<15).map { series("g\($0)-", 2, suggested: [1], source: .duplicates) }
+    let s = await open(.duplicates, all)
+    s.keepSuggestedForAll()
+    server.change {
+      $0.losesFirstAnswer = true
+      $0.finished = ["g0-", "g1-", "g2-", "g3-"]
+    }
+    let lost = await s.apply()
+    // Only what the server said it trashed can be undone.
+    #expect(lost.status == .failed && lost.trashed.isEmpty)
+    guard case .unreachable = lost.error else { return #expect(Bool(false), "not \(String(describing: lost.error))") }
+    #expect(s.state.series.map(\.id) == all.dropFirst(4).map(\.id) && s.state.pendingCount == 11)
+    let again = await s.apply()
+    #expect(again.status == .applied && again.trashed.count == 11 && s.state.series.isEmpty)
+  }
+
+  @Test func duplicatesResolvedElsewhereDoNotHoldUpTheRest() async {
+    let all = (0..<12).map { series("g\($0)-", 2, suggested: [1], source: .duplicates) }
+    let s = await open(.duplicates, all)
+    s.keepSuggestedForAll()
+    server.change { $0.finished = ["g0-", "g1-", "g2-"] }
+    let r = await s.apply()
+    #expect(r.status == .applied && r.trashed.count == 9 && s.state.series.isEmpty)
+    #expect(server.log.resolves.map(\.count) == [10, 7, 2])
+  }
+
+  @Test func aRefusedRequestIsNotSentAgainWhenTheListCannotBeRead() async {
+    let all = (0..<3).map { series("g\($0)-", 2, suggested: [1], source: .duplicates) }
+    let s = await open(.duplicates, all)
+    s.keepSuggestedForAll()
+    server.change {
+      $0.finished = ["g0-"]
+      $0.failRelist = true
+    }
+    let r = await s.apply()
+    #expect(r.status == .failed && server.log.resolves.count == 1 && s.state.pendingCount == 3)
   }
 
   @Test func duplicatesComeBackOnlyFromTheServer() async throws {

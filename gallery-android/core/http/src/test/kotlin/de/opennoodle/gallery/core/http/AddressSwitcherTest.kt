@@ -22,8 +22,11 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.plus
 import kotlinx.coroutines.runBlocking
 import okhttp3.HttpUrl
 import okhttp3.tls.HandshakeCertificates
@@ -96,6 +99,7 @@ class AddressSwitcherTest {
       }
       .sslSocketFactory(trusts.sslSocketFactory(), trusts.trustManager).build()
   }
+  private var process = SupervisorJob()
   private lateinit var connection: ServerConnection
   private lateinit var switcher: AddressSwitcher
   private lateinit var session: Session
@@ -134,7 +138,11 @@ class AddressSwitcherTest {
     open()
   }
 
+  /** As a new process: the one before is gone, and what it was still asking changes nothing. */
   private fun open() {
+    runBlocking { process.cancelAndJoin() }
+    process = SupervisorJob(scope.coroutineContext.job)
+    val scope = scope + process
     val before = network.listeners
     connection = ServerConnection(scope, sessions, base, { settings.state.value.headersFor(it) }, network, foreground, log, waits = patient)
     switcher = AddressSwitcher(

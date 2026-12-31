@@ -34,6 +34,15 @@ struct ServerFactsTests {
     }
   }
 
+  @Test func aiStarsAreThereOnlyWhereDeclared() throws {
+    func has(_ features: String) throws -> Bool {
+      let read = try JSONDecoder().decode(ServerFeatures.self, from: Data(features.utf8))
+      return ServerFacts(version: ServerVersion(6, 1, 0), features: read).capabilities.contains(.aiStars)
+    }
+    #expect(try has(#"{"aiStars":true}"#))
+    #expect(try !has(#"{"aiStars":false}"#) && !has("{}"))
+  }
+
   /// The PIN and the elevated session came with Immich 1.133: an older server shows no locked folder.
   @Test func theLockedFolderCameWithImmich1133() {
     func has(_ version: ServerVersion) -> Bool {

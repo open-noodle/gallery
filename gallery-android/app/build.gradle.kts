@@ -30,11 +30,12 @@ android {
     // No phone of Android 11 or later runs 32-bit x86, and every library would come once more for it.
     ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
     versionCode = env("GALLERY_ANDROID_VERSION_CODE").orElse("1").get().toInt()
-    versionName = env("GALLERY_ANDROID_VERSION_NAME").orElse("0.1.0").get()
-    // Previews are numbered on their own; these are the Gallery release whose servers they are made for, and the Immich it is based on.
+    // The newest Gallery release unless a release is given its own. Also what the app compares with its server's.
+    val latest = providers.exec { commandLine("bash", layout.settingsDirectory.file("../branding/scripts/latest-version.sh").asFile.path) }
+    versionName = env("GALLERY_ANDROID_VERSION_NAME").orElse(latest.standardOutput.asText.map { it.trim() }).get()
+    // The Immich it is based on.
     val branding = providers.fileContents(layout.settingsDirectory.file("../branding/config.json")).asText
     buildConfigField("String", "IMMICH_VERSION", "\"${((JsonSlurper().parseText(branding.get()) as Map<*, *>)["upstream"] as Map<*, *>)["version"]}\"")
-    buildConfigField("String", "GALLERY_VERSION", "\"${env("GALLERY_VERSION").orElse("5.11.1").get()}\"")
     // Casting needs no Google library (app/cast); a build may still leave it out, and then shows no way to it.
     buildConfigField("boolean", "CAST", providers.gradleProperty("gallery.cast").orElse("true").get())
   }

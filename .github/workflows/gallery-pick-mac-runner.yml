@@ -1,0 +1,52 @@
+# Chooses where an iOS job runs: a maintainer's Mac while it is online and the run is trusted, else the hosted xcode-27
+# image. The Mac's side is in the private repository open-noodle/mac-runner; it checks for itself what it runs, by the
+# workflow's file name too. The conditions here only keep a run it would refuse from being sent to it. A pull request from
+# a fork may see no variables, and then takes the hosted runner.
+name: Pick a Mac runner
+on:
+  workflow_call:
+    outputs:
+      label:
+        description: The label for runs-on
+        value: ${{ jobs.pick.outputs.label }}
+
+permissions: {}
+
+jobs:
+  pick:
+    name: Pick a runner
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    outputs:
+      label: ${{ steps.pick.outputs.label }}
+    steps:
+      - name: Pick
+        id: pick
+        env:
+          SEEN: ${{ vars.MAC_RUNNER_SEEN }}
+          ACTORS: ${{ vars.MAC_RUNNER_ACTORS }}
+          EVENT: ${{ github.event_name }}
+          ACTOR: ${{ github.actor }}
+          TRIGGERING_ACTOR: ${{ github.triggering_actor }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+        run: |
+          trusted() { [[ -n "$1" && " $ACTORS " == *" $1 "* ]]; }
+          label=xcode-27
+          [[ "$SEEN" =~ ^[0-9]+$ ]] || SEEN=0
+          age=$(( $(date +%s) - SEEN ))
+          if (( age > 300 )); then
+            why='the Mac is offline'
+          elif [[ "$EVENT" == pull_request && "$HEAD_REPO" != "$GITHUB_REPOSITORY" ]]; then
+            why='a pull request from a fork'
+          elif [[ "$EVENT" == pull_request ]] && ! trusted "$AUTHOR"; then
+            why='the author is not on the list'
+          elif [[ "$EVENT" != schedule ]] && ! { trusted "$ACTOR" && trusted "$TRIGGERING_ACTOR"; }; then
+            why='started by an account not on the list'
+          else
+            label=gallery-mac
+            why="the Mac was online ${age}s ago"
+          fi
+          echo "label=$label" >> "$GITHUB_OUTPUT"
+          echo "$label: $why" | tee -a "$GITHUB_STEP_SUMMARY"

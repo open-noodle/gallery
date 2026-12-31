@@ -7,6 +7,7 @@ import {
   type FilterState,
   type FilterSuggestionsResponse,
 } from '#lib/components/filter-panel/filter-panel.ts';
+import { filterPanelStartsClosed } from '#lib/gallery/stores/preferences.store.ts';
 import { getTimelineTopVisibleAnchor } from '#lib/gallery/timeline/timeline-anchor.ts';
 import { assetMultiSelectManager } from '#lib/managers/asset-multi-select-manager.svelte.ts';
 import {
@@ -37,6 +38,7 @@ import {
 import {
   buildSearchablePageUrl,
   clearSearchablePageSearch,
+  getSearchablePageBasePath,
   getSearchablePageFilterState,
   getSearchablePageState,
 } from '#lib/utils/searchable-page-search.ts';
@@ -226,7 +228,13 @@ export class FilteredTimelineController {
     $effect(() => {
       this.#filtersBeforePanelChange = this.filters;
     });
-    $effect(() => globalSearchManager.registerSearchablePageFilters(() => this.filters));
+    // A person's page has filters but shows no search results, so a search from it opens Photos. Its filters stay
+    // behind: in a space they hold the ids of space people, which Photos does not know.
+    $effect(() =>
+      globalSearchManager.registerSearchablePageFilters(() =>
+        getSearchablePageBasePath(page.url.pathname) ? this.filters : undefined,
+      ),
+    );
     if (config.resolveNames !== false) {
       $effect(() => {
         for (const { id, name } of config.ownerNameSeed?.() ?? []) {
@@ -236,6 +244,17 @@ export class FilteredTimelineController {
       });
     }
     $effect(() => this.#onUrlChange());
+    // Another album or space in the same route component is a new arrival for "start closed" too.
+    let entity = config.entityKey?.();
+    $effect(() => {
+      const next = config.entityKey?.();
+      if (next !== entity) {
+        entity = next;
+        if (get(filterPanelStartsClosed)) {
+          this.filterCollapsed = true;
+        }
+      }
+    });
   }
 
   /** Remount key for the panel: a mode or query switch swaps its whole suggestions provider. */
@@ -331,6 +350,12 @@ export class FilteredTimelineController {
     if (this.config.urlMode === 'filter-state' || !this.showSearchResults) {
       this.#syncUrl(this.filters);
     }
+  };
+
+  /** The no-match screen's button: the text goes too, or nothing would come back. */
+  clearSearchAndFilters = () => {
+    this.onClearAll();
+    this.clearSearch();
   };
 
   clearSearch = () => {

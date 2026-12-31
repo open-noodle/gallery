@@ -292,6 +292,16 @@ struct WhatsNewTests {
     #expect(settings.value.whatsNewSeen == "9.0.0")
   }
 
+  /// A stock Immich server has no picture of a person to choose and no AI stars; one that has not
+  /// answered yet is not promised them either.
+  @Test func theDialogLeavesOutWhatTheServerLacks() {
+    #expect(WhatsNew.highlights(on: Capabilities([.sharedSpaces, .aiStars], loaded: true)) == WhatsNew.highlights)
+    for server in [Capabilities([.memories], loaded: true), .unknown] {
+      let ids = WhatsNew.highlights(on: server).map(\.id)
+      #expect(ids == WhatsNew.highlights.map(\.id).filter { $0 != "person-picture" && $0 != "ai-stars" })
+    }
+  }
+
   @Test func theBatchHasWordsInEveryLanguage() {
     #expect(!WhatsNew.highlights.isEmpty && WhatsNew.isNewer(WhatsNew.release, than: "5.5.0"))
     for tag in ["en", "de", "fr", "it", "nl", "pl", "es", "ru", "zh-Hans", "zh-Hant"] {

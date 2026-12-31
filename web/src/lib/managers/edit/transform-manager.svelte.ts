@@ -55,6 +55,11 @@ class TransformManager implements EditToolManager {
   cropAspectRatio = $state('free');
   originalImageSize = $state<ImageDimensions>({ width: 1000, height: 1000 });
   region = $state({ x: 0, y: 0, width: 100, height: 100 });
+  /**
+  Gallery: the photo's saved edits, until the preview and the frame it is shown in both have a size. There is nothing to
+  crop by before that, and a saved crop stays as it is (#1752).
+  */
+  unmeasured = $state.raw<EditActions | null>([]);
   previewImageSize = $derived({
     width: this.cropImageSize.width * this.cropImageScale,
     height: this.cropImageSize.height * this.cropImageScale,
@@ -71,6 +76,10 @@ class TransformManager implements EditToolManager {
   edits = $derived.by(() => this.getEdits());
 
   setAspectRatio(aspectRatio: string) {
+    if (this.unmeasured) {
+      return;
+    }
+
     this.hasChanges = true;
     this.cropAspectRatio = aspectRatio;
 
@@ -86,16 +95,14 @@ class TransformManager implements EditToolManager {
   }
 
   checkEdits() {
-    return (
-      Math.abs(this.previewImageSize.width - this.region.width) > 2 ||
-      Math.abs(this.previewImageSize.height - this.region.height) > 2 ||
-      this.mirrorHorizontal ||
-      this.mirrorVertical ||
-      this.normalizedRotation !== 0
-    );
+    return this.checkCropEdits() || this.mirrorHorizontal || this.mirrorVertical || this.normalizedRotation !== 0;
   }
 
   checkCropEdits() {
+    if (this.unmeasured) {
+      return this.unmeasured.some(({ action }) => action === AssetEditAction.Crop);
+    }
+
     return (
       Math.abs(this.previewImageSize.width - this.region.width) > 2 ||
       Math.abs(this.previewImageSize.height - this.region.height) > 2
@@ -105,7 +112,9 @@ class TransformManager implements EditToolManager {
   getEdits(): EditActions {
     const edits: EditActions = [];
 
-    if (this.checkCropEdits()) {
+    if (this.unmeasured) {
+      edits.push(...this.unmeasured.filter(({ action }) => action === AssetEditAction.Crop));
+    } else if (this.checkCropEdits()) {
       // Convert from display coordinates to loaded preview image coordinates
       let cropRegion = this.getRegionInPreviewCoords(this.region);
 
@@ -166,6 +175,7 @@ class TransformManager implements EditToolManager {
     this.imageRotation = 0;
     this.mirrorHorizontal = false;
     this.mirrorVertical = false;
+    this.unmeasured &&= [];
     await tick();
 
     this.onImageLoad([]);
@@ -175,6 +185,7 @@ class TransformManager implements EditToolManager {
     const originalSize = getDimensions(asset.exifInfo!);
     this.originalImageSize = { width: originalSize.width ?? 0, height: originalSize.height ?? 0 };
 
+    this.unmeasured = edits;
     this.imgElement = new Image();
     this.imgElement.crossOrigin = 'anonymous';
 
@@ -231,6 +242,7 @@ class TransformManager implements EditToolManager {
     this.cropImageScale = 1;
     this.cropAspectRatio = 'free';
     this.hasChanges = false;
+    this.unmeasured = [];
   }
 
   mirror(axis: 'horizontal' | 'vertical') {
@@ -416,8 +428,12 @@ class TransformManager implements EditToolManager {
 
   onImageLoad(edits: EditActions | null = null) {
     const img = this.imgElement;
-    if (!this.cropAreaEl || !img) {
+    if (!this.cropAreaEl || !img || !img.width || !this.cropAreaEl.clientWidth) {
       return;
+    }
+    if (this.unmeasured) {
+      edits = this.unmeasured;
+      this.unmeasured = null;
     }
 
     this.cropImageSize = { width: img.width, height: img.height };
@@ -520,6 +536,11 @@ class TransformManager implements EditToolManager {
   }
 
   resizeCanvas() {
+    if (this.unmeasured) {
+      this.onImageLoad();
+      return;
+    }
+
     const img = this.imgElement;
     const cropArea = this.cropAreaEl;
 
@@ -538,7 +559,7 @@ class TransformManager implements EditToolManager {
   }
 
   handleMouseDownOn(e: MouseEvent, resizeBoundary: ResizeBoundary) {
-    if (e.button !== 0) {
+    if (e.button !== 0 || this.unmeasured) {
       return;
     }
 

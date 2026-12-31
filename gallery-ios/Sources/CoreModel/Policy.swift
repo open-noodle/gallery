@@ -13,6 +13,8 @@ public enum Capability: CaseIterable, Sendable {
   case lockedFolder
   /// An album's owner pins it, and pinned albums are listed first: Immich 4's feature level 4 (`ServerFeatureLevel.albumPinning`).
   case albumPinning
+  /// A model's picks have a star of their own (`specs/2026-12-27-ai-stars-design.md`).
+  case aiStars
 }
 
 /// Absent means "no" and "not known yet" alike, so a control is hidden until the server says otherwise. `loaded` tells the

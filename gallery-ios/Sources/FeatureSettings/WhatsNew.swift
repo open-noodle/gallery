@@ -1,4 +1,5 @@
 import CoreAPI
+import CoreModel
 import GalleryStrings
 import SwiftUI
 import UIDesign
@@ -10,6 +11,8 @@ struct Highlight: Hashable, Identifiable, Sendable {
   let body: StringKey
   /// Stands in for the Flutter app's screenshot, which is not in this app.
   let symbol: String
+  /// What the server must have for it; the dialog leaves it out elsewhere.
+  var needs: Capability?
 }
 
 /// What's new: the batch of `feature_message_gallery.model.dart`, shown once as a dialog and always in settings.
@@ -19,14 +22,20 @@ public enum WhatsNew {
   public static let release = "6.1.0"
 
   static let highlights = [
-    Highlight(id: "person-picture", title: S.person_picture_title, body: S.person_picture_body, symbol: "person.crop.circle"),
+    Highlight(id: "person-picture", title: S.person_picture_title, body: S.person_picture_body, symbol: "person.crop.circle", needs: .sharedSpaces),
     Highlight(id: "person-search", title: S.person_search_title, body: S.person_search_body, symbol: "magnifyingglass"),
     Highlight(id: "place-search", title: S.place_search_title, body: S.place_search_body, symbol: "mappin.and.ellipse"),
-    Highlight(id: "ai-stars", title: S.ai_stars_title, body: S.ai_stars_body, symbol: "sparkle"),
+    Highlight(id: "ai-stars", title: S.ai_stars_title, body: S.ai_stars_body, symbol: "sparkle", needs: .aiStars),
     // Not on Android, whose library lists every frame of a burst.
     Highlight(id: "burst-backup", title: S.burst_backup_title, body: S.burst_backup_body, symbol: "square.stack.3d.down.right"),
     Highlight(id: "backup-pictures", title: S.backup_pictures_title, body: S.backup_pictures_body, symbol: "icloud.and.arrow.up"),
+    Highlight(id: "large-duplicates", title: S.large_duplicates_title, body: S.large_duplicates_body, symbol: "square.on.square"),
   ]
+
+  /// The cards of the dialog on this server; the page in settings lists them all, as on Android.
+  static func highlights(on server: Capabilities) -> [Highlight] {
+    highlights.filter { $0.needs.map(server.contains) ?? true }
+  }
 
   /// Whether the dialog shows now; marks the batch seen either way. A fresh sign-in has nothing to catch up on, so it only
   /// marks (`login_form.dart`); nor has a fresh install, which has no mark at all, whichever way it comes to the photos.
@@ -92,13 +101,14 @@ struct WhatsNewScreen: View {
 
 /// The dialog, once per batch: skip, or next until the last.
 public struct WhatsNewSheet: View {
+  private let highlights: [Highlight]
   @State private var page = 0
   @Environment(\.strings) private var tr
   @Environment(\.dismiss) private var dismiss
 
-  public init() {}
+  public init(server: Capabilities) { highlights = WhatsNew.highlights(on: server) }
 
-  private var isLast: Bool { page >= WhatsNew.highlights.count - 1 }
+  private var isLast: Bool { page >= highlights.count - 1 }
 
   public var body: some View {
     NavigationStack {
@@ -108,7 +118,7 @@ public struct WhatsNewSheet: View {
             Text(tr(S.whats_new)).font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
             Text(tr(S.whats_new_version, ["version": .text(WhatsNew.release)])).foregroundStyle(.secondary)
           }
-          if WhatsNew.highlights.indices.contains(page) { HighlightCard(highlight: WhatsNew.highlights[page]) }
+          if highlights.indices.contains(page) { HighlightCard(highlight: highlights[page]) }
         }
         .padding()
         .frame(maxWidth: 520)

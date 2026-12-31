@@ -53,6 +53,7 @@ public struct ServerFeatures: Hashable, Codable, Sendable {
   public var searchOptions: Bool?
   public var spatialScene: Bool?
   public var dataSaverVideo: Bool?
+  public var aiStars: Bool?
   /// `POST /assets/raw`, which the upload extension needs. Absent on older Gallery servers and stock Immich: 9b uploads.
   public var rawUpload: Bool?
 
@@ -75,6 +76,7 @@ public struct ServerFeatures: Hashable, Codable, Sendable {
     searchOptions = box.lenient(Bool.self, .searchOptions)
     spatialScene = box.lenient(Bool.self, .spatialScene)
     dataSaverVideo = box.lenient(Bool.self, .dataSaverVideo)
+    aiStars = box.lenient(Bool.self, .aiStars)
     rawUpload = box.lenient(Bool.self, .rawUpload)
   }
 }
@@ -152,6 +154,7 @@ public struct ServerFacts: Hashable, Codable, Sendable {
     if features.trash == true { available.insert(.trash) }
     if features.map == true { available.insert(.map) }
     if features.smartSearch == true { available.insert(.smartSearch) }
+    if features.aiStars == true { available.insert(.aiStars) }
     if features.syncRequestTypes != nil { available.insert(.declaredSyncTypes) }
     // The endpoint and the stream came together.
     if features.syncRequestTypes?.contains("AssetFavoritesV1") == true { available.insert(.viewerFavorites) }

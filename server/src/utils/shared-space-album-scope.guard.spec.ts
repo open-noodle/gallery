@@ -189,11 +189,6 @@ const ALBUM_ALLOWLIST: Record<string, string> = {
   // invisible to them. Pre-existing; membership/thumbnail lookups (see Scan 2).
   'shared-space.repository.ts::findSpaceForAssetAndUser':
     'GUARD-DISCOVERED album gap: union(direct,library) omits album arm (pre-existing, follow-up)',
-  // Thumbnail-face lookup: or(direct,library) omits the album arm, so an album-only
-  // linked asset can't supply a fallback thumbnail. Visibility-gated (line 1486), so
-  // no visibility leak — a pre-existing album-completeness gap, tracked separately.
-  'shared-space.repository.ts::getPersonalThumbnailForSpacePerson':
-    'GUARD-DISCOVERED album gap: or(direct,library) omits album arm (pre-existing, follow-up)',
   // Library-path EXIF restore write-infra (Slice 7 / L4): UPDATE asset_exif.updatedAt scoped to
   // space-linked libraries so restored library assets re-stream EXIF. Library-path-specific (the
   // album path has emitAlbumAssetVisibilityRestore); no album arm applies, no asset content served.
@@ -347,6 +342,10 @@ const VIS_ALLOWLIST: Record<string, string> = {
   // rbac-6: album owner's management view of every space this album is linked into —
   // returns spaceId/spaceName/linkedById/showInTimeline only, never asset rows.
   'shared-space.repository.ts::getAlbumSpaceLinks': 'returns space-album link metadata for the owner; no asset content',
+
+  // An id source for the people counts. Each query using it joins `asset` and gates it there;
+  // space-people-contributions.medium.spec.ts checks that locked and hidden photos stay out of every one.
+  'shared-space.repository.ts::peopleAssetIds': 'returns asset ids only; each caller gates the asset row it joins',
 
   // — Anti-join membership gates: read direct/library/album rows to check that an
   //   asset is NOT already reachable via another space path (removal / face cleanup).

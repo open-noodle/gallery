@@ -60,9 +60,12 @@ class RandomTest {
     private val renamed = HashSet<Phone.File>()
     private val rebuilt = HashSet<Phone.File>()
 
-    /** An edit that shows nowhere has happened since the last one that did. */
-    private val silent = HashSet<Phone.File>()
-    private val contents = HashMap<Phone.File, MutableSet<String>>()
+    /** What was in a file, by all that the store says of it: its size and the second it was written in. */
+    private val contents = HashMap<Phone.File, MutableMap<Pair<Long, Long>, MutableSet<String>>>()
+
+    /** Had other bytes too that look the same to the store: also after two edits within a second, the second back to the old size. */
+    private fun silent(file: Phone.File) = alike(file).size > 1
+    private fun alike(file: Phone.File) = contents.getValue(file).getValue(file.storeSize to file.second)
 
     private fun pick(): Phone.File? = phone.files.takeIf { it.isNotEmpty() }?.random(random)
     private fun folder() = listOf(CAMERA, CAMERA, "Pictures/Trip/", "Download/").random(random)
@@ -73,7 +76,7 @@ class RandomTest {
     }
 
     private fun wrote(file: Phone.File) {
-      contents.getOrPut(file) { HashSet() } += file.content
+      contents.getOrPut(file) { HashMap() }.getOrPut(file.storeSize to file.second) { HashSet() } += file.content
     }
 
     private fun change() {
@@ -86,17 +89,13 @@ class RandomTest {
         }
         3 -> file?.let {
           phone.edit(it, content())
-          silent -= it
           wrote(it)
           tell("edit ${it.name}")
         }
         4 -> file?.let {
-          val size = it.content.length
-          val second = it.second
           phone.editWithinSecond(it, if (random.nextBoolean()) it.content.reversed().replaceFirstChar { c -> if (c == 'y') 'z' else 'y' } else content())
-          if (it.content.length == size && it.second == second) silent += it else silent -= it
           wrote(it)
-          tell("edit within the second ${it.name} ${it in silent}")
+          tell("edit within the second ${it.name} ${silent(it)}")
         }
         5 -> file?.let {
           phone.rename(it, "${names++}.jpg")
@@ -245,8 +244,7 @@ class RandomTest {
         val store = phone.volumes.getValue(row.volume)
         val file = store.files.firstOrNull { it.id == row.id && store.version == row.version } ?: continue
         if (file.storeSize != row.size || file.second * 1000 != row.modified) continue
-        val allowed = if (file in silent) contents.getValue(file).map(::hex) else listOf(hex(file.content))
-        assertTrue("${row.name} has the checksum of other bytes", checksum in allowed)
+        assertTrue("${row.name} has the checksum of other bytes", checksum in alike(file).map(::hex))
       }
     }
 
@@ -257,7 +255,6 @@ class RandomTest {
         synchronized(this) {
           if (disturbed && random.nextInt(3) == 0) {
             phone.editWithinSecond(file, file.content.reversed() + "!")
-            silent -= file
             wrote(file)
             tell("written while hashed ${file.name}")
           }
@@ -295,7 +292,7 @@ class RandomTest {
       for (row in index.filter { it.folder == "Camera" }) {
         val file = phone.files.single { it.name == row.name }
         assertEquals("${row.name} is hashed", "hashed", row.state)
-        if (file !in silent) assertEquals(row.name, hex(file.content), row.checksum)
+        if (!silent(file)) assertEquals(row.name, hex(file.content), row.checksum)
       }
     }
   }
