@@ -1531,6 +1531,7 @@
   "filter_to": "По",
   "filter_unidentified_people": "Неопознанные люди",
   "filter_unidentified_people_hint": "Фото и видео, где есть хотя бы одно лицо без имени",
+  "filtered_empty_clear_hint": "Сбросьте фильтры, чтобы снова увидеть свои фото.",
   "fix_incorrect_match_not_found": "Переназначено фото: {moved} из {total}. На остальных соответствие не найдено, они всё ещё выбраны.",
   "fix_incorrect_match_partial": "Переназначено фото: {moved} из {total}. Остальные не удалось изменить, они всё ещё выбраны.",
   "fix_incorrect_match_prompt": "Переназначить выбранные фото ({count, number}) на {name, select, null {выбранного человека} other {человека с именем {name}}}?",

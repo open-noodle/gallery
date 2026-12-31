@@ -1531,6 +1531,7 @@
   "filter_to": "Au",
   "filter_unidentified_people": "Personnes non identifiées",
   "filter_unidentified_people_hint": "Photos et vidéos avec au moins un visage que vous n’avez pas nommé",
+  "filtered_empty_clear_hint": "Effacez les filtres pour revoir vos photos.",
   "fix_incorrect_match_not_found": "Photos réattribuées : {moved} sur {total}. Aucune association n’a été trouvée dans les autres. Elles restent sélectionnées.",
   "fix_incorrect_match_partial": "Photos réattribuées : {moved} sur {total}. Les autres n’ont pas pu être modifiées et restent sélectionnées.",
   "fix_incorrect_match_prompt": "Réattribuer {count, plural, one {cette photo} other {ces # photos}} à {name, select, null {la personne sélectionnée} other {{name}}} ?",

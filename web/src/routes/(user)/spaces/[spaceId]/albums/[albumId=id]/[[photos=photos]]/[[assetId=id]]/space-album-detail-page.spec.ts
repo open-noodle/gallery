@@ -932,15 +932,23 @@ describe('Space album detail page', () => {
     expect(bar).toHaveAttribute('data-has-add-all', 'true');
   });
 
-  it('browse: when filtered to empty, the filtered-empty block replaces the timeline; clear restores it', async () => {
+  it('browse: when filtered to empty, the shared empty state shows under the album title in the mounted timeline; clear restores it', async () => {
     setMockTimelineEmpty();
     await renderPage();
     await userEvent.click(page.getByTestId('filter-panel-add-person'));
-    await expect.element(page.getByTestId('browse-filtered-empty')).toBeInTheDocument();
-    await expect.element(page.getByTestId('space-album-timeline')).not.toBeInTheDocument();
-    await userEvent.click(page.getByTestId('browse-clear-filters'));
-    await expect.element(page.getByTestId('browse-filtered-empty')).not.toBeInTheDocument();
-    await expect.element(page.getByTestId('space-album-timeline')).toBeInTheDocument();
+    await expect.element(page.getByTestId('empty-state-message')).toMatchTextContent('No photos match your filters');
+    await expect
+      .element(page.getByTestId('empty-state-message'))
+      .toMatchTextContent('Clear the filters to see your photos again.');
+    // Not hidden, not unmounted (unmounting resets the timeline's manager and the page would mount it again,
+    // forever): the album's title and description stay above the message.
+    const timeline = page.getByTestId('space-album-timeline');
+    await expect.element(timeline).toBeInTheDocument();
+    expect(timeline.element().closest('.hidden')).toBeNull();
+    expect(timeline.element().contains(page.getByTestId('empty-state-message').element())).toBe(true);
+    await expect.element(timeline.getByTestId('album-details')).toBeInTheDocument();
+    await userEvent.click(page.getByTestId('empty-state-clear'));
+    await expect.element(page.getByTestId('empty-state-message')).not.toBeInTheDocument();
   });
 
   it('browse: the FilterPanel is hidden when the album is genuinely empty (no assets, no filters)', async () => {
@@ -990,16 +998,16 @@ describe('Space album detail page', () => {
     await expect.element(page.getByTestId('active-filters-bar')).toBeInTheDocument();
   });
 
-  it('add mode: filtered-empty replaces the picker timeline; clear restores it', async () => {
+  it('add mode: the shared empty state shows over a hidden picker timeline; clear restores it', async () => {
     setMockTimelineEmpty();
     await renderPage({ members: [makeMember(SharedSpaceRole.Editor)], album: makeAlbum({ id: 'album-1' }) });
     await userEvent.click(page.getByTestId('add-photos-button'));
     await userEvent.click(page.getByTestId('filter-panel-add-person'));
-    await expect.element(page.getByTestId('picker-filtered-empty')).toBeInTheDocument();
-    await expect.element(page.getByTestId('space-album-timeline')).not.toBeInTheDocument();
-    await userEvent.click(page.getByTestId('picker-clear-filters'));
-    await expect.element(page.getByTestId('picker-filtered-empty')).not.toBeInTheDocument();
-    await expect.element(page.getByTestId('space-album-timeline')).toBeInTheDocument();
+    await expect.element(page.getByTestId('empty-state-message')).toMatchTextContent('No photos match your filters');
+    expect(page.getByTestId('space-album-timeline').element().closest('.hidden')).not.toBeNull();
+    await userEvent.click(page.getByTestId('empty-state-clear'));
+    await expect.element(page.getByTestId('empty-state-message')).not.toBeInTheDocument();
+    expect(page.getByTestId('space-album-timeline').element().closest('.hidden')).toBeNull();
   });
 
   it('picker filters are reset after a successful add (returns to browse with no active filters)', async () => {
@@ -1541,7 +1549,7 @@ describe('Space album detail page', () => {
 
       await renderPage();
 
-      await userEvent.click(page.getByTestId('browse-clear-filters'));
+      await userEvent.click(page.getByTestId('empty-state-clear'));
 
       await vi.waitFor(() => {
         const [target] = vi.mocked(goto).mock.calls.at(-1) as [string];

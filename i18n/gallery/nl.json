@@ -1532,6 +1532,7 @@
   "filter_to": "Tot",
   "filter_unidentified_people": "Onbekende mensen",
   "filter_unidentified_people_hint": "Foto's en video's met minstens één gezicht dat je geen naam hebt gegeven",
+  "filtered_empty_clear_hint": "Wis de filters om je foto's weer te zien.",
   "fix_incorrect_match_not_found": "{moved} van {total} foto’s opnieuw toegewezen. Op de andere is geen overeenkomst gevonden. Ze zijn nog geselecteerd.",
   "fix_incorrect_match_partial": "{moved} van {total} foto’s opnieuw toegewezen. De andere konden niet worden gewijzigd en zijn nog geselecteerd.",
   "fix_incorrect_match_prompt": "{count, plural, one {Deze foto} other {Deze # foto’s}} opnieuw toewijzen aan {name, select, null {de geselecteerde persoon} other {{name}}}?",

@@ -1544,6 +1544,7 @@
   "filter_to": "到",
   "filter_unidentified_people": "未識別的人物",
   "filter_unidentified_people_hint": "至少有一張未命名臉孔的相片和影片",
+  "filtered_empty_clear_hint": "清除篩選條件即可重新查看相片。",
   "fix_incorrect_match_not_found": "已重新指派 {total} 張照片中的 {moved} 張。其餘照片中找不到相符項目，仍為選取狀態。",
   "fix_incorrect_match_partial": "已重新指派 {total} 張照片中的 {moved} 張。其餘照片無法變更，仍為選取狀態。",
   "fix_incorrect_match_prompt": "要將{count, plural, one {這張照片} other {這 # 張照片}}重新指派給{name, select, null {所選人物} other {{name}}}嗎？",

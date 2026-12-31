@@ -1546,6 +1546,7 @@
   "filter_to": "到",
   "filter_unidentified_people": "未识别的人物",
   "filter_unidentified_people_hint": "至少有一张未命名人脸的照片和视频",
+  "filtered_empty_clear_hint": "清除筛选条件即可重新查看照片。",
   "fix_incorrect_match_not_found": "已重新指派 {total} 张照片中的 {moved} 张。其余照片中未找到匹配，仍处于选中状态。",
   "fix_incorrect_match_partial": "已重新指派 {total} 张照片中的 {moved} 张。其余照片无法更改，仍处于选中状态。",
   "fix_incorrect_match_prompt": "将{count, plural, one {这张照片} other {这 # 张照片}}重新指派到{name, select, null {所选人物} other {{name}}}？",
