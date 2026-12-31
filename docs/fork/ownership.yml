@@ -535,7 +535,6 @@ features:
       - .github/scripts/openvino-builder-tag*.mjs
       - .github/workflows/storage-migration*.yml
       - .github/workflows/docs-build.yml
-      - .github/workflows/docs-deploy.yml
       - server/src/schema/migrations-gallery/**
       - server/bin/sync-gallery-migrations.mjs
       - server/src/bin/gallery-migrations.ts
