@@ -338,8 +338,8 @@ upstream's validation, which the fork's free-form `data` schema still needs.
 Delivery replaces the all-clients filter with the capability gate "Adopting upstream's birthday later" asked for:
 `syncedMemoryTypes(isForkAwareClient, withBirthday)` sends `birthday` on MemoriesV2, MemoryToAssetsV2 and
 `GET /memories`, and never on V1. Gallery apps since 5.8.0 decode the type (their enum appends `birthday` after
-`rule`, so the mobile enum order and its invariant stay); an older Gallery app is flagged `legacyGalleryApp` and
-gets no `birthday` from the list or its count. `isMemoryTypeVisible` no longer hides the type, so a `birthday`
+`rule`, so the mobile enum order and its invariant stay); an older Gallery app was flagged `legacyGalleryApp` and
+got no `birthday` from the list or its count, until that flag was removed (2026-12-31, see the layering design). `isMemoryTypeVisible` no longer hides the type, so a `birthday`
 row now takes part in overlap reconciliation as an unmanaged memory.
 
 No migration: the rule's `type = 'rule'`, `ruleId = 'birthday'` rows never overlap upstream's rows (the rule wrote

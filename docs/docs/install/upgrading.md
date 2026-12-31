@@ -33,6 +33,10 @@ Back up your database first. Then check the database image in your `docker-compo
 The [v6.0.0 release notes](https://github.com/open-noodle/gallery/releases/tag/v6.0.0) list the other changes, including
 what a reverse proxy now has to forward.
 
+## Apps older than 5.9.0
+
+Servers released from January 2027 on treat a Gallery app older than 5.9.0 (22 October 2026) as an Immich app. Spaces disappear from such an app, and its memories may fail to load. Your photos, albums and backup keep working, and nothing is lost on the server. Update the app to 5.9.0 or later from the store to get everything back.
+
 ## FUTO Backups is no longer included
 
 Gallery v5.11.0 to v6.0.1 contained FUTO Backups, an online backup service run by FUTO. Releases after v6.0.1 do not.
