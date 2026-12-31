@@ -33,6 +33,7 @@ import de.opennoodle.gallery.feature.editor.EditorPorts
 import de.opennoodle.gallery.feature.editor.EditorStage
 import de.opennoodle.gallery.feature.editor.editorPicture
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
@@ -40,6 +41,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import okhttp3.Call
 import java.util.concurrent.ConcurrentHashMap
+import kotlin.time.Duration.Companion.minutes
 
 /** The editor of this session, over the viewer; it comes back after the process was ended, with what it showed. */
 @Composable
@@ -63,7 +65,7 @@ fun AppCore.editTools(photo: AssetDetails): EditTools? {
 
 /**
  * Which photos of others the viewer may edit, a space's owners and editors those of its members. The server is asked about each photo
- * once, when it is looked at, and until it said yes the answer is no. The answers are read while composing, which then runs again.
+ * when it is looked at, and until it said yes the answer is no. The answers are read while composing, which then runs again.
  */
 internal class EditRights(
   private val scope: CoroutineScope,
@@ -72,6 +74,8 @@ internal class EditRights(
   private val ask: suspend (RemoteId) -> Boolean,
 ) {
   private val known = mutableStateMapOf<Pair<AccountKey, RemoteId>, Boolean>()
+
+  /** Those being asked about, and for a while those the server said no to. */
   private val asking = ConcurrentHashMap.newKeySet<Pair<AccountKey, RemoteId>>()
 
   fun mayEdit(photo: RemoteId): Boolean {
@@ -79,7 +83,8 @@ internal class EditRights(
     known[key]?.let { return it }
     if (asking.add(key)) scope.launch {
       try {
-        known[key] = ask(photo)
+        // A role can change while the app is open, so a no is asked again after a while. A yes the server checks when it is used.
+        if (ask(photo)) known[key] = true else delay(ASK_AGAIN)
       } catch (_: AppException) {
         // Asked again when it is looked at again.
       } finally {
@@ -87,6 +92,10 @@ internal class EditRights(
       }
     }
     return false
+  }
+
+  private companion object {
+    val ASK_AGAIN = 1.minutes
   }
 }
 

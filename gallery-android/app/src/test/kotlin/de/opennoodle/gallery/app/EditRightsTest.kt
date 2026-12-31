@@ -6,19 +6,24 @@ import de.opennoodle.gallery.core.model.AppException
 import de.opennoodle.gallery.core.model.RemoteId
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.TestCoroutineScheduler
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.time.Duration.Companion.seconds
 
 /** What the server said about photos of others, which decides whether they have Edit. */
+@OptIn(ExperimentalCoroutinesApi::class)
 class EditRightsTest {
   private val photo = RemoteId(1, 1)
   private var account: AccountKey? = AccountKey(RemoteId(2, 2), "here")
   private val asked = ArrayList<RemoteId>()
   private var answer: suspend () -> Boolean = { true }
-  private val rights = EditRights(CoroutineScope(Dispatchers.Unconfined), { account }) {
+  private val time = TestCoroutineScheduler()
+  private val rights = EditRights(CoroutineScope(UnconfinedTestDispatcher(time)), { account }) {
     asked += it
     answer()
   }
@@ -35,11 +40,17 @@ class EditRightsTest {
   }
 
   @Test
-  fun `a no stays one`() {
+  fun `a no stays one for a minute, then the role may have changed`() {
     answer = { false }
     assertFalse(rights.mayEdit(photo))
+    time.advanceTimeBy(59.seconds)
     assertFalse(rights.mayEdit(photo))
     assertEquals(listOf(photo), asked)
+    time.advanceTimeBy(2.seconds)
+    answer = { true }
+    rights.mayEdit(photo)
+    assertTrue(rights.mayEdit(photo))
+    assertEquals(2, asked.size)
   }
 
   @Test
