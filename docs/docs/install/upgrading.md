@@ -35,7 +35,15 @@ what a reverse proxy now has to forward.
 
 ## Apps older than 5.9.0
 
-Servers released from January 2027 on do not recognize a Gallery app older than 5.9.0 (22 October 2026). Spaces disappear from such an app, and its memories may fail to load. Your photos, albums and backup keep working, and nothing is lost on the server. Update the app to 5.9.0 or later from the store to get everything back.
+Servers released from January 2027 on do not recognize a Gallery app older than 5.9.0 (22 October 2026). Your photos, albums, Spaces and backup keep working, and nothing is lost on the server. These things change in such an app until you update it:
+
+- The People page lists pets only under its pets filter.
+- Album counts leave out photos that members added through a Space.
+- A search by date can differ from the timeline for photos taken around midnight.
+- Memories may fail to load in an app older than 5.8.0.
+- Albums inside Spaces stop updating in 5.2.0 to 5.2.2.
+
+Update the app to 5.9.0 or later from the store.
 
 ## FUTO Backups is no longer included
 

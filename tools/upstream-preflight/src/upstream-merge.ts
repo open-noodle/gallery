@@ -287,7 +287,7 @@ export function startUpstreamMerge(
   }
   if (kept.length > 0) {
     section("Kept Gallery's version", [
-      'Immich changed these, and none of it was taken. Take over what Gallery needs.',
+      'Immich changed or added these, and none of it was taken: a new file is not in the tree. Take over what Gallery needs.',
       ...changesBy(kept),
     ]);
   }

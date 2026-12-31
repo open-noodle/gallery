@@ -427,7 +427,9 @@ struct SyncEngineTests {
   func anOlderServerGetsNoTypeItWouldRefuse(_ version: String) async throws {
     let parts = version.split(separator: ".").compactMap { Int($0) }
     let spaceAlbums = ["SharedSpaceAlbumsV1", "SharedSpaceAlbumLinksV1", "SharedSpaceAlbumToAssetsV1", "SharedSpaceAlbumAssetsV1", "SharedSpaceAlbumAssetExifsV1"]
-    var refused: Set<String> = ["SharedSpaceAlbumFoldersV1", "AssetFavoritesV1", "SharedSpaceStacksV1", "AuthUsersV2", "MemoriesV2", "AssetFacesV3"]
+    var refused: Set<String> = ["SharedSpaceAlbumFoldersV1", "AssetFavoritesV1", "SharedSpaceStacksV1"]
+    // Immich has these from 3.3.0. A Gallery that declares nothing is older than they are.
+    if parts[0] >= 5 || parts[1] < 3 { refused.formUnion(["AuthUsersV2", "MemoriesV2", "MemoryToAssetsV2", "AssetFacesV3"]) }
     if parts[0] < 5 { refused.formUnion(["SharedSpacesV1", "SharedSpaceMembersV1", "LibrariesV1", "SharedSpaceLibrariesV1"]) }
     if parts[0] < 5 || parts[1] < 2 { refused.formUnion(spaceAlbums) }
     if parts[0] < 5 || parts[1] < 6 { refused.insert("SharedSpaceAlbumHiddensV1") }

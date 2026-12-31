@@ -143,7 +143,7 @@ Gallery's memory type policy, shared by every memory stream version, the memory 
   `withBirthday` is false on V1 only.
 - `rule` rows reach fork-aware clients only (#1013): a stock Immich app cannot decode the type
   and would abort its whole sync. That holds on MemoriesV2 too: a stock app at 3.3+ requests it
-  from a Gallery server, whose 5.x version clears upstream's 3.3.0 gate.
+  from a Gallery server, whose base version (4.x) clears upstream's 3.3.0 gate.
 */
 const syncedMemoryTypes = (isForkAwareClient?: boolean, withBirthday?: boolean): MemoryType[] => [
   MemoryType.OnThisDay,

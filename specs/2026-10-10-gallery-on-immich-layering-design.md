@@ -83,10 +83,12 @@ Measured against Immich v3.3.1 (before on `main` at 2026-10-10, after at the #11
 - **Only `x-gallery-app` makes a client a Gallery client** (owner decision, 2026-12-31). The server also took any app
   User-Agent of major 5 or higher for Gallery, which an Immich 5 app would match: it would get rule memories, which it
   cannot read, and Gallery's version number. Every Gallery client sends the header since 5.9.0 (2026-10-22). An older
-  Gallery app on an updated server is now a stock client. It reads the Immich base as the server version, so it hides
-  Spaces, asks for no Space data and gets no news of Gallery releases. Its memories have no rule memories, and an app
-  before 5.8.0 cannot read a birthday memory, so its memories may fail to load. Its own photos, albums and uploads work.
-  The user updates the app to 5.9.0 or later. The exception for apps before 5.8.0 (`legacyGalleryApp`) is gone, because
+  Gallery app on an updated server is now a stock client. Its photos, albums, uploads and
+  Spaces keep working: it asks for the Space sync types whatever the version, and the server goes by the types asked for.
+  It loses what the server decides by client: pets are left out of the unfiltered People list, album counts leave out
+  Space contributions, a search by date uses Immich's bounds, people carry no photo count, and it gets no news of Gallery
+  releases. `GET /memories` has no rule memories, and an app before 5.8.0 cannot read a birthday memory, so its memories
+  may fail to load. Apps 5.2.0 to 5.2.2 go by the version for the albums of Spaces, so those stop syncing. The user updates the app to 5.9.0 or later. The exception for apps before 5.8.0 (`legacyGalleryApp`) is gone, because
   nothing reaches it any more.
 - **Unknown sync request types are ignored**, so stock apps from a newer Immich release keep syncing.
 - **Space links in a revert** follow Immich's rule: an album link survives only if its creator owns or edits the album.
