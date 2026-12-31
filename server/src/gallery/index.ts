@@ -50,6 +50,7 @@ import { GalleryAlbumService } from 'src/gallery/services/gallery-album.service.
 import { GalleryAssetService } from 'src/gallery/services/gallery-asset.service.js';
 import { GalleryPeopleService } from 'src/gallery/services/gallery-people.service.js';
 import { GallerySearchService } from 'src/gallery/services/gallery-search.service.js';
+import { GallerySettingsCopyService } from 'src/gallery/services/gallery-settings-copy.service.js';
 import { GalleryStackService } from 'src/gallery/services/gallery-stack.service.js';
 import { PersonCoverService } from 'src/gallery/services/person-cover.service.js';
 import { GalleryRawUploadService } from 'src/gallery/services/raw-upload.service.js';
@@ -166,6 +167,7 @@ export const galleryServices = [
   GalleryPeopleService,
   GalleryRawUploadService,
   GallerySearchService,
+  GallerySettingsCopyService,
   GalleryStackService,
   LibraryManifestService,
   PersonCoverService,

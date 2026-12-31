@@ -451,6 +451,7 @@ export enum SystemMetadataKey {
   PersonSuggestionScanJobCleanupState = 'person-suggestion-scan-job-cleanup-state',
   SpacePersonMetadataRestoreState = 'space-person-metadata-restore-state',
   StorageTemplateS3State = 'storage-template-s3-state',
+  GallerySettingsCopy = 'gallery-settings-copy',
 }
 
 export enum UserMetadataKey {
