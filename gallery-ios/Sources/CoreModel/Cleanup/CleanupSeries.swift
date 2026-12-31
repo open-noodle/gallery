@@ -206,7 +206,7 @@ extension CleanupSeriesMarks {
       }
     }
     func decision(_ raw: Any) -> CleanupDecision? { (raw as? String).flatMap(CleanupDecision.init) }
-    func flag(_ raw: Any) -> Bool? { (raw as? NSNumber).flatMap { CFGetTypeID($0) == CFBooleanGetTypeID() ? $0.boolValue : nil } }
+    func flag(_ raw: Any) -> Bool? { (raw as? NSNumber).flatMap { $0.isJSONFlag ? $0.boolValue : nil } }
     for (id, raw) in pairs(json["photos"]) { photos[id] = flag(raw) }
     instead = Set((json["instead"] as? [Any] ?? []).compactMap { $0 as? String })
     for (id, raw) in pairs(json["decisions"]) { if let known = decision(raw), known.isPending { decided[id] = known } }

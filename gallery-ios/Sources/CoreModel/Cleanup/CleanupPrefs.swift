@@ -23,7 +23,7 @@ public struct CleanupPrefs: Hashable, Sendable {
 
   public init(saved: String?) {
     guard let json = saved.flatMap({ parsedJSON(Data($0.utf8)) }) as? [String: Any] else { return }
-    func flag(_ key: String) -> Bool { (json[key] as? NSNumber).map { $0 === kCFBooleanTrue } ?? false }
+    func flag(_ key: String) -> Bool { (json[key] as? NSNumber).map { $0.isJSONFlag && $0.boolValue } ?? false }
     deckMode = (json["deckMode"] as? String).flatMap(DeckMode.init) ?? .swipe
     overlaySeen = flag("overlaySeen")
     seriesOverlaySeen = flag("seriesOverlaySeen")
@@ -38,7 +38,7 @@ public struct CleanupPrefs: Hashable, Sendable {
       if let known = (stored["strictness"] as? String).flatMap(CleanupStrictness.init) { filters.strictness = known }
       if let known = (stored["reason"] as? String).flatMap(CleanupBlurReason.init) { filters.reason = known }
       if let known = (stored["type"] as? String).flatMap(CleanupAssetType.init) { filters.type = known }
-      if let flag = stored["hideFaces"] as? NSNumber, flag === kCFBooleanTrue || flag === kCFBooleanFalse {
+      if let flag = stored["hideFaces"] as? NSNumber, flag.isJSONFlag {
         filters.hidesFaces = flag.boolValue
       }
       if let size = stored["minSize"] as? Int, size >= 0 { filters.minSize = size }

@@ -32,17 +32,13 @@ struct JSONObject: @unchecked Sendable {
   func text(_ name: String) -> String? { values[name] as? String }
   func list(_ name: String) -> [Any]? { values[name] as? [Any] }
 
-  func int(_ name: String) -> Int? { (values[name] as? NSNumber).flatMap { $0.isBool ? nil : Int(exactly: $0) } }
+  func int(_ name: String) -> Int? { (values[name] as? NSNumber).flatMap { $0.isJSONFlag ? nil : Int(exactly: $0) } }
 
   var json: String {
     let options: JSONSerialization.WritingOptions = [.sortedKeys, .withoutEscapingSlashes]
     let data = (try? JSONSerialization.data(withJSONObject: values, options: options)) ?? Data("{}".utf8)
     return String(decoding: data, as: UTF8.self)
   }
-}
-
-extension NSNumber {
-  fileprivate var isBool: Bool { CFGetTypeID(self) == CFBooleanGetTypeID() }
 }
 
 /// The `data` of one line, read field by field. A field that an older server lacks, or that has another form, is nil or its
@@ -75,7 +71,7 @@ struct Payload {
   private func primitive(_ name: String) -> Primitive? {
     switch value(name) {
     case let text as String: .text(text)
-    case let number as NSNumber: number.isBool ? .bool(number.boolValue) : .number(number)
+    case let number as NSNumber: number.isJSONFlag ? .bool(number.boolValue) : .number(number)
     default: nil
     }
   }

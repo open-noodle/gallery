@@ -6,14 +6,14 @@ import PackageDescription
 // A folder Tests/<Module>Tests is that module's tests; they may import what the module may. Any other folder in Tests
 // names what it needs in modules.json under "tests".
 struct Graph: Decodable {
-  let modules: [String: [String]]
+  var modules: [String: [String]]
   let tests: [String: [String]]
   /// Targets of C sources, with what they are compiled with.
-  let c: [String: [String: String]]
+  var c: [String: [String: String]]
   /// Other people's packages, at an exact version, for the modules named (SQLite and MapLibre only).
-  let external: [String: External]?
+  var external: [String: External]?
   /// Executables for tests only, in Harness/<name>, with what they see. No product names them, so no app links one.
-  let harnesses: [String: [String]]?
+  var harnesses: [String: [String]]?
 }
 struct External: Decodable {
   let url: String
@@ -27,14 +27,28 @@ struct External: Decodable {
   }
 }
 let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
-let graph = try! JSONDecoder().decode(Graph.self, from: Data(contentsOf: root.appendingPathComponent("modules.json")))
+let graph: Graph = {
+  var graph = try! JSONDecoder().decode(Graph.self, from: Data(contentsOf: root.appendingPathComponent("modules.json")))
+  #if os(Linux)
+    // The app's rules need nothing of Apple's, so a Linux machine builds and tests them (gallery-ios.yml, "Rules on Linux").
+    graph.modules = graph.modules.filter { ["CoreModel", "CoreAPI"].contains($0.key) }
+    (graph.c, graph.external, graph.harnesses) = ([:], nil, nil)
+  #endif
+  return graph
+}()
 
 /// Drawing code keeps the prototype's language mode until it is ported.
 let swift5: Set<String> = ["UITimeline"]
 let resources: [String: [Resource]] = ["GalleryStrings": [.copy("Generated/strings")], "UIDesign": [.copy("Logo")]]
 
 let testFolders = try! FileManager.default.contentsOfDirectory(atPath: root.appendingPathComponent("Tests").path)
-  .filter { $0.hasSuffix("Tests") }.sorted()
+  .filter { folder in
+    #if os(Linux)
+      ["CoreModelTests", "CoreAPITests", "FixtureTests", "GraphTests"].contains(folder)
+    #else
+      folder.hasSuffix("Tests")
+    #endif
+  }.sorted()
 
 func needs(_ tests: String) -> [String] {
   if let named = graph.tests[tests] { return named }

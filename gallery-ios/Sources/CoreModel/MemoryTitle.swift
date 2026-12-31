@@ -89,7 +89,7 @@ public struct MemoryFacts: @unchecked Sendable {
 
   private static func number(_ value: Any?) -> Int? {
     // A flag is a number to Foundation, not to a server.
-    guard let value = value as? NSNumber, CFGetTypeID(value) != CFBooleanGetTypeID(), abs(value.doubleValue) < 1e9 else {
+    guard let value = value as? NSNumber, !value.isJSONFlag, abs(value.doubleValue) < 1e9 else {
       return nil
     }
     return value.intValue
