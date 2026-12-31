@@ -11,8 +11,10 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.plus
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeout
 import mockwebserver3.MockResponse
 import org.junit.Assert.assertEquals
@@ -360,6 +362,14 @@ class BackgroundBackupTest : BackupTest() {
     assertEquals(RunKind.Service, runs().last().kind)
   }
 
+  /**
+   * Closing the app ends its work one by one, the oldest first. What was begun before this has ended for a while when the rest ends, as
+   * on a busy machine.
+   */
+  private fun App.endsSlowly() {
+    scope.launch(Dispatchers.Unconfined) { suspendCancellableCoroutine<Unit> { it.invokeOnCancellation { Thread.sleep(500) } } }
+  }
+
   /** Found on an emulator: Android 11 to 13 begin no service again whose process was killed. */
   @Test
   fun `before Android 14 a job takes over from a service whose process was killed`() {
@@ -367,6 +377,7 @@ class BackgroundBackupTest : BackupTest() {
     app {
       repeat(10) { phone.add("$it.jpg") }
       setUp(me)
+      endsSlowly()
       index()
       syncs()
       val some = CountDownLatch(3)
