@@ -13,7 +13,7 @@ const allowedPages = [
 
 const deniedPages = [
   'src/routes/(user)/favorites/[[photos=photos]]/[[assetId=id]]/+page.svelte',
-  'src/routes/(user)/people/[personId]/[[photos=photos]]/[[assetId=id]]/+page.svelte',
+  'src/lib/gallery/people/PersonPage.svelte',
   'src/routes/(user)/folders/[[photos=photos]]/[[assetId=id]]/+page.svelte',
   'src/routes/(user)/map/[[photos=photos]]/[[assetId=id]]/+page.svelte',
   'src/routes/(user)/trash/[[photos=photos]]/[[assetId=id]]/+page.svelte',
