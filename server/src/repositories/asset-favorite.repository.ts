@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { Kysely } from 'kysely';
 import { InjectKysely } from 'nestjs-kysely';
-import { Chunked, DummyValue, GenerateSql } from 'src/decorators.js';
+import { Chunked, DATABASE_PARAMETER_CHUNK_SIZE, DummyValue, GenerateSql } from 'src/decorators.js';
 import { DB } from 'src/schema/index.js';
 import { asUuid } from 'src/utils/database.js';
 
@@ -16,7 +16,7 @@ export class AssetFavoriteRepository {
 
   // (E8) Re-favoriting an already-favorited asset must be a no-op, not a constraint violation.
   @GenerateSql({ params: [DummyValue.UUID, [DummyValue.UUID]] })
-  @Chunked({ paramIndex: 1 })
+  @Chunked({ paramIndex: 1, chunkSize: DATABASE_PARAMETER_CHUNK_SIZE / 2 })
   async addAll(userId: string, assetIds: string[]): Promise<void> {
     if (assetIds.length === 0) {
       return;

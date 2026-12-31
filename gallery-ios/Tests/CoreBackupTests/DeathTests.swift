@@ -180,6 +180,52 @@ struct DeathTests {
     return (died, fate.moments)
   }
 
+  /// The same of a burst long enough to be stacked in more than one go: whatever the process was doing, every frame arrives
+  /// once and they end up as one stack under the cover.
+  @Test(arguments: [(1, false), (3, true)])
+  func aDeathAnywhereInABurstLosesNoFrameAndLeavesOneStack(_ atOnce: Int, _ inServer: Bool) async throws {
+    let names = ["cover.HEIC"] + (1...11).map { String(format: "b%02d.HEIC", $0) }
+    func make() async throws -> Everything {
+      let cloud = try await Cloud(), install = Install()
+      let app = try await App(install, cloud)
+      let phone = install.phone
+      try await app.signIn()
+      let cover = phone.add(names[0])
+      _ = phone.frames(of: cover, names[1], names[2], names[3], names[4], names[5], names[6], names[7], names[8], names[9],
+        names[10], names[11])
+      try await app.scan()
+      try await app.choose()
+      await app.close()
+      return Everything(install: install, cloud: cloud)
+    }
+    func settles(_ all: Everything, _ what: String) async throws {
+      let app = try await App(all.install, all.cloud)
+      for _ in 0..<6 {
+        _ = try await app.run()
+        app.later(Backoff.longest)
+      }
+      #expect(all.cloud.stacks == [names], "\(what)")
+      #expect(all.cloud.of("anna").count == names.count, "\(what)")
+      #expect(try await app.totals().backedUp == names.count, "\(what)")
+      #expect(try await app.journal.followups(app.account).isEmpty, "\(what)")
+      #expect(try await app.attempts().isEmpty, "\(what)")
+      await app.close()
+    }
+
+    let one = try await make()
+    let moments = try await life(one, nil, atOnce: atOnce, inServer: inServer).moments
+    try await settles(one, "no death")
+    one.cloud.stop()
+    var deaths = Set<String>()
+    for moment in moments.sorted(by: { ($0.name, $0.nth) < ($1.name, $1.nth) }) {
+      let all = try await make()
+      if try await life(all, moment, atOnce: atOnce, inServer: inServer).died { deaths.insert(moment.name) }
+      try await settles(all, "death at \(moment)")
+      all.cloud.stop()
+    }
+    #expect(deaths.contains(inServer ? "POST /api/stacks" : "burst: before"), "\(deaths)")
+  }
+
   /// One at a time, and three at once, with others under way beside what it is.
   @Test(arguments: [(1, false), (3, false), (3, true)])
   func aDeathAnywhereLosesNoPhotoSendsNoneTwiceAndLeavesNothingBehind(_ atOnce: Int, _ inServer: Bool) async throws {

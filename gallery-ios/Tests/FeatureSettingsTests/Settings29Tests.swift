@@ -292,6 +292,15 @@ struct WhatsNewTests {
     #expect(settings.value.whatsNewSeen == "9.0.0")
   }
 
+  /// A stock Immich server has no picture of a person to choose; one that has not answered yet is not promised it either.
+  @Test func theDialogLeavesOutWhatTheServerLacks() {
+    #expect(WhatsNew.highlights(on: Capabilities([.sharedSpaces], loaded: true)) == WhatsNew.highlights)
+    for server in [Capabilities([.memories], loaded: true), .unknown] {
+      let ids = WhatsNew.highlights(on: server).map(\.id)
+      #expect(ids == WhatsNew.highlights.map(\.id).filter { $0 != "person-picture" })
+    }
+  }
+
   @Test func theBatchHasWordsInEveryLanguage() {
     #expect(!WhatsNew.highlights.isEmpty && WhatsNew.isNewer(WhatsNew.release, than: "5.5.0"))
     for tag in ["en", "de", "fr", "it", "nl", "pl", "es", "ru", "zh-Hans", "zh-Hant"] {
@@ -361,5 +370,12 @@ struct ClearImagesTests {
     #expect(form.binding(\.liveText).wrappedValue && settings.value.viewer.liveText)
     form.binding(\.liveText).wrappedValue = false
     #expect(!settings.value.liveText && !settings.value.viewer.liveText)
+  }
+
+  @Test func theChosenMapsAppCountsAtOnce() {
+    let settings = AppSettingsPort(Store()), form = SettingsForm(settings)
+    #expect(form.binding(\.mapsApp).wrappedValue == .apple)
+    form.binding(\.mapsApp).wrappedValue = .google
+    #expect(settings.value.mapsApp == .google)
   }
 }

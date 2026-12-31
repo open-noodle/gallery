@@ -37,6 +37,28 @@ Noodle Gallery has a built-in tool for moving files between disk and S3-compatib
 6. Choose whether to delete source files after successful migration.
 7. Click **Start Migration**.
 
+### External Libraries
+
+By default, a migration to S3 leaves [external libraries](/features/libraries) alone: their original files and sidecars stay in your own folders. Thumbnails and other files Gallery makes for them move with the rest.
+
+To move them too, turn on **Include external libraries**. If you also delete source files, the photos are deleted **from your own folders**, and S3 holds the only copy.
+
+A library stays on disk when its folder is `/library`, `/upload`, `/thumbs`, `/encoded-video`, `/profile` or `/backups`, or lies inside one of them. Gallery's own folders have these names, so the library's files would get the same names in the bucket as Gallery's own files, such as uploaded photos. Those files fail and stay in your folder. Mounting the folder under another path would let them move, but at a cost: Gallery knows a library photo by its path, so the next scan imports every file as a new photo and moves the old photos to the trash, with their albums, favorites, edits and faces.
+
+Once an external photo is on S3:
+
+- Library scans leave it alone. Changing, moving or deleting the file in your folder no longer changes the photo in Gallery.
+- If the file is still in your folder and you delete the photo in Gallery for good, the next scan imports it again.
+- Deleting the library removes its photos from Gallery but leaves their files in the bucket. Files that a running migration has not moved yet stay in your folder. So does a file it is moving at that moment, and a copy of that file is left in the bucket.
+- A migration back to disk puts the file back at its original path. The folder must be mounted, writable and still one of the library's import paths. Otherwise those files fail and stay on S3; fix the folder or the import path and run the migration again.
+- If several photos use the same file, such as two libraries on one folder or a RAW and a JPEG with one sidecar, the source file is deleted only after all of them have moved.
+- A library with one of the folder names above can be on S3 from an earlier release. A migration back to disk puts its files back in your folder and keeps their copies in the bucket, even if you delete source files, because an uploaded photo can have the same name there. A rollback does not point such a photo back at the bucket: it stays on disk and counts as failed.
+- Before [going back to an earlier release](/install/upgrading#rolling-back-to-an-earlier-release) up to v6.0.1, move external libraries back to disk. Library scans in those releases move external photos on S3 to the trash.
+
+:::warning
+Up to v6.0.1, every migration to S3 included external libraries, and the next library scan moved the migrated photos to the trash. If the files are still in your folders, scan the library again to bring the photos back. If they were deleted, run a migration to disk with **Originals** selected to return them to your folders, then scan the library. Do this before the trash is emptied, which happens after 30 days by default.
+:::
+
 ### Monitoring Progress
 
 The status panel shows:
@@ -66,7 +88,7 @@ The migration tool exposes four API endpoints under `/storage-migration`:
 GET /storage-migration/estimate?direction=toS3
 ```
 
-Returns file counts by type and estimated total size in bytes.
+Returns file counts by type and estimated total size in bytes. Add `&includeExternalLibraries=true` to count external libraries for a migration to S3.
 
 ### Start Migration
 
@@ -78,6 +100,7 @@ Content-Type: application/json
   "direction": "toS3",
   "deleteSource": false,
   "concurrency": 5,
+  "includeExternalLibraries": false,
   "fileTypes": {
     "originals": true,
     "thumbnails": true,
@@ -171,6 +194,7 @@ The migration converts between absolute disk paths and relative S3 keys:
 
 - Disk to S3: strip the media location prefix, so `/usr/src/app/upload/library/...` becomes `library/...`
 - S3 to Disk: prepend the media location prefix
+- External libraries: the key is the whole path without its leading slash, so `/mnt/photos/a.jpg` becomes `mnt/photos/a.jpg`, and a migration to disk restores the same path
 
 The S3 storage backend uses relative paths, the disk backend absolute ones. That convention lets [dual backend routing](/features/s3-storage#dual-backend-routing) work transparently.
 
@@ -180,4 +204,4 @@ Each per-file job uses **optimistic concurrency** when updating the database: th
 
 ### Rollback
 
-Rollback reads every log entry for a given `batchId` and reverses each path update with the same optimistic concurrency pattern (UPDATE WHERE path = newPath, SET path = oldPath). If all reversals succeed, the log entries for that batch are deleted. If any fail, the log is kept for debugging. A file the [storage template](/features/s3-storage#storage-template-on-s3) moved after the migration no longer has the migrated path, so rollback skips it. Rollback never moves files. It only reverts database paths, so if source files were deleted during the migration you need a migration in the opposite direction to bring the files back.
+Rollback reads every log entry for a given `batchId` and reverses each path update with the same optimistic concurrency pattern (UPDATE WHERE path = newPath, SET path = oldPath). If all reversals succeed, the log entries for that batch are deleted. If any fail, the log is kept for debugging. A file the [storage template](/features/s3-storage#storage-template-on-s3) moved after the migration no longer has the migrated path, so rollback skips it. An original or a sidecar of an external library whose old key is inside one of Gallery's own folders (`library/`, `upload/` and so on) is not reversed either: it counts as failed and stays on disk, because an uploaded photo can have that key by now. Rollback never moves files. It only reverts database paths, so if source files were deleted during the migration you need a migration in the opposite direction to bring the files back.

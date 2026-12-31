@@ -156,7 +156,8 @@ fun SearchPicker(model: SearchModel, widget: SearchWidgetId, onClose: () -> Unit
   val sheet = rememberPullUpSheetState()
   val haptics = LocalHaptics.current
   val matcher = LocalPickerMatcher.current
-  val descriptor = widget.descriptor
+  val states by model.widgetStates.collectAsStateWithLifecycle()
+  val descriptor = states[widget]?.descriptor ?: widget.descriptor
   var typed by rememberSaveable(widget) { mutableStateOf("") }
   val prompt = PROMPTS[widget]
   val hasSearch = descriptor.searchable && widget != SearchWidgetId.Text

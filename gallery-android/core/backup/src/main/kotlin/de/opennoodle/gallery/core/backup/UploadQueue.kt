@@ -113,7 +113,12 @@ internal class UploadQueue(
           again = true
           continue
         }
-        if (stillWanted(job)) return Next.Upload(job)
+        if (stillWanted(job)) {
+          // One answer is good for one send: what waits here with the same bytes, as when the user asks for a photo that is in the
+          // queue already, is asked about again once this one has ended.
+          if (ready.removeAll { it.sha1 == job.sha1 }) again = true
+          return Next.Upload(job)
+        }
       }
       gate(UploadKind.Automatic, DeviceFileType.Image)?.let { photos ->
         if (gate(UploadKind.Automatic, DeviceFileType.Video) != null) return Next.Blocked(photos)
@@ -187,7 +192,7 @@ internal class UploadQueue(
         sha1 in busy.values || ready.any { it.sha1 == sha1 } || batch.any { it.sha1.contentEquals(item.sha1) } -> again = true
         attempt != null && attempt.ignored && attempt.isOf(item.version) -> Unit
         item.device in held -> Unit
-        attempt != null && waits(attempt, item.version, now) -> retryAt(attempt.nextAt)
+        attempt != null && attempt.waits(item.version, now) -> retryAt(attempt.nextAt)
         attempt != null && attempt.cuts >= CUTS && attempt.isOf(item.version) && onlyJobs() -> Unit
         gate(UploadKind.Automatic, item.type) != null -> Unit
         !hasRoom(item.size) -> noRoom = true
@@ -197,10 +202,6 @@ internal class UploadQueue(
     }
     return null
   }
-
-  /** A file that keeps changing has to be left alone as whole files that fail do, at whatever version it is. */
-  private fun waits(attempt: Attempt, version: FileVersion, now: Long) =
-    (attempt.isOf(version) || attempt.error == AttemptError.Changed) && !Backoff.isDue(now, attempt.failedAt, attempt.nextAt)
 
   private suspend fun stillWanted(job: UploadJob): Boolean = when {
     gate(job.kind, job.type) != null -> false

@@ -47,4 +47,32 @@ describe(GalleryTimelineController.name, () => {
       );
     });
   });
+
+  describe('GET /timeline/bucket-highlights', () => {
+    it('should be an authenticated route', async () => {
+      await request(ctx.getHttpServer()).get('/timeline/bucket-highlights');
+      expect(ctx.authenticate).toHaveBeenCalled();
+    });
+
+    it('passes the buckets and the limit to the service', async () => {
+      const { status } = await request(ctx.getHttpServer())
+        .get('/timeline/bucket-highlights')
+        .query({ timeBuckets: '2024-01-01', limit: '60' });
+
+      expect(status).toBe(200);
+      expect(service.getTimeBucketHighlights).toHaveBeenCalledWith(
+        undefined,
+        expect.objectContaining({ timeBuckets: ['2024-01-01'], limit: 60 }),
+      );
+    });
+
+    it.each(['0', '101', 'many'])('rejects a limit of %s', async (limit) => {
+      const { status } = await request(ctx.getHttpServer())
+        .get('/timeline/bucket-highlights')
+        .query({ timeBuckets: '2024-01-01', limit });
+
+      expect(status).toBe(400);
+      expect(service.getTimeBucketHighlights).not.toHaveBeenCalled();
+    });
+  });
 });

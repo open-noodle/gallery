@@ -161,7 +161,7 @@ extension Sql {
         )
         return SpaceMember(user, SpaceRole(wire: row.textOrNil(6)), joinedAt: row.long(7), showsInTimeline: row.bool(8))
       }, createdBy: synced[i].createdBy)
-      synced[i] = synced[i].with(said[id])
+      synced[i] = synced[i].with(said[id], viewer: viewer)
     }
     let isWhole = try long(wholeStatement) == 1
     if isWhole { return synced }

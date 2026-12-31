@@ -106,6 +106,18 @@ class SessionManagerTest {
     assertEquals(emptyList<String>(), events)
   }
 
+  /** Its caller goes on: told that it was cancelled, it would end without a word. */
+  @Test
+  fun `work that signing in again to the same account stops is dropped`() = runTest {
+    val sessions = manager()
+    val session = sessions.signIn(alice, secret)
+    val request = async { sessions.run(session, { awaitCancellation() }) { events += "commit" } }
+    runCurrent()
+    sessions.signIn(alice, secret)
+    assertEquals(Outcome.Dropped, request.await())
+    assertEquals(emptyList<String>(), events)
+  }
+
   @Test
   fun `a result that arrives after sign-out is dropped, and wiping waits for the work to end`() = runTest {
     val sessions = manager()

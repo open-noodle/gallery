@@ -159,6 +159,8 @@ class DatabaseBackupFacts(private val db: CoreDatabase) : BackupFacts {
 
   override suspend fun work(session: Session, after: BackupCursor?, limit: Int) = db.read { backupWork(session, after, limit) }
 
+  override suspend fun left(session: Session, after: BackupCursor?, limit: Int) = db.read { backupWork(session, after, limit, hashedOnly = false) }
+
   override suspend fun summary(session: Session) = db.read { backupSummary(session) }
 
   override suspend fun marked(session: Session, marks: JournalMarks): Pair<BackupCounts, MarkedCounts>? = db.read {

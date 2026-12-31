@@ -16,6 +16,7 @@ import { normalizeSearchString } from '#lib/utils/string-utils.ts';
 import {
   attachSpacePersonFace,
   createSpacePerson,
+  deleteSpacePerson,
   isHttpError,
   mergePersonLegacy,
   updateSpacePerson,
@@ -113,6 +114,30 @@ export const assignFace = async (
   return person.id;
 };
 
+/**
+A new person of the space, with this face. Asked for that on a face of somebody who has a name, the server answers with
+that somebody; the person is then created without the face and gets it after. Not for a pet: created without a face, the
+new one would be a human.
+*/
+export const createSpacePersonOnFace = async (spaceId: string, assetFaceId: string, name: string) => {
+  const holder = await createSpacePerson({ id: spaceId, sharedSpacePersonCreateDto: { name, assetFaceId } });
+  if (normalizeSearchString(holder.name) === normalizeSearchString(name) || holder.type === 'pet') {
+    return holder;
+  }
+
+  const person = await createSpacePerson({ id: spaceId, sharedSpacePersonCreateDto: { name } });
+  try {
+    await attachSpacePersonFace({ id: spaceId, personId: person.id, assetFaceId });
+  } catch (error) {
+    // Only when the server refused: after a lost answer they may have the face.
+    if (isHttpError(error) && error.status < 500) {
+      await deleteSpacePerson({ id: spaceId, personId: person.id }).catch(() => {});
+    }
+    throw error;
+  }
+  return person;
+};
+
 /** A space editor does, for the space. The server creates the person and links the face in one transaction. */
 export const assignSpaceFace = async (
   spaceId: string,
@@ -128,10 +153,7 @@ export const assignSpaceFace = async (
       return;
     }
     if (!namesake || !isSamePerson) {
-      const { id } = await createSpacePerson({
-        id: spaceId,
-        sharedSpacePersonCreateDto: { name: choice.name, assetFaceId: faceId },
-      });
+      const { id } = await createSpacePersonOnFace(spaceId, faceId, choice.name);
       return id;
     }
     personId = namesake.id;

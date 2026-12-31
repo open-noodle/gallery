@@ -145,9 +145,6 @@ public struct PhotosTab: View {
           // While photos fly into the bar nothing is selected any more: the title is back, the bar stays.
           if grid.selected > 0 {
             SelectionHeader(grid).transition(.opacity)
-          } else if let search = grid.searchHeader {
-            // While search covers the photos its count stands in place of the title.
-            search(.title).transition(.opacity)
           } else {
             header(grid).transition(.opacity)
           }
@@ -187,7 +184,8 @@ public struct PhotosTab: View {
   }
 
   private func header(_ grid: TimelineModel) -> some View {
-    RollingTitle(grid, name: tr(S.library), logo: true) {
+    // While search covers the photos its count stands in place of the title.
+    RollingTitle(grid, name: tr(S.library), logo: true, search: grid.searchHeader?(.title)) {
       OfflineMark()
       CastBarButton()
       AvatarButton()

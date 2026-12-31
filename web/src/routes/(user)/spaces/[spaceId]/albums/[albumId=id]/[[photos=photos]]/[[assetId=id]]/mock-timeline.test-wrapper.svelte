@@ -1,8 +1,8 @@
 <script lang="ts">
   import type { TimelineGrouping, TimelineTemporalAnchor } from '#lib/managers/timeline-manager/types.ts';
   import type { ActivatableTimelineBucket } from '#lib/utils/timeline-zoom-navigation.ts';
-  import type { Snippet } from 'svelte';
-  import { mockTimelineState } from './mock-timeline-state';
+  import { untrack, type Snippet } from 'svelte';
+  import { mockTimelineState, mountedTimelines, type MockTimelineState } from './mock-timeline-state';
 
   interface Props {
     options?: Record<string, unknown>;
@@ -12,11 +12,14 @@
     assetInteraction?: unknown;
     timelineManager?: Record<string, unknown>;
     space?: { id: string; canWrite: boolean };
+    album?: { id: string };
+    isShared?: boolean;
     grouping?: TimelineGrouping;
     onGroupingChange?: (grouping: TimelineGrouping) => void;
     onTimelineBucketActivate?: (bucket: ActivatableTimelineBucket) => void;
     temporalAnchor?: TimelineTemporalAnchor;
     onTemporalAnchorResolved?: () => void;
+    children?: Snippet;
     empty?: Snippet;
   }
 
@@ -28,7 +31,10 @@
     assetInteraction,
     timelineManager = $bindable(),
     space,
+    album,
+    isShared = false,
     grouping = 'day',
+    children,
     empty,
     // remaining props accepted but not used in mock rendering
     ...rest
@@ -43,6 +49,10 @@
     } else {
       timelineManager = stub;
     }
+    // Read back through the page's state, so a test's writes are reactive.
+    untrack(() => {
+      mountedTimelines.push(timelineManager as unknown as MockTimelineState);
+    });
   });
 
   const serializedOptions = $derived(JSON.stringify(options));
@@ -59,7 +69,10 @@
   data-mode={derivedMode}
   data-grouping={grouping}
   data-space={JSON.stringify(space ?? null)}
+  data-album={album?.id ?? ''}
+  data-is-shared={String(isShared)}
 >
   <div data-testid="timeline-options">{serializedOptions}</div>
+  {@render children?.()}
   {@render empty?.()}
 </div>

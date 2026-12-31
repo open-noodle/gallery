@@ -66,6 +66,17 @@ class TimelinePositionTest {
     assertEquals(listOf(0, 0, 1, 1, 2, 2, 3), listOf(5, 10, 15, 20, 25, 30, 40).map { ascending.positionOf(anchor(99, it)) })
   }
 
+  /** Its days are in no order: a search by relevance would open at its end. */
+  @Test
+  fun `a ranked list knows no place for a day, so it starts at its top`() {
+    val ranked = index(9 to 30, 8 to 10, 7 to 40, 6 to 40, 5 to 20, order = TimelineOrder.Ranked)
+    for (day in listOf(50, 40, 25, 20, 5)) assertEquals("day $day", 0, ranked.positionOf(anchor(99, day)))
+    assertEquals("a photo that is there is found", 3, ranked.positionOf(anchor(6, 40)))
+    val fewer = ranked.without(2, setOf(8L))
+    assertEquals("still ranked", TimelineOrder.Ranked, fewer.order)
+    assertEquals(0, fewer.positionOf(anchor(99, 5)))
+  }
+
   @Test
   fun `a screen's position survives being written down`() {
     val scopes = listOf(

@@ -563,6 +563,8 @@ const makeService = (profiles: MergeProfile[], options: { unrepairableSpaceIds?:
     ),
     linkPersonFaces: vi.fn().mockResolvedValue(void 0),
     mergeIdentitiesAfterProfileResolution: vi.fn().mockResolvedValue(void 0),
+    lockIdentitiesForMerge: vi.fn(),
+    lockProfileIdentitiesForMerge: vi.fn(),
     markManualLinks: vi.fn().mockResolvedValue(void 0),
     carryManualLinks: vi.fn().mockResolvedValue(void 0),
     // Mirrors the repository contract: a ref resolves only to a profile the actor may repair — their own
@@ -1881,6 +1883,28 @@ describe('IdentityMergePropagationService', () => {
       await expect(sut.executePlan(nonDestructivePlan(), { actorUserId: 'owner-1' })).rejects.toBeInstanceOf(
         ConflictException,
       );
+    });
+
+    // #1691: a deadlock or a foreign key error means another merge or save got to the same people first.
+    it.each(['40P01', '23503'])('translates a concurrent %s into a retriable conflict', async (code) => {
+      const { sut, mocks } = makeService([]);
+      mocks.faceIdentity.mergeIdentitiesAfterProfileResolution.mockRejectedValueOnce(
+        Object.assign(new Error('concurrent change'), { code }),
+      );
+
+      await expect(sut.executePlan(nonDestructivePlan(), { actorUserId: 'owner-1' })).rejects.toBeInstanceOf(
+        ConflictException,
+      );
+    });
+
+    it('translates an identity that an automatic merge deleted into a retriable conflict', async () => {
+      const { sut, mocks } = makeService([]);
+      mocks.faceIdentity.lockIdentitiesForMerge.mockResolvedValueOnce([]);
+
+      await expect(sut.executePlan(nonDestructivePlan(), { actorUserId: 'owner-1' })).rejects.toBeInstanceOf(
+        ConflictException,
+      );
+      expect(mocks.faceIdentity.mergeIdentitiesAfterProfileResolution).not.toHaveBeenCalled();
     });
 
     it('translates the post-merge conflict re-check into a retriable conflict', async () => {

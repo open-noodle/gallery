@@ -7,6 +7,7 @@ import {
   type FilterState,
   type FilterSuggestionsResponse,
 } from '#lib/components/filter-panel/filter-panel.ts';
+import { filterPanelStartsClosed } from '#lib/gallery/stores/preferences.store.ts';
 import { getTimelineTopVisibleAnchor } from '#lib/gallery/timeline/timeline-anchor.ts';
 import { assetMultiSelectManager } from '#lib/managers/asset-multi-select-manager.svelte.ts';
 import {
@@ -36,6 +37,8 @@ import {
 } from '#lib/utils/search-result-selection.ts';
 import {
   buildSearchablePageUrl,
+  clearSearchablePageSearch,
+  getSearchablePageBasePath,
   getSearchablePageFilterState,
   getSearchablePageState,
 } from '#lib/utils/searchable-page-search.ts';
@@ -45,11 +48,7 @@ import {
   mapSmartSearchFacetsToFilterSuggestions,
 } from '#lib/utils/space-search.ts';
 import { clearTimelineTemporalFilter } from '#lib/utils/timeline-temporal-filters.ts';
-import {
-  getTimelineBucketZoomTarget,
-  getTimelineManagerTimeBuckets,
-  type ActivatableTimelineBucket,
-} from '#lib/utils/timeline-zoom-navigation.ts';
+import { getTimelineBucketZoomTarget, type ActivatableTimelineBucket } from '#lib/utils/timeline-zoom-navigation.ts';
 import { consumeTypedSearchNamesInto } from '#lib/utils/typed-search/typed-search-name-cache.ts';
 import {
   searchSmartFacets,
@@ -64,6 +63,7 @@ import { SvelteMap } from 'svelte/reactivity';
 import { get } from 'svelte/store';
 import { goto } from '$app/navigation';
 import { page } from '$app/state';
+import { HeldTimeBuckets } from './held-time-buckets';
 
 // SvelteKit 3's page.url is read-only; the URL helpers take a URL. This is a throwaway copy, not reactive state.
 const currentPageUrl = () => new URL(page.url.href);
@@ -110,7 +110,7 @@ export type FilteredTimelineConfig = {
   /** Whether the library view control (#1038) applies; its view must reach the query through `timelineOptions`. */
   showLibraryView?: () => boolean;
   /** Search terms replayed by "add all to collection"; omit to hide the action. */
-  collectTerms?: (filters: FilterState, query: string) => SearchTerms;
+  collectTerms?: (filters: FilterState, query: string, similarTo?: string) => SearchTerms;
   /** Panel temporal-picker buckets in browse mode; defaults to the timeline's own buckets. */
   browseTimeBuckets?: () => TimeBucket[];
   /** False while the route shows something other than its browse timeline: grouping goes inert. */
@@ -142,6 +142,7 @@ const emptyFilterSuggestions = (): FilterSuggestionsResponse => ({
   hasAssetsInAlbum: false,
   hasAssetsNotInAlbum: false,
   aspectClasses: [],
+  hasUnidentifiedPeople: false,
 });
 
 const replaceUrl = (url: string) => void goto(url, { replace: true, reset: false });
@@ -158,6 +159,10 @@ export class FilteredTimelineController {
 
   filters = $state<FilterState>(createFilterState());
   query = $state('');
+  /** "View similar photos": the results are the photos that resemble this one. Never set with a `query`. */
+  similarTo = $state<string>();
+  readonly #heldTimeBuckets = new HeldTimeBuckets();
+  #heldAssetCount?: number;
   isLoading = $state(false);
   /** Loaded smart-search results; the multi-select toolbar acts on these in query mode (#908). */
   searchResults = $state<AssetResponseDto[]>([]);
@@ -182,7 +187,7 @@ export class FilteredTimelineController {
   // from a click handler never re-runs it (#1386).
   #lastHandledUrl = '';
 
-  readonly showSearchResults = $derived(this.query.trim().length > 0);
+  readonly showSearchResults = $derived(this.query.trim().length > 0 || !!this.similarTo);
   readonly activeFilterCount = $derived(getActiveFilterCount(this.filters));
   readonly hasActiveFilters = $derived(this.activeFilterCount > 0 || this.showSearchResults);
   readonly isBrowse = $derived(this.#isBrowse());
@@ -192,7 +197,18 @@ export class FilteredTimelineController {
   readonly options = $derived(this.isBrowse ? { ...this.timelineQuery, grouping: this.grouping } : this.timelineQuery);
   readonly smartFacetTotal = $derived(this.showSearchResults ? this.smartFacets?.total : undefined);
   readonly totalAssetCount = $derived(this.#timeline()?.assetCount ?? 0);
-  readonly resultCount = $derived(this.showSearchResults ? this.smartFacetTotal : this.totalAssetCount);
+  readonly resultCount = $derived(this.showSearchResults ? this.smartFacetTotal : this.#settledAssetCount());
+  /** The browse timeline is rebuilding: its month list, or the photos of the months in view. */
+  readonly isTimelineLoading = $derived.by(() => {
+    const timeline = this.showSearchResults ? undefined : this.#timeline();
+    if (!timeline) {
+      return false;
+    }
+    return (
+      timeline.isInitialized === false ||
+      (timeline.months?.some((month) => month.isInOrNearViewport && !month.isLoaded) ?? false)
+    );
+  });
   readonly panelTimeBuckets = $derived(
     this.showSearchResults ? (this.smartFacets?.timeBuckets ?? []) : this.#browseTimeBuckets(),
   );
@@ -211,7 +227,13 @@ export class FilteredTimelineController {
     $effect(() => {
       this.#filtersBeforePanelChange = this.filters;
     });
-    $effect(() => globalSearchManager.registerSearchablePageFilters(() => this.filters));
+    // A person's page has filters but shows no search results, so a search from it opens Photos. Its filters stay
+    // behind: in a space they hold the ids of space people, which Photos does not know.
+    $effect(() =>
+      globalSearchManager.registerSearchablePageFilters(() =>
+        getSearchablePageBasePath(page.url.pathname) ? this.filters : undefined,
+      ),
+    );
     if (config.resolveNames !== false) {
       $effect(() => {
         for (const { id, name } of config.ownerNameSeed?.() ?? []) {
@@ -221,13 +243,24 @@ export class FilteredTimelineController {
       });
     }
     $effect(() => this.#onUrlChange());
+    // Another album or space in the same route component is a new arrival for "start closed" too.
+    let entity = config.entityKey?.();
+    $effect(() => {
+      const next = config.entityKey?.();
+      if (next !== entity) {
+        entity = next;
+        if (get(filterPanelStartsClosed)) {
+          this.filterCollapsed = true;
+        }
+      }
+    });
   }
 
   /** Remount key for the panel: a mode or query switch swaps its whole suggestions provider. */
   get panelKey() {
     const entity = this.config.entityKey?.() ?? '';
     return this.showSearchResults
-      ? `${entity}:${this.config.name}-search-${this.query.trim()}`
+      ? `${entity}:${this.config.name}-search-${this.similarTo ?? this.query.trim()}`
       : `${entity}:${this.config.name}-browse`;
   }
 
@@ -313,14 +346,20 @@ export class FilteredTimelineController {
   onClearAll = () => {
     this.filters = clearFilters(this.filters);
     this.temporalAnchor = undefined;
-    if (this.config.urlMode === 'filter-state' || !this.query.trim()) {
+    if (this.config.urlMode === 'filter-state' || !this.showSearchResults) {
       this.#syncUrl(this.filters);
     }
   };
 
+  /** The no-match screen's button: the text goes too, or nothing would come back. */
+  clearSearchAndFilters = () => {
+    this.onClearAll();
+    this.clearSearch();
+  };
+
   clearSearch = () => {
     this.isLoading = false;
-    const nextUrl = buildSearchablePageUrl(currentPageUrl(), '', this.filters.sortOrder, this.filters);
+    const nextUrl = clearSearchablePageSearch(currentPageUrl(), this.filters.sortOrder, this.filters);
     if (nextUrl) {
       replaceUrl(nextUrl);
     }
@@ -329,6 +368,8 @@ export class FilteredTimelineController {
   /** Re-seeds everything from the URL, for a route whose component persists across entities. */
   reset() {
     this.#abortFacets();
+    this.#heldTimeBuckets.clear();
+    this.#heldAssetCount = undefined;
     // Person/tag names are kept: they are keyed by id, and the typed-search names for the new URL
     // may already have been consumed (destructively) by the URL effect.
     this.albumNames.clear();
@@ -455,7 +496,22 @@ export class FilteredTimelineController {
   }
 
   #browseTimeBuckets() {
-    return this.config.browseTimeBuckets?.() ?? getTimelineManagerTimeBuckets(this.#timeline());
+    return this.config.browseTimeBuckets?.() ?? this.loadedTimeBuckets();
+  }
+
+  /** The browse or picker timeline's buckets, held over a reload. */
+  loadedTimeBuckets(): TimeBucket[] {
+    return this.#heldTimeBuckets.read(this.#timeline(), this.config.entityKey?.() ?? '');
+  }
+
+  /** A reload empties the timeline first; its last count stands in, so the bar never reads "0 results" meanwhile. */
+  #settledAssetCount() {
+    if (this.#timeline()?.isInitialized === false && this.#heldAssetCount !== undefined) {
+      return this.#heldAssetCount;
+    }
+    const count = this.totalAssetCount;
+    this.#heldAssetCount = count;
+    return count;
   }
 
   #urlToken(url = currentPageUrl()) {
@@ -493,7 +549,9 @@ export class FilteredTimelineController {
     const temporal = { dateAfter: undefined, dateBefore: undefined, selectedYear: undefined, selectedMonth: undefined };
     const filters = this.#readFilters();
     this.filters = this.config.urlMode === 'filter-state' ? filters : { ...temporal, ...filters };
-    this.query = getSearchablePageState(currentPageUrl()).query;
+    const { query, similarTo } = getSearchablePageState(currentPageUrl());
+    this.query = query;
+    this.similarTo = similarTo;
     this.#lastHandledUrl = this.#urlToken();
     consumeTypedSearchNamesInto(page.url.pathname + page.url.search, this.personNames, this.tagNames);
   }
@@ -506,9 +564,9 @@ export class FilteredTimelineController {
     if (token === this.#lastHandledUrl) {
       return;
     }
-    const nextQuery = getSearchablePageState(currentPageUrl()).query;
+    const { query: nextQuery, similarTo: nextSimilarTo } = getSearchablePageState(currentPageUrl());
     untrack(() => {
-      const queryChanged = nextQuery !== this.query;
+      const queryChanged = nextQuery !== this.query || nextSimilarTo !== this.similarTo;
       if (queryChanged) {
         // A new query invalidates the facets outright; a failed fetch would otherwise keep
         // annotating the new results with the previous query's total and buckets.
@@ -519,6 +577,7 @@ export class FilteredTimelineController {
       }
       this.filters = this.#readFilters();
       this.query = nextQuery;
+      this.similarTo = nextSimilarTo;
       this.isLoading = false;
       this.#lastHandledUrl = token;
       consumeTypedSearchNamesInto(page.url.pathname + page.url.search, this.personNames, this.tagNames);
@@ -540,7 +599,7 @@ export class FilteredTimelineController {
     // `createFilterState()` defaults sortOrder to 'desc'; passing that through would stamp
     // `sort=desc` on every filter URL. With a query committed, 'desc' is a deliberate choice.
     const sortOrder =
-      !this.query.trim() &&
+      !this.showSearchResults &&
       nextFilters.sortOrder === 'desc' &&
       !getSearchablePageState(currentPageUrl()).hasExplicitSort
         ? 'relevance'
@@ -559,13 +618,19 @@ export class FilteredTimelineController {
   }
 
   #facetArgs(filters: FilterState) {
-    return { query: this.query.trim(), filters, ...this.config.scope(), language: get(lang) };
+    return {
+      query: this.query.trim(),
+      queryAssetId: this.similarTo,
+      filters,
+      ...this.config.scope(),
+      language: get(lang),
+    };
   }
 
   /** Facets for the committed query, memoised on the request shape (sortOrder does not refetch). */
   loadSmartFacets(filters: FilterState): Promise<SmartSearchFacetsResponseDto | undefined> {
     const args = this.#facetArgs(filters);
-    if (!args.query) {
+    if (!args.query && !args.queryAssetId) {
       return Promise.resolve(undefined);
     }
     const key = buildSmartSearchFacetKey(args);
@@ -624,7 +689,7 @@ export class FilteredTimelineController {
     // Uncached on purpose: a second facet request would abort the page's in-flight one.
     const facetList = async (patch: Partial<FilterState>, list: 'cities' | 'cameraModels') => {
       const args = this.#facetArgs({ ...this.filters, ...patch });
-      if (!args.query) {
+      if (!args.query && !args.queryAssetId) {
         return [];
       }
       const facets = await searchSmartFacets({ smartSearchFacetsDto: buildSmartSearchFacetsParams(args) });
@@ -672,9 +737,9 @@ export class FilteredTimelineController {
   #addAllToCollection = () => {
     const query = this.query.trim();
     void modalManager.show(SearchAddAllToCollectionModal, {
-      terms: this.config.collectTerms!(this.filters, query),
+      terms: this.config.collectTerms!(this.filters, query, this.similarTo),
       total: this.showSearchResults ? (this.smartFacetTotal ?? 0) : this.totalAssetCount,
-      smartSearchEnabled: !!query,
+      smartSearchEnabled: this.showSearchResults,
       language: get(lang),
     });
   };

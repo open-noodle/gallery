@@ -18,7 +18,7 @@
       <SearchSortDropdown
         sortOrder={searchablePageState.sortOrder}
         compact={!mediaQueryManager.minLg}
-        showRelevance={searchablePageState.query.length > 0}
+        showRelevance={!!(searchablePageState.query || searchablePageState.similarTo)}
         onSelect={(mode) => {
           void globalSearchManager.applySearchSort(mode, searchablePageState.query);
         }}

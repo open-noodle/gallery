@@ -131,6 +131,33 @@ struct SearchMovesTests {
 
   /// Given Library → album → space, when Back is taken twice, then each page gets its own search back: the album with what the
   /// space added, translated, and the Library with what the album dropped; a filter removed on the way stays removed.
+  /// Given shared favorites in Photos, when the search moves to an album, which does not offer them, then they are the viewer's own
+  /// there; back in Photos they are shared again, unless favorites were turned off or archived photos chosen meanwhile.
+  @Test func sharedFavoritesAreOnesOwnWhereTheyAreNotOfferedAndComeBack() {
+    func away(_ to: SearchScope, _ edit: (inout SearchFilters) -> Void = { _ in }) -> (there: SearchFavorites, back: SearchFavorites) {
+      var s = SearchSession(place: "photos", depth: 0, scope: .photos(), anchor: nil)
+      s.state.filters.favorites = .shared
+      s.move(to: to, place: "photos", depth: 1, spaces: Self.spaces)
+      let there = s.state.filters.favorites
+      edit(&s.state.filters)
+      s.back(spaces: Self.spaces)
+      return (there, s.state.filters.favorites)
+    }
+    #expect(away(.space(Self.family)) == (.shared, .shared))
+    #expect(away(.album(Self.trip)) == (.mine, .shared))
+    #expect(away(.album(Self.trip)) { $0.favorites = .all } == (.mine, .all))
+    #expect(away(.album(Self.trip)) { $0.archivedOnly = true } == (.mine, .mine))
+    // The Favorites page is that filter itself, so there it is not a choice at all.
+    #expect(away(.favorites) == (.all, .shared))
+    #expect(away(.favorites) { $0.archivedOnly = true } == (.all, .mine))
+    // Chosen in a space, it goes along to Photos by itself, and on the way back too.
+    var s = SearchSession(place: "photos", depth: 0, scope: .album(Self.trip), anchor: nil)
+    s.move(to: .space(Self.family), place: "photos", depth: 1, spaces: Self.spaces)
+    s.state.filters.favorites = .shared
+    s.back(spaces: Self.spaces)
+    #expect(s.state.filters.favorites == .mine, "an album does not offer them")
+  }
+
   @Test func backTwice() {
     var s = SearchSession(place: "photos", depth: 0, scope: .photos(), anchor: Self.anchor)
     s.state.filters = Self.filters([Self.annaToken]) {

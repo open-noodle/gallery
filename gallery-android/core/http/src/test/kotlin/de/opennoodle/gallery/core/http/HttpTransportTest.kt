@@ -126,6 +126,21 @@ class HttpTransportTest {
   }
 
   @Test
+  fun `an answer may take a minute, and a client that waits longer still does`() {
+    fun waits(client: OkHttpClient): Int {
+      var waited = -1
+      val seen = client.newBuilder().addInterceptor { chain -> waited = chain.readTimeoutMillis(); chain.proceed(chain.request()) }.build()
+      answer(200)
+      runBlocking { HttpTransport(seen, { endpoint }).execute(ApiRequest("GET", listOf("x"))) }
+      return waited
+    }
+    val app = galleryHttpClient(ClientIdentity("1", "m"), log)
+    assertEquals(60_000, waits(app))
+    assertEquals(300_000, waits(app.newBuilder().readTimeout(Duration.ofMinutes(5)).build()))
+    assertEquals("none at all", 0, waits(app.newBuilder().readTimeout(Duration.ZERO).build()))
+  }
+
+  @Test
   fun `nothing is sent before there is a server`() {
     endpoint = null
     assertEquals(AppError.Unauthorized, error())

@@ -106,7 +106,9 @@ describe('FaceNamePanel', () => {
     sdk.updatePerson.mockResolvedValue(person('person-1', 'Zoe'));
     sdk.reassignFacesById.mockResolvedValue(person('ann', 'Ann'));
     sdk.getSpacePeople.mockResolvedValue([person('sp-1'), person('sp-ann', 'Ann')]);
-    sdk.createSpacePerson.mockResolvedValue(person('sp-new', 'Zoe'));
+    sdk.createSpacePerson.mockImplementation(({ sharedSpacePersonCreateDto: { name } }) =>
+      Promise.resolve(person('sp-new', name)),
+    );
   });
 
   afterEach(() => faceNaming.close('cancelled'));

@@ -62,6 +62,7 @@ class CollectionPolicyTest {
     SpaceOperation.ViewPeople to "aaa- l",
     SpaceOperation.ViewAlbums to "aaa- l",
     SpaceOperation.ShowInTimeline to "aaa- s",
+    SpaceOperation.SetPreferences to "aaa- s",
     SpaceOperation.HideAlbumFromMyTimeline to "aaa- s",
     SpaceOperation.Leave to "-aa- s",
     SpaceOperation.Edit to "aa-- s",

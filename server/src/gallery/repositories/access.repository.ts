@@ -1,5 +1,5 @@
 import { type ExpressionBuilder, type Kysely, type ReferenceExpression } from 'kysely';
-import { ChunkedSet, DummyValue, GenerateSql } from 'src/decorators.js';
+import { ChunkedSet, DATABASE_PARAMETER_CHUNK_SIZE, DummyValue, GenerateSql } from 'src/decorators.js';
 import { AssetVisibility, SharedSpaceRole } from 'src/enum.js';
 import { DB } from 'src/schema/index.js';
 import { withDefaultVisibility } from 'src/utils/database.js';
@@ -14,6 +14,10 @@ import {
 // Fork access checks, mounted on AccessRepository next to upstream's inner classes (spaceAlbum, spaceAsset,
 // galleryPerson, sharedSpace) so upstream's classes keep only upstream methods. The grants built on them live in
 // src/gallery/utils/access-grants.ts.
+
+// The space asset checks name each id up to six times in one statement. They stay `in` lists, not one array: Postgres
+// plans a reused statement with an array for ten ids, which is slow for long lists.
+const SPACE_ASSET_CHUNK_SIZE = Math.floor(DATABASE_PARAMETER_CHUNK_SIZE / 7);
 
 export class SpaceAlbumAccess {
   constructor(private db: Kysely<DB>) {}
@@ -64,7 +68,7 @@ export class SpaceAssetAccess {
   constructor(private db: Kysely<DB>) {}
 
   @GenerateSql({ params: [DummyValue.UUID, DummyValue.UUID_SET] })
-  @ChunkedSet({ paramIndex: 1 })
+  @ChunkedSet({ paramIndex: 1, chunkSize: SPACE_ASSET_CHUNK_SIZE })
   async checkSpaceAccess(userId: string, assetIds: Set<string>) {
     if (assetIds.size === 0) {
       return new Set<string>();
@@ -169,7 +173,7 @@ export class SpaceAssetAccess {
   }
 
   @GenerateSql({ params: [DummyValue.UUID, DummyValue.UUID, DummyValue.UUID_SET] })
-  @ChunkedSet({ paramIndex: 2 })
+  @ChunkedSet({ paramIndex: 2, chunkSize: SPACE_ASSET_CHUNK_SIZE })
   async checkSpaceAccessForSpace(userId: string, spaceId: string, assetIds: Set<string>) {
     if (assetIds.size === 0) {
       return new Set<string>();
@@ -246,7 +250,7 @@ export class SpaceAssetAccess {
   }
 
   @GenerateSql({ params: [DummyValue.UUID, DummyValue.UUID_SET] })
-  @ChunkedSet({ paramIndex: 1 })
+  @ChunkedSet({ paramIndex: 1, chunkSize: SPACE_ASSET_CHUNK_SIZE })
   async checkSpaceEditAccess(userId: string, assetIds: Set<string>) {
     if (assetIds.size === 0) {
       return new Set<string>();
@@ -529,13 +533,19 @@ export class SharedSpaceAccess {
     }
 
     return this.db
-      .selectFrom('tag_asset')
-      .innerJoin('asset', 'asset.id', 'tag_asset.assetId')
-      .select('tag_asset.tagId')
-      .distinct()
-      .where('tag_asset.tagId', 'in', [...tagIds])
-      .where((eb) => sharedWithViewer(eb, { scope: { memberUserId: userId }, albumTimelineGate: 'none' }))
+      .selectFrom('tag')
+      .select('tag.id')
+      .where('tag.id', 'in', [...tagIds])
+      .where((eb) =>
+        eb.exists(
+          eb
+            .selectFrom('tag_asset')
+            .innerJoin('asset', 'asset.id', 'tag_asset.assetId')
+            .whereRef('tag_asset.tagId', '=', 'tag.id')
+            .where((eb) => sharedWithViewer(eb, { scope: { memberUserId: userId }, albumTimelineGate: 'none' })),
+        ),
+      )
       .execute()
-      .then((rows) => new Set(rows.map((row) => row.tagId)));
+      .then((rows) => new Set(rows.map((row) => row.id)));
   }
 }

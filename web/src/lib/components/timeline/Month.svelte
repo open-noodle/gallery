@@ -6,6 +6,7 @@
   import type { TimelineMonth } from '#lib/managers/timeline-manager/timeline-month.svelte.ts';
   import type { TimelineAsset } from '#lib/managers/timeline-manager/types.ts';
   import { assetsSnapshot, filterIsInOrNearViewport } from '#lib/managers/timeline-manager/utils.svelte.ts';
+  import { mediaQueryManager } from '#lib/stores/media-query-manager.svelte.ts';
   import { uploadAssetsStore } from '#lib/stores/upload.ts';
   import type { CommonPosition } from '#lib/utils/layout-utils.ts';
   import { fromTimelinePlainDate, getDateLocaleString } from '#lib/utils/timeline-util.ts';
@@ -66,13 +67,15 @@
     style:position="absolute"
     style:inset-inline-start={timelineDay.start + 'px'}
     style:top={timelineDay.top + 'px'}
-    onmouseenter={() => (hoveredTimelineDay = timelineDay.groupTitle)}
+    onmouseenter={() => (hoveredTimelineDay = mediaQueryManager.pointerCoarse ? null : timelineDay.groupTitle)}
     onmouseleave={() => (hoveredTimelineDay = null)}
   >
-    <!-- Day title -->
+    <!-- Day title. A tap on it opens the circle on a touch screen; a finger on a photo does not. -->
+    <!-- svelte-ignore a11y_no_static_element_interactions -->
     <div
       class="flex h-6 place-items-center pt-7 pb-5 text-xs font-medium text-immich-fg max-md:pt-5 max-md:pb-3 md:text-sm dark:text-immich-dark-fg"
       style:width={timelineDay.width + 'px'}
+      onmouseenter={() => (hoveredTimelineDay = timelineDay.groupTitle)}
     >
       {#if !singleSelect}
         {const isTimelineDaySelected = $derived(assetInteraction.selectedGroup.has(timelineDay.groupTitle))}
