@@ -20,8 +20,10 @@
   import FilteredEmptyState from '#lib/gallery/filtered-timeline/FilteredEmptyState.svelte';
   import FilteredTimeline from '#lib/gallery/filtered-timeline/FilteredTimeline.svelte';
   import { createPersonTimeline } from '#lib/gallery/filtered-timeline/person-timeline.ts';
+  import EditNameInput from '#lib/gallery/people/EditNameInput.svelte';
   import MergeFaceSelector from '#lib/gallery/people/MergeFaceSelector.svelte';
   import PersonSuggestions from '#lib/gallery/people/PersonSuggestions.svelte';
+  import UnmergeFaceSelector from '#lib/gallery/people/UnmergeFaceSelector.svelte';
   import { findPeopleNamed } from '#lib/gallery/people/people-search-request.ts';
   import {
     getPersonPageActions,
@@ -64,8 +66,6 @@
   import { t } from 'svelte-i18n';
   import { afterNavigate, goto, refreshAll } from '$app/navigation';
   import { page } from '$app/state';
-  import EditNameInput from '../../../routes/(user)/people/[personId]/[[photos=photos]]/[[assetId=id]]/EditNameInput.svelte';
-  import UnmergeFaceSelector from '../../../routes/(user)/people/[personId]/[[photos=photos]]/[[assetId=id]]/UnmergeFaceSelector.svelte';
 
   interface Props {
     data: { person: PersonResponseDto; statistics: PersonStatisticsResponseDto };
