@@ -23,7 +23,7 @@ describe('FilterDrawer', () => {
   it('closes on a touch outside the panel', async () => {
     const onClose = vi.fn();
     await render(FilterDrawer, { onClose, children: content });
-    await page.getByLabelText('Close filters').click({ force: true });
+    await page.getByLabelText('close').click({ force: true });
     expect(onClose).toHaveBeenCalledOnce();
   });
 
