@@ -6,6 +6,9 @@ pipeline from generated files), `pure` (pure code in JVM tests),
 `src` (Macrobenchmark, profiles, smoke tests), `results` (committed runs), `budgets.toml` (limits, and which code needs
 results), `noise.toml` (measured noise). How to run and judge: `../README.md`, "Performance gate".
 
+`src/…/RealAppBenchmark.kt` measures the real app over a large library instead, any build of it, and keeps its runs in `real-results`:
+`../README.md`, "The real app over a large library". Budgets and `ci` do not apply to it.
+
 ## What needs results
 
 `[[ci.covered]]` in `budgets.toml` maps paths to the scenes that cover them. `tools/compare.py ci` asks a branch for results

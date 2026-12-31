@@ -12,7 +12,6 @@ device in, unlock it and leave it alone; about ten minutes a build. A run that i
 import argparse
 import datetime
 import json
-import os
 import pathlib
 import re
 import statistics
@@ -140,7 +139,7 @@ def main():
             library.up()
             measure(device, build, folder / f'{len(list(folder.glob("*.json"))) + 1}-{build.ref[:11]}.json', args.traces, args.trial)
         device.shell('pm', 'clear', APP)
-        print(f'report.py {os.path.relpath(folder)}')
+        print(f'report.py {folder}')
     except (bench.Unusable, subprocess.SubprocessError) as problem:
         sys.exit(f'not a result: {problem}')
 
