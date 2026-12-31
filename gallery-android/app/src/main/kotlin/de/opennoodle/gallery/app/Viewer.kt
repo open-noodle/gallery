@@ -350,6 +350,7 @@ private class AppViewerActions(
         ViewerAction.RestoreFromTrash -> mutate(Mutation.Restore(listOfNotNull(id)), null)
         ViewerAction.Archive -> mutate(Mutation.Archive(listOfNotNull(id)), S.added_to_archive)
         ViewerAction.Unarchive -> mutate(Mutation.Unarchive(listOfNotNull(id)), S.removed_from_archive)
+        ViewerAction.PutOnTop -> photo.stack?.let { stack -> id?.let { mutate(Mutation.SetStackCover(stack, it), S.stack_top_photo_updated) } } ?: ActOutcome.Done
         ViewerAction.Unstack -> photo.stack?.let { mutate(Mutation.Unstack(listOfNotNull(id), setOf(it)), null) } ?: ActOutcome.Done
         ViewerAction.Download -> download(photo)
         ViewerAction.OpenInBrowser -> {
@@ -461,7 +462,7 @@ private class AppViewerActions(
   private companion object {
     val HANDLED = setOf(
       ViewerAction.OpenInfo, ViewerAction.Share, ViewerAction.ShareLink, ViewerAction.Download, ViewerAction.OpenInBrowser, ViewerAction.ViewInTimeline,
-      ViewerAction.Archive, ViewerAction.Unarchive, ViewerAction.Unstack, ViewerAction.RestoreFromTrash, ViewerAction.Delete, ViewerAction.Troubleshoot,
+      ViewerAction.Archive, ViewerAction.Unarchive, ViewerAction.PutOnTop, ViewerAction.Unstack, ViewerAction.RestoreFromTrash, ViewerAction.Delete, ViewerAction.Troubleshoot,
       ViewerAction.RemoveDeviceCopy,
       ViewerAction.Slideshow, ViewerAction.SetAlbumCover, ViewerAction.SetSpaceCover, ViewerAction.SetPersonPicture,
       ViewerAction.SimilarPhotos,

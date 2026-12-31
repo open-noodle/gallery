@@ -260,6 +260,13 @@ internal class ViewerSession(val source: TimelineSource, private val scope: Coro
 
   val details = mutableStateMapOf<RowKey, AssetDetails>()
   val stacks = mutableStateMapOf<RowKey, List<AssetDetails>>()
+
+  /** The picture of a stack that is shown instead of the one its row stands for. */
+  val stackShown = mutableStateMapOf<RowKey, AssetDetails>()
+
+  /** The pictures of the photos in [stackShown], by their own rows, and those a page of their own takes over. */
+  val members = HashMap<RowKey, PagePicture>()
+  val handedOver = HashMap<RowKey, PagePicture>()
   private val asking = HashSet<RowKey>()
 
   /** Told of another list just before it is there, for what has to change in the same frame. */
@@ -270,7 +277,10 @@ internal class ViewerSession(val source: TimelineSource, private val scope: Coro
       when (state) {
         is TimelineState.Ready -> {
           val before = snapshot
-          if (before != null) onList(state.snapshot)
+          if (before != null) {
+            topped(state.snapshot)
+            onList(state.snapshot)
+          }
           snapshot = state.snapshot
           failed = false
           // Flags changed with the list: what is known of the shown photos is read again.
@@ -282,19 +292,36 @@ internal class ViewerSession(val source: TimelineSource, private val scope: Coro
     }
   }
 
+  /** A photo shown from its stack that is on top now has a row of its own: all that is known of it is there at once, so that nothing blinks. */
+  private fun topped(next: IndexSnapshot) {
+    for ((row, photo) in stackShown.toMap()) {
+      if (next.positionOf(row) >= 0 || next.positionOf(photo.ref.row) < 0) continue
+      details[photo.ref.row] = photo
+      members[photo.ref.row]?.let { handedOver[photo.ref.row] = it }
+      stacks[row]?.let { stacks[photo.ref.row] = it }
+    }
+  }
+
+  /** The top of a stack changed, which a list without that photo's row does not say. */
+  fun readAgain() {
+    snapshot?.let { again(it.version) }
+  }
+
   /**
    * Reads all that is known again, for the list of [version]. Until then it stays: without it the open details would go for a moment and come
    * back at their top, and a video would start anew.
    */
   private fun again(version: Long) {
-    val known = details.keys.toList()
+    val known = (details.keys + stackShown.values.map { it.ref.row }).toList()
     asking.clear()
     if (known.isEmpty()) return
     scope.launch {
       val read = source.details(known).associateBy { it.ref.row }
       // A newer list reads them itself.
       if (snapshot?.version != version) return@launch
-      for (row in known) read[row]?.let { details[row] = it } ?: details.remove(row)
+      for (row in details.keys.toList()) if (row in known) read[row]?.let { details[row] = it } ?: details.remove(row)
+      for ((row, photo) in stackShown.toMap()) read[photo.ref.row]?.let { stackShown[row] = it }
+      for (row in stacks.keys.toList()) details[row]?.stack?.let { stacks[row] = source.stack(it) }
     }
   }
 

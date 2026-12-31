@@ -102,6 +102,21 @@ class DatabaseTimelinesTest {
     source.state.filterIsInstance<TimelineState.Ready>().first()
     assertEquals(listOf("cover", "older", "newer"), source.stack(world.id("s")).map { world.nameOf(it.ref.remote!!) })
     assertEquals(emptyList<Any>(), source.stack(world.id("nothing")))
+    assertEquals(listOf(true, false, false), source.stack(world.id("s")).map { it.isStackTop })
+  }
+
+  @Test
+  fun `another photo put on top of a stack takes its place in the timeline`() = scene {
+    world.asset("top", at = "2024-01-03T12:00:00Z", stack = "s")
+    world.asset("other", at = "2024-01-02T12:00:00Z", stack = "s")
+    world.stack("s", "top")
+    world.asset("alone", at = "2024-01-01T12:00:00Z")
+    val source = open()
+    source.until("top", "alone")
+    world.db.write { patchStackCover(world.id("s"), world.id("other"), 1) }
+    source.until("other", "alone")
+    val snapshot = (source.state.value as TimelineState.Ready).snapshot
+    assertEquals(listOf(true, false), source.details(listOf(snapshot.key(0), snapshot.key(1))).map { it.isStackTop })
   }
 
   @Test

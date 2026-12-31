@@ -68,6 +68,17 @@ import UITimeline
         .action(.setProfilePicture), S.set_as_profile_picture, symbol: "person.crop.circle",
         shows: { !($0.row?.isVideo ?? true) && actions.hooks.setProfilePicture != nil && actions.hooks.picture != nil }
       ) { s, _ in if let row = rows(s).first { actions.screen?.crop(row) } },
+      ViewerItem(
+        .putOnTop, S.set_stack_primary_asset, symbol: "square.3.layers.3d.top.filled",
+        shows: { s in s.context.shows(.unstack) && rows(s).first.flatMap(PlannedAction.putOnTop) != nil }
+      ) { s, stage in
+        guard let plan = rows(s).first.flatMap(PlannedAction.putOnTop) else { return }
+        Task {
+          await actions.perform(plan, .action(.stack), on: Over(stage, .putOnTop, flies: false))
+          // Also where the list stays as it is, the stack has another photo on top.
+          stage.refresh()
+        }
+      },
       ViewerItem(.action(.unstack), S.unstack, symbol: "square.stack.3d.up.slash") { s, stage in
         // All of it, whichever photo of it is shown.
         guard let row = s.row, let plan = actions.plan(.stack, [row], in: place()), plan.verb == .unstack else { return }

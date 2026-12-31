@@ -9,6 +9,7 @@
   import { useViewerZoom } from '#lib/gallery/motion/viewer-zoom.ts';
   import SpatialSceneViewer from '#lib/gallery/spatial/SpatialSceneViewer.svelte';
   import { spatialSceneState } from '#lib/gallery/spatial/spatial-scene.svelte.ts';
+  import PutOnTopButton from '#lib/gallery/stack/PutOnTopButton.svelte';
   import { getAlbumStackStripIdsQuery, stackStrip, viewerAlbumId } from '#lib/gallery/stack/album-stack-strip.ts';
   import { getViewerSpace } from '#lib/gallery/viewer-space.ts';
   import { assetViewerManager } from '#lib/managers/asset-viewer-manager.svelte.ts';
@@ -634,7 +635,10 @@
   {/if}
 
   {#if strip && withStacked && !assetViewerManager.isShowEditor && $slideshowState === SlideshowState.None}
-    <div data-testid="stack-slideshow" class="absolute bottom-0 col-span-4 col-start-1 w-fit max-w-full">
+    <div
+      data-testid="stack-slideshow"
+      class="absolute bottom-0 col-span-4 col-start-1 flex w-fit max-w-full flex-col-reverse gap-2 sm:flex-row sm:items-end"
+    >
       <div class="no-wrap horizontal-scrollbar relative flex flex-row overflow-x-auto overflow-y-hidden">
         {#each strip.assets as stackedAsset (stackedAsset.id)}
           <div
@@ -664,6 +668,7 @@
           </div>
         {/each}
       </div>
+      <PutOnTopButton {stack} asset={cursor.current} />
     </div>
   {/if}
 

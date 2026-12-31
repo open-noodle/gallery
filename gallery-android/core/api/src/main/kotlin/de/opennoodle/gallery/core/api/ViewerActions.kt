@@ -3,12 +3,12 @@ package de.opennoodle.gallery.core.api
 import de.opennoodle.gallery.core.model.RemoteId
 
 /**
- * The menu of the viewer, in its order (`action_button.utils.dart`); [SetSpaceCover] and [SetPersonPicture] are Gallery's own. [AddTo] is the picker of albums
+ * The menu of the viewer, in its order (`action_button.utils.dart`); [SetSpaceCover], [SetPersonPicture] and [PutOnTop] are Gallery's own. [AddTo] is the picker of albums
  * and spaces under Add (`add_action_button.widget.dart`), never in the menu.
  */
 enum class ViewerAction {
   OpenInfo, LikeActivity, Share, ShareLink, Cast, SetAlbumCover, SetSpaceCover, SetPersonPicture, SimilarPhotos, SetProfilePicture, ViewInTimeline, Slideshow, Download,
-  Upload, OpenInBrowser, Unstack, Archive, Unarchive, MoveToLockedFolder, RemoveFromLockedFolder, RemoveFromAlbum, RestoreFromTrash,
+  Upload, OpenInBrowser, PutOnTop, Unstack, Archive, Unarchive, MoveToLockedFolder, RemoveFromLockedFolder, RemoveFromAlbum, RestoreFromTrash,
   RemoveDeviceCopy, Delete, Troubleshoot, AddTo;
 
   /** Some have a button of their own in the bar, or are under Add. */
@@ -74,6 +74,7 @@ fun isShown(action: ViewerAction, context: ViewerContext): Boolean {
     ViewerAction.Upload -> open && !hasRemote
     // Anybody's photo on the server goes into an album; the picker says which spaces take it.
     ViewerAction.AddTo -> open && hasRemote && context.origin != ViewerOrigin.Trash
+    ViewerAction.PutOnTop -> isShown(ViewerAction.Unstack, context) && !asset.isStackTop
     ViewerAction.Unstack -> context.isOwner && open && context.isStacked && context.origin != ViewerOrigin.Trash
     ViewerAction.Archive -> context.isOwner && open && hasRemote && !context.isArchived
     ViewerAction.Unarchive -> context.isOwner && open && hasRemote && context.isArchived

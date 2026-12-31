@@ -85,7 +85,7 @@ internal class BenchViewerActions(private val editor: () -> EditorStage?) : View
     /** As the app's (`AppViewerActions`), but casting, which a build without it does not have either. */
     private val HANDLED = setOf(
       ViewerAction.OpenInfo, ViewerAction.Share, ViewerAction.ShareLink, ViewerAction.Download, ViewerAction.OpenInBrowser, ViewerAction.ViewInTimeline,
-      ViewerAction.Archive, ViewerAction.Unarchive, ViewerAction.Unstack, ViewerAction.RestoreFromTrash, ViewerAction.Delete, ViewerAction.Troubleshoot,
+      ViewerAction.Archive, ViewerAction.Unarchive, ViewerAction.PutOnTop, ViewerAction.Unstack, ViewerAction.RestoreFromTrash, ViewerAction.Delete, ViewerAction.Troubleshoot,
       ViewerAction.RemoveDeviceCopy, ViewerAction.Slideshow, ViewerAction.SetAlbumCover, ViewerAction.SetSpaceCover, ViewerAction.SimilarPhotos,
     )
     private val BUTTONS = setOf(ViewerButton.Share, ViewerButton.Delete, ViewerButton.Restore, ViewerButton.Add, ViewerButton.Edit)

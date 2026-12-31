@@ -18,10 +18,12 @@ struct PatchTests {
     let other: StoredValue
     let change: @Sendable (World) async throws -> Void
     let line: @Sendable (World, StoredValue) async throws -> Void
+    /// Where it is.
+    var table = "remote_asset", row = "a"
 
     func read(_ w: World) async throws -> StoredValue {
-      let value = try await w.db.read { [field] in
-        try $0.single("SELECT \(field) FROM remote_asset WHERE id = ?1", w.id("a")) { $0.value(0) } ?? .null
+      let value = try await w.db.read { [field, table, row] in
+        try $0.single("SELECT \(field) FROM \(table) WHERE id = ?1", w.id(row)) { $0.value(0) } ?? .null
       }
       return value.id.map { .text(w.name($0)) } ?? value
     }
@@ -55,6 +57,11 @@ struct PatchTests {
       },
       line: { w, value in try await w.asset("a", stack: value.text) }
     ),
+    Case(
+      testDescription: "the cover of a stack", field: "primary_asset_id", before: .text("a"), after: .text("b"), other: .text("c"),
+      change: { w in try await w.db.write { try $0.patchStackCover(w.id("t"), w.id("b"), at: now) } },
+      line: { w, value in try await w.stack("t", cover: value.text ?? "") }, table: "stack", row: "t"
+    ),
   ]
 
   private func begin(_ w: World) async throws { try await w.db.write { try $0.beginStream() } }
@@ -68,6 +75,7 @@ struct PatchTests {
   private func given(_ c: Case, _ body: @escaping @Sendable (World) async throws -> Void) async throws {
     try await world { w in
       try await w.asset("a")
+      try await w.stack("t", cover: "a")
       #expect(try await c.read(w) == c.before)
       try await body(w)
     }
@@ -238,6 +246,18 @@ struct PatchTests {
       try await w.db.write { try $0.patchUnstacked([w.id("s")], at: Self.now) }
       #expect(Set(try await w.timeline()) == ["a", "b", "c"])
       #expect(try await w.count(.stack) == 0)
+    }
+  }
+
+  @Test func anotherCoverIsTheOneATimelineShows() async throws {
+    try await world { w in
+      for name in ["a", "b"] { try await w.asset(name, stack: "s") }
+      try await w.stack("s", cover: "a")
+      #expect(try await w.timeline() == ["a"])
+      try await w.db.write { try $0.patchStackCover(w.id("s"), w.id("b"), at: Self.now) }
+      #expect(try await w.timeline() == ["b"])
+      try await w.db.write { try $0.patchStackCover(w.id("gone"), w.id("b"), at: Self.now) }
+      #expect(try await patches(w) == 1, "a stack that is not here has nothing to remember")
     }
   }
 

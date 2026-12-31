@@ -13,6 +13,8 @@ public enum ViewerItemID: Hashable, Sendable {
   case spaceCover
   /// The photo becomes the picture of the person whose page the viewer was opened from, as on the web.
   case personPicture
+  /// The photo becomes the one its stack is shown by, as on the web.
+  case putOnTop
   case action(ViewerAction)
 }
 

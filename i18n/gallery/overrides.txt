@@ -59,4 +59,5 @@ memories_upcoming en:5f1a2542
 partner_can_access_assets en:0f6bf32e
 partner_can_access_location en:f150e57d
 reset_sqlite_error_hint en:0546b1f2
+set_stack_primary_asset
 version_announcement_closing

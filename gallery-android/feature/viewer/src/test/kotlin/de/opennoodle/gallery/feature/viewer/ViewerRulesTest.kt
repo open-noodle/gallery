@@ -42,6 +42,15 @@ class ViewerRulesTest {
   }
 
   @Test
+  fun `when another photo of a stack goes on top, the one that is shown is followed`() {
+    // Given 7 shown from the stack of 5, when the list has 7 in the place of 5, then it is the same photo.
+    assertEquals(Follow.At(2, row(7), isSame = true), follow(list(9, 4, 7), row(5), was = 1, shown = row(7)))
+    // When both have a row, or neither, then what is shown does not matter.
+    assertEquals(Follow.At(1, row(5), isSame = true), follow(list(7, 5), row(5), was = 0, shown = row(7)))
+    assertEquals(Follow.At(1, row(4), isSame = false), follow(list(9, 4), row(5), was = 1, shown = row(7)))
+  }
+
+  @Test
   fun `an empty list closes the viewer`() {
     assertEquals(Follow.Close, follow(list(), row(5), was = 0))
   }

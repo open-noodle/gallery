@@ -146,6 +146,8 @@ class AssetDetails(
   val deviceVersion: Long?,
   /** Degrees the device file is turned by, as the media store has it. */
   val orientation: Int,
+  /** The photo its [stack] is shown by. */
+  val isStackTop: Boolean = false,
 ) {
   /**
    * Changes whenever the picture does, and stays when only a flag does. What is drawn or kept belongs to ([ref], this), never
@@ -159,6 +161,7 @@ class AssetDetails(
     return AssetDetails(
       ref, owner, kind, name.ifEmpty { file.name }, createdAt, localDateTime, if (isSized) width else file.width, if (isSized) height else file.height, durationMs,
       isFavorite, isEdited, motionVideo, isMotion, isAnimated, visibility, deletedAt, uploadedAt, stack, library, thumbHash, deviceVersion, orientation,
+      isStackTop,
     )
   }
 }

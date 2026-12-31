@@ -120,6 +120,7 @@ struct ViewerLibraryTests {
       try await w.asset("other", stack: "t")
       try await w.stack("s", cover: "cover")
       #expect(try await library(w).stack(w.id("s")).map(\.name) == ["cover.jpg", "early.jpg", "late.jpg"])
+      #expect(try await library(w).stack(w.id("s")).map(\.isStackTop) == [true, false, false])
       #expect(try await library(w).stack(w.id("nothing")).isEmpty)
     }
   }

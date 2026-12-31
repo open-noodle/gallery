@@ -121,7 +121,7 @@ final class World: Sendable {
   }
 
   func stack(_ name: String, cover: String, owner: String = "viewer") async throws {
-    try await upsert(.stack, id(name), 0, 0, id(owner), id(cover))
+    try await db.write { try $0.putStack(id(name), 0, 0, owner: id(owner), cover: id(cover)) }
   }
 
   func remoteAlbum(_ name: String, order: String = "desc", _ assets: String...) async throws {

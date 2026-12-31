@@ -18,15 +18,17 @@ sealed interface Follow {
 }
 
 /**
- * The open photo where it is now; a device file that turned out to be a server's photo as that photo; a photo that is gone by the
- * one in its place ([was]), or the last. An empty list closes the viewer (`asset_viewer.page.dart`, `_onTimelineReloadEvent`).
+ * The open photo where it is now; a device file that turned out to be a server's photo as that photo; the top of a stack that another
+ * of its photos has replaced, while that one is [shown], as that one; a photo that is gone by the one in its place ([was]), or the last. An empty list closes the viewer (`asset_viewer.page.dart`, `_onTimelineReloadEvent`).
  */
-fun follow(snapshot: IndexSnapshot, row: RowKey, was: Int): Follow {
+fun follow(snapshot: IndexSnapshot, row: RowKey, was: Int, shown: RowKey? = null): Follow {
   if (snapshot.size == 0) return Follow.Close
   val at = snapshot.positionOf(row)
   if (at >= 0) return Follow.At(at, row, isSame = true)
   val successor = snapshot.successors.of(row)?.let { next -> snapshot.positionOf(next).takeIf { it >= 0 }?.let { it to next } }
   if (successor != null) return Follow.At(successor.first, successor.second, isSame = true)
+  val onTop = shown?.let(snapshot::positionOf) ?: -1
+  if (shown != null && onTop >= 0) return Follow.At(onTop, shown, isSame = true)
   val instead = was.coerceIn(0, snapshot.size - 1)
   return Follow.At(instead, snapshot.key(instead), isSame = false)
 }

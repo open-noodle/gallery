@@ -149,6 +149,18 @@ struct PlannedActionTests {
     }
   }
 
+  /// Another photo of a stack, not the one that is on top, nor one that is in none or only on this device.
+  @Test func whatCanGoOnTopOfItsStack() throws {
+    var row = ViewerRow(ref: try #require(AssetRef(row: RowKey(low: 1), remote: id(1))), createdAt: 0)
+    #expect(PlannedAction.putOnTop(row) == nil)
+    row.stack = id(9)
+    let plan = try #require(PlannedAction.putOnTop(row))
+    #expect(plan.mutation == .setStackCover(id(1), stack: id(9)) && !plan.leaves && plan.question == nil)
+    #expect(ActionText.done(plan, MutationResult(done: [id(1)]), english) == "This photo is now on top")
+    row.isStackTop = true
+    #expect(PlannedAction.putOnTop(row) == nil)
+  }
+
   // MARK: What is said
 
   @Test func everyVerbHasWordsOfItsOwnAndClaimsNothingThatWasNotDone() throws {
@@ -156,6 +168,7 @@ struct PlannedActionTests {
       .favorite: .favorite([id(1)], true), .unfavorite: .favorite([id(1)], false), .archive: .archive([id(1)]), .unarchive: .unarchive([id(1)]),
       .trash: .trash([id(1)]), .deleteForGood: .deleteForGood([id(1)]), .restore: .restore([id(1)]), .lock: .lock([id(1)]),
       .unlock: .unlock([id(1)]), .stack: .stack([id(1)]), .unstack: .unstack([id(1)], stacks: []),
+      .putOnTop: .setStackCover(id(1), stack: id(9)),
     ]
     var said = Set<String>()
     for verb in ActionVerb.allCases where verb != .removeCopies && verb != .deleteDevice {
@@ -163,7 +176,8 @@ struct PlannedActionTests {
       let plan = PlannedAction(
         verb: verb, mutation: mutation, rows: [], question: nil, leaves: false, copiesStay: 0, keys: [:])
       let text = try #require(ActionText.done(plan, MutationResult(done: [id(1), id(2)]), english))
-      #expect(text.contains("2"), "\(text)")
+      // One photo, and never more.
+      #expect(text.contains("2") || verb == .putOnTop, "\(text)")
       said.insert(text)
       #expect(ActionText.done(plan, MutationResult(failed: [id(1): .forbidden], error: .forbidden), english) == nil)
     }

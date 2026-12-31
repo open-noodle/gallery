@@ -125,7 +125,7 @@ private final class BenchServer: AssetMutations {
       case .unlock:
         timeline.hide(keys, true)
         undo = .lock(yes)
-      case .stack, .unstack, .removeCopies, .deleteDevicePhotos: break
+      case .stack, .unstack, .setStackCover, .removeCopies, .deleteDevicePhotos: break
       }
       var result = MutationResult(done: yes, undo: yes.isEmpty ? nil : undo)
       // The copies on this device, as `SyncedMutations` reports them: the system's question is always answered yes, or no with

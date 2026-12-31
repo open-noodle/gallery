@@ -77,10 +77,11 @@ fun photo(
   height: Int = 3000,
   orientation: Int = 0,
   edited: Boolean = false,
+  top: Boolean = false,
 ) = AssetDetails(
   AssetRef(row(n), if (remote) RemoteId(1, n) else null, if (device) DeviceKey("external_primary", "1", n) else null), owner, kind, "IMG_$n.jpg",
   1_764_590_400_000 + n * 60_000, 1_764_590_400_000 + n * 60_000, width, height, if (kind == AssetKind.Video) 61_000 else null, favorite, edited,
-  if (motion) RemoteId(2, n) else null, motion, false, visibility, if (deleted) 1L else null, null, stack, null, null, null, orientation,
+  if (motion) RemoteId(2, n) else null, motion, false, visibility, if (deleted) 1L else null, null, stack, null, null, null, orientation, isStackTop = top,
 )
 
 fun list(vararg rows: Long) = IndexSnapshot(
@@ -168,7 +169,7 @@ class FakeActions(var online: Boolean = true, var readOnly: Boolean = false) : V
   val places = HashMap<de.opennoodle.gallery.core.api.TimelineScope, ViewerPlace>()
   var deviceDeletion = false
   override fun context(photo: AssetDetails, origin: ViewerOrigin) = ViewerContext(
-    AssetFacts(photo.ref, photo.owner, photo.kind, photo.visibility, photo.deletedAt != null, photo.isFavorite, photo.stack), me, origin, isOnline = online, readOnly = readOnly,
+    AssetFacts(photo.ref, photo.owner, photo.kind, photo.visibility, photo.deletedAt != null, photo.isFavorite, photo.stack, isStackTop = photo.isStackTop), me, origin, isOnline = online, readOnly = readOnly,
     deviceDeletion = deviceDeletion,
   )
   override fun placeOf(scope: de.opennoodle.gallery.core.api.TimelineScope) = kotlinx.coroutines.flow.flowOf(places[scope])
