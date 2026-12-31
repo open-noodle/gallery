@@ -162,22 +162,18 @@ final class TypingTests: XCTestCase {
     XCTAssertTrue(labelled("identifier BEGINSWITH 'typing-scope-' AND label BEGINSWITH 'Dolomites'").exists)
   }
 
-  /// Given a server with smart search off, when "kyo" is typed, then Photos that look like is greyed and says why, and Return
-  /// runs nothing: the count stays and the keyboard stays up.
-  func testSmartSearchOffIsGreyedAndReturnDoesNotRunIt() {
+  /// Given a server with smart search off, when "kyo" is typed, then the row under the list searches file names, and Return runs it.
+  func testWithoutSmartSearchTheTextIsAFileName() {
     launch(["-noSmartSearch", "YES"])
     openSearch()
-    let all = count.label
     startTyping()
     field.typeText("kyo")
-    let smart = id("typing-smart")
-    XCTAssertTrue(smart.waitToExist(timeout: 5), "still listed")
-    XCTAssertFalse(smart.isEnabled, "greyed")
-    XCTAssertTrue(smart.label.contains("Smart search is unavailable"), smart.label)
+    let row = id("typing-fileName")
+    XCTAssertTrue(row.waitToExist(timeout: 5) && row.isEnabled)
+    XCTAssertTrue(row.label.contains("kyo"), row.label)
+    XCTAssertFalse(id("typing-smart").exists, "no look-alikes there")
     field.typeText("\n")
-    sleep(2)
-    XCTAssertEqual(count.label, all, "nothing ran")
-    XCTAssertTrue(app.keyboards.firstMatch.exists, "the keyboard stays")
+    XCTAssertTrue(app.keyboards.firstMatch.waitToGo(timeout: 5), "it ran")
   }
 
   /// Given "kyo" typed and not run, when the keyboard is hidden, then the text goes with it: the field and the results agree.
