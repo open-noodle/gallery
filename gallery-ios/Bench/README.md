@@ -63,3 +63,24 @@ Every scene is a signpost interval named `scene` (subsystem `de.opennoodle.galle
 ## What the real app reports
 
 The app (not the bench) subscribes to MetricKit (`App/SystemReporting.swift`): crash, hang, CPU, disk-write and launch diagnostics and each day's numbers are written as text beside the log (`SystemReports`, redacted as the log is) and are part of the log Settings shares. MetricKit delivers on devices only, and a day's numbers about once a day: there is nothing to see on a simulator.
+
+## The real app over a large library
+
+The bench above draws a made-up library in an app put together for it. This one says what a user gets: the app itself, any commit, driven
+by touch over the 200,000 photos on a throwaway server that Android is measured with (`gallery-android/README.md`, same title).
+
+```bash
+xcrun devicectl list devices                                          # the UDID
+../gallery-android/tools/realbench/ios.py UDID v6.1.0                 # results in Bench/real-results
+../gallery-android/tools/realbench/ios.py SIMULATOR HEAD --trial      # one pass: do the steps still work?
+```
+
+- It **removes Gallery Preview from the device with its data** and never touches the store app. It answers iOS's question about the
+  photos with Don't Allow, so none of the device's own are read or uploaded.
+- The build is Release, signed for development. One from TestFlight cannot be driven and measured.
+- The device needs the same Wi-Fi as the computer. For the run the server can be reached on the computer's address there; every
+  account gets a random password first, and the server is removed at the end.
+- The steps are in `Bench/RealApp/RealAppTests.swift`. A look at the screen takes XCTest a tenth of a second or so, which is in the
+  search times: compare them between iOS builds, not with Android's.
+- Late frames are not measured yet. `XCTHitchMetric` says 0 for this app also where Instruments sees them; `xctrace record --instrument
+  Hitches --all-processes` beside a journey does see them.
