@@ -399,12 +399,14 @@ class TakeoutImportManager {
       if (this.processed % SAVE_EVERY === 0) {
         this.#save();
       }
-      if (++sinceFilled >= FILL_ALBUMS_EVERY && this.#queue.length > 0 && !this.isStopping) {
-        sinceFilled = 0;
-        await this.#fillAlbumsSoFar(run);
-        if (this.#run !== run) {
-          return;
-        }
+      if (++sinceFilled < FILL_ALBUMS_EVERY || this.#queue.length === 0 || this.isStopping) {
+        continue;
+      }
+
+      sinceFilled = 0;
+      await this.#fillAlbumsSoFar(run);
+      if (this.#run !== run) {
+        return;
       }
     }
 
@@ -454,7 +456,7 @@ class TakeoutImportManager {
         }
         try {
           const refused = await this.#fillAlbum(name, ids, existing.get(name));
-          isUpToDate = isUpToDate && refused === 0;
+          isUpToDate &&= refused === 0;
         } catch (error) {
           console.warn(`Could not fill the album "${name}" yet:`, error);
           isUpToDate = false;
@@ -511,7 +513,7 @@ class TakeoutImportManager {
   /** The photos of an album that this import has not given it yet. */
   #unfilled(name: string, ids: Set<string>): string[] {
     const filled = this.#filled.get(name);
-    return filled ? [...ids].filter((id) => !filled.has(id)) : [...ids];
+    return filled ? [...ids.difference(filled)] : [...ids];
   }
 
   /** Resolves how many photos the server refused. All of them are sent again then, since it is not known which. */

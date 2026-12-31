@@ -355,10 +355,7 @@ test.describe('importing', () => {
 test.describe('filling albums before the end', () => {
   const name = (index: number) => `${index}.jpg`;
   const many = (count: number) =>
-    folder(
-      'Takeout',
-      Array.from({ length: count }, (_, index) => photo('Trip', name(index))).flat(),
-    );
+    folder('Takeout', Array.from({ length: count }, (_, index) => photo('Trip', name(index))).flat());
   const ids = (from: number, to: number) =>
     Array.from({ length: to - from }, (_, index) => `asset-${name(from + index)}`);
 
