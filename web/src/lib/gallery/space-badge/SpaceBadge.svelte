@@ -1,5 +1,6 @@
 <script lang="ts">
   import { showSpaceBadges } from '#lib/gallery/stores/preferences.store.ts';
+  import { authManager } from '#lib/managers/auth-manager.svelte.ts';
   import { locale } from '#lib/stores/preferences.store.ts';
   import { UserAvatarColor } from '@immich/sdk';
   import { Icon } from '@immich/ui';
@@ -44,6 +45,7 @@
 
   const active = $derived(
     enabled &&
+      !authManager.isDemo &&
       $showSpaceBadges &&
       routesWithout.every((route) => !page.route?.id?.startsWith(route)) &&
       !page.url?.searchParams.has('spaceId'),
