@@ -15,6 +15,7 @@ import de.opennoodle.gallery.core.api.ServerListState
 import de.opennoodle.gallery.core.api.ServerMember
 import de.opennoodle.gallery.core.api.ServerUser
 import de.opennoodle.gallery.core.api.Space
+import de.opennoodle.gallery.core.api.SpaceAlbum
 import de.opennoodle.gallery.core.api.SpaceAlbums
 import de.opennoodle.gallery.core.api.SpaceMember
 import de.opennoodle.gallery.core.api.SpaceOperation

@@ -40,7 +40,7 @@ class ConnectModelTest {
   private fun server(
     address: String = "https://photos.test",
     plain: Boolean = false,
-    features: ServerFeatures? = ServerFeatures(passwordLogin = true, oauth = true),
+    features: ServerFeatures? = ServerFeatures(passwordLogin = true, oauth = true, peopleStatistics = false),
     config: ServerConfig? = ServerConfig(oauthButtonText = "Sign in with Test IdP"),
     version: ServerVersion? = ServerVersion(5, 11, 1),
   ) = FoundServer("$address/api", address, plain, ServerFacts(version, features, config))
@@ -237,7 +237,7 @@ class ConnectModelTest {
     assertEquals(listOf(false, null), listOf(disabled.password, disabled.oauth))
     assertEquals("Welcome", atLogin(server(config = ServerConfig(loginPageMessage = "Welcome"))).login.message)
     assertEquals(VersionMismatch.AppTooOld, atLogin(server(version = ServerVersion(6, 0, 0))).login.mismatch)
-    assertNull("stock Immich, as this app is based on", atLogin(server(version = ServerVersion(3, 4, 2))).login.mismatch)
+    assertNull("stock Immich, as this app is based on", atLogin(server(version = ServerVersion(3, 4, 2), features = ServerFeatures(passwordLogin = true))).login.mismatch)
     assertEquals(VersionMismatch.ServerTooOld, atLogin(server(version = ServerVersion(1, 144, 0))).login.mismatch)
     assertNull(atLogin(server(version = null)).login.mismatch)
   }
