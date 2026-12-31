@@ -260,8 +260,9 @@ const authorSharesHere = (spaceId: string, authorId: RawBuilder<unknown>) => sql
 )`;
 
 /** Every photo whose people a space lists, however it got there; albums kept out of the space's Photos count too. */
-const peopleAssetIds = (spaceId: string) =>
-  spaceAssetIdSource(expressionBuilder<DB, keyof DB>(), { scope: { spaceId }, albumTimelineGate: 'none' });
+function peopleAssetIds(spaceId: string) {
+  return spaceAssetIdSource(expressionBuilder<DB, keyof DB>(), { scope: { spaceId }, albumTimelineGate: 'none' });
+}
 
 @Injectable()
 export class SharedSpaceRepository {
