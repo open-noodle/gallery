@@ -8,6 +8,7 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.double
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.jsonArray
@@ -36,6 +37,7 @@ class SyncFixtureTest(private val scenario: String) {
     SyncServerModel(names.id(file.getValue("currentUserId").jsonPrimitive.content)).start().use { server ->
       facts.getValue("version").jsonPrimitive.content.split('.').map { it.toInt() }.let { server.version = Triple(it[0], it[1], it[2]) }
       server.syncRequestTypes = (facts["syncRequestTypes"] as? JsonArray)?.map { it.jsonPrimitive.content }
+      server.peopleStatistics = facts["peopleStatistics"]?.jsonPrimitive?.boolean
       Rig(folder.root, server.address, RemoteId.parse(server.userId)!!).use { rig ->
         for ((i, sync) in file.getValue("syncs").jsonArray.map { it.jsonObject }.withIndex()) {
           val where = "$scenario, sync ${i + 1}"

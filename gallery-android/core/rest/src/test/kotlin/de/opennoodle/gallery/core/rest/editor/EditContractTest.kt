@@ -83,7 +83,7 @@ class EditContractTest(private val server: String) {
 
   @Test
   fun `each server has the tools it answers to`() {
-    assertEquals(EditorServer(transforms = true, adjust = isGallery, trim = isGallery), tools)
+    assertEquals(EditorServer(transforms = true, adjust = isGallery, trim = isGallery, othersPhotos = isGallery), tools)
   }
 
   @Test

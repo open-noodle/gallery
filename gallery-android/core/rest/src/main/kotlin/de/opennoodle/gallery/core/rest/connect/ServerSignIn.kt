@@ -235,7 +235,7 @@ class ServerSignIn(
     try {
       val me: Me = decode(transport.execute(ApiRequest("GET", listOf("users", "me"))))
       if (!me.shouldChangePassword) return
-      transport.execute(ApiRequest("PUT", listOf("users", "me"), body = ApiCaller.json.encodeToString(OwnPassword(password))))
+      transport.execute(ApiRequest("PATCH", listOf("users", "me"), body = ApiCaller.json.encodeToString(OwnPassword(password))))
     } catch (_: AppException) {
       // The password is changed; at worst it is asked for once more.
     }

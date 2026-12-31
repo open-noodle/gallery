@@ -238,8 +238,8 @@ class SyncEndToEndTest(private val variant: String, port: Int) {
     var spaceAlbum = ""
 
     init {
-      me.call("PUT", "/assets", json("ids" to me.ids(mine[1]), "isFavorite" to true))
-      me.call("PUT", "/assets", json("ids" to me.ids(mine[2]), "visibility" to "archive", "description" to "Ünï 🙂", "rating" to 4))
+      me.call("PATCH", "/assets", json("ids" to me.ids(mine[1]), "isFavorite" to true))
+      me.call("PATCH", "/assets", json("ids" to me.ids(mine[2]), "visibility" to "archive", "description" to "Ünï 🙂", "rating" to 4))
       me.call("POST", "/stacks", json("assetIds" to me.ids(mine[3], mine[4])))
       val shared = me.upload("in the trash")
       me.call("DELETE", "/assets", json("ids" to me.ids(shared), "force" to false))
@@ -269,8 +269,8 @@ class SyncEndToEndTest(private val variant: String, port: Int) {
       rig.syncs()
       check(me, rig)
 
-      me.call("PUT", "/assets", json("ids" to me.ids(home.mine[0]), "isFavorite" to true, "dateTimeOriginal" to "2020-05-06T07:08:09.000+02:00"))
-      me.call("PUT", "/assets", json("ids" to me.ids(home.mine[2]), "visibility" to "timeline"))
+      me.call("PATCH", "/assets", json("ids" to me.ids(home.mine[0]), "isFavorite" to true, "dateTimeOriginal" to "2020-05-06T07:08:09.000+02:00"))
+      me.call("PATCH", "/assets", json("ids" to me.ids(home.mine[2]), "visibility" to "timeline"))
       me.call("DELETE", "/assets", json("ids" to me.ids(home.mine[1]), "force" to true))
       me.call("PATCH", "/albums/${home.album}", json("albumName" to "Renamed"))
       me.call("DELETE", "/albums/${home.album}/assets", json("ids" to me.ids(home.mine[0])))

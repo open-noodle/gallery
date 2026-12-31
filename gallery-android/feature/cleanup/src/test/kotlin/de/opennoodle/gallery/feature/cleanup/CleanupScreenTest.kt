@@ -38,13 +38,13 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.opennoodle.gallery.core.api.CleanupSettings
 import de.opennoodle.gallery.core.model.Route
+import de.opennoodle.gallery.core.model.ServerKind
 import de.opennoodle.gallery.core.rest.cleanup.CleanupHub
 import de.opennoodle.gallery.core.rest.cleanup.CleanupQueue
 import de.opennoodle.gallery.core.rest.cleanup.CleanupSeries
 import de.opennoodle.gallery.core.rest.cleanup.MarksStore
 import de.opennoodle.gallery.core.rest.cleanup.QueueCount
 import de.opennoodle.gallery.core.rest.cleanup.RewindYear
-import de.opennoodle.gallery.core.rest.cleanup.ServerKind
 import de.opennoodle.gallery.core.rest.cleanup.SessionKey
 import de.opennoodle.gallery.ui.design.components.LibraryRowItem
 import kotlinx.coroutines.CoroutineScope

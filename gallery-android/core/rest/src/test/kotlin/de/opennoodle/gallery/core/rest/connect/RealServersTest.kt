@@ -5,6 +5,7 @@ import de.opennoodle.gallery.core.api.SessionEnd
 import de.opennoodle.gallery.core.model.AccountKey
 import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.core.model.Capability
+import de.opennoodle.gallery.core.model.ServerKind
 import de.opennoodle.gallery.core.model.SessionState
 import de.opennoodle.gallery.core.rest.account.LiveAccount
 import de.opennoodle.gallery.core.rest.account.PictureStore
@@ -41,7 +42,7 @@ class RealServersTest(private val variant: String, private val address: String) 
       val server = (rig.signIn.find(address) as FindResult.Found).server
       assertTrue(server.facts.isComplete)
       assertEquals("none of them is warned about", null, VersionMismatch.of(server.facts, AppVersions(ServerVersion(5, 11, 1), ServerVersion(3, 4, 2))))
-      assertEquals(variant == "immich", server.facts.isStockImmich)
+      assertEquals(if (variant == "immich") ServerKind.Stock else ServerKind.Gallery, server.facts.kind)
       assertEquals(variant != "immich", Capability.SharedSpaces in server.facts.capabilities())
       assertEquals(variant == "gallery", Capability.DeclaredSyncTypes in server.facts.capabilities())
       assertEquals(SignInResult.Failed(AppError.Unauthorized), rig.signIn.withPassword(server, "alice@test.local", "wrong"))

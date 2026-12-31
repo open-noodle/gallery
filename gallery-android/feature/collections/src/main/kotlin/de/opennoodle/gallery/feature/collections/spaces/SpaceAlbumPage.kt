@@ -83,7 +83,7 @@ fun SpaceAlbumPage(
     CollectionPage(tr(S.album), onBack) { Note(CollectionIcons.AddPhoto, tr(S.activity_album_gone), null, "album-gone") }
     return
   }
-  val add = state.access(SpaceOperation.AddToAlbum)
+  val add = state.access(SpaceOperation.AddToAlbum, shown)
   PhotosPage(
     shown?.name.orEmpty(), photos, grid, onBack, messages,
     docked = true,
@@ -107,7 +107,7 @@ fun SpaceAlbumPage(
     bar = if (space == null) null else SelectionBar { selected, selection ->
       val remote = selected.facts.mapNotNull { it.ref.remote }
       BarButton(CollectionIcons.Add, tr(S.add_to), "bar-add-to") { adding = true }
-      val remove = state.access(SpaceOperation.RemoveFromAlbum)
+      val remove = state.access(SpaceOperation.RemoveFromAlbum, shown)
       if (remote.isNotEmpty() && remove != CollectionAccess.Hidden) BarButton(CollectionIcons.Remove, tr(S.remove_from_album), "bar-remove", remove == CollectionAccess.Allowed, danger = true) {
         scope.launch {
           selection.leaves(remote)

@@ -51,7 +51,7 @@ import de.opennoodle.gallery.core.rest.cleanup.MarksStore
 import de.opennoodle.gallery.core.rest.cleanup.PhotoDetails
 import de.opennoodle.gallery.core.rest.cleanup.ResolveGroup
 import de.opennoodle.gallery.core.rest.cleanup.RewindYear
-import de.opennoodle.gallery.core.rest.cleanup.ServerKind
+import de.opennoodle.gallery.core.model.ServerKind
 import de.opennoodle.gallery.core.rest.cleanup.SessionKey
 import de.opennoodle.gallery.core.rest.search.CityOption
 import de.opennoodle.gallery.core.rest.search.DateFilter

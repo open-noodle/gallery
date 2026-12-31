@@ -50,7 +50,8 @@ preview's is refused without its key. Without a version name a build gets the ne
 The recordings in `contracts/` stay as they were made; those of older servers show that the app still works with them. `RecordedCallsTest`
 holds the ones of the current Gallery against `open-api/immich-openapi-specs.json`: after an Immich update it names each call that is
 gone, each field no longer taken or answered and each new required one. What does no harm is listed there with the reason. It does not see
-calls that were never recorded.
+calls that were never recorded. One thing in them was changed by hand: `PATCH /assets` in `contracts/locked` was recorded as `PUT`, which the
+servers they came from answer in the same way (`asset.controller.ts`), and which Immich removes in version 5.
 
 ## Performance gate
 
@@ -433,7 +434,7 @@ the overview share), `PhotoSession` the rewind and the photo queues, `SeriesSess
 kept per user and day or queue in `MarksStore`, written in the order they change. `CleanupContractTest` walks the Flutter flows through the
 real sessions against the strict contract server and serves all 76 fixtures.
 
-- **Who is asked**: `ServerKind` (declared sync types, else a fork version). Stock Immich and an unknown server get nothing; a 404 or 403 is
+- **Who is asked**: a Gallery (`ServerFacts.kind`). Stock Immich and an unknown server get nothing; a 404 or 403 is
   "no" for good; a network failure "no for now", unless the account had it before (`ServerCache`), when it says it needs the server.
 - **Trash** goes through `POST /cleanup/commit`; its undo and a burst's stack through `Mutation.Restore` and `Mutation.Stack`
   (`MutationCleanupActions`). No file of this phone is touched, and the confirmation and the finish screen say so.
@@ -459,11 +460,13 @@ moment seen before opens offline; the rest says it needs the server. `ExtrasCont
 ## Editor
 
 `core:rest`'s `editor` package holds all of it but the pages. Crop, mirror and turn are Immich's (`/assets/{id}/edits`, from 2.6.0 or
-where `AssetEditsV1` is declared); colours (`/adjust`) and trims (`/trim`) are Gallery's side tables, from 5.11.1 only, because an older
+where `AssetEditsV1` is declared); trims (`/trim`) and colours (`/adjust`) are Gallery's side tables, from 5.9.0 only, because an older
 Gallery kept trims as an action of `asset_edit` and every installed app fails its sync on an action it cannot decode. Only those three
 actions are ever sent (`EditAction.wire`), and a photo whose edits hold one of a kind this app does not know keeps them: crop and turn are
-then not offered (`TransformEdits.of` is null). `EditorServer` and `EditTools` say who gets what: the owner's own stills and videos of two
-seconds, as the action matrix has edits.
+then not offered (`TransformEdits.of` is null). `EditorServer` and `EditTools` say who gets what: stills, and videos of two
+seconds or more, of the viewer's own, and of others where the server says so (`POST /assets/editable`, from 5.8.0): a space's owners and
+editors edit its members' photos, as on iOS and the web. `EditRights` asks about each such photo once, when it is looked at; without a
+yes there is no Edit. Turning a selection is still for the viewer's own (`AssetAction.Rotate`).
 
 - `Orientation` is one of the eight a photo can have, so any list of mirrors and turns compares by what it does; `CropFrame` is the crop
   as seen and dragged, in pixels of the photo as seen. `AdjustPixels` draws colours as the server saves them (each step clamped, as the

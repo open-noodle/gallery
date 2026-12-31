@@ -19,7 +19,6 @@ import de.opennoodle.gallery.core.rest.search.SearchScope
 import de.opennoodle.gallery.core.rest.search.SearchWarmUp
 import de.opennoodle.gallery.core.rest.cleanup.LiveCleanupServer
 import de.opennoodle.gallery.core.rest.cleanup.MarksStore
-import de.opennoodle.gallery.core.rest.cleanup.ServerKind
 import de.opennoodle.gallery.feature.search.SearchSessions
 import de.opennoodle.gallery.feature.cleanup.CleanupPictures
 import de.opennoodle.gallery.core.model.Capability
@@ -138,6 +137,7 @@ import de.opennoodle.gallery.core.model.Policy
 import de.opennoodle.gallery.core.model.RowKey
 import de.opennoodle.gallery.core.model.Session
 import de.opennoodle.gallery.core.model.SessionState
+import de.opennoodle.gallery.core.model.ServerKind
 import de.opennoodle.gallery.feature.library.LibraryFacts
 import de.opennoodle.gallery.feature.library.LibraryModel
 import de.opennoodle.gallery.feature.library.LibraryPictures
@@ -152,6 +152,7 @@ import de.opennoodle.gallery.core.rest.folders.LiveFolderLists
 import de.opennoodle.gallery.core.rest.connect.LiveServerFacts
 import de.opennoodle.gallery.core.rest.connect.ServerSignIn
 import de.opennoodle.gallery.core.rest.connect.SignIn
+import de.opennoodle.gallery.core.rest.editor.EditServer
 import de.opennoodle.gallery.core.rest.links.LiveSharedLinks
 import de.opennoodle.gallery.core.rest.links.SharedLinks
 import de.opennoodle.gallery.core.rest.memories.LiveMemoryLists
@@ -553,7 +554,7 @@ class AppCore(
     session?.let { s ->
       CleanupHub(
         cleanupScope, LiveCleanupServer({ connection.transport(s) }) { zone.state.value.id }, MarksStore({ cleanupFolder.resolve(s.account.local) }), s.account.userId,
-        { cleanupKind(facts.state.value) }, { Capability.Trash in facts.state.value.capabilities() },
+        { facts.state.value.kind }, { Capability.Trash in facts.state.value.capabilities() },
         remembered = { serverCache.read(s.account, CLEANUP_SUPPORTED)?.toBooleanStrictOrNull() },
         remember = { serverCache.write(s.account, CLEANUP_SUPPORTED, "$it") },
       )
@@ -562,7 +563,7 @@ class AppCore(
 
   init {
     // A server whose kind was not known when Library asked is asked once it is.
-    cleanupScope.launch { facts.state.map(::cleanupKind).distinctUntilChanged().collect { kind -> if (kind != ServerKind.Unknown) cleanup.value?.probe() } }
+    cleanupScope.launch { facts.state.map { it.kind }.distinctUntilChanged().collect { kind -> if (kind != ServerKind.Unknown) cleanup.value?.probe() } }
   }
   val mapServer: Flow<MapServer> = combine(facts.state, connection.link, ::mapServer).distinctUntilChanged()
   val placePictures = PlacePictures.of(images.loader)
@@ -621,6 +622,11 @@ class AppCore(
     }
 
   /** Who is signed in, for what is said about others' photos. */
+  internal val editRights = EditRights(scope, { (sessions.state.value as? SessionState.Active)?.session?.account.takeIf { connection.link.value?.isAvailable == true } }) { photo ->
+    val session = (sessions.state.value as? SessionState.Active)?.session ?: throw AppException(AppError.Unauthorized)
+    EditServer(connection.transport(session)).mayEdit(photo)
+  }
+
   fun viewer(): RemoteId? = (sessions.state.value as? SessionState.Active)?.session?.account?.userId
 
   /** Shares, downloads and uploads that a selection asks for. */

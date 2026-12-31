@@ -72,7 +72,7 @@ interface SearchServer {
 class LiveSearchServer(private val transport: HttpTransport) : SearchServer {
   override suspend fun capabilities(): SearchCapabilities {
     val version = read(listOf("server", "version"), ServerVersion.serializer()) ?: return SearchCapabilities.Stock
-    // A stock server's features lack keys others have; what cannot be read is unknown, and the version decides.
+    // What cannot be read is unknown: then nothing of Gallery's is asked.
     val answer = try {
       read(listOf("server", "features"), JsonObject.serializer())
     } catch (_: AppException) {
@@ -85,7 +85,7 @@ class LiveSearchServer(private val transport: HttpTransport) : SearchServer {
         null
       }
     }
-    val known = ServerFacts(version, features ?: ServerFeatures()).capabilities()
+    val known = ServerFacts(version, features).capabilities()
     val isGallery = Capability.SharedSpaces in known
     return SearchCapabilities(
       isGallery = isGallery,

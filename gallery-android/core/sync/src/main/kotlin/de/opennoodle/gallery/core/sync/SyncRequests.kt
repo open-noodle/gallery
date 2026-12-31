@@ -1,5 +1,7 @@
 package de.opennoodle.gallery.core.sync
 
+import de.opennoodle.gallery.core.model.ServerKind
+
 /** Every request type this app may send, with the entity types it brings. Named as on the wire. */
 internal enum class SyncRequest(vararg val brings: SyncEntity) {
   AuthUsersV1(SyncEntity.AuthUserV1),
@@ -88,11 +90,13 @@ internal enum class SyncRequest(vararg val brings: SyncEntity) {
 }
 
 /** What decides the request. [declared] is null where the server declares nothing, which is not an empty list. */
-internal data class SyncServerFacts(val major: Int, val minor: Int, val patch: Int, val featureLevel: Int, val declared: Set<String>?) {
+internal data class SyncServerFacts(
+  val major: Int, val minor: Int, val patch: Int, val featureLevel: Int, val declared: Set<String>?, val kind: ServerKind,
+) {
   fun atLeast(major: Int, minor: Int) = this.major > major || (this.major == major && this.minor >= minor)
 
-  /** Gallery's versions begin after 5.0.0; stock Immich is below. */
-  val isGallery get() = major > 5 || (major == 5 && (minor > 0 || patch > 0))
+  /** 5.0.0 itself has none to sync. */
+  val hasSpaces get() = kind == ServerKind.Gallery && (major > 5 || (major == 5 && (minor > 0 || patch > 0)))
 }
 
 private val SPACES = listOf(
@@ -127,7 +131,9 @@ internal fun spacePeopleSynced(types: List<SyncRequest>, held: Set<String>): Boo
 /**
  * The types to ask [server] for. One it does not know fails the whole stream on every server before 5.8, so a declaration
  * decides alone where there is one, and the version otherwise: space albums came with 5.2.0, hidden ones with 5.6.0, and
- * declarations with 5.2.3. (The Flutter app asks for both from 5.0.1 on, which 5.1.0 to 5.2.2 answer with 400.)
+ * declarations with 5.2.3. (The Flutter app asks for both from 5.0.1 on, which 5.1.0 to 5.2.2 answer with 400.) A server whose
+ * features were never read is asked for what every server has: one more type would end the whole stream of a stock Immich, and a
+ * Gallery is asked for its own at the next sync.
  */
 internal fun requestTypes(server: SyncServerFacts): List<SyncRequest> {
   fun declares(type: SyncRequest) = server.declared?.contains(type.name) ?: false
@@ -159,7 +165,7 @@ internal fun requestTypes(server: SyncServerFacts): List<SyncRequest> {
     if (server.featureLevel >= PENDING_RESET) add(SyncRequest.PendingResetV1)
     if (server.declared != null) {
       addAll((FORK + DECLARED_ONLY).filter(::declares))
-    } else if (server.isGallery) {
+    } else if (server.hasSpaces) {
       addAll(SPACES)
       if (server.atLeast(5, 2)) addAll(SPACE_ALBUMS)
       if (server.atLeast(5, 6)) add(SyncRequest.SharedSpaceAlbumHiddensV1)

@@ -15,11 +15,11 @@ import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.captureRoboImage
 import de.opennoodle.gallery.core.api.CleanupSettings
 import de.opennoodle.gallery.core.model.AppError
+import de.opennoodle.gallery.core.model.ServerKind
 import de.opennoodle.gallery.core.rest.cleanup.CleanupHub
 import de.opennoodle.gallery.core.rest.cleanup.CleanupQueue
 import de.opennoodle.gallery.core.rest.cleanup.CleanupSeries
 import de.opennoodle.gallery.core.rest.cleanup.RewindYear
-import de.opennoodle.gallery.core.rest.cleanup.ServerKind
 import de.opennoodle.gallery.core.rest.cleanup.SessionKey
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers

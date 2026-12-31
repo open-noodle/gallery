@@ -33,4 +33,7 @@ tasks.test {
   inputs.dir(fixtures.dir("search_fuzzy")).withPropertyName("searchFuzzyFixtures")
   inputs.dir(fixtures.dir("search_typing")).withPropertyName("searchTypingFixtures")
   inputs.dir(fixtures.dir("search_scope")).withPropertyName("searchScopeFixtures")
+  // The actions of the native apps, with the selections of the action matrix.
+  inputs.dir(fixtures.dir("native_actions")).withPropertyName("nativeActions")
+  inputs.dir(fixtures.dir("actions")).withPropertyName("actionMatrix")
 }

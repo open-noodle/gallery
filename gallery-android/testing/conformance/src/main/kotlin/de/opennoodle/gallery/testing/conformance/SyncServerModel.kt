@@ -39,9 +39,18 @@ class SyncServerModel(val userId: String = id("viewer")) : Dispatcher(), AutoClo
 
   /** Null: the server does not declare its types. */
   var syncRequestTypes: List<String>? = null
+
+  /** What makes it a Gallery, whatever the value, where it declares nothing. Null: a stock Immich. */
+  var peopleStatistics: Boolean? = false
   var streams: Streams = Model()
   var features: () -> MockResponse = {
-    json(syncRequestTypes?.let { JsonObject(mapOf("syncRequestTypes" to JsonArray(it.map(::JsonPrimitive)))) } ?: JsonObject(emptyMap()))
+    json(
+      JsonObject(
+        listOfNotNull(
+          syncRequestTypes?.let { "syncRequestTypes" to JsonArray(it.map(::JsonPrimitive)) }, peopleStatistics?.let { "peopleStatistics" to JsonPrimitive(it) },
+        ).toMap(),
+      ),
+    )
   }
 
   val alive: () -> MockResponse = { json(JsonObject(mapOf("res" to JsonPrimitive("pong")))) }

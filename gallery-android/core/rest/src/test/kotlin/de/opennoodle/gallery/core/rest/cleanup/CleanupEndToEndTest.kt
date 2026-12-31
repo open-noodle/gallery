@@ -5,6 +5,7 @@ import de.opennoodle.gallery.core.http.HttpTransport
 import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.core.model.AppException
 import de.opennoodle.gallery.core.model.RemoteId
+import de.opennoodle.gallery.core.model.ServerKind
 import de.opennoodle.gallery.core.rest.connect.ServerFacts
 import de.opennoodle.gallery.core.rest.patient
 import kotlinx.coroutines.CoroutineScope
@@ -79,7 +80,7 @@ class CleanupEndToEndTest(private val variant: String, port: Int) {
       val me = RemoteId.parse(login.getValue("userId").jsonPrimitive.content)!!
       val transport = HttpTransport(OkHttpClient().patient(), { address.toHttpUrl() }, { header("Authorization", "Bearer $token") })
       val facts = ServerFacts.load(transport)
-      val kind = ServerKind.of(facts.version?.let { Triple(it.major, it.minor, it.patch) }, facts.features?.syncRequestTypes)
+      val kind = facts.kind
       val server = Counting(LiveCleanupServer({ transport }) { "Europe/Lisbon" })
       val actions = object : CleanupActions {
         override suspend fun restore(ids: List<RemoteId>): AppError? = try {

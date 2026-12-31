@@ -92,7 +92,7 @@ fun viewerMenu(context: ViewerContext): List<Pair<ViewerAction, DisabledReason?>
 
 enum class ViewerButton { Restore, Share, Upload, Edit, Add, Delete }
 
-/** The bar under the photo. [mayEdit] says whether this kind of photo, on this server, has an editor. */
+/** The bar under the photo. [mayEdit] says whether this photo has an editor for the viewer, on this server. */
 fun viewerBar(context: ViewerContext, mayEdit: Boolean): List<ViewerButton> = if (context.readOnly) emptyList() else buildList {
   val asset = context.asset
   if (context.isOwner && asset.isTrashed) add(ViewerButton.Restore)
@@ -100,7 +100,7 @@ fun viewerBar(context: ViewerContext, mayEdit: Boolean): List<ViewerButton> = if
   if (context.isInLockedFolder) return@buildList
   if (context.origin != ViewerOrigin.Trash) {
     if (!asset.isServerPhoto && asset.ref.remote == null) add(ViewerButton.Upload)
-    if (mayEdit && context.isOwner) add(ViewerButton.Edit)
+    if (mayEdit) add(ViewerButton.Edit)
     if (asset.ref.remote != null) add(ViewerButton.Add)
   }
   if (context.isOwner || context.deviceDeletion && asset.ref.device != null) add(ViewerButton.Delete)

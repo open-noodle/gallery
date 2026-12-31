@@ -378,7 +378,7 @@ internal fun SpaceAlbumEntries(
     }
   }
   if (onMove != null) MenuEntry(tr(S.space_album_folder_move), CollectionIcons.Folder, "album-move", state.access(SpaceOperation.MoveAlbum)) { close(); onMove() }
-  val unlink = state.access(SpaceOperation.UnlinkAlbum)
+  val unlink = state.access(SpaceOperation.UnlinkAlbum, album)
   if (unlink != CollectionAccess.Hidden) HorizontalDivider()
   DangerEntry(tr(S.space_album_unlink_from_space), CollectionIcons.Link, "album-unlink", unlink) { close(); onUnlink() }
 }

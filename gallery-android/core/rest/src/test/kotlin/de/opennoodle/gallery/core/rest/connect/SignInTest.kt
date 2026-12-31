@@ -376,7 +376,7 @@ class SignInTest {
     answers["/api/auth/change-password"] = { json("{}") }
     var demanded = true
     answers["/api/users/me"] = { request ->
-      if (request.method == "PUT") demanded = body(request)["password"]?.jsonPrimitive?.content != "new"
+      if (request.method == "PATCH") demanded = body(request)["password"]?.jsonPrimitive?.content != "new"
       json("""{"id":"$alice","shouldChangePassword":$demanded}""")
     }
     assertNull(rig().signIn.changePassword(pending, "password", "new"))

@@ -41,6 +41,17 @@ class EditSessionTest {
   private suspend fun EditSession.ready() = withTimeout(60_000) { state.first { it is EditorState.Ready } as EditorState.Ready }
 
   @Test
+  fun `whether a photo of somebody else's may be edited is asked, and only an answer that names it is a yes`() = runBlocking {
+    val another = RemoteId(3, 3)
+    for ((named, may) in listOf("" to false, "\"$another\"" to false, "\"$another\",\"$photo\"" to true)) {
+      Server(me).answering { 200 to """{"editableAssetIds":[$named]}""" }.use { server ->
+        assertEquals(named, may, EditServer(server.transport((server.sessions.state.value as SessionState.Active).session)).mayEdit(photo))
+        assertEquals(listOf("""POST /assets/editable {"assetIds":["$photo"]}"""), server.calls.toList())
+      }
+    }
+  }
+
+  @Test
   fun `colours go first, and the crop only once the server has drawn them`() = runBlocking {
     Server(me).answering(answers()).use { server ->
       val session = server.session()

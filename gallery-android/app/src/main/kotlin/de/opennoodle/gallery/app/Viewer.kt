@@ -74,6 +74,7 @@ import de.opennoodle.gallery.core.model.LinkSource
 import de.opennoodle.gallery.core.model.Policy
 import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.core.model.Route
+import de.opennoodle.gallery.core.model.ServerKind
 import de.opennoodle.gallery.core.model.Session
 import de.opennoodle.gallery.core.model.SessionState
 import de.opennoodle.gallery.core.model.Tab
@@ -501,7 +502,7 @@ private class AppViewerExtras(private val core: AppCore) : ViewerExtras {
     offerSpatialScene(caller(), photo.ref.remote ?: throw AppException(AppError.Gone), offered)
 
   // Stock Immich has none; whether a Gallery has them its answer tells.
-  override fun mayHaveMoments() = core.facts.state.value.let { it.version != null && !it.isStockImmich }
+  override fun mayHaveMoments() = core.facts.state.value.kind == ServerKind.Gallery
 
   override suspend fun peopleInVideo(photo: AssetDetails): List<MomentPerson>? {
     val id = photo.ref.remote ?: return emptyList()
@@ -531,7 +532,7 @@ private class AppViewerExtras(private val core: AppCore) : ViewerExtras {
 @Composable
 fun rememberPersonVideos(core: AppCore): de.opennoodle.gallery.feature.people.PersonVideos = remember(core) {
   de.opennoodle.gallery.feature.people.PersonVideos(
-    mayShow = { core.facts.state.value.let { it.version != null && !it.isStockImmich } },
+    mayShow = { core.facts.state.value.kind == ServerKind.Gallery },
     picture = { core.images.loader.load(it).picture },
     open = { scope, row, person -> core.viewer?.open(scope, row, origin = ViewerOrigin.Other, person = person.id) },
   )

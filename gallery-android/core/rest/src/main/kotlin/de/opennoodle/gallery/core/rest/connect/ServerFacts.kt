@@ -6,6 +6,7 @@ import de.opennoodle.gallery.core.http.Most
 import de.opennoodle.gallery.core.model.AppException
 import de.opennoodle.gallery.core.model.Capabilities
 import de.opennoodle.gallery.core.model.Capability
+import de.opennoodle.gallery.core.model.ServerKind
 import de.opennoodle.gallery.core.model.ServerText
 import de.opennoodle.gallery.core.rest.ApiCaller
 import kotlinx.coroutines.async
@@ -70,10 +71,8 @@ data class ServerFeatures(
   val searchFavoritesAcrossSpaces: Boolean? = null,
   val spatialScene: Boolean? = null,
   val dataSaverVideo: Boolean? = null,
-  /** Of Gallery's alone, from 5.0 on. */
+  /** Of Gallery's alone, from 5.0 on, on or off. */
   val peopleStatistics: Boolean? = null,
-  /** Of Immich from 3.0 on, and of Gallery from 5.0 on. */
-  val realtimeTranscoding: Boolean? = null,
 )
 
 @Serializable
@@ -102,10 +101,8 @@ data class ServerFacts(
 ) {
   val isComplete: Boolean get() = version != null && features != null && config != null
 
-  /** Not a Gallery, whose versions are counted on their own. Gallery 4, which is older than its marks, has what Immich 4 has not. */
-  val isStockImmich: Boolean
-    get() = version != null && features != null && features.peopleStatistics == null && features.syncRequestTypes == null &&
-      (version.major < 4 || features.realtimeTranscoding != null)
+  /** Each kind counts its own versions. */
+  val kind: ServerKind get() = ServerKind.of(features != null, features?.syncRequestTypes, features?.peopleStatistics)
 
   /** Keeps what was known where [newer] could not be read. */
   fun updatedBy(newer: ServerFacts) =
@@ -116,9 +113,8 @@ data class ServerFacts(
     val version = version
     if (features == null || version == null) return Capabilities.Unknown
     val declared = features.syncRequestTypes
-    // Fork servers count from 5.0; stock Immich is below. 5.0.0 itself has no spaces.
-    val gallery = version > ServerVersion(5, 0, 0)
-    fun syncs(type: String) = declared?.contains(type) ?: gallery
+    // Undeclared, a Gallery has what its release brought.
+    fun since(release: ServerVersion) = kind == ServerKind.Gallery && version >= release
     val available = buildSet {
       add(Capability.Memories)
       if (features.trash == true) add(Capability.Trash)
@@ -129,11 +125,12 @@ data class ServerFacts(
       if (declared != null && "AssetFavoritesV1" in declared) add(Capability.ViewerFavorites)
       if (version >= ServerVersion(2, 6, 2)) add(Capability.AlbumEditors)
       if (version >= ServerVersion(1, 133, 0)) add(Capability.LockedFolder)
-      if (syncs("SharedSpacesV1")) add(Capability.SharedSpaces)
+      // 5.0.0 itself has no spaces.
+      if (declared?.contains("SharedSpacesV1") ?: since(ServerVersion(5, 0, 1))) add(Capability.SharedSpaces)
       // Undeclared, they came with 5.2.0 and hiding with 5.6.0; folders are younger than the declaration.
-      if (declared?.contains("SharedSpaceAlbumsV1") ?: (version >= ServerVersion(5, 2, 0))) add(Capability.SpaceAlbums)
+      if (declared?.contains("SharedSpaceAlbumsV1") ?: since(ServerVersion(5, 2, 0))) add(Capability.SpaceAlbums)
       if (declared != null && "SharedSpaceAlbumFoldersV1" in declared) add(Capability.SpaceAlbumFolders)
-      if (declared?.contains("SharedSpaceAlbumHiddensV1") ?: (version >= ServerVersion(5, 6, 0))) add(Capability.SpaceAlbumHiding)
+      if (declared?.contains("SharedSpaceAlbumHiddensV1") ?: since(ServerVersion(5, 6, 0))) add(Capability.SpaceAlbumHiding)
       // Declared nowhere. A server without it takes the space and leaves it out.
       if (Capability.SharedSpaces in this && version >= ServerVersion(5, 5, 0)) add(Capability.SpaceLinks)
       if (features.dataSaverVideo == true) add(Capability.DataSaverVideo)
@@ -181,7 +178,7 @@ data class ServerFacts(
 /** What this app is made for: a Gallery, and the Immich it is based on. Each counts its own versions. */
 data class AppVersions(val gallery: ServerVersion, val immich: ServerVersion) {
   /** The one a server of these [facts] compares with. */
-  fun of(facts: ServerFacts): ServerVersion = if (facts.isStockImmich) immich else gallery
+  fun of(facts: ServerFacts): ServerVersion = if (facts.kind == ServerKind.Stock) immich else gallery
 }
 
 /**
@@ -222,7 +219,7 @@ enum class VersionNotice {
         // `server_info.provider.dart`, which offers one).
         latest != null && latest < server -> null
         // A newer Immich is ahead of the one this app is based on, whatever the user does about it.
-        app < server && app.differenceTo(server).let { if (facts.isStockImmich) it == ServerVersion.Part.Major else it != ServerVersion.Part.Patch } -> AppOutOfDate
+        app < server && app.differenceTo(server).let { if (facts.kind == ServerKind.Stock) it == ServerVersion.Part.Major else it != ServerVersion.Part.Patch } -> AppOutOfDate
         else -> null
       }
     }

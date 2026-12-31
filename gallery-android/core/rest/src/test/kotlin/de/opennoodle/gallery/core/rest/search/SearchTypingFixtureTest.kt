@@ -112,6 +112,7 @@ object TypingRender {
     return when (parts[0]) {
       "addFilter" -> TypingEffect.AddFilter(requireNotNull(SearchWidgetId.of(parts[1])), WidgetOption(parts[2], WidgetText.Verbatim(parts[2])))
       "lookLike" -> TypingEffect.LookLike(text.substringAfter(' '))
+      "fileName" -> TypingEffect.FileName(text.substringAfter(' '))
       "moveScope" -> TypingEffect.MoveScope(scope(parts[1]))
       "action" -> TypingEffect.Action(parts[1])
       else -> error("no effect '$text'")
@@ -135,6 +136,7 @@ object TypingRender {
     if (f.favoritesOnly) put("favoritesOnly", true)
     if (f.sharedFavorites) put("sharedFavorites", true)
     f.minRating?.let { put("minRating", it) }
+    f.text.fileName?.let { put("fileName", it) }
     when (val q = state.query) {
       is Query.Text -> put("query", q.text)
       is Query.SimilarTo -> put("similar", q.assetId)
@@ -284,9 +286,9 @@ object SearchTypingRunner : SuiteRunner {
       scope = scope,
       words = words(c["words"]),
       state = c["state"]?.let { TypingRender.state(it.jsonObject) } ?: SearchState(),
-      // The fixture's server has smart search, as iOS assumes; Android offers the look-alike only where the server says so
-      // (TypingSmartOffTest).
-      server = if (c["server"]?.text() == "none") null else SearchCapabilities(isGallery = true, searchOptions = true, localTakenRange = true, smartSearch = true),
+      server = if (c["server"]?.text() == "none") null else SearchCapabilities(
+        isGallery = true, searchOptions = true, localTakenRange = true, smartSearch = c["smartSearch"]?.jsonPrimitive?.boolean ?: true,
+      ),
       options = options(c["options"], c["merge"]),
       scopes = c["scopes"]?.jsonArray?.map { s ->
         val o = s.jsonObject

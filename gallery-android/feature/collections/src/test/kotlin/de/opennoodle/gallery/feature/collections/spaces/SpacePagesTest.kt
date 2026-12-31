@@ -33,6 +33,7 @@ import de.opennoodle.gallery.core.api.SyncStatus
 import de.opennoodle.gallery.core.api.TimelineScope
 import de.opennoodle.gallery.core.api.TimelineState
 import de.opennoodle.gallery.core.model.AppError
+import de.opennoodle.gallery.core.model.AlbumRole
 import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.core.model.LinkSource
 import de.opennoodle.gallery.core.model.Route
@@ -537,6 +538,47 @@ class SpacePagesTest {
     compose.onNodeWithTag("bar-remove").performClick()
     compose.waitForIdle()
     assertEquals(de.opennoodle.gallery.core.api.Mutation.RemoveFromAlbum(id("Summer"), listOf(RemoteId(1, 1))), mutations.asked.single())
+  }
+
+  /** An album of a space whose viewer is [own] in the album itself; the answer changes that. */
+  private fun albumAsViewer(): (AlbumRole?) -> Unit {
+    val albums = MutableStateFlow(SpaceAlbums.None)
+    collections.showSpace(space("Family", SpaceRole.Viewer))
+    collections.spaceAlbumList[family] = albums
+    fun show(own: AlbumRole?) {
+      albums.value = SpaceAlbums(listOf(spaceAlbum("Summer", "Family", role = own)), emptyList())
+      compose.waitForIdle()
+    }
+    show(null)
+    page(SpaceRole.Viewer) {
+      val scope = rememberCoroutineScope()
+      val photos = remember { spaceAlbumPhotos(scope, timelines, family, id("Summer")) }
+      SpaceAlbumPage(it, id("Summer"), photos, collections, FakeMutations(), PlainGrid, NoPictures, hooks()) { left++ }
+    }
+    return ::show
+  }
+
+  private val ownRoles = listOf(AlbumRole.Owner, AlbumRole.Editor, AlbumRole.Viewer, null)
+
+  // As the server lets them (`unlinkAlbum`, `AlbumAssetCreate`); every role in the space is `CollectionAccessFixtureTest`'s.
+  @Test
+  fun `the owner of an album who only views the space takes it back out, and adds to it as its editor does`() {
+    val show = albumAsViewer()
+    compose.onNodeWithTag("space-album-menu").performClick()
+    for ((own, offered) in ownRoles.zip(listOf(1 to 1, 1 to 0, 0 to 0, 0 to 0))) {
+      show(own)
+      assertEquals("$own", offered, compose.onAllNodesWithTag("album-add").fetchSemanticsNodes().size to compose.onAllNodesWithTag("album-unlink").fetchSemanticsNodes().size)
+    }
+  }
+
+  @Test
+  fun `and they remove photos from it`() {
+    val show = albumAsViewer()
+    compose.onNodeWithTag("tile:0").performTouchInput { longClick() }
+    for ((own, offered) in ownRoles.zip(listOf(1, 1, 0, 0))) {
+      show(own)
+      assertEquals("$own", offered, compose.onAllNodesWithTag("bar-remove").fetchSemanticsNodes().size)
+    }
   }
 
   @Test
