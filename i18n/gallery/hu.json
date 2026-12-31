@@ -1517,9 +1517,9 @@
     "one": "{count} kijelölve",
     "other": "{count} kijelölve"
   },
-  "filter_sheet_when_month": "Ebben a hónapban",
+  "filter_sheet_when_month": "Ez a hónap",
   "filter_sheet_when_today": "Ma",
-  "filter_sheet_when_week": "Ezen a héten",
+  "filter_sheet_when_week": "Ez a hét",
   "filter_sheet_when_year": "Idén",
   "filter_sheet_zero_results": "Egy fotó sem felel meg a szűrőnek",
   "filter_show_all_sections": "Összes megjelenítése",
