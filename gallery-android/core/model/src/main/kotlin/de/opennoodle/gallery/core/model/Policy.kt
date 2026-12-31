@@ -11,7 +11,7 @@ enum class ServerKind {
   companion object {
     /**
      * By what only a Gallery sends in `/server/features`: the sync types it knows (from 5.2.3), or whether it counts people (from
-     * 5.0.0). Whatever the value, an empty list and false too. [wasRead]: the features are here (`fixtures/server_facts`).
+     * 4.56.0; an older one is taken for a stock Immich). Whatever the value, an empty list and false too. [wasRead]: the features are here (`fixtures/server_facts`).
      */
     fun of(wasRead: Boolean, syncRequestTypes: Set<String>?, peopleStatistics: Boolean?): ServerKind = when {
       !wasRead -> Unknown

@@ -133,7 +133,7 @@ internal fun spacePeopleSynced(types: List<SyncRequest>, held: Set<String>): Boo
  * decides alone where there is one, and the version otherwise: space albums came with 5.2.0, hidden ones with 5.6.0, and
  * declarations with 5.2.3. (The Flutter app asks for both from 5.0.1 on, which 5.1.0 to 5.2.2 answer with 400.) A server whose
  * features were never read is asked for what every server has: one more type would end the whole stream of a stock Immich, and a
- * Gallery is asked for its own at the next sync.
+ * Gallery is asked for its own at the next sync. So Immich 5, which is to drop the older faces, fails until its features were read once.
  */
 internal fun requestTypes(server: SyncServerFacts): List<SyncRequest> {
   fun declares(type: SyncRequest) = server.declared?.contains(type.name) ?: false
