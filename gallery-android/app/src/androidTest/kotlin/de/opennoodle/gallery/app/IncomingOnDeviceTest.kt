@@ -204,7 +204,7 @@ class IncomingOnDeviceTest {
     device.pressBack()
     start(Intent(Intent.ACTION_VIEW, Uri.parse("immich://asset?id=${UUID.randomUUID()}")))
     assertTrue("not here, and said", shows("link-notice"))
-    call("PUT", "/assets", """{"ids":["$id"],"visibility":"locked"}""")
+    call("PATCH", "/assets", """{"ids":["$id"],"visibility":"locked"}""")
     until("the photo is locked here") { core.sync.sync(); core.timelines.rowOf(de.opennoodle.gallery.core.model.RemoteId.parse(id)!!) == null }
     start(Intent(Intent.ACTION_VIEW, Uri.parse("noodle-gallery://asset?id=$id")))
     assertTrue("a locked photo does not open from a link", shows("link-notice"))

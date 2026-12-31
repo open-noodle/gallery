@@ -57,16 +57,15 @@ struct ServerFactsTests {
   /// As the sync asks for them (`requestTypes`): a server that takes the call and never says what is hidden would undo it.
   @Test func anAlbumOfASpaceCanBeHiddenWhereDeclaredAndFrom56WhereNothingIs() {
     func hiding(_ version: ServerVersion, _ types: Set<String>?) -> Bool {
-      ServerFacts(version: version, features: ServerFeatures(syncRequestTypes: types)).capabilities.contains(.spaceAlbumHiding)
+      ServerFacts(version: version, features: ServerFeatures(syncRequestTypes: types, peopleStatistics: false)).capabilities.contains(.spaceAlbumHiding)
     }
     #expect(hiding(ServerVersion(5, 6, 0), nil) && !hiding(ServerVersion(5, 5, 9), nil))
     #expect(hiding(ServerVersion(5, 3, 0), ["SharedSpaceAlbumHiddensV1"]) && !hiding(ServerVersion(5, 11, 1), ["SharedSpaceAlbumsV1"]))
-    #expect(!hiding(ServerVersion(4, 0, 0), nil), "stock Immich")
   }
 
   @Test func aDeclarationBeatsTheVersionBothWaysAndAnEmptyOneIsOne() {
     func spaces(_ version: ServerVersion, _ types: Set<String>?) -> Bool {
-      ServerFacts(version: version, features: ServerFeatures(syncRequestTypes: types)).capabilities.contains(.sharedSpaces)
+      ServerFacts(version: version, features: ServerFeatures(syncRequestTypes: types, peopleStatistics: false)).capabilities.contains(.sharedSpaces)
     }
     #expect(spaces(ServerVersion(3, 4, 2), ["SharedSpacesV1"]), "an unbranded server")
     #expect(!spaces(ServerVersion(6, 0, 0), []))
@@ -91,6 +90,15 @@ struct ServerFactsTests {
     #expect(config.loginPageMessage == nil && config.trashDays == nil && config.oauthButtonText == "x")
   }
 
+  /// That a mark was sent counts, not what it says, and it is remembered with the rest.
+  @Test func aMarkOfAnotherFormIsAMarkAndIsRemembered() throws {
+    for (sent, kind) in [("{}", ServerKind.stock), (#"{"peopleStatistics":false}"#, .gallery), (#"{"peopleStatistics":"new"}"#, .gallery)] {
+      let facts = ServerFacts(features: try JSONDecoder().decode(ServerFeatures.self, from: Data(sent.utf8)))
+      #expect(facts.kind == kind, "\(sent)")
+      #expect(try JSONDecoder().decode(ServerFacts.self, from: JSONEncoder().encode(facts)).kind == kind, "\(sent) kept")
+    }
+  }
+
   @Test func theVersionWarningIsTheFlutterApps() {
     func warning(_ server: String, _ app: String) -> VersionMismatch? { VersionMismatch(server: ServerVersion(server)!, app: ServerVersion(app)!) }
     #expect(warning("2.0.0", "1.200.0") == .appTooOld)
@@ -103,10 +111,15 @@ struct ServerFactsTests {
   /// Gallery and Immich number on their own: 3.4.2 is not two majors behind 5.11.1.
   @Test func aStockServerIsComparedWithTheImmichThisAppIsBasedOn() {
     let speaks = SpokenVersions(gallery: ServerVersion(5, 11, 1), immich: ServerVersion(3, 4, 2))
-    func warning(_ server: String) -> VersionMismatch? { VersionMismatch(server: ServerVersion(server)!, speaks: speaks) }
-    for fine in ["3.4.2", "3.9.0", "2.7.5", "5.0.0", "5.12.0"] { #expect(warning(fine) == nil, "\(fine)") }
-    #expect(warning("1.140.0") == .serverTooOld)
-    #expect(warning("4.0.0") == .appTooOld && warning("6.0.0") == .appTooOld)
+    func warning(_ server: String, _ features: ServerFeatures?) -> VersionMismatch? {
+      VersionMismatch(server: ServerFacts(version: ServerVersion(server)!, features: features), speaks: speaks)
+    }
+    let stock = ServerFeatures(), gallery = ServerFeatures(peopleStatistics: false)
+    for fine in ["3.4.2", "3.9.0", "2.7.5"] { #expect(warning(fine, stock) == nil, "\(fine)") }
+    for fine in ["4.58.0", "5.0.0", "5.12.0"] { #expect(warning(fine, gallery) == nil, "\(fine)") }
+    #expect(warning("1.140.0", stock) == .serverTooOld)
+    #expect(warning("4.0.0", stock) == .appTooOld && warning("5.0.1", stock) == .appTooOld && warning("6.0.0", gallery) == .appTooOld)
+    #expect(warning("6.0.0", nil) == nil, "nobody knows whose number it is")
   }
 
   @Test func versionsAreReadAndComparedAsTheFlutterAppDoes() throws {

@@ -223,8 +223,8 @@ struct WireEditable: Decodable {
 extension ServerFacts {
   /// What its editor may offer. Unknown until version and features were read: nothing then.
   public var editorSupport: EditorSupport {
-    guard let version else { return .none }
+    guard let version, let features else { return .none }
     return EditorSupport(
-      version: (version.major, version.minor, version.patch, version.prerelease), declaredSyncTypes: features?.syncRequestTypes)
+      kind, version: (version.major, version.minor, version.patch, version.prerelease), declaredSyncTypes: features.syncRequestTypes)
   }
 }

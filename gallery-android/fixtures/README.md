@@ -1,7 +1,7 @@
 # Shared fixtures
 
 Language-neutral JSON that Dart **exports**, Dart **checks**, and both native apps **replay**. Every `expected` value is what the Dart code returned when its
-exporter ran, except in the search files, which were written from the iOS app's tests (below).
+exporter ran, except in the files marked `by hand` and the search files, which were written from the iOS app's tests (below).
 
 ```
 gallery-android/fixtures/
@@ -18,6 +18,9 @@ gallery-android/fixtures/
   search_fuzzy/search_fuzzy.json         fuzzy matching and list search, from the iOS build's tests (below)
   search_typing/search_typing.json       the typing panel's list, Return and the widgets' suggestions, from the iOS build's tests
   search_scope/search_scope.json         the people translation and the scope stack (move, back, Library), from the iOS build's tests
+  server_facts/server_facts.json         by hand: which kind of server it is, what it can do and what the sync asks it for
+  collection_access/collection_access.json  by hand: who is offered what with an album, a space and an album of a space
+  native_actions/native_actions.json     by hand: actions the Flutter app does not have, the editor's among them
 mobile/test/gallery/native_fixtures/     the Dart exporters (they are tests)
 ```
 
@@ -216,7 +219,9 @@ strings or App (`aNewSourceFindsItsPlace`, the entry points, `TypingModelTests`,
 
 **Context.** `scope` and `back` are scopes written `photos`, `album:<id>`, `space:<id>`, `person:<id>`, `favorites`; `backName`;
 `words` maps string keys to names (a key not in it is itself, `N stars`, dates as below); `options` the loaded lists (`none`: nothing
-loaded), with `merge` replacing some of them; `server`: `none` before the server answers, else a Gallery with options; `scopes`: the
+loaded), with `merge` a later answer, whose lists replace the ones before. People and tags of before that it lacks stay after its own,
+with the count 0, so they are greyed; `server`: `none` before the server answers, else a Gallery with options, which has smart search
+unless `smartSearch` is false; `scopes`: the
 albums and spaces (`scope`, `name`, `count`, `canAdd`); `recents.ops`: `record` a search, `opened` a scope, `clear`, in order; `state`:
 the search; `selected`, `total`, `adds` (`none`, `albumsOnly`, `albumsAndSpaces`, `albumsAndOtherSpaces`), `isOffline`, `isReadOnly`,
 `panel: {id, target}`; `actions`: `{id, title: "key k" or "counted k", target, destructive, offered: "notReadOnly", effect: "open <page>"}`,
@@ -228,7 +233,7 @@ context's words: a count after its name, `looks like x`, `Back to x`, `name “x
 (`key k`, `verbatim v`, `counted k n`, `named k v`), `primary`, `secondary`, `count`, `icon` (`symbol`, `widget`, `face`, `pet`,
 `cover album`, `cover space`: which symbol is each app's own), `name`, `greyed`, `chosen`, `here`, `return`, `destructive`. One field is
 written bare; several as an object without the empty ones (null, false, `[]`). **Effects:** `addFilter <widget> <option id>`,
-`lookLike <text>`, `recall`, `moveScope <scope>`, `back`, `open <page>`, `action <id>`, `subpanel <id>`, `type <text>`,
+`lookLike <text>`, `fileName <text>` (search file names, where the server has no smart search), `recall`, `moveScope <scope>`, `back`, `open <page>`, `action <id>`, `subpanel <id>`, `type <text>`,
 `addTo <scope>`, `create <name>`, `closePanel`. **Dates:** `year 2024`, `month 2024-6`, `decade 2020`. **Searches:** `people:
 [[filterId, name, profile]]`, `tags: [[id, value]]`, `place: [country, city]`, `favoritesOnly`, `query`; written back without their
 defaults, with `date` and `order`.
@@ -260,6 +265,60 @@ way back. `set` edits the filters (`addPerson`, `minRating`, `date`, `favorites`
 `stop` answers the last stop of the way back (`place`, `depth`, `scope`, `anchor`, `dropped`). `roundTrip` saves the session and reads
 it back: `{same, trail}`.
 
+## Server facts (`server_facts`, shared with iOS)
+
+By hand, from the API descriptions of the released servers, not from an app's answer. Every step's input is `server`: `version` (null: not
+read), `featureLevel` (left out: not said, which is 0) and `features`, what `GET /server/features` answered (null: not read). A key
+that is not in `features` was not sent, which is not the same as false.
+
+| `fn` | expected |
+| --- | --- |
+| `kind` | `{kind}`: `gallery` where `syncRequestTypes` or `peopleStatistics` was sent, whatever its value and whatever the version; `stock` where neither was; `unknown` while the features were not read |
+| `capabilities` | `{loaded, has}`: the names of what it can do, in no particular order. An app without one of these capabilities leaves its name out, and says so in its runner |
+| `editor` | `{transform, adjust, trim, othersPhotos}`: the editor's tools, and whether it says which photos of others the viewer may edit (`canEdit`, `POST /assets/editable`) |
+| `requestTypes` | `{types}` of `POST /sync/stream`, in the order sent; null where nothing can be asked |
+
+Immich has never sent either mark, and every Gallery from 5.0.0 on sends the second. A number tells nothing: Immich 5.0.1 will have one that
+a Gallery could have. One type a server does not know fails the whole stream before Gallery 5.8 and on every Immich, so an `unknown`
+server is asked for Immich's types only, and for the rest once its features were read.
+
+## Collection access (`collection_access`, shared with iOS)
+
+By hand, from the server. It says what a control does: `a` it is offered, `o` it is there and disabled until there is a connection, `-` it is
+not there. `album` and `space` have a letter for each role of the viewer: owner, editor, viewer, none. `spaceAlbum` has four groups, the
+role in the space, of four letters, the role in the album itself.
+
+The input is what differs from a current Gallery with a connection: `without` (capabilities it lacks, by their names in `server_facts`),
+`capabilities: "unknown"` (not read yet), `online: false`, `readOnly: true`, `hasPeople: false` (the space does not recognize faces) and
+`editors: {canAddMembers, canChangeRoles}`, what the server says an editor may do with members. With `editors` an owner may do both and
+nobody else either; without it the server says nothing about members.
+
+Every operation is one both apps have; what one of them has more, its own tests hold. Where the server allows more than one app offered,
+the server's rule is here: the owner of an album who only views the space takes it back out (`unlinkAlbum`), and the album's owner and
+editors add and remove its photos (`AlbumAssetCreate`, `AlbumAssetDelete`), whatever they are in the space. Not taken from the server: an album's
+editors may also remove photos, choose the cover and share it on the album's own page, which neither app offers.
+
+## Native actions (`native_actions`, shared with iOS)
+
+By hand. The four functions:
+
+| `fn` | input | expected |
+| --- | --- | --- |
+| `selection` | `surface`, `selection` (archetypes of `actions/appendix-b.json`), `trash` (the server has one), `tags` (on in the preferences), `spaces` (how many the selection can be taken out of), `readOnly` | `{offers, delete, picker}` |
+| `spaceCover` | `photo` (`server`, or `device`: on this device only), optional `online: false`, `readOnly: true` | the viewer's role in the space whose page the photo was opened from, to `allowed`, `offline` (there and disabled) or `hidden`; `unknown` is a role of a newer server |
+| `personPicture` | the same, optional `opened: "link"` (a link opened the photo over the page) and `server: "stock"` | whose page it is: the viewer's `own` person, or a space's by the viewer's role there |
+| `editor` | `server` (its tools, as `editor` of `server_facts`), `photo`, optional `state` | the tools offered, by who looks |
+
+- **Surfaces** are those of `appendix-b.json`, and `videos`, `recently_added`, `recently_taken`, `space_unknown_role`, `space_album_unknown_role`.
+  `offers` are its action names, in the order of the surface. Turning a selection and an album's slideshow are left out: only one app has
+  them in this list. `delete` is what Delete does: `trash`, `forever`, `device` (nothing of it is on the server) or null, not offered.
+  `picker`: `none`, `albums_only`, `albums_and_spaces`, `albums_and_other_spaces` (a space is no place for its own photos).
+- **Editor.** `photo`: `image`, `video` (12 s), `shortVideo` (1.5 s), `motion` (a photo with a video), `animated` (a GIF), `panorama` (`.insp`).
+  `state`: `trashed`, `locked`, `deviceOnly`, `readOnly`. Who looks: the `owner`; somebody who sees a member's photo through a space as its
+  `spaceOwner`, `spaceEditor` or `spaceViewer`; a `partner`; or `notAnswered`, somebody else whose right the server has not said yet. The
+  server is asked about photos of others only, and only where it has the call. It says yes to the space's owners and editors, and no to the
+  rest. Nothing is offered until it has said yes.
+
 ## Kotlin runner
 
 `gallery-android/testing/fixtures` (`:testing:fixtures`, test support, plain JVM, seen by other modules only through `testImplementation`):
@@ -282,6 +341,9 @@ it back: `{same, trail}`.
 - `search_layout`, `search_fuzzy`, `search_typing` and `search_scope` run in `core:rest` (`SearchLayoutFixtureTest`,
   `SearchFuzzyFixtureTest`, `SearchTypingFixtureTest`, `SearchScopeFixtureTest`, one JUnit test per case), beside the search code they
   exercise.
+
+- `server_facts` runs in `core:sync` (`ServerFactsFixtureTest`), which sees both what the sync asks and `core:rest`'s facts;
+  `collection_access` in `core:api` (`CollectionAccessFixtureTest`); `native_actions` in `core:rest` (`NativeActionsFixtureTest`).
 
 - `album_sort` runs in `core:api` (`AlbumSortFixtureTest`, one JUnit test per case), beside `sortAlbums`.
 

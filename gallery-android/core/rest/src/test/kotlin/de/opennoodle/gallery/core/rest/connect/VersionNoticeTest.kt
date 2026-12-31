@@ -72,7 +72,7 @@ class VersionNoticeTest {
 
   @Test
   fun `a stock Immich is compared with the Immich the app is based on`() {
-    val stock = ServerFeatures(passwordLogin = true, realtimeTranscoding = false)
+    val stock = ServerFeatures(passwordLogin = true)
     fun notice(server: String, latest: String?) = VersionNotice.of(ServerFacts(v(server), stock, latest = latest?.let(::v)), AppVersions(v("5.11.1"), v("3.4.2")), isAdmin = true)
     assertNull("its newest", notice("3.4.2", "3.4.2"))
     assertNull(notice("3.5.0", "3.5.0"))

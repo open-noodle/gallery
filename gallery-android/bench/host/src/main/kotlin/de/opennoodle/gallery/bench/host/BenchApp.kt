@@ -77,7 +77,7 @@ import de.opennoodle.gallery.core.model.RowKey
 import de.opennoodle.gallery.core.model.Tab
 import de.opennoodle.gallery.core.rest.cleanup.CleanupHub
 import de.opennoodle.gallery.core.rest.cleanup.MarksStore
-import de.opennoodle.gallery.core.rest.cleanup.ServerKind
+import de.opennoodle.gallery.core.model.ServerKind
 import de.opennoodle.gallery.core.rest.cleanup.Support
 import de.opennoodle.gallery.core.rest.cleanup.monthDayOf
 import de.opennoodle.gallery.core.rest.editor.Adjust

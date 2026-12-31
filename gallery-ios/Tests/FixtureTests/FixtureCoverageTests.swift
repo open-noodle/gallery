@@ -21,6 +21,25 @@ struct FixtureCoverageTests {
     ),
     Runner(file: "album_sort/album_sort.json", test: "AlbumSortFixtureTests", functions: ["sortAlbums"], tags: ["native-differs"]),
     Runner(file: "details_page/details_page.json", test: "DetailsPageFixtureTests", functions: ["page", "rest", "rise"], tags: []),
+    Runner(
+      file: "search_fuzzy/search_fuzzy.json", test: "SearchFuzzyFixtureTests", functions: SearchFuzzyFixtureTests.functions, tags: []
+    ),
+    Runner(
+      file: "native_actions/native_actions.json", test: "NativeActionFixtureTests", functions: NativeActionFixtureTests.functions, tags: []
+    ),
+    Runner(
+      file: "collection_access/collection_access.json", test: "CollectionAccessFixtureTests", functions: CollectionAccessFixtureTests.functions,
+      tags: []
+    ),
+    Runner(
+      file: "search_layout/search_layout.json", test: "SearchLayoutFixtureTests", functions: SearchLayoutFixtureTests.functions, tags: []
+    ),
+    Runner(
+      file: "search_scope/search_scope.json", test: "SearchScopeFixtureTests", functions: SearchScopeFixtureTests.functions, tags: []
+    ),
+    Runner(
+      file: "search_typing/search_typing.json", test: "SearchTypingFixtureTests", functions: SearchTypingFixtureTests.functions, tags: []
+    ),
     Runner(file: "actions/appendix-b.json", test: "SelectionActionFixtureTests", functions: [], tags: []),
     Runner(file: "actions/viewer-eligibility.json", test: "ViewerActionFixtureTests", functions: [], tags: []),
   ]
@@ -33,17 +52,13 @@ struct FixtureCoverageTests {
   }
 
   static let pending: [String: Pending] = [
-    // Written by the Android app's slices; the iOS search and backup cover the same ground with their own tests until
-    // their runners are written.
+    // Written by the Android app's slices; the iOS backup covers the same ground with its own tests until its runner is written.
     "backup/flutter_queries.json": Pending(slice: "Android fixtures in Swift (backup queries)", tags: []),
-    "search_fuzzy/search_fuzzy.json": Pending(slice: "Android fixtures in Swift (search)", tags: []),
-    "search_layout/search_layout.json": Pending(slice: "Android fixtures in Swift (search)", tags: []),
-    "search_scope/search_scope.json": Pending(slice: "Android fixtures in Swift (search)", tags: []),
-    "search_typing/search_typing.json": Pending(slice: "Android fixtures in Swift (search)", tags: []),
   ]
 
   /// Run by a test of another module: its file or folder, the test, and the tags that test handles.
   static let elsewhere: [String: (test: String, tags: Set<String>)] = [
+    "server_facts/server_facts.json": ("ServerFactsFixtureTests", []),
     "sync/canonical-schema.json": ("CanonicalExportTests", []),
     "sync/backfill_and_sync_ack": ("SyncFixtureTests", []),
     "sync/deletes": ("SyncFixtureTests", []),
@@ -151,7 +166,7 @@ struct FixtureCoverageTests {
     let contracts = ["albums_contract/": "AlbumContractTests", "spaces_contract/": "SpaceContractTests",
       "sharing_contract/": "SharingContractTests", "space_albums_contract/": "SpaceAlbumContractTests",
     ]
-    #expect(files.filter { file in !file.hasPrefix("images/") && !contracts.keys.contains { file.hasPrefix($0) } } == ["README.md", "actions.json"])
+    #expect(files.filter { file in !file.hasPrefix("images/") && !contracts.keys.contains { file.hasPrefix($0) } } == ["README.md"])
     let tests = Fixtures.repo.appendingPathComponent("gallery-ios/Tests")
     let source = try String(contentsOf: tests.appendingPathComponent("GalleryImagesTests/DecodeTests.swift"), encoding: .utf8)
     #expect(!pictures.isEmpty)

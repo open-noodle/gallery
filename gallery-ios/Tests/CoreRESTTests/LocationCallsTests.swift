@@ -10,11 +10,11 @@ struct LocationCallsTests {
   static let a = RemoteId("11111111-1111-1111-1111-111111111111")!
   static let b = RemoteId("22222222-2222-2222-2222-222222222222")!
 
-  @Test func onePutForAllThePhotosWithBothCoordinates() async throws {
+  @Test func oneCallForAllThePhotosWithBothCoordinates() async throws {
     let server = Server { _ in "{}" }
     try await LocationCalls(ApiCaller(server)).setLocation([Self.a, Self.b], Coordinate(latitude: 45.4642, longitude: -9.19))
     let sent = server.requests
-    #expect(sent.map(\.method) == ["PUT"])
+    #expect(sent.map(\.method) == ["PATCH"])
     #expect(sent.first?.path == ["assets"])
     let body = sent.first?.body.flatMap { String(data: $0, encoding: .utf8) } ?? ""
     #expect(body == #"{"ids":["\#(Self.a)","\#(Self.b)"],"latitude":45.4642,"longitude":-9.19}"#)

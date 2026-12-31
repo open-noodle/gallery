@@ -57,6 +57,7 @@ struct SyncFixtureTests {
     server.set {
       $0.version = (version[0], version[1], version[2])
       $0.types = declared.isNull ? nil : declared.items.compactMap(\.string)
+      $0.peopleStatistics = file["server"]?["peopleStatistics"].map { $0 == .bool(true) }
     }
     let folder = Folder()
     let rig = try await Rig(folder.url, server.address, user: user)

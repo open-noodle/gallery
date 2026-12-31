@@ -2,7 +2,7 @@ import CoreModel
 
 extension TypingAction {
   /// What typing offers with nothing selected: the results actions, and the pages to go to. Each is
-  /// listed only where App runs it. "Add all" and "New album from these" are the album picker and the new album's name on
+  /// greyed until App runs it. "Add all" and "New album from these" are the album picker and the new album's name on
   /// the results, run by the same hooks as the selection's (C8). Select all and Go to need no server.
   public static let standard: [TypingAction] = [
     TypingAction(

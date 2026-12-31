@@ -32,12 +32,21 @@ data class Options(
   /** Every list of this round is in, or failed. */
   val isSettled: Boolean get() = !facetsSupported || SearchDimension.entries.all { it in answered || it in failed }
 
+  /**
+   * People and tags are narrowed by their own filter too: whom and what a new answer lacks stays after its own, with nothing, so
+   * that it is greyed rather than gone and the user sees what to switch to (`fixtures/search_typing`).
+   */
   fun merge(part: OptionsPart, dimensions: Collection<SearchDimension> = emptyList()) = copy(
     answered = answered + dimensions,
     stale = stale || part.stale, availability = part.availability ?: availability, total = part.total ?: total, months = part.months ?: months,
-    people = part.people ?: people, hasUnnamedPeople = part.hasUnnamedPeople ?: hasUnnamedPeople, tags = part.tags ?: tags,
+    people = part.people?.keeping(people, { it.filterId }) { it.copy(count = 0, isSelected = false) } ?: people, hasUnnamedPeople = part.hasUnnamedPeople ?: hasUnnamedPeople, tags = part.tags?.keeping(tags, { it.id }) { it.copy(count = 0, isSelected = false) } ?: tags,
     countries = part.countries ?: countries, cameras = part.cameras ?: cameras, ratings = part.ratings ?: ratings, mediaTypes = part.mediaTypes ?: mediaTypes,
   )
+
+  private fun <T> List<T>.keeping(before: List<T>?, id: (T) -> String, empty: (T) -> T): List<T> {
+    val here = mapTo(HashSet(), id)
+    return this + before.orEmpty().filter { id(it) !in here }.map(empty)
+  }
 
   /** A new round: the lists stay, the stale mark and last round's error go. */
   fun restart(facetsSupported: Boolean, hasCounts: Boolean, state: SearchState? = forState) =

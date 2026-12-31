@@ -310,14 +310,13 @@ import UITimeline
 
     // Links, partners and activity.
     var shared = SharingServices(
-      // Space links came with spaces; no fact of the server says more yet.
-      links: SharedLinkCalls(caller) { facts.value.capabilities.contains(.sharedSpaces) }, partners: PartnerCalls(caller),
+      links: SharedLinkCalls(caller) { facts.value.knowsSpaceLinks }, partners: PartnerCalls(caller),
       synced: DatabasePartners(db), activities: ActivityCalls(caller), strings: strings
     )
     shared.user = { user }
     shared.isOffline = offline
     shared.isReadOnly = { settings.value.readOnly }
-    shared.knowsSpaceLinks = { facts.value.capabilities.contains(.sharedSpaces) }
+    shared.knowsSpaceLinks = { facts.value.knowsSpaceLinks }
     shared.serverAddress = { sessions.secret.map { Self.web($0.endpoint) } }
     shared.externalDomain = { facts.value.config?.externalDomain }
     shared.refreshFacts = { [facts = core.facts] in await facts.refresh() }
@@ -351,7 +350,7 @@ import UITimeline
     rotation = BatchRotation(e)
 
     // Cleanup: pending marks wait in a folder of the account's.
-    let cleanupCalls = CleanupCalls(caller), probe = CleanupProbe(cleanupCalls) { facts.value.cleanupKind }
+    let cleanupCalls = CleanupCalls(caller), probe = CleanupProbe(cleanupCalls) { facts.value.kind }
     let sessionState = core.sessions.state
     cleanup = CleanupFeature(
       CleanupPorts(

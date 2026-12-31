@@ -260,7 +260,7 @@ struct SignInTests {
     server.set("/api/auth/change-password", .json("{}"))
     let demanded = Shared(true), id = alice
     server["/api/users/me"] = { request in
-      if request.method == "PUT" { demanded.value = request.json["password"] as? String != "new" }
+      if request.method == "PATCH" { demanded.value = request.json["password"] as? String != "new" }
       return .json(#"{"id":"\#(id)","shouldChangePassword":\#(demanded.value)}"#)
     }
     #expect(try await rig.signIn.changePassword(pending, current: "password", new: "new") == nil)

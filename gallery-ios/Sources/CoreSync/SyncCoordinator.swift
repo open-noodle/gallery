@@ -254,16 +254,19 @@ public final class SyncCoordinator: SyncStatusPort {
     let declared = said?.list(Self.types)?.compactMap { $0 as? String } ?? []
     if declared.isEmpty {
       let kept = try await cache.read(session.account, Self.features).flatMap { JSONObject(parsing: $0) }
-      if said == nil || kept?.text("version") == running { return kept }
+      if said == nil || (kept?.text("version") == running && kept?.list(Self.types) != nil) { return kept }
     }
-    let text = try JSONEncoder().encode(Declared(version: running, syncRequestTypes: declared.isEmpty ? nil : declared))
+    let text = try JSONEncoder().encode(Declared(
+      version: running, syncRequestTypes: declared.isEmpty ? nil : declared, peopleStatistics: said?["peopleStatistics"].map { _ in true }))
     try await cache.write(session.account, Self.features, String(decoding: text, as: UTF8.self))
-    return declared.isEmpty ? .empty : said
+    return said
   }
 
   private struct Declared: Codable {
     let version: String
     let syncRequestTypes: [String]?
+    /// Said or not, which tells a Gallery that declares nothing from Immich (`ServerKind`).
+    let peopleStatistics: Bool?
   }
 
   private static let features = "sync.features"

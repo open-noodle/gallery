@@ -1,17 +1,7 @@
-import de.opennoodle.gallery.buildlogic.GenerateApiClient
-
 plugins {
   id("gallery.jvm")
   id("org.jetbrains.kotlin.plugin.serialization")
 }
-
-val generateApiClient = tasks.register<GenerateApiClient>("generateApiClient") {
-  spec = layout.settingsDirectory.file("../open-api/immich-openapi-specs.json")
-  packageName = "de.opennoodle.gallery.core.rest"
-  output = layout.buildDirectory.dir("generated/api")
-}
-
-kotlin.sourceSets.main { kotlin.srcDir(generateApiClient) }
 
 dependencies {
   implementation(project(":core:api"))
@@ -26,6 +16,10 @@ dependencies {
 tasks.test {
   systemProperty("gallery.contracts", layout.settingsDirectory.dir("contracts").asFile.path)
   inputs.dir(layout.settingsDirectory.dir("contracts"))
+  // And what the server in this repository says it has.
+  val openapi = layout.settingsDirectory.file("../open-api/immich-openapi-specs.json")
+  systemProperty("gallery.openapi", openapi.asFile.path)
+  inputs.file(openapi)
   // What the real server answered Library Cleanup, recorded for the Flutter app and replayed here.
   val recorded = layout.settingsDirectory.dir("../mobile/test/fixtures/cleanup_contract")
   systemProperty("gallery.contracts.dir", recorded.asFile.parentFile.path)
@@ -39,4 +33,7 @@ tasks.test {
   inputs.dir(fixtures.dir("search_fuzzy")).withPropertyName("searchFuzzyFixtures")
   inputs.dir(fixtures.dir("search_typing")).withPropertyName("searchTypingFixtures")
   inputs.dir(fixtures.dir("search_scope")).withPropertyName("searchScopeFixtures")
+  // The actions of the native apps, with the selections of the action matrix.
+  inputs.dir(fixtures.dir("native_actions")).withPropertyName("nativeActions")
+  inputs.dir(fixtures.dir("actions")).withPropertyName("actionMatrix")
 }

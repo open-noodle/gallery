@@ -22,7 +22,8 @@
       "search_add_to_space": "Add to space",
       "share": "Share",
       "favorite": "Favorite",
-      "delete": "Delete"
+      "delete": "Delete",
+      "search_mode_file_name_search": "File name"
     },
     "actNames": {
       "favorites": "Favorites",
@@ -1857,16 +1858,26 @@
             "text": "beach",
             "only": "filters",
             "rows": [
-              "title"
+              "title",
+              "greyed"
             ]
           },
           "expected": {
             "section": {
               "rows": [
-                "beach9",
-                "beach8",
-                "beach7",
-                "beach6"
+                {
+                  "title": "beach",
+                  "greyed": true
+                },
+                {
+                  "title": "beach9"
+                },
+                {
+                  "title": "beach8"
+                },
+                {
+                  "title": "beach7"
+                }
               ]
             }
           }
@@ -1955,7 +1966,8 @@
             }
           }
         }
-      ]
+      ],
+      "note": "The third step's new answer lacks the library's beach: it stays, with nothing, and its whole name typed comes first."
     },
     {
       "id": "gallery-ios/Tests/CoreModelTests/TypingTests.swift > aTypoRanksBelowTheStartOfAName",
@@ -6625,6 +6637,529 @@
             "rows": [
               "beach"
             ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "[fixture-only] typing > without smart search the text searches file names",
+      "tags": [],
+      "note": "Where the server has no smart search a look-alike would only fail, and every server searches file names.",
+      "steps": [
+        {
+          "fn": "section",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "names"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "albums"
+              },
+              "total": 1234,
+              "actions": {
+                "dataset": "actions"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open"
+              ],
+              "smartSearch": false
+            },
+            "text": "bike",
+            "only": "last",
+            "show": [
+              "id"
+            ],
+            "rows": [
+              "title",
+              "primary",
+              "greyed",
+              "return"
+            ]
+          },
+          "expected": {
+            "section": {
+              "id": "smart",
+              "rows": [
+                {
+                  "title": "File name “bike”",
+                  "primary": "fileName bike",
+                  "return": true
+                }
+              ]
+            }
+          }
+        },
+        {
+          "fn": "returnEffect",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "names"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "albums"
+              },
+              "total": 1234,
+              "actions": {
+                "dataset": "actions"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open"
+              ],
+              "smartSearch": false
+            },
+            "text": "bike"
+          },
+          "expected": {
+            "effect": "fileName bike"
+          }
+        },
+        {
+          "fn": "returnEffect",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "names"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "albums"
+              },
+              "total": 1234,
+              "actions": {
+                "dataset": "actions"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open"
+              ],
+              "smartSearch": false
+            },
+            "text": "KYOTO"
+          },
+          "expected": {
+            "effect": "addFilter places Japan\u001fKyoto"
+          }
+        },
+        {
+          "fn": "returnEffect",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "names"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "albums"
+              },
+              "total": 1234,
+              "actions": {
+                "dataset": "actions"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open"
+              ]
+            },
+            "text": "bike"
+          },
+          "expected": {
+            "effect": "lookLike bike"
+          }
+        },
+        {
+          "fn": "apply",
+          "input": {
+            "effects": [
+              {
+                "effect": "lookLike cat"
+              },
+              {
+                "effect": "fileName bike"
+              }
+            ]
+          },
+          "expected": {
+            "applied": [
+              true,
+              true
+            ],
+            "states": [
+              {
+                "query": "cat",
+                "order": "relevance"
+              },
+              {
+                "fileName": "bike"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "[fixture-only] typing > whom and what the other filters leave out stays, greyed",
+      "tags": [],
+      "note": "Kyoto was chosen: its answer has only Anna and the tag kyoto-trip. The others stay after the answer's own, with nothing, so the user sees whom to switch to; an answer that has them again gives their counts back. Other lists are the answer's alone.",
+      "steps": [
+        {
+          "fn": "section",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "names"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "albums"
+              },
+              "total": 1234,
+              "actions": {
+                "dataset": "actions"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open"
+              ]
+            },
+            "text": "joanna",
+            "only": "filters",
+            "rows": [
+              "title",
+              "count",
+              "greyed"
+            ]
+          },
+          "expected": {
+            "section": {
+              "rows": [
+                {
+                  "title": "Joanna",
+                  "count": 9
+                }
+              ]
+            }
+          }
+        },
+        {
+          "fn": "section",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "names"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "albums"
+              },
+              "total": 1234,
+              "actions": {
+                "dataset": "actions"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open"
+              ],
+              "merge": {
+                "people": [
+                  {
+                    "name": "Anna",
+                    "count": 4,
+                    "filterId": "person:anna",
+                    "profile": "anna"
+                  }
+                ],
+                "tags": [
+                  {
+                    "id": "t-kyoto",
+                    "value": "kyoto-trip",
+                    "count": 61
+                  }
+                ]
+              }
+            },
+            "text": "joanna",
+            "only": "filters",
+            "rows": [
+              "title",
+              "count",
+              "greyed"
+            ]
+          },
+          "expected": {
+            "section": {
+              "rows": [
+                {
+                  "title": "Joanna",
+                  "count": 0,
+                  "greyed": true
+                }
+              ]
+            }
+          }
+        },
+        {
+          "fn": "section",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "names"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "albums"
+              },
+              "total": 1234,
+              "actions": {
+                "dataset": "actions"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open"
+              ],
+              "merge": {
+                "people": [
+                  {
+                    "name": "Anna",
+                    "count": 4,
+                    "filterId": "person:anna",
+                    "profile": "anna"
+                  }
+                ],
+                "tags": [
+                  {
+                    "id": "t-kyoto",
+                    "value": "kyoto-trip",
+                    "count": 61
+                  }
+                ]
+              }
+            },
+            "text": "@",
+            "only": "people",
+            "rows": [
+              "title",
+              "count",
+              "greyed"
+            ]
+          },
+          "expected": {
+            "section": {
+              "rows": [
+                {
+                  "title": "Anna",
+                  "count": 4
+                },
+                {
+                  "title": "Ben",
+                  "count": 0,
+                  "greyed": true
+                },
+                {
+                  "title": "Joanna",
+                  "count": 0,
+                  "greyed": true
+                }
+              ]
+            }
+          }
+        },
+        {
+          "fn": "section",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "names"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "albums"
+              },
+              "total": 1234,
+              "actions": {
+                "dataset": "actions"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open"
+              ],
+              "merge": {
+                "people": [
+                  {
+                    "name": "Anna",
+                    "count": 4,
+                    "filterId": "person:anna",
+                    "profile": "anna"
+                  }
+                ],
+                "tags": [
+                  {
+                    "id": "t-kyoto",
+                    "value": "kyoto-trip",
+                    "count": 61
+                  }
+                ]
+              }
+            },
+            "text": "#",
+            "only": "tags",
+            "rows": [
+              "title",
+              "count",
+              "greyed"
+            ]
+          },
+          "expected": {
+            "section": {
+              "rows": [
+                {
+                  "title": "kyoto-trip",
+                  "count": 61
+                },
+                {
+                  "title": "beach",
+                  "count": 0,
+                  "greyed": true
+                }
+              ]
+            }
+          }
+        },
+        {
+          "fn": "section",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "names"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "albums"
+              },
+              "total": 1234,
+              "actions": {
+                "dataset": "actions"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open"
+              ],
+              "merge": {
+                "people": [
+                  {
+                    "name": "Ben",
+                    "count": 1,
+                    "filterId": "person:ben"
+                  }
+                ],
+                "tags": []
+              }
+            },
+            "text": "@",
+            "only": "people",
+            "rows": [
+              "title",
+              "count",
+              "greyed"
+            ]
+          },
+          "expected": {
+            "section": {
+              "rows": [
+                {
+                  "title": "Ben",
+                  "count": 1
+                },
+                {
+                  "title": "Anna",
+                  "count": 0,
+                  "greyed": true
+                },
+                {
+                  "title": "Joanna",
+                  "count": 0,
+                  "greyed": true
+                }
+              ]
+            }
+          }
+        },
+        {
+          "fn": "section",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "names"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "albums"
+              },
+              "total": 1234,
+              "actions": {
+                "dataset": "actions"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open"
+              ],
+              "merge": {
+                "countries": []
+              }
+            },
+            "text": "lisbon",
+            "only": "filters",
+            "rows": [
+              "title"
+            ]
+          },
+          "expected": {
+            "section": null
           }
         }
       ]

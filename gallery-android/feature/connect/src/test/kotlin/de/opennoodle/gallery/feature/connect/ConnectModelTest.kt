@@ -40,7 +40,7 @@ class ConnectModelTest {
   private fun server(
     address: String = "https://photos.test",
     plain: Boolean = false,
-    features: ServerFeatures? = ServerFeatures(passwordLogin = true, oauth = true),
+    features: ServerFeatures? = ServerFeatures(passwordLogin = true, oauth = true, peopleStatistics = false),
     config: ServerConfig? = ServerConfig(oauthButtonText = "Sign in with Test IdP"),
     version: ServerVersion? = ServerVersion(5, 11, 1),
   ) = FoundServer("$address/api", address, plain, ServerFacts(version, features, config))
@@ -201,13 +201,13 @@ class ConnectModelTest {
 
   @Test
   fun `what is worth knowing of a server is said before signing in`() = runTest {
-    fun kind(version: ServerVersion?, features: ServerFeatures? = ServerFeatures(passwordLogin = true)) =
+    fun kind(version: ServerVersion?, features: ServerFeatures? = ServerFeatures(peopleStatistics = false)) =
       atLogin(server(version = version, features = features)).login.let { it.kind to it.version }
     assertEquals(ServerKind.Same to null, kind(ServerVersion(5, 11, 1)))
     assertEquals("a fix behind", ServerKind.Same to null, kind(ServerVersion(5, 11, 0)))
     assertEquals(ServerKind.Older to "5.2.0", kind(ServerVersion(5, 2, 0)))
     assertEquals("newer", ServerKind.Same to null, kind(ServerVersion(5, 12, 0)))
-    assertEquals(ServerKind.Immich to null, kind(ServerVersion(3, 4, 2)))
+    for (stock in listOf(ServerVersion(3, 4, 2), ServerVersion(5, 0, 1))) assertEquals("$stock", ServerKind.Immich to null, kind(stock, ServerFeatures(passwordLogin = true)))
     assertEquals("not read", ServerKind.Same to null, kind(null))
     assertEquals("not read", ServerKind.Same to null, kind(ServerVersion(3, 4, 2), null))
   }
@@ -237,7 +237,7 @@ class ConnectModelTest {
     assertEquals(listOf(false, null), listOf(disabled.password, disabled.oauth))
     assertEquals("Welcome", atLogin(server(config = ServerConfig(loginPageMessage = "Welcome"))).login.message)
     assertEquals(VersionMismatch.AppTooOld, atLogin(server(version = ServerVersion(6, 0, 0))).login.mismatch)
-    assertNull("stock Immich, as this app is based on", atLogin(server(version = ServerVersion(3, 4, 2))).login.mismatch)
+    assertNull("stock Immich, as this app is based on", atLogin(server(version = ServerVersion(3, 4, 2), features = ServerFeatures(passwordLogin = true))).login.mismatch)
     assertEquals(VersionMismatch.ServerTooOld, atLogin(server(version = ServerVersion(1, 144, 0))).login.mismatch)
     assertNull(atLogin(server(version = null)).login.mismatch)
   }

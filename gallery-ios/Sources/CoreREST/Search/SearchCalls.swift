@@ -14,56 +14,48 @@ public struct SearchCalls: Sendable {
   public static let pageSize = 100
   private let search: SearchAPI
   private let timeline: TimelineAPI
-  private let server: ServerAPI
+  private let caller: ApiCaller
   let assets: AssetsAPI
 
   public init(_ caller: ApiCaller) {
     assets = AssetsAPI(caller)
     search = SearchAPI(caller)
     timeline = TimelineAPI(caller)
-    server = ServerAPI(caller)
+    self.caller = caller
   }
 
   /// Read each time search opens: it may be another server, or an upgraded one, since.
   public func capabilities() async throws -> SearchServer {
-    let version = try await server.getServerVersion()
     var read: FeaturesRead?
     do {
-      read = try await server.caller.fetch(ApiRequest(method: "GET", path: ["server", "features"]))
+      read = try await caller.fetch(ApiRequest(method: "GET", path: ["server", "features"]))
     } catch AppError.bug(is UndecodableAnswer) {
       // Not even an object: nothing is known of it.
     }
-    // Stock Immich's features lack keys ours require: the version decides then, and of its features only smart search, which
-    // every server says, is read.
-    let features = read?.ours
-    let declared = features?.syncRequestTypes
-    let isGallery = declared.map { $0.contains(DTO.SyncRequestType.sharedSpacesV1.rawValue) }
-      ?? ((version.major, version.minor, version.patch) > (5, 0, 0))
+    let on = read?.on ?? []
     return SearchServer(
-      isGallery: isGallery, hasOptions: features?.searchOptions == true, localTakenRange: features?.localTakenRange == true,
-      favoritesAcrossSpaces: features?.searchFavoritesAcrossSpaces == true,
-      features: features.map(Self.declared) ?? (read?.any.smartSearch == true ? ["smartSearch"] : [])
-    )
+      isGallery: ServerFacts(features: read?.features).kind == .gallery, hasOptions: on.contains("searchOptions"),
+      localTakenRange: on.contains("localTakenRange"), favoritesAcrossSpaces: on.contains("searchFavoritesAcrossSpaces"), features: on)
   }
 
-  /// One answer read in two forms: ours, which stock Immich's does not fit, and the one every server's fits.
+  /// Read by hand and not with the generated type, which fails on what an older server leaves out.
   private struct FeaturesRead: Decodable {
-    let ours: DTO.ServerFeaturesDto?
-    let any: ServerFeatures
+    let features: ServerFeatures
+    /// What is on, by its name in the answer: a widget's server gate is one of them.
+    let on: Set<String>
+
+    private struct Name: CodingKey {
+      let stringValue: String
+      var intValue: Int? { nil }
+      init?(stringValue: String) { self.stringValue = stringValue }
+      init?(intValue: Int) { nil }
+    }
 
     init(from decoder: any Decoder) throws {
-      ours = try? DTO.ServerFeaturesDto(from: decoder)
-      any = try ServerFeatures(from: decoder)
+      features = try ServerFeatures(from: decoder)
+      let box = try decoder.container(keyedBy: Name.self)
+      on = Set(box.allKeys.filter { box.lenient(Bool.self, $0) == true }.map(\.stringValue))
     }
-  }
-
-  /// The features that are on, by their names in the answer: a widget's server gate is one of them.
-  static func declared(_ features: DTO.ServerFeaturesDto) -> Set<String> {
-    Set(Mirror(reflecting: features).children.compactMap { child in
-      // An optional that is set casts as its value.
-      guard let name = child.label, child.value as? Bool == true else { return nil }
-      return name
-    })
   }
 
   // MARK: Options

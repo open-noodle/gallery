@@ -7,6 +7,8 @@ public enum TypingEffect: Hashable, Sendable {
   case addFilter(SearchWidgetID, WidgetOption)
   /// "Photos that look like …": a smart search with the text.
   case lookLike(String)
+  /// "File names containing …", where there is no smart search.
+  case fileName(String)
   /// A recent search replaces the filters and the text.
   case recall(SearchRecent)
   /// Moves the search into an album or a space, or to the Library.
@@ -198,7 +200,7 @@ public struct TypingContext: Sendable {
   /// The effect has someone to run it.
   public func canRun(_ effect: TypingEffect) -> Bool {
     switch effect {
-    case .addFilter, .lookLike, .recall, .type, .closePanel: true
+    case .addFilter, .lookLike, .fileName, .recall, .type, .closePanel: true
     case let .addTo(scope): runnable.contains(scope.isSpaceScope ? TypingSubpanel.pickSpace : TypingSubpanel.pickAlbum)
     case .create: runnable.contains(TypingSubpanel.createAlbum)
     case .moveScope: runnable.contains("moveScope")
@@ -312,13 +314,13 @@ public struct TypingAction: Sendable {
   }
 
   /// Offered on this page now: selection actions with photos selected, the others without; Go to only with nothing
-  /// selected. Never one nothing in the app runs: greyed, it could say no reason, and nothing would make it work.
+  /// selected.
   public func offered(_ context: TypingContext) -> Bool {
     let fits = switch target {
     case .selection: context.selected > 0
     case .results, .none: context.selected == 0
     }
-    return fits && isOffered(context) && context.canRun(effect)
+    return fits && isOffered(context)
   }
 }
 
@@ -382,7 +384,8 @@ public struct TypingRegistry: Sendable {
   }
 
   /// What Return does with `raw` typed: the one suggestion whose name is the text, case and diacritics
-  /// ignored; otherwise "Photos that look like". Never a smart search on a prefix, nor on nothing.
+  /// ignored; otherwise "Photos that look like", or the file name where there is no smart search. Never a search on a prefix,
+  /// nor on nothing.
   public func returnEffect(_ raw: String, _ context: TypingContext) -> TypingEffect? {
     let list = sections(raw, context)
     return list.lazy.flatMap(\.items).first { $0.isReturn }?.primary
@@ -394,8 +397,13 @@ public struct TypingRegistry: Sendable {
       item.primary != nil && item.name.map { Fuzzy.isSame($0, query.text) } == true
     }
     if exact.count == 1 { return exact[0].id }
-    // "Photos that look like" is listed only without a prefix, so a prefix never runs it.
-    return list.flatMap(\.items).first { if case .lookLike = $0.primary { true } else { false } }?.id
+    // The row of all the text is listed only without a prefix, so a prefix never runs it.
+    return list.flatMap(\.items).first { item in
+      switch item.primary {
+      case .lookLike, .fileName: true
+      default: false
+      }
+    }?.id
   }
 }
 
@@ -409,6 +417,10 @@ extension SearchState {
       return true
     case let .lookLike(text):
       return submit(text)
+    case let .fileName(text):
+      clearQuery()
+      filters.text.fileName = dartTrim(text)
+      return true
     case let .recall(recent):
       filters = recent.filters
       if case let .text(text) = recent.query { submit(text) } else { clearQuery() }

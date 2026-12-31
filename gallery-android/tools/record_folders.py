@@ -38,7 +38,7 @@ def scenario(server):
     r.record("photos-of-a-stranger", me, "GET", "/view/folder", query={"path": folder_of(r.ok("GET", f"/api/assets/{bens}", ben)["originalPath"]).lstrip("/")}, expect=200)
 
     # What is in the trash or archived is in no folder.
-    r.ok("PUT", "/api/assets", me, {"ids": [mine[1]], "visibility": "archive"})
+    r.ok("PATCH", "/api/assets", me, {"ids": [mine[1]], "visibility": "archive"})
     r.record("paths-archived", me, "GET", "/view/folder/unique-paths", expect=200)
     r.ok("DELETE", "/api/assets", me, {"ids": [mine[0]]})
     r.record("paths-trashed", me, "GET", "/view/folder/unique-paths", expect=200)

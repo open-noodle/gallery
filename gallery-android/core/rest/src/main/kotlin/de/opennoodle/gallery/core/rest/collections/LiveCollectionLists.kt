@@ -29,8 +29,8 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 
 /**
- * The server's lists of spaces and albums. Read by hand and not with the generated models, which fail on what the schema says is
- * required: what an older server leaves out is null here, and a row without its id is left out.
+ * The server's lists of spaces and albums. Read by hand, as the server's description requires what an older one leaves out: that
+ * is null here, and a row without its id is left out.
  */
 class LiveCollectionLists(
   private val lists: ServerLists,

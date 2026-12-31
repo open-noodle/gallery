@@ -2,6 +2,7 @@ package de.opennoodle.gallery.core.rest.cleanup
 
 import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.core.model.RemoteId
+import de.opennoodle.gallery.core.model.ServerKind
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
@@ -11,28 +12,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-
-/** What is known of the server before any cleanup request is made. */
-enum class ServerKind {
-  /** Its version is not known yet. */
-  Unknown,
-  Stock,
-  Gallery,
-  ;
-
-  companion object {
-    /**
-     * As the sync request list decides (`libraryCleanupServerKind`): the declared sync types when there are any, else a fork version
-     * above 5.0.0. While the version is unknown the probe waits.
-     */
-    fun of(version: Triple<Int, Int, Int>?, declaredSyncTypes: Set<String>?): ServerKind = when {
-      declaredSyncTypes != null -> if ("SharedSpacesV1" in declaredSyncTypes) Gallery else Stock
-      version == null || version == Triple(0, 0, 0) -> Unknown
-      compareValuesBy(version, Triple(5, 0, 0), { it.first }, { it.second }, { it.third }) > 0 -> Gallery
-      else -> Stock
-    }
-  }
-}
 
 sealed interface Support {
   /** Nothing has been asked yet. */

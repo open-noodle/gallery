@@ -321,6 +321,25 @@ class DatabaseCollectionsTest {
   }
 
   @Test
+  fun `the viewer's role in an album of a space is the album's, whatever they are in the space`() = world {
+    space("space")
+    for (name in listOf("mine", "edited", "seen", "nothing of mine")) {
+      spaceAlbum(name)
+      link("space", name)
+    }
+    ownedAlbum("mine")
+    ownedAlbum("edited", "ben")
+    albumUser("edited", viewer, "editor")
+    ownedAlbum("seen", "ben")
+    albumUser("seen", viewer, "viewer")
+    ownedAlbum("nothing of mine", "ben")
+    assertEquals(
+      mapOf("mine" to AlbumRole.Owner, "edited" to AlbumRole.Editor, "seen" to AlbumRole.Viewer, "nothing of mine" to null),
+      spaceAlbums("space").associate { it.name to it.role },
+    )
+  }
+
+  @Test
   fun `an album in two spaces has its own place in each`() = world {
     space("one")
     space("two")

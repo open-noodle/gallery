@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import de.opennoodle.gallery.core.model.AppError
+import de.opennoodle.gallery.core.model.ServerKind as Kind
 import de.opennoodle.gallery.core.rest.connect.AppVersions
 import de.opennoodle.gallery.core.rest.connect.FindResult
 import de.opennoodle.gallery.core.rest.connect.FoundServer
@@ -369,7 +370,7 @@ class ConnectModel(
     val mine = speaks.of(server.facts)
     return when {
       server.facts.features == null || version == null -> ServerKind.Same
-      server.facts.isStockImmich -> ServerKind.Immich
+      server.facts.kind == Kind.Stock -> ServerKind.Immich
       version < mine && version.differenceTo(mine) in setOf(ServerVersion.Part.Major, ServerVersion.Part.Minor) -> ServerKind.Older
       else -> ServerKind.Same
     }

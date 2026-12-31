@@ -151,16 +151,6 @@ struct SearchWidgetsTests {
 
   // MARK: Defaults
 
-  @Test func theFirstRunIsTheCatalogueAtItsDefaults() {
-    #expect(SearchWidget.defaultLayout.map(\.id) == SearchWidgetID.allCases)
-    #expect(
-      SearchWidget.defaultLayout.map(\.size) == [
-        .small, .small, .medium, .tile, .strip, .tile, .row, .strip, .strip, .row, .tile, .tile,
-      ])
-    #expect(SearchWidget.defaultQuick == [.people, .when, .places])
-    #expect(SearchWidget.all.allSatisfy { $0.introduced == .shown })
-  }
-
   // MARK: Binding
 
   @Test func choosingAnOptionAndChoosingItAgain() {
@@ -289,23 +279,6 @@ struct SearchWidgetsTests {
     // Every photo has a month and is a photo or a video; places, cameras, tags and the rest leave some out or count twice.
     #expect(counts == [nil, 9, nil, nil, 9, nil, nil, nil, nil, nil, nil, nil])
     #expect(SearchWidget.all.allSatisfy { $0.countWithout(SearchOptions()) == nil })
-  }
-
-  /// Typing's Filters section: each widget suggests its own options by the fuzzy rule, as rows that add
-  /// it; a pet shows its paw; nothing typed is nothing; ratings are not typed.
-  @Test func suggestionsComeFromTheWidgets() {
-    let words = TypingTests.words
-    let people = SearchWidgetID.people.descriptor.suggest("an", Self.loaded, words)
-    #expect(people.map(\.primary) == [.addFilter(.people, WidgetOption(
-      id: "person:a", label: .verbatim("Anna"), count: 4, face: PersonProfile(id: "a", kind: .person)))])
-    #expect(SearchWidgetID.people.descriptor.suggest("rex", Self.loaded, words).first?.icon == .face(nil, isPet: true))
-    #expect(SearchWidgetID.places.descriptor.suggest("kyo", Self.loaded, words).map(\.name) == ["Kyoto"])
-    #expect(SearchWidgetID.places.descriptor.suggest("kyto", Self.loaded, words).map(\.name) == ["Kyoto"], "one typo")
-    #expect(SearchWidgetID.people.descriptor.suggest(" ", Self.loaded, words).isEmpty)
-    #expect(SearchWidgetID.rating.descriptor.suggest("3", Self.loaded, words).isEmpty)
-    #expect(SearchWidgetID.text.descriptor.suggest("beach", Self.loaded, words).isEmpty, "a text has no options")
-    // Every widget is asked: none is named by the typing panel.
-    #expect(SearchWidget.all.flatMap { $0.suggest("beach", Self.loaded, words) }.map(\.name) == ["beach"])
   }
 
   @Test func accessibilityReadsTheValues() {

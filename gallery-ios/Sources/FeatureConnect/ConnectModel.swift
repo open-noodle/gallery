@@ -326,7 +326,7 @@ public final class ConnectModel {
       password: features?.passwordLogin ?? true,
       oauth: features?.oauth == true ? text(config?.shownOAuthButton) ?? "OAuth" : nil,
       message: text(config?.shownLoginMessage),
-      mismatch: server.facts.version.flatMap { VersionMismatch(server: $0, speaks: speaks) },
+      mismatch: VersionMismatch(server: server.facts, speaks: speaks),
       unknown: features == nil
     )
   }

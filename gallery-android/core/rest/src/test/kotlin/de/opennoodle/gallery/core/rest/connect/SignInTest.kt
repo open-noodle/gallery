@@ -10,7 +10,6 @@ import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.core.model.SessionState
 import de.opennoodle.gallery.core.rest.ApiCaller
 import de.opennoodle.gallery.core.rest.LONG
-import de.opennoodle.gallery.core.rest.api.TagsApi
 import de.opennoodle.gallery.core.rest.awaitLong
 import de.opennoodle.gallery.core.rest.eventually
 import de.opennoodle.gallery.core.rest.patient
@@ -20,6 +19,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -307,8 +307,10 @@ class SignInTest {
   fun `calls go to the server of their session and no other`() = runBlocking {
     answers["/api/tags"] = { json("[]") }
     password()
-    val first = TagsApi(ApiCaller(rig().connection.transport((rig().sessions.state.value as SessionState.Active).session)))
-    assertEquals(0, first.getAllTags().size)
+    fun caller() = ApiCaller(rig().connection.transport((rig().sessions.state.value as SessionState.Active).session))
+    suspend fun ApiCaller.tags() = fetch<JsonArray>("GET", listOf("tags"))
+    val first = caller()
+    assertEquals(0, first.tags().size)
     val other = MockWebServer().apply {
       dispatcher = web.dispatcher
       start()
@@ -318,13 +320,13 @@ class SignInTest {
     password(server)
     requests.clear()
     try {
-      first.getAllTags()
+      first.tags()
       throw AssertionError("an ended session's call was sent")
     } catch (e: AppException) {
       assertEquals(AppError.Unauthorized, e.error)
     }
     assertEquals(0, sent("/api/tags").size)
-    TagsApi(ApiCaller(rig().connection.transport((rig().sessions.state.value as SessionState.Active).session))).getAllTags()
+    caller().tags()
     assertEquals(other.port, sent("/api/tags").single().url.port)
     assertTrue("bob-token" in sent("/api/tags").single().headers["Cookie"].orEmpty())
     other.close()
@@ -374,7 +376,7 @@ class SignInTest {
     answers["/api/auth/change-password"] = { json("{}") }
     var demanded = true
     answers["/api/users/me"] = { request ->
-      if (request.method == "PUT") demanded = body(request)["password"]?.jsonPrimitive?.content != "new"
+      if (request.method == "PATCH") demanded = body(request)["password"]?.jsonPrimitive?.content != "new"
       json("""{"id":"$alice","shouldChangePassword":$demanded}""")
     }
     assertNull(rig().signIn.changePassword(pending, "password", "new"))

@@ -149,6 +149,8 @@ class SpaceAlbum(
   val firstDay: Long?,
   val lastDay: Long?,
   val order: AlbumOrder,
+  /** The viewer's in the album itself, whatever they are in the space. Null where they have none. */
+  val role: AlbumRole? = null,
 )
 
 /** [inTimeline]: their photos are among those of whoever they share with. Only those who are shared with choose that. */

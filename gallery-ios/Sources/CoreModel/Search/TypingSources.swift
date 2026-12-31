@@ -142,17 +142,14 @@ extension TypingRegistry {
     actionMatches(context.actions.filter { $0.target == .none && $0.offered(context) }, query.text, context)
   }
 
-  /// "Photos that look like …", always, once text is typed. Where the server has smart search off, or has
-  /// not said yet, it is greyed and runs nothing, Return included; once the server has said so, it says why (server
-  /// gates fail closed).
+  /// "Photos that look like …" once text is typed. Where the server has smart search off, or has not said yet, the text is a
+  /// file name, which every server searches: a look-alike there would only fail.
   static let smart = TypingSource("smart", order: 90, title: { _ in nil }, shows: [.typed]) { query, context in
-    var item = TypingItem(id: "smart", title: .looksLike(query.text), icon: .symbol("magnifyingglass"), primary: .lookLike(query.text))
-    if context.server?.hasSmartSearch != true {
-      item.primary = nil
-      item.isGreyed = true
-      if context.server != nil { item.subtitle = .plain(.key("cmdk_smart_unavailable")) }
-    }
-    return [item]
+    context.server?.hasSmartSearch == true
+      ? [TypingItem(id: "smart", title: .looksLike(query.text), icon: .symbol("magnifyingglass"), primary: .lookLike(query.text))]
+      : [TypingItem(
+        id: "fileName", title: .named("search_mode_file_name_search", query.text), icon: .symbol("magnifyingglass"),
+        primary: .fileName(query.text))]
   }
 
   // MARK: Pickers (6.7.1)
@@ -326,12 +323,14 @@ extension TypingRegistry {
   static func item(_ action: TypingAction, _ context: TypingContext) -> TypingItem {
     var row = TypingItem(id: "action-\(action.id)", title: action.title(context), icon: .symbol(action.icon), primary: action.effect)
     row.isDestructive = action.isDestructive
-    // Offline when it needs the server: listed, greyed, saying why, and a tap does nothing. One nobody runs is not offered.
+    // Offline when it needs the server, or with nobody to run it: listed, greyed, and a tap does nothing.
     if context.isOffline && action.needsServer {
-      row.isGreyed = true
-      row.primary = nil
       row.subtitle = .plain(.key("search_action_offline"))
+    } else if context.canRun(action.effect) {
+      return row
     }
+    row.isGreyed = true
+    row.primary = nil
     return row
   }
 

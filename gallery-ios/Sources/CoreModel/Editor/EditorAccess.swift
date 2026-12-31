@@ -30,13 +30,12 @@ public struct EditorSupport: Hashable, Sendable {
 
   /// `prerelease` is a release candidate's number, which comes before its release. Declared sync types decide whether the
   /// server keeps Immich's edits where it declares them.
-  public init(version: (major: Int, minor: Int, patch: Int, prerelease: Int?), declaredSyncTypes: Set<String>?) {
+  public init(_ kind: ServerKind, version: (major: Int, minor: Int, patch: Int, prerelease: Int?), declaredSyncTypes: Set<String>?) {
     func atLeast(_ major: Int, _ minor: Int, _ patch: Int, rc: Int? = nil) -> Bool {
       let have = (version.major, version.minor, version.patch, version.prerelease ?? .max)
       return have >= (major, minor, patch, rc ?? .max)
     }
-    // Fork servers count from 5; stock Immich is below (ServerFacts.capabilities).
-    let gallery = (version.major, version.minor, version.patch, version.prerelease ?? .max) > (5, 0, 0, .max)
+    let gallery = kind == .gallery
     let edits = declaredSyncTypes.map { $0.contains("AssetEditsV1") } ?? atLeast(2, 6, 0)
     self.init(
       edits: edits, trim: gallery && atLeast(5, 9, 0, rc: 0), adjust: gallery && atLeast(5, 9, 0, rc: 1),

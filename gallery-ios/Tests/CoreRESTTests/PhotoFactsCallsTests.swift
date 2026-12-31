@@ -13,7 +13,7 @@ struct PhotoFactsCallsTests {
 
   private func body(_ r: ApiRequest) -> String { r.body.flatMap { String(data: $0, encoding: .utf8) } ?? "" }
 
-  @Test func descriptionRatingAndDateGoWhereFlutterSendsThem() async throws {
+  @Test func descriptionRatingAndDateArePatched() async throws {
     let server = Server { _ in "{}" }
     let calls = PhotoFactsCalls(ApiCaller(server))
     try await calls.setDescription(Self.a, "A day")
@@ -21,7 +21,7 @@ struct PhotoFactsCallsTests {
     try await calls.setRating(Self.a, nil)
     try await calls.setTakenAt([Self.a, Self.b], TakenAt(year: 2024, month: 5, day: 1, hour: 13, minute: 45, offset: 7200))
     let sent = server.requests
-    #expect(sent.map(\.method) == ["PUT", "PUT", "PUT", "PUT"])
+    #expect(sent.map(\.method) == ["PATCH", "PATCH", "PATCH", "PATCH"])
     #expect(sent.prefix(3).allSatisfy { $0.path == ["assets", Self.a.description] })
     #expect(body(sent[0]) == #"{"description":"A day"}"#)
     #expect(body(sent[1]) == #"{"rating":4}"#)

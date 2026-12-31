@@ -293,8 +293,8 @@ struct SyncEndToEndTests {
     for i in 1...4 { theirs.append(try await peer.upload("theirs \(i)", at: "2024-04-0\(i)T23:30:00.000Z")) }
     let album = try await me.call("POST", "/albums", ["albumName": "Holiday", "assetIds": J([mine[0], mine[1]])])["id"]?.string
     var home = Home(me: me, peer: peer, mine: mine, theirs: theirs, album: try #require(album))
-    try await me.call("PUT", "/assets", ["ids": J([mine[1]]), "isFavorite": true])
-    try await me.call("PUT", "/assets", ["ids": J([mine[2]]), "visibility": "archive", "description": "Ünï 🙂", "rating": 4])
+    try await me.call("PATCH", "/assets", ["ids": J([mine[1]]), "isFavorite": true])
+    try await me.call("PATCH", "/assets", ["ids": J([mine[2]]), "visibility": "archive", "description": "Ünï 🙂", "rating": 4])
     try await me.call("POST", "/stacks", ["assetIds": J([mine[3], mine[4]])])
     let trashed = try await me.upload("in the trash")
     try await me.call("DELETE", "/assets", ["ids": J([trashed]), "force": false])
@@ -322,8 +322,8 @@ struct SyncEndToEndTests {
     try await syncs(rig)
     try await check(me, rig)
 
-    try await me.call("PUT", "/assets", ["ids": J([home.mine[0]]), "isFavorite": true, "dateTimeOriginal": "2020-05-06T07:08:09.000+02:00"])
-    try await me.call("PUT", "/assets", ["ids": J([home.mine[2]]), "visibility": "timeline"])
+    try await me.call("PATCH", "/assets", ["ids": J([home.mine[0]]), "isFavorite": true, "dateTimeOriginal": "2020-05-06T07:08:09.000+02:00"])
+    try await me.call("PATCH", "/assets", ["ids": J([home.mine[2]]), "visibility": "timeline"])
     try await me.call("DELETE", "/assets", ["ids": J([home.mine[1]]), "force": true])
     try await me.call("PATCH", "/albums/\(home.album)", ["albumName": "Renamed"])
     try await me.call("DELETE", "/albums/\(home.album)/assets", ["ids": J([home.mine[0]])])

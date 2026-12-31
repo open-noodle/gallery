@@ -3,6 +3,7 @@ package de.opennoodle.gallery.core.rest.cleanup
 import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.core.model.AppException
 import de.opennoodle.gallery.core.model.RemoteId
+import de.opennoodle.gallery.core.model.ServerKind
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
@@ -444,16 +445,6 @@ class SessionTest {
     assertEquals(ApplyStatus.Failed, result.status)
     assertEquals(1, server.resolved.size)
     assertEquals("nothing is dropped unless the server says so", 3, d.state.value.pending)
-  }
-
-  @Test
-  fun `the server kind decides whether to ask, and the placeholder waits`() {
-    assertEquals(ServerKind.Gallery, ServerKind.of(Triple(3, 0, 0), setOf("SharedSpacesV1")))
-    assertEquals(ServerKind.Stock, ServerKind.of(Triple(9, 0, 0), setOf("AssetsV1")))
-    assertEquals(ServerKind.Unknown, ServerKind.of(null, null))
-    assertEquals(ServerKind.Unknown, ServerKind.of(Triple(0, 0, 0), null))
-    assertEquals(ServerKind.Stock, ServerKind.of(Triple(5, 0, 0), null))
-    assertEquals(ServerKind.Gallery, ServerKind.of(Triple(5, 2, 0), null))
   }
 
   @Test

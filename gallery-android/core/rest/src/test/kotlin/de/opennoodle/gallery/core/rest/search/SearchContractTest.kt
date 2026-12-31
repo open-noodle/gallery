@@ -113,7 +113,7 @@ class SearchContractTest(private val flow: Flow) {
       assertTrue("availability comes before the lists", first.indexOf("${flow.unfiltered}-availability") < first.indexOf("${flow.unfiltered}-people"))
 
       core.update { flow.filter(it, opened) }
-      assertOptions(core.optionsSettled(), "scope-${flow.name}-filtered")
+      assertOptions(core.optionsSettled(), "scope-${flow.name}-filtered", before = opened)
 
       val results = withTimeout(10_000) { core.results.first { !it.loading && it.forState == core.state.value } }
       assertNull(results.error)
@@ -145,7 +145,8 @@ class SearchContractTest(private val flow: Flow) {
     options.first { o -> o.forState == state.value && o.isSettled && o.failed.isEmpty() }
   }
 
-  private fun assertOptions(options: Options, prefix: String) {
+  /** The lists are the answer's; after its people and tags come those of [before] it lacks, with nothing. */
+  private fun assertOptions(options: Options, prefix: String, before: Options? = null) {
     val a = body("$prefix-availability").o("availability").jsonObject
     val o = options.availability!!
     assertEquals(
@@ -159,12 +160,17 @@ class SearchContractTest(private val flow: Flow) {
       ),
     )
     assertEquals("$prefix total", body("$prefix-total").num("total"), options.total)
+    val people = body("$prefix-people").list("people")
+    val tags = body("$prefix-tags").list("tags")
+    fun leftOut(ids: List<String>, answered: List<JsonElement>, id: String) = (ids - answered.map { it.str(id) }.toSet()).map { it to 0 }
+    assertEquals("$prefix people left out", leftOut(before?.people.orEmpty().map { it.filterId }, people, "filterId"), options.people!!.drop(people.size).map { it.filterId to it.count })
+    assertEquals("$prefix tags left out", leftOut(before?.tags.orEmpty().map { it.id }, tags, "id"), options.tags!!.drop(tags.size).map { it.id to it.count })
     assertEquals(
       "$prefix people",
-      body("$prefix-people").list("people").map { listOf(it.str("filterId"), it.str("name"), it.num("count"), it.jsonObject["isSelected"]?.jsonPrimitive?.booleanOrNull, it.jsonObject["isPet"]?.jsonPrimitive?.booleanOrNull) },
-      options.people!!.map { listOf(it.filterId, it.name, it.count, it.isSelected, it.isPet) },
+      people.map { listOf(it.str("filterId"), it.str("name"), it.num("count"), it.jsonObject["isSelected"]?.jsonPrimitive?.booleanOrNull, it.jsonObject["isPet"]?.jsonPrimitive?.booleanOrNull) },
+      options.people.take(people.size).map { listOf(it.filterId, it.name, it.count, it.isSelected, it.isPet) },
     )
-    assertEquals("$prefix tags", body("$prefix-tags").list("tags").map { listOf(it.str("id"), it.str("value"), it.num("count")) }, options.tags!!.map { listOf(it.id, it.value, it.count) })
+    assertEquals("$prefix tags", tags.map { listOf(it.str("id"), it.str("value"), it.num("count")) }, options.tags.take(tags.size).map { listOf(it.id, it.value, it.count) })
     assertEquals(
       "$prefix places",
       body("$prefix-places").list("countries").map { c -> listOf(c.str("country"), c.num("count"), c.list("cities").map { listOf(it.str("city"), it.num("count")) }) },

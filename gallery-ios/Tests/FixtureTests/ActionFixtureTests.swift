@@ -153,30 +153,99 @@ struct ViewerActionFixtureTests {
   }
 }
 
-/// iOS cases the shared recording has no rows for (gallery-ios/fixtures/actions.json): 16.9 and 16.10, and what a deliberate
-/// breakage showed the shared rows do not decide.
-struct IOSActionFixtureTests {
-  nonisolated(unsafe) static let file = Fixtures.json("actions.json", in: Fixtures.iosRoot)
+/// Actions the Flutter app does not have, and selections its recording has no row for (gallery-android/fixtures/native_actions).
+struct NativeActionFixtureTests {
+  static let suite = Fixtures.suite("native_actions")
+  static let functions: Set<String> = ["selection", "spaceCover", "personPicture", "editor"]
 
-  @Test func replay() throws {
-    #expect(Set(Self.file.keys) == ["format", "suite", "notes", "cases"])
-    let cases = Self.file["cases"] as! [[String: Any]]
-    #expect(cases.count == 41)
-    for c in cases {
-      #expect(Set(c.keys) == ["id", "surface", "role", "env", "selection", "offers", "delete", "picker"], "\(c["id"]!)")
-      let id = c["id"] as! String, env = c["env"] as! [String: Any]
-      let surface = try #require(ActionSurface.allCases.first { "\($0)" == c["surface"] as! String })
-      let selection = try (c["selection"] as! [String]).map { try #require(SelectionActionFixtureTests.archetypes[$0]) }
-      #expect(Set(env.keys) == ["trash", "tags", "spaces", "readOnly"])
-      let trash = env["trash"] as! Bool
-      let policy = Policy((c["role"] as? String).flatMap { SpaceRole(wire: $0) }, readOnly: env["readOnly"] as! Bool)
-      let got = offeredActions(selection, on: surface, ActionPolicy(
-        policy, tagsEnabled: env["tags"] as! Bool, trashEnabled: trash, removableSpaces: env["spaces"] as! Int
-      ))
-      #expect(got.actions.map(\.rawValue) == c["offers"] as! [String], "\(id)")
-      #expect("\(got.picker)" == c["picker"] as! String, "\(id)")
-      let kind = DeletePlan(selection, trashEnabled: trash).map { "\($0.kind)" }
-      #expect(kind == c["delete"] as? String, "\(id)")
+  /// The surfaces the recording does not know.
+  private static let surfaces: [String: (ActionSurface, SpaceRole?)] = [
+    "videos": (.videos, nil), "recently_added": (.recentlyAdded, nil), "recently_taken": (.recentlyTaken, nil),
+    "space_unknown_role": (.space, SpaceRole(wire: "curator")), "space_album_unknown_role": (.spaceAlbum, nil),
+  ]
+
+  @Test(arguments: suite.cases) func replay(_ c: Fixtures.Case) throws {
+    for step in c.steps {
+      let input = try #require(Self.suite.filled(step.input) as? [String: Any])
+      #expect(try jsonText(Self.run(step.fn, input)) == jsonText(step.expected), "\(step.fn) \(jsonText(step.input))")
+    }
+  }
+
+  static func run(_ fn: String, _ input: [String: Any]) throws -> Any {
+    switch fn {
+    case "selection": return try selection(input)
+    case "spaceCover":
+      // Of a photo the server has: `SpacePageModel.coverOffer`.
+      let context = SpaceContext(Capabilities([.sharedSpaces], loaded: true), readOnly: isReadOnly(input), isOnline: isOnline(input))
+      return Dictionary(uniqueKeysWithValues: ["owner", "editor", "viewer", "unknown"].map { role in
+        (role, input["photo"] as? String == "server" ? text(spaceAccess(.setCover, SpaceRole(wire: role), context)) : "hidden")
+      })
+    case "personPicture":
+      // Of a photo the server has (`PersonModel.pictureItem`), and not over one a link opened (`Features.open`).
+      let isTheirs = input["photo"] as? String == "server" && input["opened"] as? String != "link", id = RemoteId(high: 1, low: 1)
+      let own = Person(PersonRef(id), name: "Anna"), spaced = Person(PersonRef(id, space: id), name: "Anna")
+      let pages: [String: (Person, SpaceRole?)] = [
+        "own": (own, nil), "spaceOwner": (spaced, .owner), "spaceEditor": (spaced, .editor), "spaceViewer": (spaced, .viewer), "spaceNotReadYet": (spaced, nil),
+      ]
+      return pages.mapValues { person, role in
+        isTheirs ? text(editAccess(.personPicture, EditFacts(
+          person: person, spaceRole: role, isOnline: isOnline(input), isReadOnly: isReadOnly(input), hasSpaces: input["server"] as? String != "stock"
+        ))) : "hidden"
+      }
+    case "editor": return try editor(input)
+    default: preconditionFailure("no function \(fn)")
+    }
+  }
+
+  private static func isOnline(_ input: [String: Any]) -> Bool { input["online"] as? Bool != false }
+  private static func isReadOnly(_ input: [String: Any]) -> Bool { input["readOnly"] as? Bool == true }
+  private static func text(_ access: AlbumAccess) -> String { "\(access)" }
+  private static func text(_ access: EditAccess) -> String {
+    switch access {
+    case .hidden: "hidden"
+    case .disabled(.offline): "offline"
+    case .allowed: "allowed"
+    }
+  }
+
+  private static func selection(_ input: [String: Any]) throws -> [String: Any] {
+    let name = input["surface"] as! String, trash = input["trash"] as! Bool
+    let (surface, role) = try #require(surfaces[name] ?? SelectionActionFixtureTests.known[name])
+    let photos = try (input["selection"] as! [String]).map { try #require(SelectionActionFixtureTests.archetypes[$0]) }
+    let got = offeredActions(photos, on: surface, ActionPolicy(
+      Policy(role, readOnly: isReadOnly(input)), tagsEnabled: input["tags"] as! Bool, trashEnabled: trash, removableSpaces: input["spaces"] as! Int
+    ))
+    let pickers: [AddToPicker: String] = [
+      .none: "none", .albumsOnly: "albums_only", .albumsAndSpaces: "albums_and_spaces", .albumsAndOtherSpaces: "albums_and_other_spaces",
+    ]
+    let plan = got.actions.contains(.delete) ? DeletePlan(photos, trashEnabled: trash) : nil
+    let delete = plan.map { $0.remote.isEmpty ? "device" : $0.kind == .trash ? "trash" : "forever" }
+    return ["offers": got.actions.map(\.rawValue), "delete": delete.map { $0 as Any } ?? NSNull(), "picker": pickers[got.picker]!]
+  }
+
+  /// The tools for each of those who look. The server answers for photos of others, where it has the call.
+  private static func editor(_ input: [String: Any]) throws -> [String: Any] {
+    let has = input["server"] as! [String: Bool]
+    let support = EditorSupport(edits: has["transform"]!, trim: has["trim"]!, adjust: has["adjust"]!, asksWhoMayEdit: has["othersPhotos"]!)
+    let kinds: [String: (EditorFacts.Kind, Double?)] = [
+      "image": (.image, nil), "video": (.video, 12), "shortVideo": (.video, 1.5), "motion": (.motion, nil), "animated": (.animated, nil),
+      "panorama": (.unsupported, nil),
+    ]
+    let (kind, seconds) = try #require(kinds[input["photo"] as! String])
+    let answers: [String: Bool?] = ["owner": nil, "spaceOwner": true, "spaceEditor": true, "spaceViewer": false, "partner": false, "notAnswered": nil]
+    return answers.reduce(into: [:]) { out, answer in
+      let (who, said) = answer
+      var facts = EditorFacts(
+        kind: kind, isOwner: who == "owner", serverSaysEditable: support.asksWhoMayEdit ? said : nil, durationSeconds: seconds)
+      switch input["state"] as? String {
+      case "trashed": facts.isTrashed = true
+      case "locked": facts.isLocked = true
+      case "deviceOnly": facts.isOnServer = false
+      case "readOnly": facts.isReadOnly = true
+      case let state: precondition(state == nil, "no state \(state!)")
+      }
+      let tools = editorTools(facts, support)
+      out[who] = EditorTool.allCases.filter { tools[$0] == .available }.map(\.rawValue)
     }
   }
 }

@@ -375,36 +375,36 @@ struct SearchContractTests {
   }
 
   func servers() async throws -> [String] {
-    let expected: [(version: String, features: String, SearchServer)] = [
-      ("server-version", "server-features", Self.newest),
+    let expected: [(features: String, SearchServer)] = [
+      ("server-features", Self.newest),
       (
-        "older-server-version", "older-server-features",
+        "older-server-features",
         SearchServer(isGallery: true, hasOptions: false, localTakenRange: true, favoritesAcrossSpaces: true)
       ),
       (
-        "server-version", "older-favorites-server-features",
+        "older-favorites-server-features",
         SearchServer(isGallery: true, hasOptions: true, localTakenRange: true)
       ),
-      ("stock-server-version", "stock-server-features", .stock),
+      ("stock-server-features", .stock),
     ]
-    var names: Set<String> = []
-    for (version, features, want) in expected {
-      let server = ContractServer([Self.set[version], Self.set[features]])
+    // The rest of the app reads these.
+    var names = ["server-version", "older-server-version", "stock-server-version"]
+    for name in names { _ = try JSONDecoder().decode(ServerVersion.self, from: JSONSerialization.data(withJSONObject: Self.set[name].answer!)) }
+    for (features, want) in expected {
+      let server = ContractServer([Self.set[features]])
       let got = try await SearchCalls(server.caller).capabilities()
       let answer = Self.set[features].answer as! [String: Any]
       let favorites = answer["searchFavoritesAcrossSpaces"] as? Bool == true
-      // The flags that are on, by the answer's names; stock's answer cannot be read in our form, so of it only smart search,
-      // which every server says, is read.
-      let on = want.isGallery
-        ? Set(answer.filter { $0.value as? Bool == true }.keys) : answer["smartSearch"] as? Bool == true ? ["smartSearch"] : []
+      // The flags that are on, by the answer's names.
+      let on = Set(answer.filter { $0.value as? Bool == true }.keys)
       #expect(got == SearchServer(
             isGallery: want.isGallery, hasOptions: want.hasOptions, localTakenRange: want.localTakenRange,
             favoritesAcrossSpaces: favorites, features: on
       ), "\(features)")
-      #expect(server.served == [version, features])
-      names.formUnion(server.served)
+      #expect(server.served == [features])
+      names += server.served
     }
-    return Array(names)
+    return names
   }
 
   /// No counts, then each country's cities; the results are the newest server's own.

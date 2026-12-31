@@ -165,8 +165,8 @@ fun space(
   id(name), name, description, "blue", id(owner), null, null, true, true, NOW, NOW - DAY, NOW, members, photos, albums, emptyList(), role, shows, newPhotos, lastContributor, management,
 )
 
-fun spaceAlbum(name: String, space: String, folder: String? = null, photos: Int = 2, linkedAt: Long = NOW, shows: Boolean = true, hidden: Boolean = false) =
-  SpaceAlbum(id(name), id(space), name, null, null, shows, hidden, folder?.let(::id), photos, linkedAt, NOW, NOW, NOW - DAY, NOW, AlbumOrder.NewestFirst)
+fun spaceAlbum(name: String, space: String, folder: String? = null, photos: Int = 2, linkedAt: Long = NOW, shows: Boolean = true, hidden: Boolean = false, role: AlbumRole? = null) =
+  SpaceAlbum(id(name), id(space), name, null, null, shows, hidden, folder?.let(::id), photos, linkedAt, NOW, NOW, NOW - DAY, NOW, AlbumOrder.NewestFirst, role)
 
 fun folder(name: String, parent: String? = null) = SpaceFolder(id(name), parent?.let(::id), name)
 

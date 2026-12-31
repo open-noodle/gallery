@@ -376,6 +376,21 @@ struct SyncCoordinatorTests {
     }
   }
 
+  /// Gallery 5.0.1 to 5.2.2 declares nothing: its mark has to last where its types do, or a call that fails makes it Immich and a
+  /// reset drops its spaces. What an app from before kept has no mark, and counts for less than what the server says now.
+  @Test func aGalleryThatDeclaresNothingStaysOneWhileItsFeaturesCannotBeRead() async throws {
+    try await scene { s in
+      s.server.set { $0.version = (5, 2, 0) }
+      let session = try await s.signIn()
+      try await s.core.rig.cache.write(session.account, "sync.features", #"{"version":"5.2.0."}"#)
+      #expect(await s.core.sync.sync())
+      s.server.set { $0.features = .json(["message": "later"], 500) }
+      #expect(await s.core.sync.sync())
+      let asked = s.server.asked("/api/sync/stream").map { $0.json["types"]?.items.contains("SharedSpacesV1") }
+      #expect(asked == [true, true])
+    }
+  }
+
   /// A page of a captive portal for everything: no success, nothing stored, and no sign-out.
   @Test func aCaptivePortalChangesNothing() async throws {
     try await scene { s in
