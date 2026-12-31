@@ -152,6 +152,7 @@ def seed_through_the_server():
             config['nightlyTasks'][name] = False
     config['newVersionCheck']['enabled'] = False
     api.call('PUT', '/system-config', config)
+    api.call('PUT', '/users/me/preferences', {'tags': {'enabled': True}, 'ratings': {'enabled': True}})
 
     with tempfile.TemporaryDirectory() as folder, concurrent.futures.ThreadPoolExecutor(4) as pool:
         made = pictures.make(pathlib.Path(folder), TEMPLATES)
