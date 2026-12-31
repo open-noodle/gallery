@@ -8,6 +8,10 @@ const PERSON_PAGE =
   "parts of upstream's person page, moved to web/src/lib/gallery/people/ with PersonPage.svelte (OD-9)";
 const CLUSTER_GROUPS_UI =
   "upstream's cluster-groups UI, dropped in 20a28718040; cluster groups stay inert under Option M";
+const FUTO_BACKUPS =
+  'FUTO Backups, removed in 224f4d567d7 (#1699): its packages are not free software (CLAUDE.md, "No FUTO Backups code")';
+const IMMICH_INSTALL_DOCS =
+  "upstream's install guides and comparison, which install or describe Immich; removed in 49a75128bf7 (#1622)";
 
 const FLUTTER_CI =
   "upstream's Flutter app workflows; Gallery ships the native apps and no longer builds, tests or publishes mobile/";
@@ -280,6 +284,54 @@ export const FORK_DELETED_PATHS: { path: string; why: string }[] = [
   {
     path: 'web/src/routes/(user)/people/[personId]/[[photos=photos]]/[[assetId=id]]/UnmergeFaceSelector.svelte',
     why: PERSON_PAGE,
+  },
+  {
+    path: 'e2e/src/specs/maintenance/server/futo-backups.e2e-spec.ts',
+    why: FUTO_BACKUPS,
+  },
+  {
+    path: 'e2e/src/specs/maintenance/web/futo-backups.e2e-spec.ts',
+    why: FUTO_BACKUPS,
+  },
+  {
+    path: 'server/src/services/futo-backups.service.ts',
+    why: FUTO_BACKUPS,
+  },
+  {
+    path: 'web/src/lib/components/backups',
+    why: FUTO_BACKUPS,
+  },
+  {
+    path: 'web/src/routes/admin/backups',
+    why: FUTO_BACKUPS,
+  },
+  {
+    path: 'web/src/routes/maintenance/RestoreFlowAutoSelectBackup.svelte',
+    why: FUTO_BACKUPS,
+  },
+  {
+    path: 'docs/docs/install/all-in-one.md',
+    why: IMMICH_INSTALL_DOCS,
+  },
+  {
+    path: 'docs/docs/install/img/truenas',
+    why: IMMICH_INSTALL_DOCS,
+  },
+  {
+    path: 'docs/docs/install/one-click.md',
+    why: IMMICH_INSTALL_DOCS,
+  },
+  {
+    path: 'docs/docs/install/truenas.md',
+    why: IMMICH_INSTALL_DOCS,
+  },
+  {
+    path: 'docs/docs/overview/comparison.md',
+    why: IMMICH_INSTALL_DOCS,
+  },
+  {
+    path: 'docs/docs/partials/_compose-builder.mdx',
+    why: IMMICH_INSTALL_DOCS,
   },
 ];
 
