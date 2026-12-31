@@ -191,7 +191,7 @@ optional `limit`), `drawnHas`, `drawnFirst`, `drawnLast`, `hiddenIds`, `quickIds
 ## Search fuzzy matching and typing (`search_fuzzy`, `search_typing`, shared with iOS)
 
 Written, like `search_layout`, from the assertions of the iOS build's
-tests, one case per Swift test, with no exporter: `search_fuzzy` from `FuzzyMatchTests.swift` and `ListSearchTests.swift`,
+tests, one case per Swift test, with no exporter (the case ids keep their names; those the cases replaced are deleted): `search_fuzzy` from `FuzzyMatchTests.swift` and `ListSearchTests.swift`,
 `search_typing` from `TypingTests.swift`, `TypingActionsTests.swift` and `SearchWidgetsTests.suggestionsComeFromTheWidgets`. Where an iOS
 test checks less than the whole list (`contains`, at most three), the case lists the whole answer. iOS tests that need a screen,
 strings or App (`aNewSourceFindsItsPlace`, the entry points, `TypingModelTests`, `TypingActsTests`) stay tests in each app.
@@ -241,7 +241,7 @@ defaults, with `date` and `order`.
 ## Search scopes (`search_scope`, shared with iOS)
 
 Written, like the other search files, from the assertions of
-the iOS build's `SearchMovesTests.swift`, one case per Swift test, with no exporter. What iOS tests through its shell
+the iOS build's `SearchMovesTests.swift` (deleted, these cases replace it), one case per Swift test, with no exporter. What iOS tests through its shell
 (`ShellSearchMoveTests`: pages pushed and popped, the Library jump across tabs) needs each app's own navigation, so it stays a test in
 each app (`SearchMovesTest` here).
 
