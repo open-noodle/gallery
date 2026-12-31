@@ -36,7 +36,7 @@ if ! softnet_ok || [[ "$("$SOFTNET_DIR/softnet" --version)" != "softnet $SOFTNET
   sudo install -o root -g wheel -m 4755 "$tmp/softnet/softnet" "$SOFTNET_DIR/softnet"
 fi
 
-install -m 755 "$here/settings.sh" "$here/runner.sh" "$here/job-started.sh" "$DIR/"
+install -m 755 "$here/settings.sh" "$here/runner.sh" "$here/job-started.sh" "$here/mac-runner.sh" "$DIR/"
 {
   printf 'GH_ACCOUNT=%q\n' "$GH_ACCOUNT"
   printf 'TRUSTED_ACTORS=%q\n' "$TRUSTED_ACTORS"
@@ -68,5 +68,6 @@ cat >"$plist" <<PLIST
 PLIST
 launchctl bootout "gui/$UID/$SERVICE" 2>/dev/null || true
 until ! launchctl print "gui/$UID/$SERVICE" >/dev/null 2>&1; do sleep 1; done
+launchctl enable "gui/$UID/$SERVICE"
 launchctl bootstrap "gui/$UID" "$plist"
 echo "This Mac runs the iOS jobs of: $TRUSTED_ACTORS"

@@ -53,10 +53,10 @@ it again.
 
 In `~/gallery-vm-runner`:
 
-- pause: `launchctl bootout gui/$UID/de.opennoodle.gallery-vm-runner` (new runs go to the hosted runner at once), resume:
-  `launchctl bootstrap gui/$UID ~/Library/LaunchAgents/de.opennoodle.gallery-vm-runner.plist`
+- `./mac-runner.sh off` and `./mac-runner.sh on`; without either it says what the Mac is doing. Off sends new runs to the
+  hosted runner at once and stays off after a restart. It does not stop a running job unless you add `--now`.
 - what ran: `logs/runner.log`
-- remove: pause, delete that plist and `~/gallery-vm-runner`, then `sudo rm -r /usr/local/libexec/gallery-runner`
+- remove: turn it off, delete that plist and `~/gallery-vm-runner`, then `sudo rm -r /usr/local/libexec/gallery-runner`
 
 The Mac runs one job at a time and the rest wait for it. It does not idle-sleep during a job, but closing the lid stops
 it: a job already given to it then waits or fails. Cancel the run and re-run all jobs to choose a runner again.
