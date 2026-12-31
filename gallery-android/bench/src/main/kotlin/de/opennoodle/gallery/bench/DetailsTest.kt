@@ -197,7 +197,7 @@ class DetailsTest(private val variant: String, private val server: Int) {
     http("POST", "/admin/users", """{"email":"$name","password":"password","name":"Dora","shouldChangePassword":false}""")
     token = JSONObject(http("POST", "/auth/login", """{"email":"$name","password":"password"}""")).getString("accessToken")
     // Stars and tags are the user's choice, synced to the app.
-    http("PUT", "/users/me/preferences", """{"ratings":{"enabled":true},"tags":{"enabled":true}}""")
+    http("PATCH", "/users/me/preferences", """{"ratings":{"enabled":true},"tags":{"enabled":true}}""")
     photos = List(2) { upload() }
     awaitServer("the server read the files") { photos.all { exif(it).has("fileSizeInByte") } }
     device.wakeUp()

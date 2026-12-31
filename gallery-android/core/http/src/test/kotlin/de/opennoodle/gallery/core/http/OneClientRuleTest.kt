@@ -13,14 +13,15 @@ class OneClientRuleTest {
   private val root = File(System.getProperty("user.dir")).resolve("../..").canonicalFile
 
   @Test
-  fun `the only other client is the map's, which never asks the server`() {
+  fun `the only others are the map's, which never asks the server, and Media3's for a file on the phone`() {
     val shipped = root.walkTopDown().onEnter { it.name != "build" && !it.name.startsWith(".") }
       .filter { it.extension == "kt" && "/src/main/" in it.invariantSeparatorsPath }.filterNot { it.relativeTo(root).path.substringBefore('/') in setOf("bench", "testing") }.toList()
     assertTrue("${shipped.size} files", shipped.size > 500)
-    assertEquals(setOf("HttpTransport.kt", "TileClient.kt"), shipped.filter { CLIENT.containsMatchIn(it.readText()) }.map { it.name }.toSet())
+    val found = shipped.flatMap { file -> CLIENT.findAll(file.readText()).map { "${file.name}: ${it.value}" } }
+    assertEquals(listOf("HttpTransport.kt: OkHttpClient.Builder(", "TileClient.kt: OkHttpClient.Builder(", "Viewer.kt: DefaultDataSource.Factory("), found.sorted())
   }
 
   private companion object {
-    val CLIENT = Regex("""\bOkHttpClient(\.Builder)?\(|\bDefaultHttpDataSource\b|\bDownloadManager\b|\bWebView\(|\.openConnection\(|\.openStream\(|java\.net\.http|io\.ktor""")
+    val CLIENT = Regex("""\bOkHttpClient(\.Builder)?\(|\bDefaultHttpDataSource\b|\bDefaultDataSource\.Factory\(|\bDownloadManager\b|\bWebView\(|\.openConnection\(|\.openStream\(|java\.net\.http|io\.ktor""")
   }
 }

@@ -1,9 +1,16 @@
 package de.opennoodle.gallery.app
 
+import de.opennoodle.gallery.core.api.AssetDetails
+import de.opennoodle.gallery.core.api.AssetKind
+import de.opennoodle.gallery.core.api.AssetVisibility
 import de.opennoodle.gallery.core.model.AccountKey
 import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.core.model.AppException
+import de.opennoodle.gallery.core.model.AssetRef
 import de.opennoodle.gallery.core.model.RemoteId
+import de.opennoodle.gallery.core.model.RowKey
+import de.opennoodle.gallery.core.rest.editor.EditTools
+import de.opennoodle.gallery.core.rest.editor.EditorServer
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -11,6 +18,7 @@ import kotlinx.coroutines.test.TestCoroutineScheduler
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.time.Duration.Companion.seconds
@@ -77,4 +85,35 @@ class EditRightsTest {
     assertFalse(rights.mayEdit(photo))
     assertEquals(2, asked.size)
   }
+
+  @Test
+  fun `somebody else's photo has the editor once the server said yes, and not before nor after a no`() {
+    val server = EditorServer(transforms = true, adjust = true, othersPhotos = true)
+    val said = CompletableDeferred<Boolean>()
+    answer = { said.await() }
+    assertNull("not answered", rights.tools(details(), me, server))
+    said.complete(true)
+    assertEquals(EditTools(transforms = true, adjust = true), rights.tools(details(), me, server))
+
+    val other = RemoteId(1, 2)
+    answer = { false }
+    repeat(2) { assertNull("no", rights.tools(details(other), me, server)) }
+    assertEquals(listOf(photo, other), asked)
+  }
+
+  @Test
+  fun `nobody is asked about one's own photo, nor where a yes would give nothing`() {
+    val server = EditorServer(transforms = true, othersPhotos = true)
+    assertEquals(EditTools(transforms = true), rights.tools(details(owner = me), me, server))
+    assertNull("a server that cannot say", rights.tools(details(), me, EditorServer(transforms = true)))
+    assertNull("a video, no trims", rights.tools(details(kind = AssetKind.Video), me, server))
+    assertEquals(emptyList<RemoteId>(), asked)
+  }
+
+  private val me = RemoteId(2, 2)
+
+  private fun details(id: RemoteId = photo, owner: RemoteId = RemoteId(3, 3), kind: AssetKind = AssetKind.Image) = AssetDetails(
+    AssetRef(RowKey(0, 1), id, null), owner, kind, "IMG_1.jpg", 0, null, 100, 100, null, false, false, null, false, false, AssetVisibility.Timeline,
+    null, null, null, null, null, null, 0,
+  )
 }

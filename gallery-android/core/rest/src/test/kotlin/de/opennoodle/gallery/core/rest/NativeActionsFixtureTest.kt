@@ -147,7 +147,7 @@ private object NativeActionsRunner : SuiteRunner {
     )
     val has = input.getValue("server").jsonObject
     val server = EditorServer(has.flag("transform", false), has.flag("adjust", false), has.flag("trim", false), has.flag("othersPhotos", false))
-    val tools = EditTools.of(photo, me, server, answer)
+    val tools = EditTools.of(photo, me, server) { answer }
     // The bar is where it is offered.
     val context = ViewerContext(photo.facts(), me, isInLockedFolder = state == "locked", readOnly = state == "readOnly")
     if (ViewerButton.Edit !in viewerBar(context, mayEdit = tools != null)) return JsonArray(emptyList())

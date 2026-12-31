@@ -278,7 +278,8 @@ that is not in `features` was not sent, which is not the same as false.
 | `editor` | `{transform, adjust, trim, othersPhotos}`: the editor's tools, and whether it says which photos of others the viewer may edit (`canEdit`, `POST /assets/editable`) |
 | `requestTypes` | `{types}` of `POST /sync/stream`, in the order sent; null where nothing can be asked |
 
-Immich has never sent either mark, and every Gallery from 5.0.0 on sends the second. A number tells nothing: Immich 5.0.1 will have one that
+Immich has never sent either mark, and every Gallery from 4.56.0 on sends the second. So the last of Gallery 4 are `gallery`, without
+spaces, and older ones `stock`; neither has the `PATCH` routes the apps change photos with, which came with 5.0.0. A number tells nothing: Immich 5.0.1 will have one that
 a Gallery could have. One type a server does not know fails the whole stream before Gallery 5.8 and on every Immich, so an `unknown`
 server is asked for Immich's types only, and for the rest once its features were read.
 

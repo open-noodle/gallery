@@ -57,11 +57,7 @@ fun rememberEditor(core: AppCore, context: Context): EditorStage {
 }
 
 /** Which tools [photo] has in the editor here and now; null: none, and no Edit button. One of somebody else's may get it once the server said so. */
-fun AppCore.editTools(photo: AssetDetails): EditTools? {
-  val server = EditorServer.of(facts.state.value)
-  return EditTools.of(photo, viewer(), server)
-    ?: EditTools.of(photo, viewer(), server, serverSays = true)?.takeIf { editRights.mayEdit(photo.ref.remote!!) }
-}
+fun AppCore.editTools(photo: AssetDetails): EditTools? = editRights.tools(photo, viewer(), EditorServer.of(facts.state.value))
 
 /**
  * Which photos of others the viewer may edit, a space's owners and editors those of its members. The server is asked about each photo
@@ -77,6 +73,9 @@ internal class EditRights(
 
   /** Those being asked about, and for a while those the server said no to. */
   private val asking = ConcurrentHashMap.newKeySet<Pair<AccountKey, RemoteId>>()
+
+  fun tools(photo: AssetDetails, viewer: RemoteId?, server: EditorServer): EditTools? =
+    EditTools.of(photo, viewer, server) { mayEdit(photo.ref.remote!!) }
 
   fun mayEdit(photo: RemoteId): Boolean {
     val key = (account() ?: return false) to photo

@@ -43,13 +43,13 @@ data class EditTools(val transforms: Boolean = false, val adjust: Boolean = fals
   companion object {
     /**
      * The owner's photos, and those of others where the server says so ([serverSays], of `POST /assets/editable`): a space's owners and
-     * editors edit its members' photos. No answer is no. On the server, out of the trash and the locked folder.
+     * editors edit its members' photos. No answer is no, and it is asked for only where a yes would give a tool. On the server, out of the trash and the locked folder.
      * Stills only, as the server allows (`AssetService.editAsset`): not a live photo, a GIF, an SVG or a panorama it knows by its
      * name. A video of two seconds or more is trimmed. Null: no editor at all.
      */
-    fun of(photo: AssetDetails, viewer: RemoteId?, server: EditorServer, serverSays: Boolean? = null): EditTools? {
+    fun of(photo: AssetDetails, viewer: RemoteId?, server: EditorServer, serverSays: () -> Boolean? = { null }): EditTools? {
       if (photo.ref.remote == null || viewer == null || photo.owner == null) return null
-      if (photo.owner != viewer && !(server.othersPhotos && serverSays == true)) return null
+      if (photo.owner != viewer && !server.othersPhotos) return null
       if (photo.deletedAt != null || photo.visibility == AssetVisibility.Locked) return null
       val tools = when (photo.kind) {
         AssetKind.Image -> {
@@ -59,7 +59,7 @@ data class EditTools(val transforms: Boolean = false, val adjust: Boolean = fals
         AssetKind.Video -> EditTools(trim = server.trim && (photo.durationMs ?: 0) >= Trim.MIN_LENGTH_MS && !photo.isMotion)
         AssetKind.Other -> EditTools()
       }
-      return tools.takeIf { it.any }
+      return tools.takeIf { it.any && (photo.owner == viewer || serverSays() == true) }
     }
   }
 }

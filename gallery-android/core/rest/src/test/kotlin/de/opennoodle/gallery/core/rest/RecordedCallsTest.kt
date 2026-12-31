@@ -22,17 +22,19 @@ class RecordedCallsTest {
   private val spec = Json.parseToJsonElement(File(System.getProperty("gallery.openapi")).readText()).jsonObject
   private val schemas = spec.getValue("components").jsonObject.getValue("schemas").jsonObject
 
-  /** What a difference may end with, and why it does no harm. One that no longer occurs has to go. */
-  private val reviewed = mapOf(
-    // Immich 4 pins albums. Read as "no" where it is absent.
-    "is answered now: isPinned" to "a server that has pinning always says it",
+  /** The differences there are, and why each does no harm. One that no longer occurs has to go. */
+  private val reviewed = listOf(
+    // Immich 4 pins albums, and a server that has pinning always says it. Read as "no" where it is absent.
+    listOf("GET /albums/{id}", "PATCH /albums/{id}", "POST /albums", "PUT /albums/{id}/users", "GET /shared-links [].album").map { "$it is answered now: isPinned" },
     // Gone with Immich 4; neither app reads them.
-    "is answered no more: resized" to "not read",
-    "is answered no more: backups" to "not read",
+    listOf(
+      "GET /assets/{id}", "GET /view/folder []", "POST /search/metadata .assets.items[]", "GET /shared-links [].assets[]", "POST /shared-links .assets[]",
+      "PATCH /shared-links/{id} .assets[]",
+    ).map { "$it is answered no more: resized" },
+    listOf("GET /server/features is answered no more: backups"),
     // Part of a picture's address so that a picture made again is not taken from a cache. The server ignores them.
-    "is not taken: ?c" to "for caches",
-    "is not taken: ?v" to "for caches",
-  )
+    listOf("c", "v").map { "GET /assets/{id}/depth is not taken: ?$it" },
+  ).flatten().toSet()
 
   @Test
   fun `the server still has every recorded call, with the fields it had`() {
@@ -41,8 +43,8 @@ class RecordedCallsTest {
       .map { Json.parseToJsonElement(it.readText()).jsonObject }.toList()
     assertTrue("${calls.size} recorded", calls.size > 200)
     val found = calls.flatMap(::differences).toSortedSet()
-    assertEquals("not reviewed", "", found.filter { one -> reviewed.keys.none(one::endsWith) }.joinToString("\n"))
-    assertEquals("reviewed, and not found any more", emptyList<String>(), reviewed.keys.filter { known -> found.none { it.endsWith(known) } })
+    assertEquals("not reviewed", "", (found - reviewed).joinToString("\n"))
+    assertEquals("reviewed, and not found any more", emptyList<String>(), (reviewed - found).toList())
   }
 
   private fun differences(call: JsonObject): Set<String> {
@@ -77,28 +79,34 @@ class RecordedCallsTest {
   }
 
   private fun schemaOf(content: JsonElement?): JsonObject? =
-    ((((content as? JsonObject)?.get("content") as? JsonObject)?.get("application/json") as? JsonObject)?.get("schema") as? JsonObject)?.let(::resolved)
+    ((((content as? JsonObject)?.get("content") as? JsonObject)?.get("application/json") as? JsonObject)?.get("schema") as? JsonObject)
 
-  /** Through references and "or null". Null where it may be one of several things. */
-  private fun resolved(schema: JsonObject): JsonObject? {
-    schema["\$ref"]?.let { return resolved(schemas.getValue(it.jsonPrimitive.content.substringAfterLast('/')).jsonObject) }
+  /** Through references and "or null": the one thing it may be, or each of several. */
+  private fun kinds(schema: JsonObject): List<JsonObject> {
+    schema["\$ref"]?.let { return kinds(schemas.getValue(it.jsonPrimitive.content.substringAfterLast('/')).jsonObject) }
     for (list in listOf("allOf", "anyOf", "oneOf")) {
       val some = schema[list]?.jsonArray?.map { it.jsonObject }?.filter { it["type"]?.toString() != "\"null\"" } ?: continue
-      return some.singleOrNull()?.let(::resolved)
+      check(list != "allOf" || some.size == 1) { "a schema of several parts, which this does not put together: $schema" }
+      return some.flatMap(::kinds)
     }
-    return schema
+    return listOf(schema)
   }
 
+  /** Of several kinds, the one [value] differs from least. */
   private fun compare(schema: JsonObject, value: JsonElement, at: String, found: MutableSet<String>, gone: String, new: String) {
+    found += kinds(schema).map { kind -> LinkedHashSet<String>().also { compareTo(kind, value, at, it, gone, new) } }.minByOrNull { it.size }.orEmpty()
+  }
+
+  private fun compareTo(schema: JsonObject, value: JsonElement, at: String, found: MutableSet<String>, gone: String, new: String) {
     if (value is JsonArray) {
-      val items = (schema["items"] as? JsonObject)?.let(::resolved) ?: return
+      val items = schema["items"] as? JsonObject ?: return
       for (item in value) compare(items, item, "$at[]", found, gone, new)
     }
     if (value !is JsonObject) return
     val fields = schema["properties"]?.jsonObject ?: return
     for ((name, inner) in value) {
       val field = fields[name]
-      if (field == null) found += "$at $gone: $name".trim() else resolved(field.jsonObject)?.let { compare(it, inner, "$at.$name", found, gone, new) }
+      if (field == null) found += "$at $gone: $name".trim() else compare(field.jsonObject, inner, "$at.$name", found, gone, new)
     }
     for (name in schema["required"]?.jsonArray.orEmpty().map { it.jsonPrimitive.content }) if (name !in value) found += "$at $new: $name".trim()
   }
