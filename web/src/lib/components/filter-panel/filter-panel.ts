@@ -1,3 +1,4 @@
+import { authManager } from '#lib/managers/auth-manager.svelte.ts';
 import { AssetTypeEnum, type AssetAspectClass } from '@immich/sdk';
 import type { Translations } from 'svelte-i18n';
 import { browser } from '$app/env';
@@ -19,7 +20,8 @@ export function loadFilterCollapsed(): boolean {
       /* corrupted — fall through */
     }
   }
-  return false;
+  // Demo visitors see the photos first; opening the panel is remembered like anywhere else.
+  return authManager.isDemo;
 }
 
 /** Persist the filter-panel collapsed preference. */
