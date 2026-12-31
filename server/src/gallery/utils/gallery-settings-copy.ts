@@ -50,7 +50,11 @@ export const saveGallerySettingsCopy = async (repo: MetadataRepo, next: StoredCo
   await repo.set(SystemMetadataKey.GallerySettingsCopy, pickGallerySettings(next));
 };
 
-/** At start: puts lost settings back, or brings the copy up to date with the row. Returns whether it put any back. */
+/**
+At start: puts lost settings back, or brings the copy up to date with the row. Returns whether it put any back.
+shortcut: `updateConfig` does not take the lock this runs under, so a reset of the last Gallery setting in the same
+milliseconds as another worker's start can be undone; take it there if servers start while admins save.
+*/
 export const syncGallerySettingsCopy = async (repo: MetadataRepo): Promise<boolean> => {
   const stored = await repo.get(SystemMetadataKey.SystemConfig);
   const lost = await getLostSettings(repo, stored);
