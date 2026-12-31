@@ -169,7 +169,7 @@ struct NoMotionTests {
       cloud.store("anna", "still")
       _ = await app.sync.sync()
       try await app.run()
-      #expect(cloud.uploads.isEmpty && !cloud.server.requests.contains { $0.method == "PUT" })
+      #expect(cloud.uploads.isEmpty && !cloud.server.requests.contains { $0.method == "PATCH" })
       #expect(try await app.standings() == ["live.HEIC": .noMotion])
       var totals = try await app.totals()
       #expect((totals.noMotion, totals.waiting, totals.lacksVideo, totals.backedUp) == (1, 0, 0, 0))

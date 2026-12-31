@@ -93,7 +93,7 @@ struct BackupServer: Sendable {
 
   /// The owner may.
   func attach(video: RemoteId, to photo: RemoteId) async throws {
-    _ = try await call("PUT", ["assets", "\(photo)"], ["livePhotoVideoId": "\(video)"])
+    _ = try await call("PATCH", ["assets", "\(photo)"], ["livePhotoVideoId": "\(video)"])
   }
 
   /// The file extensions it takes, lower case with the dot. Nil: it does not say, so all.

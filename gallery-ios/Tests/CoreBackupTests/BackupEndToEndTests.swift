@@ -230,7 +230,7 @@ struct BackupEndToEndTests {
       try await app.runs("back") { try await app.totals().backedUp == 1 }
       let again = try #require(try await api.has(content)[0])
       #expect(again != id)
-      try await api.call("PUT", "/assets", ["ids": [again], "visibility": "locked"])
+      try await api.call("PATCH", "/assets", ["ids": [again], "visibility": "locked"])
       try await app.runs("locked") {
         try await app.engine.notBackedUp(after: nil, limit: 9).photos.first?.standing == .backedUpNotCheckable
       }

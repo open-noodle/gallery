@@ -166,7 +166,7 @@ struct PeopleCallsTests {
       }
     }
     let sent = server.requests
-    #expect(sent.map(\.method) == ["PUT", "PUT"])
+    #expect(sent.map(\.method) == ["PATCH", "PUT"])
     #expect(sent[0].path == ["people", Self.a])
     #expect(sent[1].path == ["shared-spaces", Self.s, "people", Self.a])
     #expect(!sent.dropFirst().contains { $0.path.first == "people" }, "a space's person never reaches the owner endpoint")

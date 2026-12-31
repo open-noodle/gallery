@@ -242,7 +242,7 @@ struct DeathTests {
     }
     #expect(moments.count > (inServer ? 12 : 60), "\(moments.count)")
     if inServer {
-      #expect(deaths == ["POST /api/assets", "POST /api/assets/bulk-upload-check", "POST /api/stacks", "PUT asset"], "\(deaths)")
+      #expect(deaths == ["POST /api/assets", "POST /api/assets/bulk-upload-check", "POST /api/stacks", "PATCH asset"], "\(deaths)")
     } else {
       for step in [
         "check", "upload photo", "upload pairedVideo", "journal video", "journal sending", "journal accept", "attach",

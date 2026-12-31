@@ -9,11 +9,12 @@ struct MutationServer: Sendable {
   let viewerFavorites: Bool
 
   func setFavorites(_ ids: [RemoteId], _ favorite: Bool) async throws {
-    try await call("PUT", viewerFavorites ? ["assets", "favorites"] : ["assets"], ["ids": text(ids), "isFavorite": favorite])
+    let body: [String: Any] = ["ids": text(ids), "isFavorite": favorite]
+    if viewerFavorites { try await call("PUT", ["assets", "favorites"], body) } else { try await call("PATCH", ["assets"], body) }
   }
 
   func setVisibility(_ ids: [RemoteId], _ visibility: String) async throws {
-    try await call("PUT", ["assets"], ["ids": text(ids), "visibility": visibility])
+    try await call("PATCH", ["assets"], ["ids": text(ids), "visibility": visibility])
   }
 
   func delete(_ ids: [RemoteId], forGood: Bool) async throws {

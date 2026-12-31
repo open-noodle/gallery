@@ -123,7 +123,7 @@ public struct PeopleCalls: PeopleServer {
     let body = try caller.encode(JSONValue.object(fields))
     switch ref.write {
     case let .own(id):
-      let p: WirePerson = try await caller.fetch(ApiRequest(method: "PUT", path: ["people", id.description], body: body))
+      let p: WirePerson = try await caller.fetch(ApiRequest(method: "PATCH", path: ["people", id.description], body: body))
       return p.person()
     case let .space(space, id):
       let p: WireSpacePerson = try await caller.fetch(

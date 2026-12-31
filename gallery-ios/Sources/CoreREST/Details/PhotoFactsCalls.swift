@@ -18,12 +18,12 @@ public struct PhotoFactsCalls: PhotoFactsServer {
   }
 
   public func setDescription(_ asset: RemoteId, _ text: String) async throws {
-    try await put(asset, ["description": .string(text)])
+    try await patch(asset, ["description": .string(text)])
   }
 
   /// `null` clears it (`asset_api.repository.dart` `updateRating`).
   public func setRating(_ asset: RemoteId, _ stars: Int?) async throws {
-    try await put(asset, ["rating": stars.map { .int($0) } ?? .null])
+    try await patch(asset, ["rating": stars.map { .int($0) } ?? .null])
   }
 
   /// The bulk endpoint, for one photo as for many, as Flutter sends it.
@@ -31,7 +31,7 @@ public struct PhotoFactsCalls: PhotoFactsServer {
     let body = try caller.encode(JSONValue.object([
       "ids": .array(assets.map { .string($0.description) }), "dateTimeOriginal": .string(at.wire),
     ]))
-    try await caller.send(ApiRequest(method: "PUT", path: ["assets"], body: body))
+    try await caller.send(ApiRequest(method: "PATCH", path: ["assets"], body: body))
   }
 
   public func tags() async throws -> [PhotoTag] {
@@ -66,9 +66,9 @@ public struct PhotoFactsCalls: PhotoFactsServer {
     return all.compactMap { $0.value?.mention }
   }
 
-  private func put(_ asset: RemoteId, _ fields: [String: JSONValue]) async throws {
+  private func patch(_ asset: RemoteId, _ fields: [String: JSONValue]) async throws {
     let body = try caller.encode(JSONValue.object(fields))
-    try await caller.send(ApiRequest(method: "PUT", path: ["assets", asset.description], body: body))
+    try await caller.send(ApiRequest(method: "PATCH", path: ["assets", asset.description], body: body))
   }
 }
 
