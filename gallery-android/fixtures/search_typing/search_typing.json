@@ -6807,7 +6807,8 @@
             ],
             "states": [
               {
-                "query": "cat"
+                "query": "cat",
+                "order": "relevance"
               },
               {
                 "fileName": "bike"
@@ -6820,7 +6821,7 @@
     {
       "id": "[fixture-only] typing > whom and what the other filters leave out stays, greyed",
       "tags": [],
-      "note": "Kyoto was chosen: its answer has neither Ben nor the tag beach. They stay after the answer's own, with nothing, so the user sees whom to switch to; an answer that has them again gives their counts back. Other lists are the answer's alone.",
+      "note": "Kyoto was chosen: its answer has only Anna and the tag kyoto-trip. The others stay after the answer's own, with nothing, so the user sees whom to switch to; an answer that has them again gives their counts back. Other lists are the answer's alone.",
       "steps": [
         {
           "fn": "section",
@@ -6846,7 +6847,7 @@
                 "open"
               ]
             },
-            "text": "ben",
+            "text": "joanna",
             "only": "filters",
             "rows": [
               "title",
@@ -6858,8 +6859,8 @@
             "section": {
               "rows": [
                 {
-                  "title": "Ben",
-                  "count": 2
+                  "title": "Joanna",
+                  "count": 9
                 }
               ]
             }
@@ -6906,7 +6907,7 @@
                 ]
               }
             },
-            "text": "ben",
+            "text": "joanna",
             "only": "filters",
             "rows": [
               "title",
@@ -6918,7 +6919,7 @@
             "section": {
               "rows": [
                 {
-                  "title": "Ben",
+                  "title": "Joanna",
                   "count": 0,
                   "greyed": true
                 }

@@ -8,7 +8,7 @@ import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.serializer
 
-/** What the generated calls run on. */
+/** One call with its body and its answer as JSON. The answers are read by hand: an older server leaves out what the description requires. */
 class ApiCaller(@PublishedApi internal val transport: HttpTransport) {
   inline fun <reified T> encode(body: T): String = json.encodeToString(serializer<T>(), body)
 

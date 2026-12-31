@@ -47,6 +47,11 @@ and `GALLERY_PREVIEW_KEY_PASSWORD`, or with the debug key when the first is unse
 preview's is refused without its key. Without a version name a build gets the newest Gallery release's, from its tag
 (`branding/scripts/latest-version.sh`). The app compares its version with its server's.
 
+The recordings in `contracts/` stay as they were made; those of older servers show that the app still works with them. `RecordedCallsTest`
+holds the ones of the current Gallery against `open-api/immich-openapi-specs.json`: after an Immich update it names each call that is
+gone, each field no longer taken or answered and each new required one. What does no harm is listed there with the reason. It does not see
+calls that were never recorded.
+
 ## Performance gate
 
 CI does not run or ask for this: it needs the two devices, so a pull request is not held up by it. Run it by hand when a change
@@ -291,7 +296,7 @@ fails `CollectionPolicyTest` until its row is there.
 
 What only the server knows is a `ServerList` from the one `ServerLists`: kept per account with its age, read when somebody looks and
 a change invalidated its topic (`CollectionTopics`), or with `eachVisit`. Later server lists are made the same way
-(`LiveCollectionLists`). The server's answers are read by hand: the generated models fail on what an older server leaves out.
+(`LiveCollectionLists`). The server's answers are read by hand: an older server leaves out what the description of a newer one requires.
 
 `ServerList.patch` shows what the server has confirmed before the list is read again.
 
@@ -515,7 +520,5 @@ typed is asked by itself over https alone. It looks at every start of the proces
 
 ## Generated, never committed
 
-- `core:rest`: models and calls from `open-api/immich-openapi-specs.json`, by `build-logic`'s `OpenApi` (its comment says
-  why not OpenAPI Generator).
 - `ui:design`: string catalogs from `tools/brand-i18n.sh`, which runs the Flutter build's own merge and branding. The few strings
   the system shows without the app (widget names) become resources too: `systemStrings`.

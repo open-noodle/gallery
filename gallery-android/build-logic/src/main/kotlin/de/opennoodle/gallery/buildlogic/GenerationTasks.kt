@@ -53,21 +53,6 @@ abstract class CompileTranslations : DefaultTask() {
   )
 }
 
-@CacheableTask
-abstract class GenerateApiClient : DefaultTask() {
-  @get:InputFile @get:PathSensitive(PathSensitivity.NONE) abstract val spec: RegularFileProperty
-  @get:Input abstract val packageName: Property<String>
-  @get:OutputDirectory abstract val output: DirectoryProperty
-
-  @TaskAction
-  fun run() {
-    val folder = output.get().asFile.apply { deleteRecursively() }
-    for ((path, text) in OpenApi(spec.get().asFile.readText(), packageName.get()).generate()) {
-      folder.resolve(path).apply { parentFile.mkdirs() }.writeText(text)
-    }
-  }
-}
-
 /** Files of another part of the repository, as assets in [folder]. */
 @CacheableTask
 abstract class CopyAssets : DefaultTask() {
