@@ -95,9 +95,12 @@ class App(
     override fun fingerprint() = "home"
   }
   val db: CoreDatabase = runBlocking { openTestDatabase(File(install.folder, "core.sqlite").path) }
+  /** Runs before a session is saved, which a sign-in waits for. */
+  var onSessionSave: suspend () -> Unit = {}
   private val store = object : SessionStore {
     override suspend fun load() = install.stored
     override suspend fun save(stored: StoredSession) {
+      onSessionSave()
       install.stored = stored
     }
 
@@ -176,13 +179,32 @@ class App(
     log = { text, e -> logged += "$text ${e?.stackTraceToString() ?: ""}" },
   )
 
+  @Volatile private var closed = false
+
+  /** Android as this process reaches it. What still runs while the process ends tells Android nothing any more. */
+  private inner class Jobs(private val system: Android) : BackgroundJobs by system {
+    private val isGone get() = dead || closed
+
+    override fun put(spec: JobSpec) = !isGone && system.put(spec)
+
+    override fun cancel(kind: RunKind) {
+      if (!isGone) system.cancel(kind)
+    }
+
+    override fun startService() = !isGone && system.startService()
+
+    override fun alarm(at: Long?) {
+      if (!isGone) system.alarm(at)
+    }
+  }
+
   /** What runs without a screen, begun as the app begins it. Off unless a test wants it. */
   val background by lazy {
     val system = install.system
     conditions.network.value = system.network
     conditions.foreground.value = system.visible
     BackgroundBackup(
-      scope, engine, sessions, device, sync, conditions, system, clock = { install.clock },
+      scope, engine, sessions, device, sync, conditions, Jobs(system), clock = { install.clock },
       wait = { millis ->
         install.clock += millis
         delay(20)
@@ -300,6 +322,7 @@ class App(
   suspend fun status() = engine.status()
 
   override fun close() {
+    closed = true
     if (backgroundIsOn) install.system.killed()
     scope.cancel()
     runBlocking {

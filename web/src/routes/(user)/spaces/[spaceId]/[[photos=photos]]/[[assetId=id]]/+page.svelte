@@ -241,14 +241,6 @@
     await handleRemoveAssets(assetIds);
   };
 
-  // Not `isTimelineEmpty`'s isEmptyForOptions: a filter that empties the timeline gets the clear prompt.
-  const isFilteredTimelineEmpty = $derived(
-    !!timelineManager?.isInitialized &&
-      filtered.totalAssetCount === 0 &&
-      filtered.activeFilterCount > 0 &&
-      !filtered.showSearchResults,
-  );
-
   // Collapse the shell's cover once the reader scrolls past it. Both surfaces this tab can show —
   // the browse timeline and the search results grid — scroll independently, so both report here;
   // wiring only the timeline left the cover pinned open over search results, which on a phone is
@@ -312,8 +304,6 @@
   chrome={viewMode === 'view'}
   testId="discovery-timeline"
   searchResults={{ space: { id: space.id, canWrite: isEditor }, isShared: true, onScroll: handleSurfaceScroll }}
-  filteredEmpty={{ message: $t('spaces_no_filtered_assets'), clearLabel: $t('spaces_clear_all_filters') }}
-  isFilteredEmpty={isFilteredTimelineEmpty}
 >
   <Timeline
     enableRouting={false}

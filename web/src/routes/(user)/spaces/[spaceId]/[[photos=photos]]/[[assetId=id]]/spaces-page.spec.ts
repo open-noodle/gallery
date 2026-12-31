@@ -1094,8 +1094,14 @@ describe('Spaces page search URL state', () => {
 
     await renderPage();
 
-    await expect.element(page.getByTestId('empty-state-message')).toMatchTextContent('spaces_no_filtered_assets');
-    await expect.element(page.getByTestId('timeline-stub')).not.toBeInTheDocument();
+    await expect
+      .element(page.getByTestId('empty-state-message'))
+      .toMatchTextContent('space_album_no_photos_match_filters');
+    await expect.element(page.getByTestId('empty-state-message')).toMatchTextContent('filtered_empty_clear_hint');
+    await expect.element(page.getByTestId('empty-state-clear')).toBeInTheDocument();
+    // Hidden, not unmounted: unmounting resets the timeline's manager and the page would mount it again, forever.
+    await expect.element(page.getByTestId('timeline-stub')).toBeInTheDocument();
+    expect(page.getByTestId('timeline-stub').element().closest('.hidden')).not.toBeNull();
   });
 
   it('passes grouping state and change handler into the space Timeline for mobile placement', async () => {

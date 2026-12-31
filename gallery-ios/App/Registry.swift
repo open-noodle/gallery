@@ -232,11 +232,14 @@ enum Registry {
   /// A tag's photos, which the server names: the last it named at once, and without it.
   private static func tag(_ main: MainModel, _ f: Features, _ path: String, _ ids: [RemoteId]) -> some View {
     let timelines = main.core.library.timelines, calls = f.tagCalls, tags = f.tags
+    let bar: ((TimelineModel) -> AnyView)? = main.shell.readOnly ? nil : {
+      AnyView(SelectionBar(f.bars.model($0, f.actions, f.flights, place: ActionPlace(.place, keepsArchived: true))))
+    }
     return TagPage(path) {
       ListPhotosGrid(
         { timelines.named(kept: { await calls.keptPhotos(path) }) { try await calls.photos(path, ids: tags.ids(path, or: ids)) } },
         main.pictures, place: nil, made: { f.tagPhotos = $0 },
-        selectionBar: { AnyView(SelectionBar(f.bars.model($0, f.actions, f.flights, place: ActionPlace(.place, keepsArchived: true)))) }
+        selectionBar: bar
       ) { key, rect, _, grid in f.show(key, rect, over: grid, opening: ViewerOpening(ActionPlace(.place, keepsArchived: true))) }
     }
   }
@@ -260,13 +263,17 @@ enum Registry {
   }
 
   /// An album of the photo library, whatever was chosen for backup.
-  static func deviceAlbum(_ main: MainModel, _ id: String, name: String? = nil, place: String = ShellPlace.library.rawValue) -> some View {
+  static func deviceAlbum(_ main: MainModel, _ id: String, name: String? = nil, fromBackup: Bool = false) -> some View {
     let f = main.features!, timelines = main.core.library.timelines
     let named = name ?? f.libraryModel.deviceAlbums?.first { $0.id == id }?.name ?? ""
+    let bar = fromBackup || main.shell.readOnly ? nil : f.deviceAlbumBar
     // Under a line of its own the grid starts below the bar (see `LibraryListChrome`).
     return VStack(spacing: 0) {
       Color.clear.frame(height: 1).accessibilityHidden(true)
-      ListPhotosGrid({ timelines.open(.deviceAlbum(id)) }, main.pictures, place: place) { key, rect, _, grid in
+      ListPhotosGrid(
+        { timelines.open(.deviceAlbum(id)) }, main.pictures, place: fromBackup ? "backup" : nil,
+        selectionBar: bar
+      ) { key, rect, _, grid in
         f.show(key, rect, over: grid, opening: ViewerOpening(ActionPlace(.deviceAlbum)))
       }
     }

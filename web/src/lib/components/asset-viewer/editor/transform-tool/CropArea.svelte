@@ -69,9 +69,12 @@
     bind:this={transformManager.cropAreaEl}
     aria-label="Crop area"
   >
+    <!-- Gallery: with CORS, like the copy the crop tool measures. A browser refuses that copy when it has this one cached without. -->
     <img
       draggable="false"
+      crossorigin="anonymous"
       src={imageSrc}
+      onload={() => transformManager.onImageLoad()}
       alt={$getAltText(toTimelineAsset(asset))}
       class="h-full transition-transform select-none motion-reduce:transition-none"
       style:transform={imageTransform}
@@ -88,7 +91,7 @@
     <!-- Gallery: hidden, not unmounted, while the Adjust sliders show: draw() keeps writing its position. -->
     <div
       class="crop-frame absolute border-2 border-white"
-      class:invisible={imageAdjustManager.mode !== 'crop'}
+      class:invisible={imageAdjustManager.mode !== 'crop' || !!transformManager.unmeasured}
       bind:this={transformManager.cropFrame}
     >
       <!-- svelte-ignore a11y_no_static_element_interactions -->

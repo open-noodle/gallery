@@ -7,7 +7,6 @@
   import ImageThumbnail from '#lib/components/assets/thumbnail/ImageThumbnail.svelte';
   import PersonIndicator from '#lib/components/faces-page/PersonIndicator.svelte';
   import ControlAppBar from '#lib/components/shared-components/ControlAppBar.svelte';
-  import EmptyPlaceholder from '#lib/components/shared-components/EmptyPlaceholder.svelte';
   import ButtonContextMenu from '#lib/components/shared-components/context-menu/ButtonContextMenu.svelte';
   import MenuOption from '#lib/components/shared-components/context-menu/MenuOption.svelte';
   import AssetSelectControlBar from '#lib/components/timeline/AssetSelectControlBar.svelte';
@@ -18,6 +17,7 @@
   import SelectAllAction from '#lib/components/timeline/actions/SelectAllAction.svelte';
   import SetVisibilityAction from '#lib/components/timeline/actions/SetVisibilityAction.svelte';
   import { PersonPageViewMode, QueryParameter, SessionStorageKey } from '#lib/constants.ts';
+  import FilteredEmptyState from '#lib/gallery/filtered-timeline/FilteredEmptyState.svelte';
   import FilteredTimeline from '#lib/gallery/filtered-timeline/FilteredTimeline.svelte';
   import { createPersonTimeline } from '#lib/gallery/filtered-timeline/person-timeline.ts';
   import MergeFaceSelector from '#lib/gallery/people/MergeFaceSelector.svelte';
@@ -408,6 +408,7 @@
       searchResults={{ isShared: false }}
       searchButton={false}
       implicitFilter
+      emptyInTimeline
       surface
     >
       <!-- On a phone, back over the gutter of FilteredTimeline: the page has its own. -->
@@ -538,8 +539,14 @@
             {/if}
 
             {#snippet empty()}
-              {#if filtered.hasActiveFilters}
-                <EmptyPlaceholder text={$t('no_results')} class="mx-auto mt-10" />
+              <!-- Here, not in FilteredTimeline, so the person's name and photo stay above it. -->
+              {#if filtered.activeFilterCount > 0}
+                <FilteredEmptyState
+                  message={$t('space_album_no_photos_match_filters')}
+                  description={$t('filtered_empty_clear_hint')}
+                  clearLabel={$t('timeline_empty_clear_filters')}
+                  onClear={filtered.onClearAll}
+                />
               {/if}
             {/snippet}
           </Timeline>

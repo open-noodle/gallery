@@ -10379,7 +10379,7 @@ export function searchAssetStatistics({ statisticsSearchDto }: {
 /**
  * Retrieve search suggestions
  */
-export function getSearchSuggestions({ albumId, aspectClasses, city, country, hasUnidentifiedPeople, includeNull, isFavorite, isInAlbum, isNotInAlbum, lensModel, make, mediaType, model, ownerId, personIds, rating, spaceId, state, tagIds, takenAfter, takenBefore, $type, withSharedSpaces }: {
+export function getSearchSuggestions({ albumId, aspectClasses, city, country, hasUnidentifiedPeople, includeNull, isFavorite, isInAlbum, isNotInAlbum, lensModel, make, mediaType, model, ownerId, personIds, rating, spaceId, state, tagIds, takenAfter, takenBefore, $type, withSharedFavorites, withSharedSpaces }: {
     albumId?: string;
     aspectClasses?: AssetAspectClass[];
     city?: string;
@@ -10402,6 +10402,7 @@ export function getSearchSuggestions({ albumId, aspectClasses, city, country, ha
     takenAfter?: string;
     takenBefore?: string;
     $type: SearchSuggestionType;
+    withSharedFavorites?: boolean;
     withSharedSpaces?: boolean;
 }, opts?: Oazapfts.RequestOpts) {
     return oazapfts.ok(oazapfts.fetchJson<{
@@ -10430,6 +10431,7 @@ export function getSearchSuggestions({ albumId, aspectClasses, city, country, ha
         takenAfter,
         takenBefore,
         "type": $type,
+        withSharedFavorites,
         withSharedSpaces
     }))}`, {
         ...opts
