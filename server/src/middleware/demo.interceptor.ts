@@ -4,7 +4,14 @@ import { AuthRequest } from 'src/middleware/auth.guard.js';
 import { ConfigRepository } from 'src/repositories/config.repository.js';
 import { isDemoReadOnlyPostRoute } from 'src/utils/demo-preview.js';
 
-const SAFE_POST_PREFIXES = ['/api/auth/', '/api/search/', '/api/download/'];
+const SAFE_POST_PREFIXES = ['/api/search/', '/api/download/'];
+
+// Signing in and out only. Every visitor shares this account, so nobody may change its password or PIN.
+const SAFE_AUTH_POSTS = new Set(
+  ['login', 'demo-login', 'logout', 'validateToken', 'code', 'exchange', 'session/lock', 'session/unlock'].map(
+    (route) => `/api/auth/${route}`,
+  ),
+);
 
 // v4 moved the web app from PUT to PATCH for preferences; PUT stays for older apps and for onboarding.
 const SAFE_UPDATE_PREFIXES = ['/api/users/me/preferences', '/api/users/me/onboarding'];
@@ -28,6 +35,10 @@ export class DemoInterceptor implements NestInterceptor {
 
     const method = request.method;
     if (method === 'GET') {
+      return next.handle();
+    }
+
+    if (method === 'POST' && SAFE_AUTH_POSTS.has(request.path)) {
       return next.handle();
     }
 

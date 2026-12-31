@@ -102,11 +102,37 @@ describe('DemoInterceptor', () => {
     expect(callHandler.handle).toHaveBeenCalled();
   });
 
-  it('should allow POST /auth/change-password for demo user', () => {
+  // Everyone shares this account: a visitor who changes its password or PIN locks out every other sign-in.
+  it('should allow signing in and out, and no other auth write', () => {
     configRepository.getEnv.mockReturnValue({ demo: { enabled: true, email: 'demo@test.com', password: '' } });
-    const context = createContext('POST', '/api/auth/change-password', { email: 'demo@test.com' });
-    interceptor.intercept(context, callHandler);
-    expect(callHandler.handle).toHaveBeenCalled();
+    const user = { email: 'demo@test.com' };
+    const allowed = [
+      'login',
+      'demo-login',
+      'logout',
+      'validateToken',
+      'code',
+      'exchange',
+      'session/lock',
+      'session/unlock',
+    ];
+    for (const route of allowed) {
+      interceptor.intercept(createContext('POST', `/api/auth/${route}`, user), callHandler);
+    }
+    expect(callHandler.handle).toHaveBeenCalledTimes(allowed.length);
+
+    for (const route of [
+      'change-password',
+      'Change-Password',
+      'change-password/',
+      'pin-code',
+      'PIN-code',
+      'admin-sign-up',
+    ]) {
+      expect(() => interceptor.intercept(createContext('POST', `/api/auth/${route}`, user), callHandler)).toThrow(
+        ForbiddenException,
+      );
+    }
   });
 
   it('should allow PUT /users/me/preferences for demo user', () => {
