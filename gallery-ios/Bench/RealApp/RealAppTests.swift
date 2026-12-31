@@ -1,5 +1,17 @@
 import XCTest
 
+/// Without XCTest's wait after a touch until nothing moves any more, up to two seconds that would be measured with what is waited for.
+/// XCTest has a switch for it that is not in its headers: without it there is no measurement.
+@MainActor func atOnce(_ act: () -> Void) {
+  let process: AnyClass? = NSClassFromString("XCUIApplicationProcess")
+  let skips = NSSelectorFromString("shouldSkipPostEventQuiescence")
+  guard let method = process.flatMap({ class_getInstanceMethod($0, skips) }) else { return XCTFail("this XCTest cannot tap without waiting") }
+  let yes: @convention(block) (AnyObject) -> Bool = { _ in true }
+  let before = method_setImplementation(method, imp_implementationWithBlock(yes))
+  defer { method_setImplementation(method, before) }
+  act()
+}
+
 /// The app that ships over 200,000 photos on a real server, touched as a user would: `tools/realbench.py`, which starts the server
 /// and installs the build. `testFirstSync` signs in; the others go on from there, and each says what it reached. It measures builds
 /// it was not made with, so it knows the app by what is on the screen only.
@@ -9,6 +21,7 @@ import XCTest
   private let given = ProcessInfo.processInfo.environment
   private let newest = 2026, oldest = 2007
   private var scrubTop = 0.0
+  private var passes: [[Double]] = []
   /// Every tenth photo is a favorite; 300 pictures share the names.
   private let favorites = 20_000, named = 1...667
 
@@ -133,6 +146,109 @@ import XCTest
     keep(["resultsMs": waited])
   }
 
+  func testMap() {
+    timedJourney { times in
+      openCollections()
+      reach(button("Map"))
+      times.time("mapMs") { button("Map").tap() } until: { marker.exists }
+      let map = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Map' AND elementType != %d", XCUIElement.ElementType.button.rawValue)).firstMatch
+      XCTAssertTrue(map.exists, seen("Map"))
+      for _ in 0..<3 { map.pinch(withScale: 1.7, velocity: 3) }
+      for (from, to) in [(0.8, 0.3), (0.3, 0.8), (0.8, 0.3)] {
+        point(from, 0.35).press(forDuration: 0.02, thenDragTo: point(to, 0.35), withVelocity: 1500, thenHoldForDuration: 0)
+        Thread.sleep(forTimeInterval: 0.7)
+      }
+      for _ in 0..<3 { map.pinch(withScale: 0.6, velocity: -3) }
+      XCTAssertTrue(marker.waitForExistence(timeout: 10), seen("marker"))
+    }
+  }
+
+  func testPlace() {
+    timedJourney { times in
+      openCollections()
+      reach(button("Places"))
+      let row = app.cells.element(boundBy: 1)
+      times.time("placesMs") { button("Places").tap() } until: { app.navigationBars["Places"].exists && row.exists }
+      for _ in 0..<2 { fling(down: true) }
+      for _ in 0..<2 { fling(down: false) }
+      // Home, with half of all photos.
+      let place = app.cells.containing(NSPredicate(format: "label BEGINSWITH 'Berlin'")).firstMatch
+      reach(place, tries: 30)
+      times.time("placeMs") { place.tap() } until: { photo.exists }
+      for _ in 0..<2 { fling(down: true) }
+    }
+  }
+
+  func testPeople() {
+    timedJourney { times in
+      openCollections()
+      reach(button("People"))
+      let people = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Person '"))
+      times.time("peopleMs") { button("People").tap() } until: { app.navigationBars["People"].exists && people.firstMatch.exists }
+      for _ in 0..<3 { fling(down: true) }
+      for _ in 0..<3 { fling(down: false) }
+      let person = people.matching(NSPredicate(format: "label BEGINSWITH 'Person 001'")).firstMatch
+      reach(person)
+      times.time("personMs") { person.tap() } until: { photo.exists }
+      for _ in 0..<2 { fling(down: true) }
+    }
+  }
+
+  func testAlbum() { collection(tab: "Albums", "album", named: "Album 01") }
+
+  func testSpace() { collection(tab: "Spaces", "space", named: "Space 01") }
+
+  /// A list of them, then the one with ten thousand photos or more.
+  private func collection(tab: String, _ identifier: String, named name: String) {
+    timedJourney { times in
+      let all = app.descendants(matching: .any).matching(identifier: identifier)
+      times.time("\(identifier)sMs") { app.tabBars.buttons[tab].firstMatch.tap() } until: { all.firstMatch.exists }
+      fling(down: true)
+      fling(down: false)
+      let big = all.matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
+      reach(big, tries: 30)
+      times.time("\(identifier)Ms") { big.tap() } until: { photo.exists && !all.firstMatch.exists }
+      for _ in 0..<4 { fling(down: true) }
+    }
+  }
+
+  func testMemories() {
+    timedJourney { times in
+      let card = any("memory-card")
+      XCTAssertTrue(card.waitToExist(timeout: 15), seen("memory-card"))
+      times.time("memoryMs") { card.tap() } until: { any("memory-photo").exists }
+      // It goes on by itself, and then by hand.
+      Thread.sleep(forTimeInterval: 8)
+      for _ in 0..<3 {
+        point(0.85, 0.5).tap()
+        Thread.sleep(forTimeInterval: 0.8)
+      }
+      tap("memory-close")
+      XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 10), seen("tab bar"))
+    }
+  }
+
+  func testLibraryPages() {
+    timedJourney { times in
+      for (name, row) in [("favorites", "quick-favorites"), ("trash", "library-trash")] {
+        openCollections()
+        reach(any(row))
+        times.time("\(name)Ms") { any(row).tap() } until: { photo.exists }
+        for _ in 0..<2 { fling(down: true) }
+      }
+      openCollections()
+      reach(any("library-folders"))
+      times.time("foldersMs") { any("library-folders").tap() } until: { any("folder-row").exists }
+      // The server's own folders: one in another down to the photos.
+      for _ in 0..<8 where !any("folder-photo").exists {
+        any("folder-row").tapWhenStill()
+        screenStill(upTo: 2)
+      }
+      XCTAssertTrue(any("folder-photo").exists, seen("folder-photo"))
+      for _ in 0..<2 { fling(down: true) }
+    }
+  }
+
   // MARK: How they are measured
 
   private func options(_ passes: Int) -> XCTMeasureOptions {
@@ -151,15 +267,42 @@ import XCTest
       app.launch()
       toTop()
       startMeasuring()
+      let start = Date().timeIntervalSince1970
       act()
+      passes.append([start, Date().timeIntervalSince1970])
       stopMeasuring()
+    }
+    // For tools/realbench/ios.py, which finds the frames that came late in them.
+    keep(["passes": passes])
+  }
+
+  /// What the user waits for in a journey, by name, each pass.
+  @MainActor private final class Times {
+    var all: [String: [Double]] = [:]
+    let missing: (String) -> String
+    init(_ missing: @escaping (String) -> String) { self.missing = missing }
+
+    /// From the touch to `there`. Making the touch and looking at the screen take XCTest a third of a second or so, which is in it.
+    func time(_ name: String, _ act: () -> Void, until there: () -> Bool) {
+      let start = Date()
+      atOnce(act)
+      while !there() {
+        guard Date().timeIntervalSince(start) < 30 else { return XCTFail("\(name): \(missing("what it opens"))") }
+      }
+      all[name, default: []].append(Date().timeIntervalSince(start) * 1000)
     }
   }
 
-  /// From the touch to an answer that is accepted. A look at the screen takes a tenth of a second or so, which is in it.
+  private func timedJourney(_ act: (Times) -> Void) {
+    let times = Times(seen)
+    journey { act(times) }
+    keep(times.all)
+  }
+
+  /// From the touch to an answer that is accepted, as `Times.time`.
   private func timed(_ answer: XCUIElement, _ accept: (Int) -> Bool, _ act: () -> Void) -> Double {
     let start = Date()
-    act()
+    atOnce(act)
     var said = ""
     while Date().timeIntervalSince(start) < 20 {
       said = answer.exists ? answer.label : ""
@@ -258,6 +401,38 @@ import XCTest
     screenStill(upTo: 3)
   }
 
+  /// The first page of the Collections tab, from its top.
+  private func openCollections() {
+    let tab = app.tabBars.buttons["Collections"].firstMatch
+    XCTAssertTrue(tab.waitToExist(timeout: 10), seen("Collections"))
+    // Again: back from a page in it, and then to its top.
+    for _ in 0..<3 {
+      tab.tap()
+      screenStill(upTo: 2)
+      if app.navigationBars["Collections"].exists { return }
+    }
+    XCTFail(seen("Collections"))
+  }
+
+  /// A page's row or button that may be further down, or above.
+  private func reach(_ element: XCUIElement, tries: Int = 12) {
+    let inside = app.windows.firstMatch.frame.insetBy(dx: 0, dy: 130)
+    for turn in 0..<tries where !(element.exists && element.isHittable && inside.contains(CGPoint(x: inside.midX, y: element.frame.midY))) {
+      let isAbove = element.exists && element.frame.midY < inside.minY
+      if isAbove || turn > tries / 2 && !element.exists { drag(from: 0.4, to: 0.7, speed: 1500) } else { drag(from: 0.7, to: 0.4, speed: 1500) }
+      Thread.sleep(forTimeInterval: 0.5)
+    }
+    XCTAssertTrue(element.exists, seen("\(element)"))
+    element.waitUntilStill()
+  }
+
+  private func point(_ x: Double, _ y: Double) -> XCUICoordinate {
+    app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: x, dy: y))
+  }
+
+  /// Photos on the map: how many are in one place is said with it.
+  private var marker: XCUIElement { app.descendants(matching: .any).matching(NSPredicate(format: "label ENDSWITH ' items'")).firstMatch }
+
   private func openSearch() {
     XCTAssertTrue(app.tapSearchInBar(), seen("Search"))
     XCTAssertTrue(any("search-field").waitToExist(timeout: 10), seen("search-field"))
@@ -281,7 +456,11 @@ import XCTest
     let window = app.windows.firstMatch
     let size = window.frame.size
     // Scrubber.swift: from a little under the header to 190 above the bottom.
-    if from == 0 { scrubTop = photo.frame.minY + 24 }
+    // Memories stand above the photos and scroll with them.
+    if from == 0 {
+      let card = any("memory-card")
+      scrubTop = min(photo.frame.minY, card.exists ? card.frame.minY : .infinity) + 24
+    }
     let top = scrubTop, bottom = size.height - 190
     let origin = window.coordinate(withNormalizedOffset: .zero)
     func handle(_ part: Double) -> XCUICoordinate { origin.withOffset(CGVector(dx: size.width - 14, dy: top + (bottom - top) * part)) }

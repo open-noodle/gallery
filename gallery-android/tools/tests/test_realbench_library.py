@@ -1,3 +1,4 @@
+import collections
 import pathlib
 import sys
 import tempfile
@@ -40,23 +41,51 @@ class CopyTest(unittest.TestCase):
             library.require_known(['asset_exif', 'asset_new'])
 
 
+class PhotoFactsTest(unittest.TestCase):
+    FACTS = [library.facts_of(number) for number in range(0, library.ALL, 7)]
+
+    def test_a_photo_has_the_same_facts_every_time(self):
+        self.assertEqual(library.facts_of(12_345), library.facts_of(12_345))
+
+    def test_half_of_the_photos_are_from_home_and_the_rest_from_all_over(self):
+        home = sum(facts.place == 0 for facts in self.FACTS) / len(self.FACTS)
+        self.assertTrue(.4 < home < .6, home)
+        self.assertGreater(len({facts.place for facts in self.FACTS}), 200)
+
+    def test_photos_of_a_place_lie_spread_over_it(self):
+        self.assertGreater(len({(facts.north, facts.east) for facts in self.FACTS}), len(self.FACTS) * .99)
+        self.assertTrue(all(abs(facts.north) < .2 and abs(facts.east) < .2 for facts in self.FACTS))
+
+    def test_photos_of_one_trip_are_from_one_place(self):
+        self.assertEqual(1, len({library.facts_of(number).place for number in range(2 * library.TRIP, 3 * library.TRIP)}))
+
+    def test_everybody_is_on_photos_and_some_on_many_more(self):
+        shown = collections.Counter(facts.person for facts in self.FACTS)
+        self.assertEqual(library.PEOPLE, len(shown))
+        self.assertGreater(max(shown.values()), 20 * min(shown.values()))
+
+
 class DatesTest(unittest.TestCase):
     def test_the_photos_span_twenty_years(self):
         self.assertEqual(2026, library.taken(0).year)
         self.assertEqual(2007, library.taken(library.PHOTOS - 1).year)
+
+    def test_the_photos_in_the_trash_are_older_than_all_others(self):
+        self.assertEqual(library.PHOTOS + library.TRASHED, library.ALL)
+        self.assertGreater(library.taken(library.PHOTOS - 1), library.taken(library.PHOTOS))
 
 
 @unittest.skipIf(pictures is None, 'needs Pillow and piexif')
 class PicturesTest(unittest.TestCase):
     def test_the_same_seed_makes_the_same_pictures(self):
         with tempfile.TemporaryDirectory() as folder:
-            a, b = (pictures.make(pathlib.Path(folder) / name, 4) for name in 'ab')
+            a, b = (pictures.make(pathlib.Path(folder) / name, [(52.5, 13.4)] * 4) for name in 'ab')
             self.assertEqual([p.read_bytes() for p in a], [p.read_bytes() for p in b])
             self.assertEqual(4, len({p.read_bytes() for p in a}))
 
     def test_a_picture_has_the_facts_the_details_show(self):
         with tempfile.TemporaryDirectory() as folder:
-            facts = piexif.load(str(pictures.make(pathlib.Path(folder), 1)[0]))
+            facts = piexif.load(str(pictures.make(pathlib.Path(folder), [(-33.9, 18.4)])[0]))
         self.assertTrue(facts['0th'][piexif.ImageIFD.Model])
         self.assertTrue(facts['Exif'][piexif.ExifIFD.LensModel])
         self.assertTrue(facts['Exif'][piexif.ExifIFD.DateTimeOriginal])

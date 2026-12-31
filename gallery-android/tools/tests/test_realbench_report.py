@@ -39,5 +39,31 @@ class TableTest(unittest.TestCase):
         self.assertIn('| 500 | 510 |', next(line for line in text.splitlines() if 'first pass' in line))
 
 
+class IosTest(unittest.TestCase):
+    PREVIEW = 'de.opennoodle.gallery.preview'
+    RESULT = {'ref': 'v6.1.0', 'commit': 'a', 'journeys': {
+        'ColdStart': {'com.apple.dt.XCTMetric_ApplicationLaunch-AppLaunch.duration': {'unit': 's', 'values': [.09, .1, .11]}},
+        'Map': {
+            'mapMs': {'unit': 'ms', 'values': [500, 700, 600], 'first': 900}, 'lateMsPerS': {'unit': 'ms per s', 'values': [1, 3, 2]},
+            f'com.apple.dt.XCTMetric_Memory-{PREVIEW}.physical_peak': {'unit': 'kB', 'values': [512_000, 512_000, 614_400]}}}}
+
+    def test_an_ios_result_is_shown_in_the_same_table(self):
+        lines = report.table([self.RESULT]).splitlines()
+        self.assertIn('| Cold start, first frame, ms | 100 |', lines)
+        self.assertIn('| Map, open, ms | 600 |', lines)
+        self.assertIn('| Map, open, ms, first pass | 900 |', lines)
+        self.assertIn('| Map, late, ms per s | 2 |', lines)
+        self.assertIn('| Map, memory, MB | 500 |', lines)
+
+    def test_what_has_no_first_pass_of_its_own_has_no_row_for_it(self):
+        self.assertNotIn('Cold start, first frame, ms, first pass', report.table([self.RESULT]))
+
+
+class NewJourneysTest(unittest.TestCase):
+    def test_every_time_a_journey_takes_has_a_row(self):
+        text = report.table([{'ref': 'a', 'commit': 'a', 'journeys': {'libraryPages': {'realbench:trashSumMs': [900, 300, 400]}}}])
+        self.assertIn('| Trash, open, ms | 350 |', text)
+
+
 if __name__ == '__main__':
     unittest.main()

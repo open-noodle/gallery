@@ -1,5 +1,7 @@
 package de.opennoodle.gallery.bench
 
+import android.graphics.Point
+import android.graphics.Rect
 import android.os.SystemClock
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
@@ -176,6 +178,119 @@ class RealApp(private val device: UiDevice, private val port: Int) {
     gone("viewer")
   }
 
+  // The other pages
+
+  /** The Collections tab from its top, whatever page of it was open. */
+  fun openCollections() {
+    repeat(4) {
+      if (!has("library")) tap("tab:Library")
+      device.waitForIdle()
+      if (has("library")) return@repeat
+    }
+    tag("library")
+    // Again goes to its top.
+    tap("tab:Library")
+    device.waitForIdle()
+  }
+
+  /** Scrolls slowly until [tag] stands clear of the bars. */
+  fun reach(tag: String) {
+    repeat(15) {
+      if (clear(still { device.findObject(By.res(tag))?.visibleBounds })) return
+      device.swipe(width / 2, (height * .7f).toInt(), width / 2, (height * .45f).toInt(), 25)
+      device.waitForIdle()
+    }
+    missing("$tag clear of the bars")
+  }
+
+  /** Once it stays where it is: a tap on a list that still moves only stops it. */
+  private fun still(bounds: () -> Rect?): Rect? {
+    var last = steady(bounds)
+    repeat(20) {
+      SystemClock.sleep(150)
+      val now = steady(bounds)
+      if (now == last) return now
+      last = now
+    }
+    return last
+  }
+
+  private fun clear(bounds: Rect?) = bounds != null && bounds.centerY() in (height * .15f).toInt()..(height * .82f).toInt()
+
+  fun awaitOne(what: Pattern) {
+    device.wait(Until.hasObject(By.res(what)), TIMEOUT).let { if (it != true) missing(what.pattern()) }
+  }
+
+  /** Where one of them stands near the middle of the screen. Looked up before a tap is timed. */
+  fun middle(what: Pattern, from: Float = .3f): Point = steady {
+    still { device.findObject(By.res(what))?.visibleBounds }
+    val all = device.findObjects(By.res(what)).map { it.visibleBounds }.filter { it.centerY() in (height * from).toInt()..(height * .8f).toInt() }
+    all.firstOrNull()?.let { Point(it.centerX(), it.centerY()) } ?: missing("${what.pattern()} in the middle")
+  }
+
+  /** Where the one that says [name] stands: a little further up, where flings back have not quite come to the top, or down. */
+  fun find(what: Pattern, name: String): Point {
+    repeat(40) { turn ->
+      val at = still { device.findObjects(By.res(what)).firstOrNull { name in all(it) }?.visibleBounds }
+      if (at != null && clear(at)) return Point(at.centerX(), at.centerY())
+      val (from, to) = if (turn < 3) .4f to .7f else .7f to .4f
+      device.swipe(width / 2, (height * from).toInt(), width / 2, (height * to).toInt(), 15)
+      device.waitForIdle()
+    }
+    missing(name)
+  }
+
+  private fun all(node: UiObject2): String = listOfNotNull(node.text, node.contentDescription).joinToString(" ") + node.children.joinToString(" ") { " " + all(it) }
+
+  fun tapAt(at: Point) {
+    device.click(at.x, at.y)
+  }
+
+  /** Photos on a page that has come over the one with [without]. */
+  fun awaitPhotos(without: Pattern) {
+    val deadline = SystemClock.uptimeMillis() + TIMEOUT
+    while (SystemClock.uptimeMillis() < deadline) {
+      if (!device.hasObject(By.res(without)) && (device.hasObject(PHOTO) || has("photo"))) return
+      SystemClock.sleep(16)
+    }
+    missing("photos without ${without.pattern()}")
+  }
+
+  fun back(times: Int = 1) = repeat(times) {
+    device.pressBack()
+    device.waitForIdle()
+  }
+
+  fun pinchMap(open: Boolean) {
+    steady { tag("map").apply { setGestureMargin(width / 5) }.let { if (open) it.pinchOpen(.6f) else it.pinchClose(.6f) } }
+    SystemClock.sleep(700)
+  }
+
+  fun dragMap(left: Boolean) {
+    val (from, to) = if (left) .8f to .3f else .3f to .8f
+    device.swipe((width * from).toInt(), height / 4, (width * to).toInt(), height / 4, 12)
+    SystemClock.sleep(700)
+  }
+
+  /** Where the first card above the photos stands. In the grid it has no tag. */
+  fun memory(): Point = still { (device.wait(Until.findObject(MEMORY), TIMEOUT) ?: missing("memory")).visibleBounds }!!.let { Point(it.centerX(), it.centerY()) }
+
+  fun nextInMemory() {
+    device.click((width * .85f).toInt(), height / 2)
+    SystemClock.sleep(800)
+  }
+
+  /** Opens the first folder of each until there are photos, and says how many. */
+  fun downToPhotos(): Int {
+    for (deep in 0..8) {
+      device.waitForIdle()
+      if (device.hasObject(PHOTO)) return deep
+      tapAt(middle(FOLDER, from = 0f))
+      SystemClock.sleep(500)
+    }
+    missing("photos in the folders")
+  }
+
   // Search
 
   fun openSearch() {
@@ -263,6 +378,14 @@ class RealApp(private val device: UiDevice, private val port: Int) {
     const val NEWEST = 2026
     const val OLDEST = 2007
 
+    val PLACE: Pattern = Pattern.compile("place:.*")
+    val PERSON: Pattern = Pattern.compile("person:.*")
+    val ALBUM: Pattern = Pattern.compile("album:.*")
+    val SPACE: Pattern = Pattern.compile("space:.*")
+    val FOLDER: Pattern = Pattern.compile("folder:.*")
+    val COLLECTIONS: Pattern = Pattern.compile("library")
+
+    private val MEMORY: BySelector = By.pkg(APP).descStartsWith("Memory, ")
     private val PHOTO: BySelector = By.pkg(APP).clazz("android.widget.ImageView").descStartsWith("Image")
     private val SCRUBBER: BySelector = By.pkg(APP).desc("Position in time")
     private var knowsFullScreen = false

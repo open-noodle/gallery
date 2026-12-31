@@ -9,6 +9,7 @@
 database that share those files. The same seed always gives the same library.
 """
 import argparse
+import collections
 import concurrent.futures
 import datetime
 import json
@@ -24,12 +25,20 @@ import uuid
 
 SEED = 20261231
 PHOTOS = 200_000
+TRASHED = 1_500  # older than the others and on top of them
+ALL = PHOTOS + TRASHED
 TEMPLATES = 300
+PEOPLE = 300
+ALBUMS, BIG_ALBUM = 60, 10_000
+SPACES, BIG_SPACE = 10, 20_000
+MEMORIES = 6
+TRIP = 150  # photos in a row from one place
 PORT = 28811  # far from the ones other sets of testserver.sh take
 IMAGE = 'ghcr.io/open-noodle/gallery-server:v6.0.1'
 EMAIL, PASSWORD = 'alice@test.local', 'password'
 CACHE = pathlib.Path.home() / '.cache' / 'gallery-realbench'
-COPY = CACHE / f"{IMAGE.rpartition(':')[2]}-{SEED}"
+VERSION = 2  # of what is in the library: raise it with a change here, or the old copy is used
+COPY = CACHE / f"{IMAGE.rpartition(':')[2]}-{SEED}-{VERSION}"
 PROJECT = 'gna-testserver-realbench-gallery'
 VOLUMES = ('data', 'postgres')
 TAR_IMAGE = 'node:24-alpine'  # the test server's own, so nothing else is pulled
@@ -49,16 +58,17 @@ COPIED = {
     }),
     'asset_exif': ('assetId', {
         'assetId': 'c.id', 'updateId': None, **{name: f't."{name}" {SHIFT}' for name in ('dateTimeOriginal', 'modifyDate')},
+        **{name: f'c."{name}"' for name in ('latitude', 'longitude', 'city', 'state', 'country')},
     }),
     'asset_file': ('assetId', {'id': 'gen_random_uuid()', 'assetId': 'c.id', 'updateId': None}),
     'asset_job_status': ('assetId', {'assetId': 'c.id'}),
     'tag_asset': ('assetId', {'assetId': 'c.id'}),
     'asset_job_status_gallery': ('assetId', {'assetId': 'c.id'}),
     'asset_quality': ('assetId', {'assetId': 'c.id'}),
-    'asset_face': ('assetId', {'id': FACE_ID.format('t.id::text'), 'assetId': 'c.id', 'updateId': None}),
+    'asset_face': ('assetId', {'id': FACE_ID.format('t.id::text'), 'assetId': 'c.id', 'updateId': None, 'personGroupId': 'c."personGroupId"'}),
 }
 COPIED_OF_FACES = {
-    'face_identity_face': ('assetFaceId', {'assetFaceId': FACE_ID.format('t."assetFaceId"::text'), 'updateId': None}),
+    'face_identity_face': ('assetFaceId', {'assetFaceId': FACE_ID.format('t."assetFaceId"::text'), 'updateId': None, 'identityId': 'c."identityId"'}),
 }
 # Written by a trigger when the photo is, or one row for a person however many photos there are.
 NOT_COPIED = {'asset_favorite', 'person', 'face_identity'}
@@ -66,6 +76,19 @@ NOT_COPIED = {'asset_favorite', 'person', 'face_identity'}
 
 def taken(number: int) -> datetime.datetime:
     return NEWEST - number * STEP
+
+
+Facts = collections.namedtuple('Facts', 'place north east person')
+
+
+def facts_of(number: int) -> Facts:
+    """Where a photo was taken, as the number of a place and the degrees from its middle, and who is on it. Every other trip or so is
+    at home, place 0; a few people are on many photos and most on few."""
+    trip = random.Random(f'{SEED}-trip-{number // TRIP}')
+    place = 0 if trip.random() < .5 else trip.randrange(1, TEMPLATES)
+    rng = random.Random(f'{SEED}-photo-{number}')
+    north, east = (max(-.19, min(.19, rng.gauss(0, .03))) for _ in range(2))
+    return Facts(place, round(north, 5), round(east, 5), int(PEOPLE * rng.random() ** 2.5))
 
 
 def copy_sql(table, key, columns, overrides, of_face=False):
@@ -151,11 +174,14 @@ def seed_through_the_server():
         if isinstance(value, bool):
             config['nightlyTasks'][name] = False
     config['newVersionCheck']['enabled'] = False
+    config['trash']['days'] = 36_500
     api.call('PUT', '/system-config', config)
-    api.call('PUT', '/users/me/preferences', {'tags': {'enabled': True}, 'ratings': {'enabled': True}})
+    api.call('PUT', '/users/me/preferences', {'tags': {'enabled': True}, 'ratings': {'enabled': True}, 'folders': {'enabled': True}})
 
     with tempfile.TemporaryDirectory() as folder, concurrent.futures.ThreadPoolExecutor(4) as pool:
-        made = pictures.make(pathlib.Path(folder), TEMPLATES)
+        # Berlin, and as many of the places the server knows.
+        elsewhere = psql(f"SELECT latitude, longitude FROM geodata_places ORDER BY md5(id::text || '{SEED}') LIMIT {TEMPLATES - 1};").splitlines()
+        made = pictures.make(pathlib.Path(folder), [(52.52, 13.405), *(tuple(map(float, line.split('|'))) for line in elsewhere)])
         ids = list(pool.map(lambda n: api.upload(made[n], taken(n), n % 10 == 0), range(TEMPLATES)))
         wait_for('thumbnails and facts', '''SELECT count(*) FROM asset a JOIN asset_exif e ON e."assetId" = a.id
           WHERE a.thumbhash IS NOT NULL AND e."dateTimeOriginal" IS NOT NULL AND e.city IS NOT NULL
@@ -170,13 +196,12 @@ def seed_through_the_server():
     for tag, photos in tagged.items():
         if photos:
             api.call('PUT', f'/tags/{tag}/assets', {'ids': photos})
-    for n in range(60):
-        person = api.call('POST', '/people', {'name': f'Person {n + 1:02}'})['id']
-        for photo in rng.sample(range(TEMPLATES), rng.randint(1, 3)):
-            width, height = pictures.SIZES[photo % len(pictures.SIZES)]
-            api.call('POST', '/faces', {
-                'assetId': ids[photo], 'personId': person, 'imageWidth': width, 'imageHeight': height,
-                'x': rng.randrange(width - 400), 'y': rng.randrange(height - 400), 'width': 320, 'height': 320})
+    for photo in range(PEOPLE):
+        person = api.call('POST', '/people', {'name': f'Person {photo + 1:03}'})['id']
+        width, height = pictures.SIZES[photo % len(pictures.SIZES)]
+        api.call('POST', '/faces', {
+            'assetId': ids[photo], 'personId': person, 'imageWidth': width, 'imageHeight': height,
+            'x': rng.randrange(width - 400), 'y': rng.randrange(height - 400), 'width': 320, 'height': 320})
     return ids
 
 
@@ -185,10 +210,15 @@ def multiply(ids):
       WHERE c.contype = 'f' AND c.confrelid IN ('asset'::regclass, 'asset_face'::regclass);''').replace('"', '').split()
     require_known(t for t in references if psql(f'SELECT EXISTS (SELECT 1 FROM "{t}");') == 't')
 
-    numbered = ', '.join(f"('{photo}'::uuid, {number})" for number, photo in enumerate(ids))
-    statements = ['BEGIN;', f'''CREATE TEMP TABLE copies ON COMMIT DROP AS
-      SELECT p.id AS template, n, gen_random_uuid() AS id FROM (VALUES {numbered}) p(id, number),
-      generate_series(1, {PHOTOS // TEMPLATES}) n WHERE n * {TEMPLATES} + p.number < {PHOTOS};''',
+    # A photo's own facts, with the names the server gave the places and people of the first ones.
+    rows = '\n'.join('\t'.join(map(str, (ids[n % TEMPLATES], n // TEMPLATES, facts.north, facts.east, ids[facts.place], ids[facts.person])))
+                     for n in range(TEMPLATES, ALL) for facts in [facts_of(n)])
+    statements = ['BEGIN;', 'CREATE TEMP TABLE facts (template uuid, n int, north float, east float, place uuid, person uuid) ON COMMIT DROP;',
+                  f'COPY facts FROM STDIN;\n{rows}\n\\.', '''CREATE TEMP TABLE copies ON COMMIT DROP AS
+      SELECT facts.template, facts.n, gen_random_uuid() AS id, p.latitude + north AS latitude, p.longitude + east AS longitude, p.city, p.state, p.country,
+        f."personGroupId", i."identityId"
+      FROM facts JOIN asset_exif p ON p."assetId" = facts.place JOIN asset_face f ON f."assetId" = facts.person
+      JOIN face_identity_face i ON i."assetFaceId" = f.id;''',
                   'CREATE INDEX ON copies (template);', 'ANALYZE copies;']
     for table, (key, overrides) in {**COPIED, **COPIED_OF_FACES}.items():
         columns = [tuple(line.split('|')) for line in psql(
@@ -196,6 +226,46 @@ def multiply(ids):
             'ORDER BY ordinal_position;').splitlines()]
         statements.append(copy_sql(table, key, [(name, generated == 'ALWAYS') for name, generated in columns], overrides, table in COPIED_OF_FACES))
     psql('\n'.join([*statements, 'COMMIT;', 'VACUUM ANALYZE;']))
+
+
+def collect():
+    """What a person makes of the photos, through the server: albums, spaces, memories and a trash."""
+    api = Api()
+    rng = random.Random(f'{SEED}-collections')
+    ids = psql('SELECT id FROM asset ORDER BY "fileCreatedAt" DESC, id;').splitlines()
+    kept, trashed = ids[:PHOTOS], ids[PHOTOS:]
+    api.call('DELETE', '/assets', {'ids': trashed})
+
+    def run(length):
+        """Photos in a row, as those of an album are."""
+        start = rng.randrange(PHOTOS - length)
+        return kept[start:start + length]
+
+    for n in range(ALBUMS):
+        api.call('POST', '/albums', {'albumName': f'Album {n + 1:02}', 'assetIds': run(BIG_ALBUM if n == 0 else rng.randrange(20, 600))})
+    others = [user['id'] for user in api.call('GET', '/users') if user['email'] != EMAIL]
+    for n in range(SPACES):
+        space = api.call('POST', '/shared-spaces', {'name': f'Space {n + 1:02}'})['id']
+        for user in others:
+            api.call('POST', f'/shared-spaces/{space}/members', {'userId': user, 'role': 'editor'})
+        photos = run(BIG_SPACE if n == 0 else rng.randrange(50, 1_000))
+        for start in range(0, len(photos), 5_000):
+            api.call('POST', f'/shared-spaces/{space}/assets', {'assetIds': photos[start:start + 5_000]})
+    for n in range(MEMORIES):
+        # Shown on whatever day the library is used.
+        api.call('POST', '/memories', {
+            'type': 'on_this_day', 'data': {'year': 2025 - n}, 'memoryAt': f'{2025 - n}-12-31T12:00:00.000Z', 'assetIds': run(12),
+            'showAt': '2026-01-01T00:00:00.000Z', 'hideAt': '2099-01-01T00:00:00.000Z'})
+    # Matching the faces of a space goes on after the answer.
+    quiet, end = 0, time.monotonic() + 1_800
+    while quiet < 5:
+        if time.monotonic() > end:
+            raise SystemExit('the server is still busy with the collections')
+        jobs = api.call('GET', '/jobs').values()
+        busy = sum(job['jobCounts'][state] for job in jobs for state in ('active', 'waiting', 'delayed'))
+        quiet = 0 if busy else quiet + 1
+        time.sleep(1)
+    psql('VACUUM ANALYZE;')
 
 
 def in_volume(volume, folder, command):
@@ -229,6 +299,7 @@ def up():
     else:
         testserver('up')
         multiply(seed_through_the_server())
+        collect()
         save()
     testserver('up')
     if (now := count()) != PHOTOS:

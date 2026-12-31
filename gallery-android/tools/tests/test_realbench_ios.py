@@ -29,6 +29,32 @@ class SummaryTest(unittest.TestCase):
             ios.summary([], {})
 
 
+class HitchesTest(unittest.TestCase):
+    # As xctrace exports them: a value is written out once and named by its id afterwards, and a hitch has a row for the system, one
+    # for the app and one for SpringBoard.
+    TABLE = """<trace-query-result><node><schema name="hitches"/>
+      <row><start-time id="1" fmt="x">1500000000</start-time><duration id="2" fmt="x">16666000</duration><sentinel/></row>
+      <row><start-time ref="1"/><duration ref="2"/><process id="3" fmt="GalleryPreview (31)"><pid id="4" fmt="31">31</pid></process></row>
+      <row><start-time ref="1"/><duration ref="2"/><process id="5" fmt="SpringBoard (3)"><pid id="6" fmt="3">3</pid></process></row>
+      <row><start-time id="7" fmt="x">4000000000</start-time><duration id="8" fmt="x">33333000</duration><process ref="3"/></row>
+      <row><start-time id="9" fmt="x">9000000000</start-time><duration ref="8"/><process ref="3"/></row>
+      </node></trace-query-result>"""
+
+    def test_the_hitches_of_the_app_are_told_from_the_same_ones_of_others(self):
+        self.assertEqual([(101.5, 16.666), (104.0, 33.333), (109.0, 33.333)], ios.hitches(self.TABLE, 100.0))
+
+    def test_every_counted_pass_has_its_own(self):
+        found = ios.hitches(self.TABLE, 100.0)
+        self.assertEqual(
+            {'lateFrames': {'unit': 'frames', 'values': [2, 0]}, 'lateMsPerS': {'unit': 'ms per s', 'values': [12.5, 0]},
+             'latestFrameMs': {'unit': 'ms', 'values': [33.333, 0]}},
+            ios.late([[50, 60], [101, 105], [105, 108]], found, 100.0, 120.0))
+
+    def test_a_pass_that_was_not_recorded_whole_is_no_result(self):
+        with self.assertRaisesRegex(ios.Unusable, 'recorded'):
+            ios.late([[50, 60], [101, 105]], [], 100.0, 104.0)
+
+
 class DoorTest(unittest.TestCase):
     def test_the_server_is_reachable_only_after_every_known_password_is_changed(self):
         done = []

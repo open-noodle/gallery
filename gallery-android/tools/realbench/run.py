@@ -31,7 +31,8 @@ DRIVER = 'de.opennoodle.gallery.bench'
 TEST = f'{DRIVER}.RealAppBenchmark'
 OUT = f'/sdcard/Android/media/{DRIVER}/realbench'
 RESULTS = builds.ANDROID / 'bench' / 'real-results'
-JOURNEYS = ['coldStart', 'timelineFling', 'timelineScrub', 'photoAndDetails', 'searchFilter', 'searchName']
+JOURNEYS = ['coldStart', 'timelineFling', 'timelineScrub', 'photoAndDetails', 'searchFilter', 'searchName', 'map', 'place', 'people', 'album', 'space',
+            'memories', 'libraryPages']
 JOURNEY_LIMIT_S = 1200
 TRIAL = ['-e', 'iterations', '1', '-e', 'androidx.benchmark.suppressErrors', 'EMULATOR']
 
@@ -112,7 +113,7 @@ def measure(device, build, out, traces, trial=False, sleep=time.sleep, now=time.
 
     result = {
         'ref': build.ref, 'commit': build.commit, 'sha256': build.sha256, 'image': library.IMAGE, 'photos': library.PHOTOS,
-        'seed': library.SEED, 'device': bench.device_info(device), 'conditions': [bench.conditions(device, 'start')], 'journeys': {}}
+        'seed': library.SEED, 'library': library.VERSION, 'device': bench.device_info(device), 'conditions': [bench.conditions(device, 'start')], 'journeys': {}}
     if trial:
         result['trial'] = True
     del result['device']['compile']  # not for speed here, but by its profile: compile_with_profile

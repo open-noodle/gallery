@@ -1,5 +1,6 @@
 package de.opennoodle.gallery.bench
 
+import android.os.SystemClock
 import android.os.Trace
 import androidx.benchmark.macro.CompilationMode
 import androidx.benchmark.macro.ExperimentalMacrobenchmarkApi
@@ -15,6 +16,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.UiDevice
 import java.io.File
+import java.util.regex.Pattern
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -119,15 +121,132 @@ class RealAppBenchmark {
     }
   }
 
-  private fun search(act: () -> Unit) = journey(listOf(TraceSectionMetric(SECTION, TraceSectionMetric.Mode.Sum, targetPackageOnly = false))) {
+  @Test
+  fun map() = journey(times("map")) {
+    app.openCollections()
+    app.reach("places-map")
+    timed("map") {
+      app.tap("places-map")
+      app.awaitCount("map-count") { it > 0 }
+    }
+    app.pinchMap(open = true)
+    repeat(3) { app.dragMap(left = it % 2 == 0) }
+    app.pinchMap(open = false)
+    app.awaitCount("map-count") { it > 0 }
+    app.back()
+  }
+
+  @Test
+  fun place() = journey(times("places", "place")) {
+    app.openCollections()
+    app.reach("map-card")
+    timed("places") {
+      app.tap("map-card")
+      app.awaitOne(RealApp.PLACE)
+    }
+    repeat(2) { app.fling(down = true) }
+    repeat(2) { app.fling(down = false) }
+    // Home, with half of all photos.
+    val one = app.find(RealApp.PLACE, "Berlin")
+    timed("place") {
+      app.tapAt(one)
+      app.awaitPhotos(without = RealApp.PLACE)
+    }
+    repeat(2) { app.fling(down = true) }
+    app.back(2)
+  }
+
+  @Test
+  fun people() = journey(times("people", "person")) {
+    app.openCollections()
+    app.reach("people-all")
+    timed("people") {
+      app.tap("people-all")
+      app.awaitOne(RealApp.PERSON)
+    }
+    repeat(3) { app.fling(down = true) }
+    repeat(3) { app.fling(down = false) }
+    val one = app.find(RealApp.PERSON, "Person 001")
+    timed("person") {
+      app.tapAt(one)
+      app.awaitPhotos(without = RealApp.PERSON)
+    }
+    repeat(2) { app.fling(down = true) }
+    app.back(2)
+  }
+
+  @Test
+  fun album() = collection("albums", "album", "Albums", RealApp.ALBUM, "Album 01")
+
+  @Test
+  fun space() = collection("spaces", "space", "Spaces", RealApp.SPACE, "Space 01")
+
+  /** A list of them, then the one with ten thousand photos or more. */
+  private fun collection(all: String, one: String, tab: String, card: Pattern, name: String) = journey(times(all, one)) {
+    timed(all) {
+      app.tap("tab:$tab")
+      app.awaitOne(card)
+    }
+    app.fling(down = true)
+    app.fling(down = false)
+    val big = app.find(card, name)
+    timed(one) {
+      app.tapAt(big)
+      app.awaitPhotos(without = card)
+    }
+    repeat(4) { app.fling(down = true) }
+    app.back()
+  }
+
+  @Test
+  fun memories() = journey(times("memory")) {
+    val card = app.memory()
+    timed("memory") {
+      app.tapAt(card)
+      app.tag("memory-player")
+    }
+    // It goes on by itself, and then by hand.
+    SystemClock.sleep(8_000)
+    repeat(3) { app.nextInMemory() }
+    app.back()
+    app.gone("memory-player")
+  }
+
+  @Test
+  fun libraryPages() = journey(times("favorites", "trash", "folders")) {
+    for ((name, row) in listOf("favorites" to "quick:Favorites", "trash" to "library:Trash")) {
+      app.openCollections()
+      app.reach(row)
+      timed(name) {
+        app.tap(row)
+        app.awaitPhotos(without = RealApp.COLLECTIONS)
+      }
+      repeat(2) { app.fling(down = true) }
+      app.back()
+    }
+    app.openCollections()
+    app.reach("library:folders")
+    timed("folders") {
+      app.tap("library:folders")
+      app.awaitOne(RealApp.FOLDER)
+    }
+    // The server's own folders: one in another down to the photos.
+    val deep = app.downToPhotos()
+    repeat(2) { app.fling(down = true) }
+    app.back(deep + 1)
+  }
+
+  private fun times(vararg names: String) = names.map { TraceSectionMetric("realbench:$it", TraceSectionMetric.Mode.Sum, targetPackageOnly = false) }
+
+  private fun search(act: () -> Unit) = journey(times("results")) {
     app.openSearch()
     act()
     app.closeSearch()
   }
 
   /** What the user waits for, from the touch to the answer. */
-  private fun timed(act: () -> Unit) = app.atOnce {
-    Trace.beginSection(SECTION)
+  private fun timed(name: String = "results", act: () -> Unit) = app.atOnce {
+    Trace.beginSection("realbench:$name")
     try {
       act()
     } finally {
@@ -157,7 +276,6 @@ class RealAppBenchmark {
   private companion object {
     /** `run.py` compiled it by its profile and checked that. */
     val COMPILED = CompilationMode.Ignore()
-    const val SECTION = "realbench:results"
 
     /** Every tenth photo is a favorite; 300 pictures share the names. */
     const val FAVORITES = 20_000

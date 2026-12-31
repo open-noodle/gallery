@@ -109,11 +109,13 @@ tools/realbench/report.py bench/real-results/DATE/MODEL                   # a ta
   plugged in, unlocked and left alone, and the computer does nothing else: the server runs on it.
 - Name the build to compare with twice, first and last. How far its two measurements are apart is the noise; less than 5 % is never
   called a difference.
-- First sync, cold start, fling, scrub, a photo with its details, a filter and a file name: `bench/src/…/RealAppBenchmark.kt`. Each
-  checks what it reached and fails with the tags it saw instead. It uses only tags that v6.0.1 has too, or older builds cannot be measured.
+- First sync, cold start, fling, scrub, a photo with its details, a filter, a file name, the map, a place, a person, an album of
+  10,000, a space of 20,000, a memory, and favorites, trash and folders: `bench/src/…/RealAppBenchmark.kt`. Each checks what it reached and fails with the tags it saw instead. It uses only tags that v6.0.1 has too, or older builds cannot be measured.
 - `--trial` takes one pass, on an emulator too, to see whether a changed step works; `--traces FOLDER` keeps the Perfetto traces.
-- The library comes from a seed and is kept in `~/.cache/gallery-realbench` with the builds. Delete the folder of the library to make
-  it again after a change to `library.py` or `pictures.py`. `library.py down` removes the server.
+- The library comes from a seed and is kept in `~/.cache/gallery-realbench` with the builds. Raise its `VERSION` with a change
+  to `library.py` or `pictures.py`: results of two versions cannot be compared. `library.py down` removes the server.
+- Xiaomi's Android asks on the screen before each install over USB, and gives up after a few seconds: accept both, the app and the driver.
+- iOS is measured over the same library: `../gallery-ios/Bench/README.md`.
 
 ## Rules the build enforces
 

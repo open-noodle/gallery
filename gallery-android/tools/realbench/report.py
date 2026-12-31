@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compares the builds that run.py measured.
+"""Compares the builds that run.py or ios.py measured.
 
   report.py FOLDER           a Markdown table of the results in the folder, in the order they were measured
 
@@ -14,21 +14,55 @@ import sys
 # Two measurements can lie close together by luck.
 LEAST_NOISE = .05
 
-ROWS = [
-    ('firstSync', 'syncMs', 'First sync, ms'),
-    ('firstSync', 'peakPssMb', 'First sync, peak memory, MB'),
-    ('coldStart', 'timeToInitialDisplayMs', 'Cold start, first frame, ms'),
-    ('coldStart', 'timeToFullDisplayMs', 'Cold start, first photos, ms'),
-    ('searchFilter', 'realbench:resultsSumMs', 'Search by a filter, results, ms'),
-    ('searchName', 'realbench:resultsSumMs', 'Search by a file name, results, ms'),
-    *((journey, metric, f'{name}, {what}') for journey, name in (
-        ('timelineFling', 'Fling'), ('timelineScrub', 'Scrub'), ('photoAndDetails', 'Photo and details'),
-        ('searchFilter', 'Search by a filter'), ('searchName', 'Search by a file name'),
-    ) for metric, what in (
+# What a journey waits for: (Android's and iOS's journey, the time's name, what it is). iOS's journeys begin with a capital.
+WAITS = [
+    ('searchFilter', 'results', 'Search by a filter, results'), ('searchName', 'results', 'Search by a file name, results'),
+    ('map', 'map', 'Map, open'), ('place', 'places', 'Places, open'), ('place', 'place', 'A place, open'),
+    ('people', 'people', 'People, open'), ('people', 'person', 'A person, open'),
+    ('album', 'albums', 'Albums, open'), ('album', 'album', 'An album of 10,000, open'),
+    ('space', 'spaces', 'Spaces, open'), ('space', 'space', 'A space of 20,000, open'), ('memories', 'memory', 'A memory, open'),
+    ('libraryPages', 'favorites', 'Favorites, open'), ('libraryPages', 'trash', 'Trash, open'), ('libraryPages', 'folders', 'Folders, open'),
+]
+MOVES = [
+    ('timelineFling', 'Fling'), ('timelineScrub', 'Scrub'), ('photoAndDetails', 'Photo and details'), ('searchFilter', 'Search by a filter'),
+    ('searchName', 'Search by a file name'), ('map', 'Map'), ('place', 'Places'), ('people', 'People'), ('album', 'Album'), ('space', 'Space'),
+    ('memories', 'Memories'), ('libraryPages', 'Library pages'),
+]
+XCTEST = 'com.apple.dt.XCTMetric_'
+
+ANDROID = [
+    ('firstSync', 'syncMs', 'First sync, ms', 1),
+    ('firstSync', 'peakPssMb', 'First sync, peak memory, MB', 1),
+    ('coldStart', 'timeToInitialDisplayMs', 'Cold start, first frame, ms', 1),
+    ('coldStart', 'timeToFullDisplayMs', 'Cold start, first photos, ms', 1),
+    *((journey, f'realbench:{name}SumMs', f'{what}, ms', 1) for journey, name, what in WAITS),
+    *((journey, metric, f'{name}, {what}', 1) for journey, name in MOVES for metric, what in (
         ('frameDurationCpuMs:p50', 'frame, median, ms'), ('frameDurationCpuMs:p99', 'frame, 99th percentile, ms'),
         ('lateFramesPercent', 'frames shown late or dropped, %'), ('latestFrameMs', 'slowest of them, ms'), ('memoryRssAnonMaxKb', 'memory, KB'),
     )),
 ]
+IOS = [
+    ('FirstSync', 'syncMs', 'First sync, ms', 1),
+    ('ColdStart', f'{XCTEST}ApplicationLaunch-AppLaunch.duration', 'Cold start, first frame, ms', 1000),
+    *((journey[0].upper() + journey[1:], f'{name}Ms', f'{what}, ms', 1) for journey, name, what in WAITS),
+    *((journey[0].upper() + journey[1:], metric, f'{name}, {what}', scale) for journey, name in MOVES for metric, what, scale in (
+        ('lateFrames', 'late frames', 1), ('lateMsPerS', 'late, ms per s', 1), ('latestFrameMs', 'latest frame, ms', 1),
+        (f'{XCTEST}Memory-de.opennoodle.gallery.preview.physical_peak', 'memory, MB', 1 / 1024),
+        (f'{XCTEST}CPU-de.opennoodle.gallery.preview.time', 'processor, s', 1),
+    )),
+]
+
+
+def passes(result, journey, metric, scale):
+    """(the first pass or None, the counted ones), or None for what was not measured."""
+    kept = result['journeys'].get(journey, {}).get(metric)
+    if not kept:
+        return None
+    if isinstance(kept, dict):  # iOS
+        first, counted = kept.get('first'), kept['values']
+    else:
+        first, counted = (None, kept) if len(kept) == 1 else (kept[0], kept[1:])
+    return None if first is None else first * scale, [value * scale for value in counted]
 
 
 def verdict(repeated, other):
@@ -58,15 +92,12 @@ def table(results):
         said = ['-' if values[k] is None or None in repeated else verdict(repeated, values[k]) for k in others]
         lines.append(f"| {name} | {' | '.join([shown(v) for v in values] + said)} |")
 
-    for journey, metric, name in ROWS:
-        passes = [r['journeys'].get(journey, {}).get(metric) for r in results]
-        if not any(passes):
-            continue
-        if max(len(p or []) for p in passes) == 1:
-            row(name, [p[0] if p else None for p in passes])
-        else:
-            row(name, [statistics.median(p[1:]) if p else None for p in passes])
-            row(f'{name}, first pass', [p[0] if p else None for p in passes])
+    for journey, metric, name, scale in [*ANDROID, *IOS]:
+        found = [passes(result, journey, metric, scale) for result in results]
+        if any(found):
+            row(name, [statistics.median(p[1]) if p else None for p in found])
+            if any(p and p[0] is not None for p in found):
+                row(f'{name}, first pass', [p[0] if p else None for p in found])
     return '\n'.join(lines)
 
 

@@ -22,12 +22,15 @@ import os
 import pathlib
 import re
 import secrets
+import signal
 import subprocess
 import sys
 import tempfile
 import threading
+import time
 import urllib.error
 import urllib.request
+import xml.etree.ElementTree
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 
@@ -41,7 +44,10 @@ CACHE = builds.CACHE.parent / 'ios'
 RESULTS = IOS / 'Bench' / 'real-results'
 ACCOUNTS = ['alice@test.local', 'bob@test.local', 'carol@test.local']
 DOOR_PORT = library.PORT + 1
-JOURNEYS = ['FirstSync', 'ColdStart', 'TimelineFling', 'TimelineScrub', 'PhotoAndDetails', 'SearchFilter', 'SearchName']
+JOURNEYS = [
+    'FirstSync', 'ColdStart', 'TimelineFling', 'TimelineScrub', 'PhotoAndDetails', 'SearchFilter', 'SearchName', 'Map', 'Place', 'People', 'Album',
+    'Space', 'Memories', 'LibraryPages']
+UNRECORDED = {'FirstSync', 'ColdStart'}
 JOURNEY_LIMIT_S = 1200
 
 
@@ -214,7 +220,77 @@ def summary(tests, timed):
     return kept
 
 
-def journey(udid, made, name, folder, env):
+def hitches(table, began):
+    """The app's rows of Instruments' table of hitches: when, in seconds since 1970, and how many ms a frame came late."""
+    known, found = {}, []
+    for row in xml.etree.ElementTree.fromstring(table).iter('row'):
+        cells = {}
+        for cell in row:
+            if 'id' in cell.attrib:
+                known[cell.attrib['id']] = cell
+            cells[cell.tag] = known.get(cell.attrib.get('ref'), cell)
+        if cells.get('process') is not None and cells['process'].get('fmt', '').startswith('GalleryPreview '):
+            found.append((began + int(cells['start-time'].text) / 1e9, int(cells['duration'].text) / 1e6))
+    return found
+
+
+def late(passes, found, began, ended):
+    """What of `found` lies in each pass but the first, which XCTest does not count either."""
+    each = []
+    for start, end in passes[1:]:
+        if start < began or end > ended:
+            raise Unusable('a pass was not recorded whole')
+        each.append((end - start, [ms for at, ms in found if start <= at <= end]))
+    return {
+        'lateFrames': {'unit': 'frames', 'values': [len(ms) for _, ms in each]},
+        'lateMsPerS': {'unit': 'ms per s', 'values': [round(sum(ms) / seconds, 3) for seconds, ms in each]},
+        'latestFrameMs': {'unit': 'ms', 'values': [round(max(ms, default=0), 3) for _, ms in each]}}
+
+
+@contextlib.contextmanager
+def recording(udid, trace):
+    """Instruments beside a journey. XCTHitchMetric says 0 for the app of another target, also where Instruments sees hitches."""
+    with open(trace.with_suffix('.xctrace.log'), 'w') as log:
+        process = subprocess.Popen(
+            ['xcrun', 'xctrace', 'record', '--instrument', 'Hitches', '--device', udid, '--all-processes', '--time-limit', f'{JOURNEY_LIMIT_S}s',
+             '--no-prompt', '--output', str(trace)], stdout=log, stderr=subprocess.STDOUT)
+        try:
+            for _ in range(60):
+                time.sleep(1)
+                if process.poll() is not None or 'Ctrl-C to stop' in pathlib.Path(log.name).read_text():
+                    break
+            if process.poll() is not None:
+                raise Unusable(f'Instruments did not start ({log.name})')
+            time.sleep(3)
+            yield
+        finally:
+            if process.poll() is None:
+                process.send_signal(signal.SIGINT)
+            process.wait(300)
+
+
+def recorded(trace):
+    """(hitches, began, ended) of a recording."""
+    def export(*what):
+        return subprocess.check_output(['xcrun', 'xctrace', 'export', '--input', str(trace), *what], text=True, stderr=subprocess.DEVNULL)
+
+    about = export('--toc')
+    began, ended = (datetime.datetime.fromisoformat(re.search(f'<{name}>(.*?)</', about)[1]).timestamp() for name in ('start-date', 'end-date'))
+    return hitches(export('--xpath', '/trace-toc/run/data/table[@schema="hitches"]'), began), began, ended
+
+
+def journey(udid, made, name, folder, env, simulated=False):
+    """One test of the driver, on a device with Instruments beside it."""
+    if simulated or name in UNRECORDED:
+        kept, _ = drive(udid, made, name, folder, env)
+        return kept
+    trace = folder / f'{name}.trace'
+    with recording(udid, trace):
+        kept, passes = drive(udid, made, name, folder, env)
+    return kept | late(passes, *recorded(trace))
+
+
+def drive(udid, made, name, folder, env):
     bundle = folder / f'{name}.xcresult'
     xcodebuild(
         folder / f'{name}.log', 'test-without-building', '-xctestrun', str(made), '-destination', f'id={udid}', '-resultBundlePath', str(bundle),
@@ -233,19 +309,20 @@ def journey(udid, made, name, folder, env):
         for attachment in test['attachments']:
             if re.match('realbench', attachment.get('suggestedHumanReadableName', '')):
                 timed.update(json.loads((kept / attachment['exportedFileName']).read_text()))
-    return summary(metrics, timed)
+    passes = timed.pop('passes', [])
+    return summary(metrics, timed), passes
 
 
 def measure(udid, device, ref, commit, bundle, made, out, folder, env):
     replace_app(udid, bundle, device['simulated'])
     result = {
-        'ref': ref, 'commit': commit, 'image': library.IMAGE, 'photos': library.PHOTOS, 'seed': library.SEED, 'device': device,
+        'ref': ref, 'commit': commit, 'image': library.IMAGE, 'photos': library.PHOTOS, 'seed': library.SEED, 'library': library.VERSION, 'device': device,
         'load': [os.getloadavg()[0]], 'journeys': {}}
     if 'PASSES' in env:
         result['trial'] = True
     for name in JOURNEYS:
         print(f'{ref} {name}', flush=True)
-        result['journeys'][name] = journey(udid, made, name, folder, env)
+        result['journeys'][name] = journey(udid, made, name, folder, env, device['simulated'])
         result['load'].append(round(os.getloadavg()[0], 2))
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(result, indent=1) + '\n')

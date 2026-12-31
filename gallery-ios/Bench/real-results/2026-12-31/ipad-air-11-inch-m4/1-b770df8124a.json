@@ -379,5 +379,5 @@
    }
   }
  },
- "note": "XCTHitchMetric said 0 for every pass and was removed: beside Instruments it missed every late frame. Late frames are not measured here."
+ "note": "XCTHitchMetric said 0 for every pass and was removed: beside Instruments it missed every late frame. Late frames are not measured here. The search times also hold XCTest's wait until nothing on the screen moves, so they are too high. Library version 1."
 }
