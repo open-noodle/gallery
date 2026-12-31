@@ -76,8 +76,9 @@ class SpaceState(
 
   fun isOn(choice: SpaceChoice): Boolean = asked[choice] ?: said(choice) ?: false
 
-  fun access(operation: SpaceOperation): CollectionAccess =
-    spaceAccess(operation, space?.role, context, space?.management, space?.hasPeople ?: true)
+  /** [album]: the one it is about, whose own people may do more with it. */
+  fun access(operation: SpaceOperation, album: SpaceAlbum? = null): CollectionAccess =
+    spaceAccess(operation, space?.role, context, space?.management, space?.hasPeople ?: true, album?.role)
 
   fun actionsOn(member: SpaceMember): Set<MemberAction> = space?.let { memberActions(it, member, context) }.orEmpty()
 }

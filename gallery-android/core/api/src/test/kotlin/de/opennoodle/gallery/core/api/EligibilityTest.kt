@@ -1,5 +1,6 @@
 package de.opennoodle.gallery.core.api
 
+import de.opennoodle.gallery.core.model.AlbumRole
 import de.opennoodle.gallery.core.model.Capabilities
 import de.opennoodle.gallery.core.model.Capability
 import de.opennoodle.gallery.core.model.SpaceRole
@@ -184,6 +185,8 @@ class EligibilityTest {
     says("hidden", AssetAction.RemoveFromAlbum, mine, on = Surface.SpaceAlbum(null))
     says("hidden", AssetAction.RemoveFromAlbum, mine, on = Surface.SpaceAlbum(SpaceRole.Viewer))
     says("RemoveFromAlbum 0", AssetAction.RemoveFromAlbum, theirs, on = Surface.SpaceAlbum(SpaceRole.Editor))
+    says("RemoveFromAlbum 0", AssetAction.RemoveFromAlbum, theirs, on = Surface.SpaceAlbum(SpaceRole.Viewer, AlbumRole.Editor))
+    says("hidden", AssetAction.RemoveFromAlbum, mine, on = Surface.SpaceAlbum(SpaceRole.Viewer, AlbumRole.Viewer))
     says("NothingOnServer RemoveFromAlbum", AssetAction.RemoveFromAlbum, local, on = Surface.SpaceAlbum(SpaceRole.Editor))
   }
 
