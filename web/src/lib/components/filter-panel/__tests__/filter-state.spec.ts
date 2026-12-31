@@ -291,6 +291,14 @@ describe('buildFilterContext', () => {
     });
   });
 
+  it('sends shared favorites with the favorites filter, and never without it', () => {
+    const state = { ...createFilterState(), isFavorite: true, sharedFavorites: true };
+
+    expect(buildFilterContext(state)).toEqual({ isFavorite: true, withSharedFavorites: true });
+    expect(buildFilterContext(state, ['isFavorite'])).toBeUndefined();
+    expect(buildFilterContext({ ...state, isFavorite: undefined })).toBeUndefined();
+  });
+
   it('should exclude has-no-album from dependent suggestion context when requested', () => {
     const state = { ...createFilterState(), isNotInAlbum: true, rating: 4 };
 

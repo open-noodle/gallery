@@ -159,8 +159,8 @@
     }
   });
 
-  const handleUnmerge = () => {
-    timelineManager.removeAssets(assetMultiSelectManager.ownedAssets.map((a) => a.id));
+  const handleUnmerge = (assetIds: string[]) => {
+    timelineManager.removeAssets(assetIds);
     assetMultiSelectManager.clear();
     viewMode = PersonPageViewMode.VIEW_ASSETS;
   };

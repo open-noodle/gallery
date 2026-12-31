@@ -47,7 +47,10 @@ tasks.withType<Test>().configureEach {
       events("started", "failed", "skipped")
       exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
     }
-    timeout = java.time.Duration.ofMinutes(25)
+    // The nightly's random tests take longer than that: on a runner 500 worlds of the backup (-Pruns) about half an hour, and 20,000
+    // sequences of the device index (-Psequences) 15 to more than 25 minutes.
+    val isNightly = listOf("runs", "sequences").any { providers.gradleProperty(it).isPresent }
+    timeout = java.time.Duration.ofMinutes(if (isNightly) 60 else 25)
   }
 }
 

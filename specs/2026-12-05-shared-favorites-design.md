@@ -74,6 +74,7 @@ asset visible.
 | Photos timeline | `GET /timeline/buckets`, `/timeline/bucket` with `withSharedFavorites` | yes |
 | Space timeline | same, with `spaceId`: hearts shared in that Space only | yes |
 | Filter suggestions | `withSharedFavorites` narrows the facets; new `hasSharedFavorites` | yes |
+| Cities of a country, models of a make (`GET /search/suggestions`) | `withSharedFavorites`, sent by the web panel with `isFavorite` | yes, added after 6.0 |
 | Text search on those two pages | `POST /search/smart` with `withSharedFavorites` | yes |
 | Mobile search mode on Photos and in a space | `POST /search/options`, `/timeline/buckets`, `/timeline/bucket`, `/search/smart`, `/search/metadata` with `withSharedFavorites`; new `hasSharedFavorites` in the options' availability | yes |
 | Map, albums, search page, `/favorites` | none | no: the chip is not offered |

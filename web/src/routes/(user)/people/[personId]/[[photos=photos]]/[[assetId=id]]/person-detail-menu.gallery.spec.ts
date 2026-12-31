@@ -191,3 +191,71 @@ describe('Fix incorrect match with photos of other people selected', () => {
     await expect.element(page.getByText('fix_incorrect_match')).not.toBeInTheDocument();
   });
 });
+
+describe('Fix incorrect match that fails', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    sdkMock.reassignFaces.mockReset();
+    sdkMock.getAllSpaces.mockResolvedValue([]);
+    sdkMock.getAllPeople.mockResolvedValue({
+      people: [{ ...person, id: 'person-3', name: 'Bob' }],
+      total: 1,
+      hidden: 0,
+      hasNextPage: false,
+    });
+    sdkMock.createPerson.mockResolvedValue({ ...person, id: 'person-2', name: '' });
+    mockAssetMultiSelectManager.selectionActive = true;
+    mockAssetMultiSelectManager.assets = mockAssetMultiSelectManager.ownedAssets = [{ id: 'mine' }];
+  });
+
+  const openPanel = async () => {
+    await renderPage();
+    await userEvent.click(page.getByRole('button', { name: 'menu' }));
+    await userEvent.click(page.getByText('fix_incorrect_match'));
+  };
+
+  it('keeps the photos, the selection and the panel, and a second try uses the same new person', async () => {
+    sdkMock.reassignFaces.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce([]);
+    await openPanel();
+    const create = page.getByRole('button', { name: 'create_new_person' }).first();
+
+    await userEvent.click(create);
+
+    await vi.waitFor(() => expect(toastManager.danger).toHaveBeenCalled());
+    await expect.element(create).toBeEnabled();
+    await expect.element(page.getByTestId('space-person-timeline')).not.toHaveAttribute('data-removed', 'mine');
+    expect(mockAssetMultiSelectManager.clear).not.toHaveBeenCalled();
+    expect(toastManager.primary).not.toHaveBeenCalled();
+
+    await userEvent.click(create);
+
+    await expect.element(page.getByTestId('space-person-timeline')).toHaveAttribute('data-removed', 'mine');
+    expect(sdkMock.createPerson).toHaveBeenCalledOnce();
+    expect(sdkMock.reassignFaces).toHaveBeenLastCalledWith(expect.objectContaining({ id: 'person-2' }));
+  });
+
+  it('keeps them when somebody who exists was picked, too', async () => {
+    sdkMock.reassignFaces.mockRejectedValueOnce(new Error('offline'));
+    await openPanel();
+    await userEvent.click(page.getByTestId('reassign-people-grid').getByText('Bob'));
+    const reassign = page.getByRole('button', { name: 'reassign', exact: true }).first();
+
+    await userEvent.click(reassign);
+
+    await vi.waitFor(() => expect(toastManager.danger).toHaveBeenCalled());
+    await expect.element(reassign).toBeEnabled();
+    await expect.element(page.getByTestId('space-person-timeline')).not.toHaveAttribute('data-removed', 'mine');
+    expect(mockAssetMultiSelectManager.clear).not.toHaveBeenCalled();
+  });
+
+  // Escape clears the selection behind the open panel.
+  it('takes off the page the photos it moved, not the selection of that moment', async () => {
+    sdkMock.reassignFaces.mockResolvedValue([]);
+    await openPanel();
+    mockAssetMultiSelectManager.ownedAssets = [];
+
+    await userEvent.click(page.getByRole('button', { name: 'create_new_person' }).first());
+
+    await expect.element(page.getByTestId('space-person-timeline')).toHaveAttribute('data-removed', 'mine');
+  });
+});

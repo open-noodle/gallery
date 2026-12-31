@@ -41,6 +41,23 @@ import XCTest
     return GridPictures(catalog, LibraryPictures(catalog, loader, folder: folder) { false })
   }
 
+  func testOnlyAListWithASelectionBarAllowsSelection() async throws {
+    let scene: UIWindowScene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+    let images: GridPictures = pictures()
+    let bar: (TimelineModel) -> AnyView = { _ in AnyView(EmptyView()) }
+    let tab: String = ShellPlace.library.rawValue
+    for enabled: Bool in [false, true] {
+      let stage: GridStage = GridStage()
+      let window: UIWindow = UIWindow(windowScene: scene)
+      let page: ListPhotosGrid = ListPhotosGrid({ Unread() }, images, place: nil, selectionBar: enabled ? bar : nil) { _, _, _, _ in }
+      window.rootViewController = UIHostingController(rootView: page.environment(stage).environment(\.shellPlace, tab))
+      window.isHidden = false
+      defer { window.isHidden = true }
+      for _ in 0..<300 where stage.grid(of: tab)?.view?.window == nil { try await Task.sleep(for: .milliseconds(10)) }
+      XCTAssertEqual(stage.grid(of: tab)?.selectable, enabled)
+    }
+  }
+
   /// Given such a page in each tab, then its grid is known in that tab and in no other: the shell's search asks the tab it is in
   /// for the grid to put its results in. It was known in Collections whatever tab it was in, so a search elsewhere changed nothing.
   func testItsGridIsKnownInTheTabItIsIn() async throws {

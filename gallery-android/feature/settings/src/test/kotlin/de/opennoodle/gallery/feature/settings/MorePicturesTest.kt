@@ -81,7 +81,7 @@ class MorePicturesTest {
       }
     }
     compose.waitForIdle()
-    if (name.startsWith("whats-new")) compose.waitUntil(10_000) { compose.onAllNodesWithTag("feature-picture").fetchSemanticsNodes().isNotEmpty() }
+    if (name.startsWith("whats-new")) compose.waitUntil(10_000) { compose.onAllNodesWithTag("feature-picture").fetchSemanticsNodes().size == WhatsNew.highlights.size }
     val compare = RoborazziOptions.CompareOptions(changeThreshold = .003f, imageComparator = SimpleImageComparator(maxDistance = .1f, hShift = 1, vShift = 1))
     compose.onNodeWithTag("window").captureRoboImage("src/test/pictures/$name.png", RoborazziOptions(compareOptions = compare))
   }

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { focusTrap } from '#lib/actions/focus-trap.ts';
   import Portal from '#lib/elements/Portal.svelte';
+  import { t } from 'svelte-i18n';
   import type { Snippet } from 'svelte';
 
   interface Props {
@@ -44,7 +45,7 @@
     <button
       type="button"
       class="absolute inset-0 touch-none bg-black/50"
-      aria-label="Close filters"
+      aria-label={$t('close')}
       tabindex="-1"
       onclick={onClose}
     ></button>
