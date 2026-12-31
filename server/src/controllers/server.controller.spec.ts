@@ -40,7 +40,7 @@ describe(ServerController.name, () => {
         .get('/server/version')
         .set('User-Agent', 'immich-android/3.3.1');
       expect(status).toBe(200);
-      expect(headers.vary).toContain('User-Agent, X-Gallery-App');
+      expect(headers.vary).toContain('X-Gallery-App');
       expect(versionService.getVersion).toHaveBeenCalledWith(
         expect.objectContaining({ 'user-agent': 'immich-android/3.3.1' }),
       );

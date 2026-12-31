@@ -140,7 +140,7 @@ Gallery's memory type policy, shared by every memory stream version, the memory 
 `GET /memories`:
 - `birthday` rows (immich-30831) go where upstream sends them: MemoriesV2 / MemoryToAssetsV2 and the
   list, never V1 (upstream narrowed V1 to `on_this_day` for clients that cannot decode the type).
-  `withBirthday` is false on V1 and, for the list, for a Gallery app before 5.8.0 (`legacyGalleryApp`).
+  `withBirthday` is false on V1 only.
 - `rule` rows reach fork-aware clients only (#1013): a stock Immich app cannot decode the type
   and would abort its whole sync. That holds on MemoriesV2 too: a stock app at 3.3+ requests it
   from a Gallery server, whose 5.x version clears upstream's 3.3.0 gate.
