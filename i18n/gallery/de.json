@@ -1626,6 +1626,7 @@
   "import_step_import": "Importieren",
   "import_step_review": "Überprüfen",
   "import_stop": "Import anhalten",
+  "import_stopped_albums_body": "Was bisher importiert wurde, ist in deiner Bibliothek und in den Alben.",
   "import_stopped_body": "Was bisher importiert wurde, ist in deiner Bibliothek. Alben werden gefüllt, sobald du fortfährst und der Import fertig ist.",
   "import_stopped_title": "Import angehalten",
   "import_stopping": "Wird nach dieser Datei angehalten …",

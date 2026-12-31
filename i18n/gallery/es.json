@@ -1624,6 +1624,7 @@
   "import_step_import": "Importar",
   "import_step_review": "Revisar",
   "import_stop": "Detener importación",
+  "import_stopped_albums_body": "Lo importado hasta ahora está en tu biblioteca y en los álbumes.",
   "import_stopped_body": "Lo importado hasta ahora está en tu biblioteca. Los álbumes se rellenarán cuando continúes y termine la importación.",
   "import_stopped_title": "Importación detenida",
   "import_stopping": "Se detendrá tras este archivo…",

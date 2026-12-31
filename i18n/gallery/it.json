@@ -1624,6 +1624,7 @@
   "import_step_import": "Importazione",
   "import_step_review": "Revisione",
   "import_stop": "Interrompi importazione",
+  "import_stopped_albums_body": "Ciò che è stato importato finora è nella tua libreria e negli album.",
   "import_stopped_body": "Ciò che è stato importato finora è nella tua libreria. Gli album verranno riempiti quando riprendi e completi l'importazione.",
   "import_stopped_title": "Importazione interrotta",
   "import_stopping": "Arresto dopo questo file…",

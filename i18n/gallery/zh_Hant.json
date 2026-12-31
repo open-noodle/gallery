@@ -1637,6 +1637,7 @@
   "import_step_import": "匯入",
   "import_step_review": "檢閱",
   "import_stop": "停止匯入",
+  "import_stopped_albums_body": "目前已匯入的內容已在您的媒體庫和相簿中。",
   "import_stopped_body": "目前已匯入的內容已在您的媒體庫中。繼續並完成匯入後才會填入相簿。",
   "import_stopped_title": "匯入已停止",
   "import_stopping": "將在此檔案完成後停止…",
