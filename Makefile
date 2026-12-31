@@ -66,6 +66,13 @@ upstream-preflight:
 upstream-rebase-ready:
 	$(UPSTREAM_PREFLIGHT) run ready
 
+# Merge an Immich release into the current update branch and settle the conflicts that have one right answer:
+# `make upstream-merge TARGET=refs/upstream/vX.Y.Z`. Settle the rest, then `make upstream-merge CONTINUE=1`
+# checks the types and commits. See docs/docs/developer/upstream-rebase-process.md.
+.PHONY: upstream-merge
+upstream-merge:
+	$(UPSTREAM_PREFLIGHT) run upstream-merge $(if $(CONTINUE),--continue,$(if $(TARGET),--target $(TARGET),))
+
 .PHONY: upstream-batch-plan
 upstream-batch-plan:
 	$(UPSTREAM_PREFLIGHT) run batch-plan

@@ -13,6 +13,7 @@
     "ready": "tsx src/index.ts ready",
     "batch-plan": "tsx src/index.ts batch-plan",
     "next-batch": "tsx src/index.ts next-batch",
+    "upstream-merge": "tsx src/index.ts upstream-merge",
     "rolling-start": "tsx src/index.ts rolling-start",
     "rolling-status": "tsx src/index.ts rolling-status",
     "sync-fork-main": "tsx src/index.ts sync-fork-main",

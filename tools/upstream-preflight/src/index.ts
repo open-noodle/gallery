@@ -62,6 +62,7 @@ import {
   collectForkSurfaceSignals,
 } from './signals';
 import type { ClassifiedCommit, Manifest } from './types';
+import { finishUpstreamMerge, startUpstreamMerge } from './upstream-merge';
 
 const program = new Command()
   .name('gallery-upstream-preflight')
@@ -404,6 +405,26 @@ program
       expectedUpstreamHead,
       checks: manifest.checks,
     });
+  });
+
+program
+  .command('upstream-merge')
+  .option('--target <ref>', 'Immich tag or commit to merge into this branch')
+  .option('--continue', 'check and commit the merge once it is settled')
+  .action((options: { target?: string; continue?: boolean }) => {
+    try {
+      const cwd = runGit(process.cwd(), ['rev-parse', '--show-toplevel']);
+      if (options.continue) {
+        finishUpstreamMerge(cwd, console.log);
+      } else if (options.target) {
+        startUpstreamMerge(cwd, options.target, console.log);
+      } else {
+        throw new Error('Pass --target <ref> or --continue.');
+      }
+    } catch (error) {
+      console.error(errorMessage(error));
+      process.exitCode = 1;
+    }
   });
 
 program
