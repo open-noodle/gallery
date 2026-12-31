@@ -20,6 +20,7 @@ import FeatureTags
 import GalleryStrings
 import SwiftUI
 import UIDesign
+import UITimeline
 
 /// What the features bring to the shell: the places, rows and destinations of albums, spaces, the library, search, the
 /// backup's row and mark, the viewer and the memory lane.
