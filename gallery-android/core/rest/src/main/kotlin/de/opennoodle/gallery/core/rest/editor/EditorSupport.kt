@@ -5,15 +5,21 @@ import de.opennoodle.gallery.core.api.AssetKind
 import de.opennoodle.gallery.core.api.AssetVisibility
 import de.opennoodle.gallery.core.api.isEditableStill
 import de.opennoodle.gallery.core.model.RemoteId
+import de.opennoodle.gallery.core.model.ServerKind
 import de.opennoodle.gallery.core.rest.connect.ServerFacts
 import de.opennoodle.gallery.core.rest.connect.ServerVersion
 
 /**
  * Which of the editor's tools a server has. Crop, rotate and mirror are Immich's from 2.6.0 (`syncAssetEditsV1`, as the Flutter app
- * decides), or wherever the server declares `AssetEditsV1`. Colours and trims are Gallery's from 5.11.1: an older Gallery stored a
- * trim as an action of `asset_edit`, which apps that cannot decode it fail their sync on, so it is never sent one. Unknown: none.
+ * decides), or wherever the server declares `AssetEditsV1`. Trims are Gallery's from the first candidate of 5.9.0 and colours from the
+ * second: an older Gallery stored a trim as an action of `asset_edit`, which apps that cannot decode it fail their sync on, so it is
+ * never sent one. Unknown: none. `fixtures/server_facts` holds both apps to it.
  */
-data class EditorServer(val transforms: Boolean = false, val adjust: Boolean = false, val trim: Boolean = false) {
+data class EditorServer(
+  val transforms: Boolean = false, val adjust: Boolean = false, val trim: Boolean = false,
+  /** Which photos of others the viewer may edit is asked of it (`POST /assets/editable`), from 5.8.0. */
+  val othersPhotos: Boolean = false,
+) {
   companion object {
     val None = EditorServer()
 
@@ -21,12 +27,11 @@ data class EditorServer(val transforms: Boolean = false, val adjust: Boolean = f
       val version = facts.version ?: return None
       val features = facts.features ?: return None
       val transforms = features.syncRequestTypes?.contains("AssetEditsV1") ?: (version >= ServerVersion(2, 6, 0))
-      val gallery = !facts.isStockImmich && version >= SIDE_TABLES
-      return EditorServer(transforms, adjust = transforms && gallery, trim = gallery)
+      fun since(release: ServerVersion) = facts.kind == ServerKind.Gallery && version >= release
+      return EditorServer(
+        transforms, adjust = transforms && since(ServerVersion(5, 9, 0, 1)), trim = since(ServerVersion(5, 9, 0, 0)), othersPhotos = since(ServerVersion(5, 8, 0)),
+      )
     }
-
-    /** The release that moved trims out of `asset_edit` (`asset_video_trim`) and brought colours (`asset_image_adjust`). */
-    val SIDE_TABLES = ServerVersion(5, 11, 1)
   }
 }
 

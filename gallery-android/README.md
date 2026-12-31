@@ -434,7 +434,7 @@ the overview share), `PhotoSession` the rewind and the photo queues, `SeriesSess
 kept per user and day or queue in `MarksStore`, written in the order they change. `CleanupContractTest` walks the Flutter flows through the
 real sessions against the strict contract server and serves all 76 fixtures.
 
-- **Who is asked**: `ServerKind` (declared sync types, else a fork version). Stock Immich and an unknown server get nothing; a 404 or 403 is
+- **Who is asked**: a Gallery (`ServerFacts.kind`). Stock Immich and an unknown server get nothing; a 404 or 403 is
   "no" for good; a network failure "no for now", unless the account had it before (`ServerCache`), when it says it needs the server.
 - **Trash** goes through `POST /cleanup/commit`; its undo and a burst's stack through `Mutation.Restore` and `Mutation.Stack`
   (`MutationCleanupActions`). No file of this phone is touched, and the confirmation and the finish screen say so.
@@ -460,7 +460,7 @@ moment seen before opens offline; the rest says it needs the server. `ExtrasCont
 ## Editor
 
 `core:rest`'s `editor` package holds all of it but the pages. Crop, mirror and turn are Immich's (`/assets/{id}/edits`, from 2.6.0 or
-where `AssetEditsV1` is declared); colours (`/adjust`) and trims (`/trim`) are Gallery's side tables, from 5.11.1 only, because an older
+where `AssetEditsV1` is declared); trims (`/trim`) and colours (`/adjust`) are Gallery's side tables, from 5.9.0 only, because an older
 Gallery kept trims as an action of `asset_edit` and every installed app fails its sync on an action it cannot decode. Only those three
 actions are ever sent (`EditAction.wire`), and a photo whose edits hold one of a kind this app does not know keeps them: crop and turn are
 then not offered (`TransformEdits.of` is null). `EditorServer` and `EditTools` say who gets what: the owner's own stills and videos of two

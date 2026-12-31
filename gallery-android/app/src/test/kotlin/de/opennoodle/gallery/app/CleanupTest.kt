@@ -7,10 +7,6 @@ import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.core.model.Navigation
 import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.core.model.Route
-import de.opennoodle.gallery.core.rest.cleanup.ServerKind
-import de.opennoodle.gallery.core.rest.connect.ServerFacts
-import de.opennoodle.gallery.core.rest.connect.ServerFeatures
-import de.opennoodle.gallery.core.rest.connect.ServerVersion
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.runBlocking
@@ -45,15 +41,6 @@ class CleanupTest {
     assertTrue(mutations.started.none { it is Mutation.Trash || it is Mutation.DeleteForever })
     assertEquals(1, synced)
     assertEquals(AppError.Offline, MutationCleanupActions(Mutations(AppError.Offline)) {}.restore(listOf(a)))
-  }
-
-  @Test
-  fun `the server's kind, declared types first, then a fork version, and nothing while unknown`() {
-    fun facts(version: ServerVersion?, types: Set<String>?) = ServerFacts(version, ServerFeatures(syncRequestTypes = types))
-    assertEquals(ServerKind.Gallery, cleanupKind(facts(ServerVersion(5, 11, 1), setOf("SharedSpacesV1", "AssetsV1"))))
-    assertEquals(ServerKind.Gallery, cleanupKind(facts(ServerVersion(5, 2, 0), null)))
-    assertEquals(ServerKind.Stock, cleanupKind(facts(ServerVersion(3, 4, 2), setOf("AssetsV1"))))
-    assertEquals(ServerKind.Unknown, cleanupKind(facts(null, null)))
   }
 
   @Test

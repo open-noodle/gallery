@@ -5,6 +5,7 @@ import de.opennoodle.gallery.core.http.HttpTransport
 import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.core.model.AppException
 import de.opennoodle.gallery.core.model.RemoteId
+import de.opennoodle.gallery.core.model.ServerKind
 import de.opennoodle.gallery.core.rest.patient
 import de.opennoodle.gallery.testing.ContractFixtures
 import de.opennoodle.gallery.testing.ContractServer

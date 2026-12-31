@@ -1,5 +1,6 @@
 package de.opennoodle.gallery.core.sync
 
+import de.opennoodle.gallery.core.model.ServerKind
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -7,9 +8,9 @@ import org.junit.Test
 
 /** 4.4, rule 4: a declaration beats the version, none is not an empty one, and without one the version rules of the app apply. */
 class SyncRequestsTest {
-  private fun types(version: String, declared: Set<String>? = null, featureLevel: Int = 0): Set<String> {
+  private fun types(version: String, declared: Set<String>? = null, featureLevel: Int = 0, kind: ServerKind = ServerKind.Gallery): Set<String> {
     val (major, minor, patch) = version.split('.').map { it.toInt() }
-    val types = requestTypes(SyncServerFacts(major, minor, patch, featureLevel, declared))
+    val types = requestTypes(SyncServerFacts(major, minor, patch, featureLevel, declared, kind))
     assertEquals("no type twice", types.size, types.toSet().size)
     return types.map { it.name }.toSet()
   }
@@ -32,8 +33,11 @@ class SyncRequestsTest {
   private val versions = listOf("1.140.0", "2.5.0", "3.0.1", "3.4.2", "5.0.0", "5.0.1", "5.1.0", "5.2.0", "5.6.0", "5.7.1", "5.12.0", "6.0.0")
 
   @Test
-  fun `stock Immich is asked for nothing of Gallery's`() {
-    for (version in listOf("2.5.0", "3.0.1", "3.4.2", "4.0.0", "5.0.0")) assertEquals(version, emptySet<String>(), types(version) intersect fork)
+  fun `stock Immich is asked for nothing of Gallery's, whatever its number, and neither is what was not read`() {
+    for (version in versions + "4.0.0" + "9.1.0") for (kind in listOf(ServerKind.Stock, ServerKind.Unknown)) {
+      assertEquals("$kind $version", emptySet<String>(), types(version, kind = kind) intersect fork)
+    }
+    assertEquals("5.0.0 has no spaces", emptySet<String>(), types("5.0.0") intersect fork)
   }
 
   /** What each release knew; a type it did not know would have failed the whole stream (SyncEndToEndTest, 5.2.0). */
@@ -125,18 +129,22 @@ class SyncRequestsTest {
     assertEquals(emptySet<String>(), facts("""{"syncRequestTypes":[]}""").declared)
     assertEquals(setOf("SharedSpacesV1"), facts("""{"syncRequestTypes":["SharedSpacesV1"]}""").declared)
     assertEquals(null, SyncServer.facts(SyncServer.parse("{}")!!, null))
+    assertEquals(
+      listOf(ServerKind.Unknown, ServerKind.Stock, ServerKind.Gallery, ServerKind.Gallery),
+      listOf(null, "{}", """{"syncRequestTypes":[]}""", """{"peopleStatistics":false}""").map { facts(it).kind },
+    )
   }
 
   @Test
   fun `the people of spaces are built here only after a stream that asked for all five of their types and held none of their lines back`() {
-    val types = requestTypes(SyncServerFacts(5, 12, 0, 0, all))
+    val types = requestTypes(SyncServerFacts(5, 12, 0, 0, all, ServerKind.Gallery))
     assertTrue(spacePeopleSynced(types, emptySet()))
     assertTrue("another type held back says nothing about them", spacePeopleSynced(types, setOf("MemoryV2")))
     for (held in listOf("SharedSpacePersonV1", "SharedSpacePersonFaceDeleteV1", "SharedSpaceAssetFaceUpdateV1", "SharedSpacePersonAliasV1", "PersonIdentityV1")) {
       assertFalse(held, spacePeopleSynced(types, setOf(held)))
     }
     for (missing in listOf("SharedSpacePeopleV1", "SharedSpaceAssetFacesV1", "SharedSpacePersonFacesV1", "SharedSpacePersonAliasesV1", "SpacePersonFavoritesV1")) {
-      assertFalse(missing, spacePeopleSynced(requestTypes(SyncServerFacts(5, 12, 0, 0, all - missing)), emptySet()))
+      assertFalse(missing, spacePeopleSynced(requestTypes(SyncServerFacts(5, 12, 0, 0, all - missing, ServerKind.Gallery)), emptySet()))
     }
   }
 }
