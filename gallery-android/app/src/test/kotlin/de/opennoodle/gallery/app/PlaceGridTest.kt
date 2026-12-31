@@ -4,8 +4,10 @@ import androidx.activity.ComponentActivity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -16,6 +18,7 @@ import de.opennoodle.gallery.core.api.AssetKind
 import de.opennoodle.gallery.core.api.AssetVisibility
 import de.opennoodle.gallery.core.api.Eligibility
 import de.opennoodle.gallery.core.api.IndexSnapshot
+import de.opennoodle.gallery.core.api.MapFilter
 import de.opennoodle.gallery.core.api.RowChange
 import de.opennoodle.gallery.core.api.Surface
 import de.opennoodle.gallery.core.api.TimelineCapability
@@ -50,12 +53,15 @@ class PlaceGridTest {
   @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
 
   private val owner = RemoteId(1, 1)
-  private val snapshot = IndexSnapshot(1, 3, null, longArrayOf(1, 2, 3), IntArray(3) { 20_000 }, IntArray(3), IntArray(3), intArrayOf(0))
+  private fun index(vararg rows: Long): IndexSnapshot =
+    IndexSnapshot(1, rows.size, null, rows, IntArray(rows.size) { 20_000 }, IntArray(rows.size), IntArray(rows.size), intArrayOf(0))
 
-  private inner class Source(override val scope: TimelineScope) : TimelineSource {
+  private val snapshot = index(1, 2, 3)
+
+  private inner class Source(override val scope: TimelineScope, visible: IndexSnapshot = snapshot) : TimelineSource {
     val asked = ArrayList<RowKey>()
     override val capabilities = emptySet<TimelineCapability>()
-    override val state = MutableStateFlow<TimelineState>(TimelineState.Ready(snapshot))
+    override val state = MutableStateFlow<TimelineState>(TimelineState.Ready(visible))
     override val changes = emptyFlow<RowChange>()
     override suspend fun details(rows: Collection<RowKey>): List<AssetDetails> {
       asked += rows
@@ -76,8 +82,8 @@ class PlaceGridTest {
   private var readOnly by mutableStateOf(false)
 
   @Composable
-  private fun Photos() {
-    val shown = photos ?: return
+  private fun Photos(shown: ShownPhotos? = photos) {
+    if (shown == null) return
     val host = rememberPlaceGrid(grid, shown, readOnly, null, null) { scope, row -> opened += scope to row }
     host.Photos(shown, rememberOverviewState(), 24.dp, Modifier)
   }
@@ -120,6 +126,42 @@ class PlaceGridTest {
     compose.runOnIdle { readOnly = false }
     compose.waitForIdle()
     assertEquals(0, drawn.last().selection!!.state.value.size)
+  }
+
+  private val landscape = GeoBounds(38.0, -11.0, 40.0, -7.0)
+
+  private fun turnMap(scope: TimelineScope.Map, visible: IndexSnapshot = snapshot): GridPage {
+    val portrait = TimelineScope.Map(GeoBounds(37.0, -10.0, 41.0, -8.0))
+    var current = ShownPhotos(portrait, snapshot, Source(portrait))
+    val restored = StateRestorationTester(compose)
+    restored.setContent { Photos(remember { current }) }
+    compose.waitForIdle()
+    selectTwo(drawn.last())
+    current = ShownPhotos(scope, visible, Source(scope, visible))
+    restored.emulateSavedInstanceStateRestore()
+    compose.waitForIdle()
+    return drawn.last()
+  }
+
+  @Test
+  fun `turning the phone keeps just the selected photos still in sight on the map`() {
+    val page = turnMap(TimelineScope.Map(landscape), index(2, 3, 4))
+    val selection = checkNotNull(page.selection)
+    compose.waitUntil(5_000) { selection.state.value.isComplete }
+    assertEquals(1, selection.state.value.size)
+    assertEquals(RemoteId(2, 2), selection.state.value.facts.single().ref.remote)
+  }
+
+  @Test
+  fun `a different map filter does not inherit the selection after a turn`() {
+    val page = turnMap(TimelineScope.Map(landscape, MapFilter(partners = true)))
+    assertEquals(0, page.selection!!.state.value.size)
+  }
+
+  @Test
+  fun `a different place search does not inherit the selection after a turn`() {
+    val page = turnMap(TimelineScope.Map(landscape, MapFilter(), setOf("Portugal")))
+    assertEquals(0, page.selection!!.state.value.size)
   }
 
   @Test

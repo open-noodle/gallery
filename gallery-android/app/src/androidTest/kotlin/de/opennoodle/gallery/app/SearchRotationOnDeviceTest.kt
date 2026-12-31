@@ -278,6 +278,7 @@ class SearchRotationOnDeviceTest {
     fun photos() = device.findObjects(tile).sortedWith(compareBy({ it.visibleCenter.y }, { it.visibleCenter.x }))
     fun button(tag: String) = checkNotNull(device.wait(Until.findObject(By.res(tag)), 15_000)) { "Missing $tag" }
     try {
+      device.setOrientationPortrait()
       startSteady()
       for (route in listOf(Route.Place(cities.distinct().single()), Route.Map(location))) {
         val model = modelOf(shownWindow())
@@ -302,13 +303,22 @@ class SearchRotationOnDeviceTest {
         assertEquals("$route long press", setOf(RemoteId.parse(library.ids.last())), chosen(1))
         photos()[1].click()
         val expected = library.ids.takeLast(2).map { RemoteId.parse(it)!! }.toSet()
-        assertEquals("$route before rotation", expected, chosen(2))
+        assertEquals("$route before recreation", expected, chosen(2))
         val window = shownWindow()
         instrumentation.runOnMainSync { window.recreate() }
         withTimeout(10_000) { while (shownWindow() === window) delay(100) }
         assertTrue(button("action:Share").isEnabled)
         assertTrue(button("action:AddTo").isEnabled)
-        assertEquals("$route after rotation", expected, chosen(2))
+        assertEquals("$route after recreation", expected, chosen(2))
+        if (route is Route.Map) {
+          assertTrue(device.displayHeight > device.displayWidth)
+          device.setOrientationLandscape()
+          device.waitForIdle()
+          assertTrue(device.displayWidth > device.displayHeight)
+          assertTrue(button("action:Share").isEnabled)
+          assertTrue(button("action:AddTo").isEnabled)
+          assertEquals("$route in landscape", expected, chosen(2))
+        }
         button("action:Favorite").click()
         check(device.wait(Until.gone(By.res("selection-bar")), 15_000)) { "Selection stayed open in $route" }
         val favorites = library.ids.filter { id -> parse(call(address, "GET", "/assets/$id", library.token, null)).getValue("isFavorite").jsonPrimitive.content == "true" }
@@ -316,6 +326,8 @@ class SearchRotationOnDeviceTest {
       }
     } finally {
       finish()
+      device.setOrientationNatural()
+      device.unfreezeRotation()
       core.signIn.signOut()
     }
   }
