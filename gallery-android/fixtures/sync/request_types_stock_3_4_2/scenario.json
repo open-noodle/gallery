@@ -2,7 +2,7 @@
   "format": 1,
   "suite": "sync",
   "id": "request_types_stock_3_4_2",
-  "description": "A stock Immich 3.4.2 server declaring nothing: only stock request types, V1 variants.",
+  "description": "A stock Immich 3.4.2 server declaring nothing: only stock request types, in the versions Immich has had since 3.3.0.",
   "tags": [
     "request-types"
   ],
@@ -22,7 +22,7 @@
         "requests": [
           {
             "types": [
-              "AuthUsersV1",
+              "AuthUsersV2",
               "UsersV1",
               "AssetsV2",
               "AssetExifsV1",
@@ -36,13 +36,13 @@
               "AlbumAssetsV2",
               "AlbumAssetExifsV1",
               "AlbumToAssetsV1",
-              "MemoriesV1",
-              "MemoryToAssetsV1",
+              "MemoriesV2",
+              "MemoryToAssetsV2",
               "StacksV1",
               "PartnerStacksV1",
               "UserMetadataV1",
               "PeopleV1",
-              "AssetFacesV2",
+              "AssetFacesV3",
               "AssetOcrV1"
             ],
             "acks": [

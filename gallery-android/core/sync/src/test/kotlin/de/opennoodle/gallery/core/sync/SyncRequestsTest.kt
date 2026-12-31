@@ -71,7 +71,7 @@ class SyncRequestsTest {
 
   /** The later versions that a 5.x number alone says nothing about. */
   @Test
-  fun `the types of Immich 3 3 are asked for only where they are declared`() {
+  fun `a Gallery is asked for the types of Immich 3 3 only where it declares them`() {
     val newer = mapOf("AuthUsersV2" to "AuthUsersV1", "MemoriesV2" to "MemoriesV1", "MemoryToAssetsV2" to "MemoryToAssetsV1", "AssetFacesV3" to "AssetFacesV2")
     for (version in versions) for ((new, old) in newer) {
       val earlier = if (old == "AssetFacesV2" && version == "1.140.0" || old == "AssetFacesV2" && version == "2.5.0") "AssetFacesV1" else old
@@ -80,6 +80,16 @@ class SyncRequestsTest {
         assertTrue("$old at $version with $declared", types(version, declared).let { new !in it && earlier in it })
       }
     }
+  }
+
+  /** Immich declares nothing. It marks the older ones for removal, and one it does not know fails the whole stream. */
+  @Test
+  fun `stock Immich is asked for the types it has had since 3 3`() {
+    val newer = setOf("AuthUsersV2", "MemoriesV2", "MemoryToAssetsV2", "AssetFacesV3")
+    val older = setOf("AuthUsersV1", "MemoriesV1", "MemoryToAssetsV1", "AssetFacesV2")
+    for (version in listOf("3.0.1", "3.2.4")) assertEquals(version, older, types(version, kind = ServerKind.Stock) intersect (newer + older))
+    for (version in listOf("3.3.0", "4.0.1", "5.0.1")) assertEquals(version, newer, types(version, kind = ServerKind.Stock) intersect (newer + older))
+    assertEquals("not read", older, types("5.0.1", kind = ServerKind.Unknown) intersect (newer + older))
   }
 
   @Test

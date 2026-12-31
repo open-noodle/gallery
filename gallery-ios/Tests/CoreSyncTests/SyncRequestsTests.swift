@@ -67,7 +67,7 @@ struct SyncRequestsTests {
   }
 
   /// The later versions that a 5.x number alone says nothing about.
-  @Test func theTypesOfImmich33AreAskedForOnlyWhereTheyAreDeclared() {
+  @Test func aGalleryIsAskedForTheTypesOfImmich33OnlyWhereItDeclaresThem() {
     let newer = [("AuthUsersV2", "AuthUsersV1"), ("MemoriesV2", "MemoriesV1"), ("MemoryToAssetsV2", "MemoryToAssetsV1"), ("AssetFacesV3", "AssetFacesV2")]
     for version in versions {
       for (new, old) in newer {
@@ -80,6 +80,16 @@ struct SyncRequestsTests {
         }
       }
     }
+  }
+
+  /// Immich declares nothing. It marks the older ones for removal, and one it does not know fails the whole stream.
+  @Test func immichIsAskedForTheTypesItHasHadSince33() {
+    let newer: Set<String> = ["AuthUsersV2", "MemoriesV2", "MemoryToAssetsV2", "AssetFacesV3"]
+    let older: Set<String> = ["AuthUsersV1", "MemoriesV1", "MemoryToAssetsV1", "AssetFacesV2"]
+    let both = newer.union(older)
+    for version in ["3.0.1", "3.2.4"] { #expect(types(version, kind: .stock).intersection(both) == older, "\(version)") }
+    for version in ["3.3.0", "4.0.1", "5.0.1"] { #expect(types(version, kind: .stock).intersection(both) == newer, "\(version)") }
+    #expect(types("5.0.1", kind: .unknown).intersection(both) == older)
   }
 
   @Test func theSecondAssetPayloadFrom30EditsAndSecondFacesFrom26ReadTextFrom30() {

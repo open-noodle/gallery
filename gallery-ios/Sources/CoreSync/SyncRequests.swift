@@ -141,8 +141,10 @@ private let albumPinning = 4
 /// 5.6.0, and declarations with 5.2.3. Any other server is asked for Immich's alone. (The Flutter app asks for both from 5.0.1 on, which 5.1.0 to 5.2.2 answer with 400.)
 func requestTypes(_ server: SyncServerFacts) -> [SyncRequest] {
   func declares(_ type: SyncRequest) -> Bool { server.declared?.contains(type.rawValue) ?? false }
+  // Immich declares nothing and has had these since 3.3.0, as its own app asks. Its version 5 is to drop the older faces.
+  let immich33 = server.kind == .stock && server.atLeast(3, 3)
   func newest(_ newer: SyncRequest, _ older: SyncRequest, if known: Bool? = nil) -> SyncRequest {
-    known ?? declares(newer) ? newer : older
+    known ?? (declares(newer) || immich33) ? newer : older
   }
   let v2 = server.atLeast(3, 0)
   var types: [SyncRequest] = [

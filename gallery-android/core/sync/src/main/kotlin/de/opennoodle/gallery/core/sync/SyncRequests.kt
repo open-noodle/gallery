@@ -137,7 +137,9 @@ internal fun spacePeopleSynced(types: List<SyncRequest>, held: Set<String>): Boo
  */
 internal fun requestTypes(server: SyncServerFacts): List<SyncRequest> {
   fun declares(type: SyncRequest) = server.declared?.contains(type.name) ?: false
-  fun newest(newer: SyncRequest, older: SyncRequest, known: Boolean = declares(newer)) = if (known) newer else older
+  // Immich declares nothing and has had these since 3.3.0, as its own app asks. Its version 5 is to drop the older faces.
+  val immich33 = server.kind == ServerKind.Stock && server.atLeast(3, 3)
+  fun newest(newer: SyncRequest, older: SyncRequest, known: Boolean = declares(newer) || immich33) = if (known) newer else older
   val v2 = server.atLeast(3, 0)
   return buildList {
     add(newest(SyncRequest.AuthUsersV2, SyncRequest.AuthUsersV1))

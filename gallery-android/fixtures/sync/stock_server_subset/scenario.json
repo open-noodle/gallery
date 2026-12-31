@@ -20,7 +20,7 @@
         "requests": [
           {
             "types": [
-              "AuthUsersV1",
+              "AuthUsersV2",
               "UsersV1",
               "AssetsV2",
               "AssetExifsV1",
@@ -34,13 +34,13 @@
               "AlbumAssetsV2",
               "AlbumAssetExifsV1",
               "AlbumToAssetsV1",
-              "MemoriesV1",
-              "MemoryToAssetsV1",
+              "MemoriesV2",
+              "MemoryToAssetsV2",
               "StacksV1",
               "PartnerStacksV1",
               "UserMetadataV1",
               "PeopleV1",
-              "AssetFacesV2",
+              "AssetFacesV3",
               "AssetOcrV1"
             ],
             "acks": [
