@@ -29,7 +29,7 @@ if [ "$("$DIR/tart.app/Contents/MacOS/tart" --version 2>/dev/null)" != "$TART_VE
   rm -rf "$DIR/tart.app"
   mv "$tmp/tart/tart.app" "$DIR/"
 fi
-if ! softnet_ok || [ "$("$SOFTNET_DIR/softnet" --version)" != "softnet $SOFTNET_VERSION" ]; then
+if ! softnet_ok || [[ "$("$SOFTNET_DIR/softnet" --version)" != "softnet $SOFTNET_VERSION"* ]]; then
   fetch softnet "$SOFTNET_VERSION" "$SOFTNET_SHA256"
   echo 'softnet needs root to make the network of a VM; it drops that right before the VM starts.'
   sudo install -d -o root -g wheel -m 755 "$SOFTNET_DIR"
