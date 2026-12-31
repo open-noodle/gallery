@@ -88,7 +88,7 @@ class SearchEndToEndTest(private val variant: String, port: Int) {
       // A year of its own, so whatever earlier runs left does not count.
       val year = 1990 + Random.nextInt(0, 30)
       val ids = (1..3).map { upload(token, "$year-0$it-01T10:00:00.000Z") }
-      answer("PUT", "/assets", token, """{"ids":["${ids[1]}"],"isFavorite":true}""".toRequestBody("application/json".toMediaType()))
+      answer("PATCH", "/assets", token, """{"ids":["${ids[1]}"],"isFavorite":true}""".toRequestBody("application/json".toMediaType()))
       // The app's own client: it says it is Gallery's, as the app does.
       val client = galleryHttpClient(ClientIdentity("5.12.0", "e2e"), FileLog({ folder.root.resolve("log") }, Redactor())).newBuilder()
         .addInterceptor { it.proceed(it.request().newBuilder().header("Authorization", "Bearer $token").build()) }.build()

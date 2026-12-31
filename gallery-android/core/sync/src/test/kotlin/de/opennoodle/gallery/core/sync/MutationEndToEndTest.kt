@@ -412,7 +412,7 @@ class MutationEndToEndTest(private val variant: String, port: Int) {
     app(me) {
       repeat(6) { round ->
         // Something for the stream to bring about the same photos.
-        me.call("PUT", "/assets", json("ids" to ids(*photos.toTypedArray()), "isFavorite" to (round % 2 == 0)))
+        me.call("PATCH", "/assets", json("ids" to ids(*photos.toTypedArray()), "isFavorite" to (round % 2 == 0)))
         val sync = rig.scope.async { rig.sync() }
         val half = photos.shuffled(Random(round)).take(6)
         val result = perform(if (round % 2 == 0) Mutation.Archive(half.map(::id)) else Mutation.Unarchive(half.map(::id)))

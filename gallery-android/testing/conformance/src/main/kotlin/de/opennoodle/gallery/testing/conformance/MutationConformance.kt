@@ -183,7 +183,7 @@ abstract class MutationConformance {
     val timeline = open()
     timeline.until("a", "b", "c")
     val result = perform(Mutation.Archive(ids("a", "c")))
-    assertEquals(listOf("""PUT /assets {"ids":["a","c"],"visibility":"archive"}"""), assets.calls)
+    assertEquals(listOf("""PATCH /assets {"ids":["a","c"],"visibility":"archive"}"""), assets.calls)
     assertEquals(ids("a", "c"), result.done)
     timeline.until("b")
     open(TimelineScope.Archive).until("a", "c")
@@ -253,7 +253,7 @@ abstract class MutationConformance {
     world.capabilities = Capabilities(setOf(Capability.Trash), loaded = true)
     photos("a")
     perform(Mutation.SetFavorite(ids("a"), true))
-    assertEquals(listOf("""PUT /assets {"ids":["a"],"isFavorite":true}"""), assets.calls)
+    assertEquals(listOf("""PATCH /assets {"ids":["a"],"isFavorite":true}"""), assets.calls)
     assertTrue(details("a").isFavorite)
   }
 
@@ -269,7 +269,7 @@ abstract class MutationConformance {
     timeline.until("a", "b")
     assertEquals(Mutation.Lock(ids("a")), unlocked.undo)
     assertEquals(
-      listOf("""PUT /assets {"ids":["a"],"visibility":"locked"}""", """PUT /assets {"ids":["a"],"visibility":"timeline"}"""), assets.calls,
+      listOf("""PATCH /assets {"ids":["a"],"visibility":"locked"}""", """PATCH /assets {"ids":["a"],"visibility":"timeline"}"""), assets.calls,
     )
   }
 
@@ -286,7 +286,7 @@ abstract class MutationConformance {
     timeline.until("a", "b", "c")
     assertEquals(
       listOf(
-        """POST /stacks {"assetIds":["b","a"]}""", """PUT /stacks/stack 1 {"primaryAssetId":"a"}""", """DELETE /stacks {"ids":["stack 1"]}""",
+        """POST /stacks {"assetIds":["b","a"]}""", """PATCH /stacks/stack 1 {"primaryAssetId":"a"}""", """DELETE /stacks {"ids":["stack 1"]}""",
       ),
       assets.calls,
     )
@@ -308,8 +308,8 @@ abstract class MutationConformance {
     timeline.until("b", "c", "a")
     assertEquals(
       listOf(
-        """PUT /assets {"ids":["c"],"dateTimeOriginal":"2024-03-01T09:08:07.006+02:00"}""",
-        """PUT /assets {"ids":["b"],"dateTimeOriginal":"2024-03-02T00:00:00.000+00:00"}""",
+        """PATCH /assets {"ids":["c"],"dateTimeOriginal":"2024-03-01T09:08:07.006+02:00"}""",
+        """PATCH /assets {"ids":["b"],"dateTimeOriginal":"2024-03-02T00:00:00.000+00:00"}""",
       ),
       assets.calls,
     )
@@ -324,8 +324,8 @@ abstract class MutationConformance {
     perform(Mutation.SetLocation(ids("a", "b"), 52.5, -13.25))
     assertEquals(
       listOf(
-        """PUT /assets/a {"description":"Ünï \"🙂\""}""", """PUT /assets/a {"rating":4}""", """PUT /assets/a {"rating":null}""",
-        """PUT /assets {"ids":["a","b"],"latitude":52.5,"longitude":-13.25}""",
+        """PATCH /assets/a {"description":"Ünï \"🙂\""}""", """PATCH /assets/a {"rating":4}""", """PATCH /assets/a {"rating":null}""",
+        """PATCH /assets {"ids":["a","b"],"latitude":52.5,"longitude":-13.25}""",
       ),
       assets.calls,
     )

@@ -50,7 +50,8 @@ preview's is refused without its key. Without a version name a build gets the ne
 The recordings in `contracts/` stay as they were made; those of older servers show that the app still works with them. `RecordedCallsTest`
 holds the ones of the current Gallery against `open-api/immich-openapi-specs.json`: after an Immich update it names each call that is
 gone, each field no longer taken or answered and each new required one. What does no harm is listed there with the reason. It does not see
-calls that were never recorded.
+calls that were never recorded. One thing in them was changed by hand: `PATCH /assets` in `contracts/locked` was recorded as `PUT`, which the
+servers they came from answer in the same way (`asset.controller.ts`), and which Immich removes in version 5.
 
 ## Performance gate
 

@@ -404,7 +404,7 @@ class BackupEndToEndTest(private val variant: String, port: Int) {
     app(me) {
       val photo = add("a.png")
       done(1, backUp())
-      me.call("PUT", "/assets", data("ids" to me.ids(me.find(photo.data).text("assetId")), "visibility" to "locked"))
+      me.call("PATCH", "/assets", data("ids" to me.ids(me.find(photo.data).text("assetId")), "visibility" to "locked"))
       syncs()
       done(0, run())
       assertEquals(1, settle().backedUp)

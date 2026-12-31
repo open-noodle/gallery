@@ -1,6 +1,6 @@
 {
   "request": {
-    "method": "PUT",
+    "method": "PATCH",
     "path": "/api/assets",
     "body": {
       "ids": [

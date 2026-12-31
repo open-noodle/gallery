@@ -28,7 +28,7 @@ class AssetServerModel(private val server: SyncServerModel, private val user: St
   private val assets = LinkedHashMap<String, Asset>()
   private val names = HashMap<String, String>()
 
-  /** What was asked for, as "PUT /assets {…}" with names for ids. */
+  /** What was asked for, as "PATCH /assets {…}" with names for ids. */
   val calls = CopyOnWriteArrayList<String>()
 
   /** Instead of the answer, when it gives one. */
@@ -101,15 +101,15 @@ class AssetServerModel(private val server: SyncServerModel, private val user: St
 
   private fun handle(method: String, path: List<String>, body: JsonObject): MockResponse = when {
     method == "PUT" && path == listOf("assets", "favorites") -> forAll(body.names("ids"), { true }) { favorite(it, body.getValue("isFavorite").jsonPrimitive.boolean) }
-    method == "PUT" && path == listOf("assets") -> forAll(body.names("ids"), ::isMine) { update(it, body) }
-    method == "PUT" && path.size == 2 && path[0] == "assets" -> forAll(listOf(names.getValue(path[1])), ::isMine, JsonObject(emptyMap())) { update(it, body) }
+    method == "PATCH" && path == listOf("assets") -> forAll(body.names("ids"), ::isMine) { update(it, body) }
+    method == "PATCH" && path.size == 2 && path[0] == "assets" -> forAll(listOf(names.getValue(path[1])), ::isMine, JsonObject(emptyMap())) { update(it, body) }
     method == "DELETE" && path == listOf("assets") -> forAll(body.names("ids"), ::isMine) { delete(it, body.getValue("force").jsonPrimitive.boolean) }
     method == "POST" && path == listOf("trash", "restore", "assets") -> forAll(body.names("ids"), ::isMine, data("count" to body.names("ids").size)) { change(it, "deletedAt" to null) }
     method == "POST" && path == listOf("trash", "empty") -> all(trash()) { delete(it, true) }
     method == "POST" && path == listOf("trash", "restore") -> all(trash()) { change(it, "deletedAt" to null) }
     method == "POST" && path == listOf("stacks") -> stack(body.names("assetIds"))
     method == "DELETE" && path == listOf("stacks") -> unstack(body.names("ids"))
-    method == "PUT" && path[0] == "stacks" -> {
+    method == "PATCH" && path[0] == "stacks" -> {
       model.put("StackV1", stackData(names.getValue(path[1]), names.getValue(body.getValue("primaryAssetId").jsonPrimitive.content)))
       SyncServerModel.json(JsonObject(emptyMap()))
     }

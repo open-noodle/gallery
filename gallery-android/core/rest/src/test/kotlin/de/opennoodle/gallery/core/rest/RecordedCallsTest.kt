@@ -32,8 +32,6 @@ class RecordedCallsTest {
     // Part of a picture's address so that a picture made again is not taken from a cache. The server ignores them.
     "is not taken: ?c" to "for caches",
     "is not taken: ?v" to "for caches",
-    // Immich hides them from the description and removes them in version 5: the apps are to send PATCH.
-    "PUT /assets is gone" to "still answered",
   )
 
   @Test

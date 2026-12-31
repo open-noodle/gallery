@@ -22,11 +22,11 @@ internal class MutationServer(private val transport: HttpTransport, private val 
   /** Declared: the viewer's own favorite. Else the older way, which takes own photos only. */
   suspend fun setFavorites(assets: List<RemoteId>, favorite: Boolean) {
     val body = arrayOf("ids" to ids(assets), "isFavorite" to JsonPrimitive(favorite))
-    if (viewerFavorites()) call("PUT", listOf("assets", "favorites"), *body) else call("PUT", ASSETS, *body)
+    if (viewerFavorites()) call("PUT", listOf("assets", "favorites"), *body) else call("PATCH", ASSETS, *body)
   }
 
   suspend fun setVisibility(assets: List<RemoteId>, visibility: String) =
-    call("PUT", ASSETS, "ids" to ids(assets), "visibility" to JsonPrimitive(visibility))
+    call("PATCH", ASSETS, "ids" to ids(assets), "visibility" to JsonPrimitive(visibility))
 
   suspend fun delete(assets: List<RemoteId>, force: Boolean) = call("DELETE", ASSETS, "ids" to ids(assets), "force" to JsonPrimitive(force))
 
@@ -38,15 +38,15 @@ internal class MutationServer(private val transport: HttpTransport, private val 
   suspend fun restoreTrash(): Int = json("POST", listOf("trash", "restore")).int("count")
 
   suspend fun setDateTime(assets: List<RemoteId>, at: OffsetDateTime) =
-    call("PUT", ASSETS, "ids" to ids(assets), "dateTimeOriginal" to JsonPrimitive(DATE_TIME.format(at)))
+    call("PATCH", ASSETS, "ids" to ids(assets), "dateTimeOriginal" to JsonPrimitive(DATE_TIME.format(at)))
 
   suspend fun setLocation(assets: List<RemoteId>, latitude: Double, longitude: Double) =
-    call("PUT", ASSETS, "ids" to ids(assets), "latitude" to JsonPrimitive(latitude), "longitude" to JsonPrimitive(longitude))
+    call("PATCH", ASSETS, "ids" to ids(assets), "latitude" to JsonPrimitive(latitude), "longitude" to JsonPrimitive(longitude))
 
-  suspend fun setDescription(asset: RemoteId, text: String) = call("PUT", ASSETS + "$asset", "description" to JsonPrimitive(text))
+  suspend fun setDescription(asset: RemoteId, text: String) = call("PATCH", ASSETS + "$asset", "description" to JsonPrimitive(text))
 
   suspend fun setRating(asset: RemoteId, rating: Int?) =
-    call("PUT", ASSETS + "$asset", "rating" to (rating?.let(::JsonPrimitive) ?: JsonNull))
+    call("PATCH", ASSETS + "$asset", "rating" to (rating?.let(::JsonPrimitive) ?: JsonNull))
 
   suspend fun createTags(names: Collection<String>): List<RemoteId> =
     list(json("PUT", listOf("tags"), "tags" to JsonArray(names.map(::JsonPrimitive)))).mapNotNull { it.id("id") }
@@ -76,7 +76,7 @@ internal class MutationServer(private val transport: HttpTransport, private val 
 
   suspend fun unstack(stacks: Collection<RemoteId>) = call("DELETE", STACKS, "ids" to ids(stacks))
 
-  suspend fun setStackCover(stack: RemoteId, asset: RemoteId) = call("PUT", STACKS + "$stack", "primaryAssetId" to JsonPrimitive("$asset"))
+  suspend fun setStackCover(stack: RemoteId, asset: RemoteId) = call("PATCH", STACKS + "$stack", "primaryAssetId" to JsonPrimitive("$asset"))
 
   private suspend fun call(method: String, path: List<String>, vararg body: Pair<String, JsonElement>): Unit =
     transport.execute(ApiRequest(method, path, body = JsonObject(body.toMap()).toString())).let { }
