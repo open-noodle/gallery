@@ -108,12 +108,9 @@ jobs:
       - name: Run upstream-preflight tests
         run: pnpm --filter @gallery/upstream-preflight run test
 
-      # The fork's own CI invariants (no upstream-only app-token dependency, Gallery release image
-      # names, upstream docs-deploy stays dispatch-only, person joins prefer the viewer's row) were
-      # run by NO workflow -- they fired only when a human typed `make ci-invariants-check`. An
-      # invariant nobody runs is a comment.
-      # (Careful: the token invariant forbids its own literal token name in any workflow file, so do
-      # not spell it out here -- this comment tripped that gate once already.)
+      # The fork's own CI invariants (no upstream self-hosted runners, Gallery release image names,
+      # person joins prefer the viewer's row) were run by NO workflow -- they fired only when a human
+      # typed `make ci-invariants-check`. An invariant nobody runs is a comment.
       - name: Run fork CI invariant audits
         run: pnpm --filter @gallery/upstream-preflight run ci-invariants-check
 
