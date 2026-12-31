@@ -35,7 +35,7 @@ what a reverse proxy now has to forward.
 
 ## Apps older than 5.9.0
 
-Servers released from January 2027 on treat a Gallery app older than 5.9.0 (22 October 2026) as an Immich app. Spaces disappear from such an app, and its memories may fail to load. Your photos, albums and backup keep working, and nothing is lost on the server. Update the app to 5.9.0 or later from the store to get everything back.
+Servers released from January 2027 on do not recognize a Gallery app older than 5.9.0 (22 October 2026). Spaces disappear from such an app, and its memories may fail to load. Your photos, albums and backup keep working, and nothing is lost on the server. Update the app to 5.9.0 or later from the store to get everything back.
 
 ## FUTO Backups is no longer included
 
