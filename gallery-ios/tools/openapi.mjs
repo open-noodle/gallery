@@ -1,6 +1,5 @@
-// Swift models and calls for the server's API, from the OpenAPI document. A port of the Android app's own generator
-// (gallery-android/build-logic/.../OpenApi.kt), for the same reasons: other generators give an absent and a null field the
-// same value and turn an enum value they do not know into a failure.
+// Swift models and calls for the server's API, from the OpenAPI document. Our own, because other generators give an absent
+// and a null field the same value and turn an enum value they do not know into a failure.
 //
 // - Enum: a struct over the wire value, so a value from a newer server is kept and can be sent back.
 // - Nullable, required or not: `Field<T>`, which is absent, null or a value. Optional only: `T?`.
