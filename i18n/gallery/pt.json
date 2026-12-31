@@ -1874,7 +1874,7 @@
   "pin_code_digits_entered": "{count} de {total} dígitos introduzidos",
   "pin_code_setup_successfully_ios": "Código PIN configurado",
   "pin_codes_do_not_match": "Os códigos PIN não coincidem",
-  "place_search_body": "Abra um local e toque em Pesquisar, em baixo, para pesquisar só nas fotos desse local. No iPhone, a primeira linha de fotos de um local já não fica escondida atrás do título.",
+  "place_search_body": "Abra um local para pesquisar nas suas fotos. Toque sem soltar numa foto nesse local ou por baixo do mapa para selecionar várias fotos e partilhá-las ou adicioná-las a um álbum. No iPhone, o título já não tapa a primeira linha de fotos.",
   "place_search_title": "Pesquisar as fotos de um local",
   "places_empty_description": "As fotos que indicam onde foram tiradas aparecem aqui.",
   "preparing_assets": "A preparar ficheiros...",

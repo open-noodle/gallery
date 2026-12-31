@@ -37,11 +37,20 @@ internal fun rememberPlaceGrid(
       source, account,
       saver = Saver<Selection, String>(
         save = { Json.encodeToString(it.save()) },
-        restore = { Selection(work, source, account, files, restored = Json.decodeFromString<SavedSelection>(it)) },
+        restore = { saved ->
+          val restored = Json.decodeFromString<SavedSelection>(saved).forWindow(source.scope)
+          Selection(work, source, account, files, restored = restored)
+        },
       ),
     ) { Selection(work, source, account, files) }
   }
   return remember(grid, selection, open) { PlaceTimelineGrid(grid, selection, open) }
+}
+
+private fun SavedSelection.forWindow(current: TimelineScope): SavedSelection {
+  val previous = scope
+  if (previous !is TimelineScope.Map || current !is TimelineScope.Map) return this
+  return copy(scope = previous.copy(bounds = current.bounds))
 }
 
 private class PlaceTimelineGrid(
