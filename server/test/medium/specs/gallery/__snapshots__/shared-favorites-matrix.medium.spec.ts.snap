@@ -3,6 +3,10 @@
 exports[`shared favorites: read gate (spec truth table) > outcome grid 1`] = `
 {
   "admin-non-member / off": {
+    "citiesPhotos": [
+      "OWN",
+    ],
+    "citiesSpace": "denied",
     "optionsPhotos": {
       "hasSharedFavorites": false,
       "total": 1,
@@ -23,6 +27,10 @@ exports[`shared favorites: read gate (spec truth table) > outcome grid 1`] = `
     "suggestionsSpace": "denied",
   },
   "admin-non-member / on": {
+    "citiesPhotos": [
+      "OWN",
+    ],
+    "citiesSpace": "denied",
     "optionsPhotos": {
       "hasSharedFavorites": false,
       "total": 1,
@@ -43,6 +51,10 @@ exports[`shared favorites: read gate (spec truth table) > outcome grid 1`] = `
     "suggestionsSpace": "denied",
   },
   "editor / off": {
+    "citiesPhotos": [
+      "OWN",
+    ],
+    "citiesSpace": [],
     "optionsPhotos": {
       "hasSharedFavorites": false,
       "total": 1,
@@ -66,6 +78,15 @@ exports[`shared favorites: read gate (spec truth table) > outcome grid 1`] = `
     "suggestionsSpace": false,
   },
   "editor / on": {
+    "citiesPhotos": [
+      "OWN",
+      "P",
+      "PA",
+    ],
+    "citiesSpace": [
+      "P",
+      "PA",
+    ],
     "optionsPhotos": {
       "hasSharedFavorites": true,
       "total": 3,
@@ -96,6 +117,10 @@ exports[`shared favorites: read gate (spec truth table) > outcome grid 1`] = `
     "suggestionsSpace": true,
   },
   "non-member / off": {
+    "citiesPhotos": [
+      "OWN",
+    ],
+    "citiesSpace": "denied",
     "optionsPhotos": {
       "hasSharedFavorites": false,
       "total": 1,
@@ -116,6 +141,10 @@ exports[`shared favorites: read gate (spec truth table) > outcome grid 1`] = `
     "suggestionsSpace": "denied",
   },
   "non-member / on": {
+    "citiesPhotos": [
+      "OWN",
+    ],
+    "citiesSpace": "denied",
     "optionsPhotos": {
       "hasSharedFavorites": false,
       "total": 1,
@@ -136,6 +165,10 @@ exports[`shared favorites: read gate (spec truth table) > outcome grid 1`] = `
     "suggestionsSpace": "denied",
   },
   "owner / off": {
+    "citiesPhotos": [
+      "OWN",
+    ],
+    "citiesSpace": [],
     "optionsPhotos": {
       "hasSharedFavorites": false,
       "total": 1,
@@ -159,6 +192,15 @@ exports[`shared favorites: read gate (spec truth table) > outcome grid 1`] = `
     "suggestionsSpace": false,
   },
   "owner / on": {
+    "citiesPhotos": [
+      "OWN",
+      "P",
+      "PA",
+    ],
+    "citiesSpace": [
+      "P",
+      "PA",
+    ],
     "optionsPhotos": {
       "hasSharedFavorites": true,
       "total": 3,
@@ -189,6 +231,10 @@ exports[`shared favorites: read gate (spec truth table) > outcome grid 1`] = `
     "suggestionsSpace": true,
   },
   "viewer / off": {
+    "citiesPhotos": [
+      "OWN",
+    ],
+    "citiesSpace": [],
     "optionsPhotos": {
       "hasSharedFavorites": false,
       "total": 1,
@@ -212,6 +258,15 @@ exports[`shared favorites: read gate (spec truth table) > outcome grid 1`] = `
     "suggestionsSpace": false,
   },
   "viewer / on": {
+    "citiesPhotos": [
+      "OWN",
+      "P",
+      "PA",
+    ],
+    "citiesSpace": [
+      "P",
+      "PA",
+    ],
     "optionsPhotos": {
       "hasSharedFavorites": true,
       "total": 3,

@@ -1,7 +1,9 @@
 <script lang="ts">
+  import { lang } from '#lib/stores/preferences.store.ts';
   import { UserAvatarColor } from '@immich/sdk';
   import { Icon } from '@immich/ui';
   import { mdiNewBox } from '@mdi/js';
+  import { t } from 'svelte-i18n';
 
   interface Props {
     newAssetCount: number;
@@ -29,7 +31,7 @@
 
   let formattedDate = $derived.by(() => {
     const date = new Date(lastViewedAt);
-    return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+    return date.toLocaleDateString($lang, { month: 'short', day: 'numeric' });
   });
 </script>
 
@@ -41,7 +43,7 @@
       data-testid="new-assets-pill"
     >
       <Icon icon={mdiNewBox} size="14" />
-      <span>{newAssetCount} new &middot; since {formattedDate}</span>
+      <span>{$t('spaces_new_photos_since', { values: { count: newAssetCount, date: formattedDate } })}</span>
     </div>
     <div class="h-px flex-1 bg-gray-300 dark:bg-gray-700"></div>
   </div>

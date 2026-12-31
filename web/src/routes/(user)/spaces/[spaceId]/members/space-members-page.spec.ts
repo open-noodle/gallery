@@ -4,6 +4,7 @@ import { showAddSpaceMembersModal } from '#lib/gallery/spaces/add-space-members.
 import { SharedSpaceRole, type SharedSpaceMemberResponseDto, type SharedSpaceResponseDto } from '@immich/sdk';
 import { modalManager } from '@immich/ui';
 import type { Component } from 'svelte';
+import { addMessages } from 'svelte-i18n';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import { page, userEvent } from 'vitest/browser';
@@ -69,6 +70,12 @@ function renderPage(
 
 describe('Members tab', () => {
   beforeEach(() => vi.clearAllMocks());
+
+  it('counts what a member added in the words of the language', async () => {
+    addMessages('dev', { space_album_photo_count: '{count, plural, one {# photo} other {# photos}}' });
+    await renderPage(SharedSpaceRole.Owner, [member({ contributionCount: 1 })]);
+    await expect.element(page.getByText('1 photo', { exact: true })).toBeInTheDocument();
+  });
 
   it('lists members', async () => {
     await renderPage(SharedSpaceRole.Owner, [

@@ -490,6 +490,13 @@ import UITimeline
     main.shell.toasts = toasts
   }
 
+  func deviceAlbumBar(_ grid: TimelineModel) -> AnyView {
+    AnyView(Kept { [actions, flights] in SelectionModel(grid, actions, flights, place: ActionPlace(.deviceAlbum)) } content: { model in
+      SelectionBar(model)
+        .onAppear { [weak model] in grid.onVanished = { model?.vanished($0) } }
+    })
+  }
+
   private func connectActions() {
     actions.hooks.openURL = { UIApplication.shared.open($0) }
     actions.hooks.openDownloads = { [weak self] in
@@ -794,7 +801,7 @@ import UITimeline
     let core = core, main = main, shell = main.shell, sheets = sheets
     sheets.present(AnyView(BackupScreen(backup, links: BackupLinks(
       // A grid of its own: the shell's tabs do not know of it.
-      albumPage: { AnyView(Registry.deviceAlbum(main, $0, name: $1, place: "backup").environment(main.stage)) },
+      albumPage: { AnyView(Registry.deviceAlbum(main, $0, name: $1, fromBackup: true).environment(main.stage)) },
       // A single photo of the device has no page of its own yet.
       openPhoto: { _ in },
       signIn: { Task { await core.signIn.signOut() } },

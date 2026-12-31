@@ -314,9 +314,33 @@ describe('album detail filter panel route', () => {
     await expect.element(page.getByTestId('timeline-options')).toMatchTextContent('"timelineAlbumId"');
 
     await userEvent.click(page.getByTestId('tags-item-tag-no-match'));
-    await expect.element(page.getByText('space_album_no_photos_to_add_match_filters')).toBeInTheDocument();
-    await userEvent.click(page.getByText('space_album_clear_all_filters'));
-    await expect.element(page.getByText('space_album_no_photos_to_add_match_filters')).not.toBeInTheDocument();
+    await expect
+      .element(page.getByTestId('empty-state-message'))
+      .toMatchTextContent('space_album_no_photos_match_filters');
+    await userEvent.click(page.getByTestId('empty-state-clear'));
+    await expect.element(page.getByTestId('empty-state-message')).not.toBeInTheDocument();
+  });
+
+  it('browse: filters that match nothing show the message under the album title, inside the mounted timeline', async () => {
+    const stubGlobals = globalThis as typeof globalThis & { __timelineStubAssetCount?: number };
+    stubGlobals.__timelineStubAssetCount = 0;
+    try {
+      const album = factory.album({ albumName: 'Summer Trips', assetCount: 2 });
+      mockPage.url = new URL('https://gallery.test/albums/album-1?favorite=true');
+      await renderPage(album);
+      await expect
+        .element(page.getByTestId('empty-state-message'))
+        .toMatchTextContent('space_album_no_photos_match_filters');
+      // The title stays, and the timeline is neither hidden nor unmounted (which would reset its manager and loop).
+      await expect.element(page.getByPlaceholder('add_a_title')).toHaveValue('Summer Trips');
+      await expect.element(page.getByTestId('album-details')).toBeInTheDocument();
+      expect(page.getByTestId('timeline-options').element().closest('.hidden')).toBeNull();
+
+      await userEvent.click(page.getByTestId('empty-state-clear'));
+      await expect.element(page.getByTestId('empty-state-message')).not.toBeInTheDocument();
+    } finally {
+      stubGlobals.__timelineStubAssetCount = undefined;
+    }
   });
 
   it('keeps already-in-album assets disabled after picker filters change', async () => {

@@ -53,6 +53,11 @@ describe('SpaceCard component', () => {
     expect(details).toMatchTextContent('3');
   });
 
+  it('counts one photo and one member in the singular', async () => {
+    await render(SpaceCard, { space: makeSpace({ assetCount: 1, memberCount: 1 }) });
+    expect(page.getByTestId('space-details').element()).toMatchTextContent('1 photo · 1 member');
+  });
+
   it('should render collage when recentAssetIds are provided', async () => {
     await render(SpaceCard, { space: makeSpace({ recentAssetIds: ['a1', 'a2'], recentAssetThumbhashes: ['', ''] }) });
     expect(page.getByTestId('collage-asymmetric').element()).toBeInTheDocument();

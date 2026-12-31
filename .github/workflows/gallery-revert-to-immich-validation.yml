@@ -14,9 +14,9 @@ name: Gallery Revert-to-Immich Validation
 
 on:
   schedule:
-    # 05:00 UTC nightly — leaves ~1h buffer after late-night main merges so
-    # docker.yml has time to publish :main before we pull it.
-    - cron: '0 5 * * *'
+    # Late, so that docker.yml has published :main after the day's merges before we pull it.
+    # GitHub starts this repository's schedules six to ten hours late (December 2026), so this one runs at night.
+    - cron: '47 18 * * *'
   workflow_dispatch:
     inputs:
       gallery_image:
