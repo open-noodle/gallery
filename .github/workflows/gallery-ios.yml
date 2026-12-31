@@ -1,5 +1,6 @@
 # The native iOS app (gallery-ios/). Nothing here signs or publishes one.
-# The jobs on macOS take the xcode-27 runner image: the upload extension needs the iOS 27 SDK.
+# The jobs on macOS take a virtual machine on a maintainer's Mac while it is online (gallery-pick-mac-runner.yml), else
+# the xcode-27 runner image: the upload extension needs the iOS 27 SDK.
 name: Gallery iOS
 on:
   workflow_dispatch:
@@ -19,6 +20,7 @@ on:
       - 'branding/**'
       - 'mobile/lib/constants/locales.dart'
       - '.github/workflows/gallery-ios.yml'
+      - '.github/workflows/gallery-pick-mac-runner.yml'
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -27,9 +29,17 @@ concurrency:
 permissions: {}
 
 jobs:
+  pick:
+    name: Pick a runner
+    permissions: {}
+    uses: $/.github/workflows/gallery-pick-mac-runner.yml
+
   core:
     name: Core tests, fixtures, module graph, source rules
-    runs-on: xcode-27
+    needs: pick
+    # Also when picking failed: then on the hosted runner.
+    if: ${{ !cancelled() }}
+    runs-on: ${{ needs.pick.outputs.label || 'xcode-27' }}
     timeout-minutes: 40
     permissions:
       contents: read
@@ -85,8 +95,9 @@ jobs:
     name: Screen tests (bench grid and UI tests)
     # By hand only for now: the job needs a runner whose Xcode has the iOS 27 SDK and an iOS 27 simulator runtime, and it has
     # not run on one yet.
-    if: github.event_name == 'workflow_dispatch' && inputs.screens
-    runs-on: xcode-27
+    if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && inputs.screens }}
+    needs: pick
+    runs-on: ${{ needs.pick.outputs.label || 'xcode-27' }}
     # The whole set takes about 45 minutes one class after another on a fast Mac; a hosted runner is slower.
     timeout-minutes: 120
     permissions:
