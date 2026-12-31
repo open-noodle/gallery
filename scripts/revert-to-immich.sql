@@ -706,6 +706,8 @@ DROP TABLE IF EXISTS "shared_space_album_audit" CASCADE;
 DROP TABLE IF EXISTS "shared_space_album" CASCADE;
 DROP TABLE IF EXISTS "shared_space_album_folder_audit" CASCADE;
 DROP TABLE IF EXISTS "shared_space_album_folder" CASCADE;
+DROP TABLE IF EXISTS "shared_space_role" CASCADE;
+DROP TABLE IF EXISTS "asset_delegated_trash" CASCADE;
 DROP TABLE IF EXISTS "shared_space_withheld_names" CASCADE;
 DROP TABLE IF EXISTS "shared_space_member" CASCADE;
 DROP TABLE IF EXISTS "shared_space" CASCADE;
@@ -1320,6 +1322,7 @@ DELETE FROM "kysely_migrations"
   '1802000000000-RaiseAspectClassPanoramaThreshold',
   '1802300000000-AddSharedSpaceWithheldNames',
   '1802800000000-AddShareFavoritesToSharedSpaceMember',
+  '1803000000000-AddSpaceRoles',
   -- Pre-rename name, recorded by builds from before the ledger split: this migration was
   -- renumbered off 1793000000000 when fork PR #1060 took that timestamp, but rolling RC instances
   -- had already recorded the pre-rename name. Drop that row too, or upstream's migrator aborts
@@ -1416,7 +1419,7 @@ BEGIN
        'shared_space_album', 'shared_space_album_audit',
        'shared_space_album_user', 'shared_space_album_user_audit',
        'shared_space_album_hidden', 'shared_space_album_hidden_audit',
-       'shared_space_album_asset_audit', 'shared_space_album_folder',
+       'shared_space_album_asset_audit', 'shared_space_album_folder', 'shared_space_role', 'asset_delegated_trash',
        'shared_space_album_folder_audit',
        'album_space_asset_audit', 'album_space_asset',
        'face_identity_face', 'face_identity_favorite', 'face_identity', 'asset_face_creator',

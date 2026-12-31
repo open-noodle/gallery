@@ -1,6 +1,7 @@
 import { AlbumSpaceAssetAuditTable } from 'src/schema/tables/album-space-asset-audit.table.js';
 import { AlbumSpaceAssetTable } from 'src/schema/tables/album-space-asset.table.js';
 import { AssetDataSaverVideoTable } from 'src/schema/tables/asset-data-saver-video.table.js';
+import { AssetDelegatedTrashTable } from 'src/schema/tables/asset-delegated-trash.table.js';
 import { AssetDuplicateChecksumTable } from 'src/schema/tables/asset-duplicate-checksum.table.js';
 import { AssetFaceCreatorTable } from 'src/schema/tables/asset-face-creator.table.js';
 import { AssetFaceVideoFrameTable } from 'src/schema/tables/asset-face-video-frame.table.js';
@@ -60,6 +61,7 @@ import { SharedSpacePersonCoverTable } from 'src/schema/tables/shared-space-pers
 import { SharedSpacePersonFaceAuditTable } from 'src/schema/tables/shared-space-person-face-audit.table.js';
 import { SharedSpacePersonFaceTable } from 'src/schema/tables/shared-space-person-face.table.js';
 import { SharedSpacePersonTable } from 'src/schema/tables/shared-space-person.table.js';
+import { SharedSpaceRoleTable } from 'src/schema/tables/shared-space-role.table.js';
 import { SharedSpaceWithheldNamesTable } from 'src/schema/tables/shared-space-withheld-names.table.js';
 import { SharedSpaceTable } from 'src/schema/tables/shared-space.table.js';
 import { StorageMigrationLogTable } from 'src/schema/tables/storage-migration-log.table.js';
@@ -106,6 +108,8 @@ export const galleryTables = [
   SharedLinkSpaceTable,
   SharedSpaceTable,
   SharedSpaceAuditTable,
+  SharedSpaceRoleTable,
+  AssetDelegatedTrashTable,
   SharedSpaceMemberTable,
   SharedSpaceMemberAuditTable,
   SharedSpaceWithheldNamesTable,
@@ -176,6 +180,8 @@ export interface GalleryDB {
   shared_link_space: SharedLinkSpaceTable;
   shared_space: SharedSpaceTable;
   shared_space_audit: SharedSpaceAuditTable;
+  shared_space_role: SharedSpaceRoleTable;
+  asset_delegated_trash: AssetDelegatedTrashTable;
   shared_space_member: SharedSpaceMemberTable;
   shared_space_member_audit: SharedSpaceMemberAuditTable;
   shared_space_withheld_names: SharedSpaceWithheldNamesTable;

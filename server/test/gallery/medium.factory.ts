@@ -29,6 +29,7 @@ import { FaceRepairRepository } from 'src/repositories/face-repair.repository.js
 import { LoggingRepository } from 'src/repositories/logging.repository.js';
 import { PersonRepository } from 'src/repositories/person.repository.js';
 import { SharedSpaceRepository } from 'src/repositories/shared-space.repository.js';
+import { TrashRepository } from 'src/repositories/trash.repository.js';
 import { DB } from 'src/schema/index.js';
 import { BASE_SERVICE_DEPENDENCIES } from 'src/services/base.service.js';
 import type { ClassConstructor } from 'src/types.js';
@@ -86,6 +87,7 @@ export const newGalleryRealRepository = <T extends ClassConstructor<any>>(key: T
     case SharedSpaceRepository:
     case GallerySyncRepository:
     case StorageUsageRepository:
+    case TrashRepository:
     case GalleryDuplicateRepository:
     case GalleryAssetRepository:
     case GalleryPersonRepository:

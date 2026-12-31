@@ -1,6 +1,12 @@
 import { type ExpressionBuilder, type Kysely, type ReferenceExpression } from 'kysely';
 import { ChunkedSet, DATABASE_PARAMETER_CHUNK_SIZE, DummyValue, GenerateSql } from 'src/decorators.js';
 import { AssetVisibility, SharedSpaceRole } from 'src/enum.js';
+import {
+  SpaceCapability,
+  memberCan,
+  memberDelegates,
+  type DelegableCapability,
+} from 'src/gallery/utils/space-roles.js';
 import { DB } from 'src/schema/index.js';
 import { withDefaultVisibility } from 'src/utils/database.js';
 import {
@@ -252,6 +258,13 @@ export class SpaceAssetAccess {
   @GenerateSql({ params: [DummyValue.UUID, DummyValue.UUID_SET] })
   @ChunkedSet({ paramIndex: 1, chunkSize: SPACE_ASSET_CHUNK_SIZE })
   async checkSpaceEditAccess(userId: string, assetIds: Set<string>) {
+    return this.checkSpaceCapability(userId, assetIds, SpaceCapability.AssetEdit);
+  }
+
+  /** Photos other members of the caller's spaces own, where the caller's role and the photo's owner both allow it. */
+  @GenerateSql({ params: [DummyValue.UUID, DummyValue.UUID_SET, 'asset.trash'] })
+  @ChunkedSet({ paramIndex: 1, chunkSize: SPACE_ASSET_CHUNK_SIZE })
+  async checkSpaceCapability(userId: string, assetIds: Set<string>, capability: DelegableCapability) {
     if (assetIds.size === 0) {
       return new Set<string>();
     }
@@ -270,14 +283,15 @@ export class SpaceAssetAccess {
           .where((eb) =>
             eb.or([eb('asset.id', 'in', [...assetIds]), eb('asset.livePhotoVideoId', 'in', [...assetIds])]),
           )
-          .where('shared_space_member.role', 'in', ['editor', 'owner'])
+          .where(memberCan('shared_space_member', capability))
           .where((eb) =>
             eb.exists(
               eb
                 .selectFrom('shared_space_member as owner_member')
                 .select(eb.lit(1).as('exists'))
                 .whereRef('owner_member.spaceId', '=', 'shared_space_asset.spaceId')
-                .whereRef('owner_member.userId', '=', 'asset.ownerId'),
+                .whereRef('owner_member.userId', '=', 'asset.ownerId')
+                .where(memberDelegates('owner_member', capability)),
             ),
           )
           .union(
@@ -296,14 +310,15 @@ export class SpaceAssetAccess {
               .where((eb) =>
                 eb.or([eb('asset.id', 'in', [...assetIds]), eb('asset.livePhotoVideoId', 'in', [...assetIds])]),
               )
-              .where('shared_space_member.role', 'in', ['editor', 'owner'])
+              .where(memberCan('shared_space_member', capability))
               .where((eb) =>
                 eb.exists(
                   eb
                     .selectFrom('shared_space_member as owner_member')
                     .select(eb.lit(1).as('exists'))
                     .whereRef('owner_member.spaceId', '=', 'shared_space_library.spaceId')
-                    .whereRef('owner_member.userId', '=', 'asset.ownerId'),
+                    .whereRef('owner_member.userId', '=', 'asset.ownerId')
+                    .where(memberDelegates('owner_member', capability)),
                 ),
               ),
           )
@@ -311,9 +326,7 @@ export class SpaceAssetAccess {
             this.db
               .selectFrom('asset')
               .innerJoin('shared_space_member', (join) =>
-                join
-                  .on('shared_space_member.userId', '=', userId)
-                  .on('shared_space_member.role', 'in', [SharedSpaceRole.Editor, SharedSpaceRole.Owner]),
+                join.on('shared_space_member.userId', '=', userId).on(memberCan('shared_space_member', capability)),
               )
               .select(['asset.id', 'asset.livePhotoVideoId'])
               .where('asset.deletedAt', 'is', null)
@@ -338,7 +351,8 @@ export class SpaceAssetAccess {
                     .selectFrom('shared_space_member as owner_member')
                     .select(eb.lit(1).as('exists'))
                     .whereRef('owner_member.spaceId', '=', 'shared_space_member.spaceId')
-                    .whereRef('owner_member.userId', '=', 'asset.ownerId'),
+                    .whereRef('owner_member.userId', '=', 'asset.ownerId')
+                    .where(memberDelegates('owner_member', capability)),
                 ),
               ),
           )
@@ -358,6 +372,42 @@ export class SpaceAssetAccess {
         }
         return allowedIds;
       });
+  }
+
+  /**
+  Trashed photos the caller may take back out of the trash: a member trashed them, not their owner, and the caller
+  could trash them now. The space arms above skip trashed photos, so this repeats only the direct arm (proof of concept).
+  */
+  @GenerateSql({ params: [DummyValue.UUID, DummyValue.UUID_SET] })
+  @ChunkedSet({ paramIndex: 1 })
+  async checkSpaceRestoreAccess(userId: string, assetIds: Set<string>) {
+    if (assetIds.size === 0) {
+      return new Set<string>();
+    }
+
+    const rows = await this.db
+      .selectFrom('asset_delegated_trash')
+      .innerJoin('asset', (join) =>
+        join
+          .onRef('asset.id', '=', 'asset_delegated_trash.assetId')
+          .onRef('asset.deletedAt', '=', 'asset_delegated_trash.deletedAt'),
+      )
+      .innerJoin('shared_space_asset', 'shared_space_asset.assetId', 'asset.id')
+      .innerJoin('shared_space_member', 'shared_space_member.spaceId', 'shared_space_asset.spaceId')
+      .innerJoin('shared_space_member as owner_member', (join) =>
+        join
+          .onRef('owner_member.spaceId', '=', 'shared_space_asset.spaceId')
+          .onRef('owner_member.userId', '=', 'asset.ownerId'),
+      )
+      .select('asset.id')
+      .distinct()
+      .where('asset.id', 'in', [...assetIds])
+      .where('shared_space_member.userId', '=', userId)
+      .where('asset.visibility', 'in', spaceVisibleAssetVisibilities)
+      .where(memberCan('shared_space_member', SpaceCapability.AssetTrash))
+      .where(memberDelegates('owner_member', SpaceCapability.AssetTrash))
+      .execute();
+    return new Set(rows.map(({ id }) => id));
   }
 }
 

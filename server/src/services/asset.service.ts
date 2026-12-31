@@ -39,7 +39,11 @@ import {
   Permission,
   QueueName,
 } from 'src/enum.js';
-import { requireAssetEditAccess } from 'src/gallery/utils/access-grants.js';
+import {
+  requireAssetEditAccess,
+  requireAssetTrashAccess,
+  requireAssetUpdateAccess,
+} from 'src/gallery/utils/access-grants.js';
 import { applyAssetResponseOverlay } from 'src/gallery/utils/asset-response-overlay.js';
 import { afterAssetUpdate, beforeAssetUpdate, beforeAssetUpdateAll } from 'src/gallery/utils/asset-update-hooks.js';
 import { logCrossOwnerEdit } from 'src/gallery/utils/cross-owner-edit.js';
@@ -116,7 +120,7 @@ export class AssetService extends BaseService {
   }
 
   async update(auth: AuthDto, id: string, dto: UpdateAssetDto): Promise<AssetResponseDto> {
-    await requireAssetEditAccess(this.accessRepository, { auth, ids: [id] });
+    await requireAssetUpdateAccess(this.accessRepository, { auth, ids: [id], dto });
 
     // rbac-3: visibility AND livePhotoVideoId are owner-only structural writes (see updateAll). A space editor
     // holds edit access over other members' assets via checkSpaceEditAccess, but must not flip their visibility
@@ -126,10 +130,10 @@ export class AssetService extends BaseService {
     //
     // isFavorite is NOT owner-gated (#763): it writes only the caller's own asset_favorite row via
     // updateFavorites, never the owner's state.
-    if (dto.visibility !== undefined || dto.livePhotoVideoId !== undefined) {
+    if (dto.livePhotoVideoId !== undefined) {
       const ownedIds = await this.checkAccess({ auth, permission: Permission.AssetDelete, ids: [id] });
       if (!ownedIds.has(id)) {
-        throw new ForbiddenException('Visibility and live-photo linkage can only be changed on assets you own');
+        throw new ForbiddenException('Live-photo linkage can only be changed on assets you own');
       }
     }
 
@@ -202,7 +206,7 @@ export class AssetService extends BaseService {
       dateTimeRelative,
       timeZone,
     } = dto;
-    await requireAssetEditAccess(this.accessRepository, { auth, ids });
+    await requireAssetUpdateAccess(this.accessRepository, { auth, ids, dto });
 
     // rbac-3: `visibility` is destructive — flipping an asset to Locked/Hidden strips it from the owner's
     // albums (removeAssetsFromAll) and #757-tombstones it off every member device. Edit access grants a space
@@ -216,10 +220,10 @@ export class AssetService extends BaseService {
     // duplicateId takes the same guard: it is the owner's own duplicate clean-up, and an editor must not pull a
     // member's asset into or out of a duplicate group. isFavorite is NOT owner-gated (#763): it writes only the
     // caller's own asset_favorite row via updateFavorites, never the owner's state.
-    if (visibility !== undefined || duplicateId !== undefined) {
+    if (duplicateId !== undefined) {
       const ownedIds = await this.checkAccess({ auth, permission: Permission.AssetDelete, ids });
       if (ownedIds.size !== new Set(ids).size) {
-        throw new ForbiddenException('Visibility and duplicate grouping can only be changed on assets you own');
+        throw new ForbiddenException('Duplicate grouping can only be changed on assets you own');
       }
     }
 
@@ -526,11 +530,19 @@ export class AssetService extends BaseService {
   async deleteAll(auth: AuthDto, dto: AssetBulkDeleteDto): Promise<void> {
     const { ids, force } = dto;
 
-    await this.requireAccess({ auth, permission: Permission.AssetDelete, ids });
+    const othersIds = await requireAssetTrashAccess(this.accessRepository, {
+      auth,
+      ids,
+      action: force ? 'delete' : 'trash',
+    });
+    const deletedAt = new Date();
     await this.assetRepository.updateAll(ids, {
-      deletedAt: new Date(),
+      deletedAt,
       status: force ? AssetStatus.Deleted : AssetStatus.Trashed,
     });
+    if (othersIds.length > 0) {
+      await this.sharedSpaceRepository.recordDelegatedTrash(othersIds, auth.user.id, deletedAt);
+    }
     this.resourceRepository.send({
       userIds: [auth.user.id],
       changed: [Resource.assets(), ...ASSET_VISIBILITY_DEPENDENT_PATHS],

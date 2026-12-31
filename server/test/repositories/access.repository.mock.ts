@@ -101,6 +101,8 @@ export const newAccessRepositoryMock = (): IAccessRepositoryMock => {
       checkSpaceAccess: vitest.fn().mockResolvedValue(new Set()),
       checkSpaceStackAccess: vitest.fn().mockResolvedValue(new Set()),
       checkSpaceAccessForSpace: vitest.fn().mockResolvedValue(new Set()),
+      checkSpaceCapability: vitest.fn().mockResolvedValue(new Set()),
+      checkSpaceRestoreAccess: vitest.fn().mockResolvedValue(new Set()),
       checkSpaceEditAccess: vitest.fn().mockResolvedValue(new Set()),
     },
 

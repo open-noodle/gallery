@@ -24,6 +24,8 @@ export type SharedSpaceMember = {
   spaceId: string;
   userId: string;
   role: string;
+  roleId: string | null;
+  delegates: string[];
   joinedAt: Date;
   showInTimeline: boolean;
   sharePersonMetadata: boolean;

@@ -125,8 +125,10 @@ export const afterAssetUpdate = async (
   // #763: a favorite-only write is the caller's private state, not an edit of the asset — logging it would
   // tell the space that someone favorited a member's photo.
   const { isFavorite: _isFavorite, ...edits } = dto;
+  // An archive (or its undo) can now be cross-owner, so it is logged; Hidden and Locked still cannot.
   if (
-    dto.visibility === undefined &&
+    dto.visibility !== AssetVisibility.Hidden &&
+    dto.visibility !== AssetVisibility.Locked &&
     Object.entries(edits).some(([key, value]) => key !== 'ids' && value !== undefined)
   ) {
     await logCrossOwnerEdit(accessRepository, sharedSpaceRepository, logger, auth, ids);

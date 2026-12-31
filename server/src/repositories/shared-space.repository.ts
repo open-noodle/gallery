@@ -32,6 +32,7 @@ import type { PeopleFaceStatistics } from 'src/gallery/repositories/gallery-pers
 import { identityFavorite } from 'src/gallery/utils/identity-favorite.js';
 import { personIdentityId, personIsPet, personSpecies, personType } from 'src/gallery/utils/person-sidecar.js';
 import { getWrongSpacePersonCovers, repairSpacePersonCovers } from 'src/gallery/utils/space-person-cover.js';
+import { projectRole } from 'src/gallery/utils/space-roles.js';
 import { probes } from 'src/repositories/database.repository.js';
 import type { AssetSearchBuilderOptions } from 'src/repositories/search.repository.js';
 import { DB } from 'src/schema/index.js';
@@ -332,10 +333,17 @@ export class SharedSpaceRepository {
       )
       .where('shared_space_member.spaceId', '=', spaceId)
       .where('shared_space_member.userId', '=', userId)
-      .select([
+      .select((eb) => [
         'shared_space_member.spaceId',
         'shared_space_member.userId',
         'shared_space_member.role',
+        'shared_space_member.roleId',
+        'shared_space_member.delegates',
+        eb
+          .selectFrom('shared_space_role')
+          .whereRef('shared_space_role.id', '=', 'shared_space_member.roleId')
+          .select('shared_space_role.capabilities')
+          .as('roleCapabilities'),
         'shared_space_member.joinedAt',
         'shared_space_member.showInTimeline',
         'shared_space_member.sharePersonMetadata',
@@ -391,6 +399,45 @@ export class SharedSpaceRepository {
       }))
       .returningAll()
       .executeTakeFirstOrThrow();
+  }
+
+  /** Creates a custom role, or changes one, and re-projects `role` for the members who hold it. */
+  saveRole({ id, ...values }: { id?: string; spaceId: string; name: string; capabilities: string[] }) {
+    return this.db.transaction().execute(async (tx) => {
+      if (!id) {
+        return tx.insertInto('shared_space_role').values(values).returningAll().executeTakeFirstOrThrow();
+      }
+      const role = await tx
+        .updateTable('shared_space_role')
+        .set({ name: values.name, capabilities: values.capabilities })
+        .where('id', '=', id)
+        .where('spaceId', '=', values.spaceId)
+        .returningAll()
+        .executeTakeFirstOrThrow();
+      await tx
+        .updateTable('shared_space_member')
+        .set({ role: projectRole(values.capabilities) })
+        .where('roleId', '=', id)
+        .execute();
+      return role;
+    });
+  }
+
+  getRole(spaceId: string, id: string) {
+    return this.db
+      .selectFrom('shared_space_role')
+      .selectAll()
+      .where('id', '=', id)
+      .where('spaceId', '=', spaceId)
+      .executeTakeFirst();
+  }
+
+  async recordDelegatedTrash(assetIds: string[], trashedById: string, deletedAt: Date) {
+    await this.db
+      .insertInto('asset_delegated_trash')
+      .values(assetIds.map((assetId) => ({ assetId, trashedById, deletedAt })))
+      .onConflict((oc) => oc.column('assetId').doUpdateSet({ trashedById, deletedAt }))
+      .execute();
   }
 
   // #1041 slice 12: optional trx param, mirroring removeMember below — lets

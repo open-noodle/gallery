@@ -424,6 +424,8 @@ const sharedSpaceMemberFactory = (data: Partial<SharedSpaceMember> = {}): Shared
   spaceId: newUuid(),
   userId: newUuid(),
   role: SharedSpaceRole.Viewer,
+  roleId: null,
+  delegates: ['asset.edit'],
   joinedAt: newDate(),
   showInTimeline: true,
   sharePersonMetadata: true,

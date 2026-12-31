@@ -1,6 +1,7 @@
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import { AuthDto } from 'src/dtos/auth.dto.js';
-import { AlbumUserRole, Permission } from 'src/enum.js';
+import { AlbumUserRole, AssetVisibility, Permission } from 'src/enum.js';
+import { SpaceCapability } from 'src/gallery/utils/space-roles.js';
 import { AccessRepository } from 'src/repositories/access.repository.js';
 import { checkAccess } from 'src/utils/access.js';
 
@@ -72,6 +73,70 @@ export const requireAssetEditAccess = async (access: AccessRepository, request: 
   if (request.ids.some((id) => !allowed.has(id))) {
     throw new BadRequestException(`Not found or no ${Permission.AssetUpdate} access`);
   }
+};
+
+/**
+Trashing and restoring a member's photo. Its own gate rather than a grant on Permission.AssetDelete: eight call sites
+ask AssetDelete to mean "does the caller own it" (visibility, stacks, duplicates), and a grant would open them all.
+Returns the ids the caller does not own. Deleting for good stays with the owner.
+*/
+export const requireAssetTrashAccess = async (
+  access: AccessRepository,
+  { auth, ids, action }: { auth: AuthDto; ids: string[]; action: 'trash' | 'delete' | 'restore' },
+): Promise<string[]> => {
+  const owned = await checkAccess(access, { auth, permission: Permission.AssetDelete, ids });
+  const others = new Set(ids).difference(owned);
+  if (others.size === 0) {
+    return [];
+  }
+
+  let allowed = new Set<string>();
+  if (!auth.sharedLink && action === 'trash') {
+    allowed = await access.spaceAsset.checkSpaceCapability(auth.user.id, others, SpaceCapability.AssetTrash);
+  } else if (!auth.sharedLink && action === 'restore') {
+    allowed = await access.spaceAsset.checkSpaceRestoreAccess(auth.user.id, others);
+  }
+  if (!others.isSubsetOf(allowed)) {
+    throw new BadRequestException(`Not found or no ${Permission.AssetDelete} access`);
+  }
+  return [...others];
+};
+
+/**
+The gate at the top of AssetService.update and updateAll. Every field needs edit access except `visibility`, which has
+its own rule below, so a role that may archive but not edit can send `visibility` alone.
+*/
+export const requireAssetUpdateAccess = async (
+  access: AccessRepository,
+  { auth, ids, dto }: { auth: AuthDto; ids: string[]; dto: { visibility?: AssetVisibility } },
+): Promise<void> => {
+  const { visibility, ...edits } = dto;
+  if (visibility === undefined || Object.entries(edits).some(([key, value]) => key !== 'ids' && value !== undefined)) {
+    await requireAssetEditAccess(access, { auth, ids });
+  }
+  if (visibility === undefined) {
+    return;
+  }
+
+  const owned = await checkAccess(access, { auth, permission: Permission.AssetDelete, ids });
+  const others = new Set(ids).difference(owned);
+  if (others.size === 0) {
+    return;
+  }
+  // Archiving a member's photo and taking it back out. Hidden and Locked take the photo away from the space and its
+  // albums, so they stay with the owner; the query skips photos that are Hidden or Locked now.
+  const archives = visibility === AssetVisibility.Archive || visibility === AssetVisibility.Timeline;
+  const allowed =
+    archives && !auth.sharedLink
+      ? await access.spaceAsset.checkSpaceCapability(auth.user.id, others, SpaceCapability.AssetArchive)
+      : new Set<string>();
+  if (others.isSubsetOf(allowed)) {
+    return;
+  }
+
+  // Someone without edit access gets the same answer as for a photo that does not exist.
+  await requireAssetEditAccess(access, { auth, ids });
+  throw new ForbiddenException('Visibility can only be changed on assets you own');
 };
 
 /**

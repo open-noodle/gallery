@@ -19,6 +19,7 @@ import {
   shared_space_member_delete_audit,
   shared_space_member_delete_library_audit,
 } from 'src/schema/functions.js';
+import { SharedSpaceRoleTable } from 'src/schema/tables/shared-space-role.table.js';
 import { SharedSpaceTable } from 'src/schema/tables/shared-space.table.js';
 import { UserTable } from 'src/schema/tables/user.table.js';
 
@@ -89,6 +90,14 @@ export class SharedSpaceMemberTable {
 
   @Column({ type: 'character varying', default: SharedSpaceRole.Viewer })
   role!: Generated<string>;
+
+  // A custom role. While it is set, `role` holds the closest built-in role (projectRole in space-roles.ts).
+  @ForeignKeyColumn(() => SharedSpaceRoleTable, { onDelete: 'SET NULL', nullable: true })
+  roleId!: string | null;
+
+  // What this member lets the space's roles do to the member's own photos (delegableCapabilities).
+  @Column({ type: 'text', array: true, default: '{asset.edit}' })
+  delegates!: Generated<string[]>;
 
   @CreateDateColumn()
   joinedAt!: Generated<Timestamp>;

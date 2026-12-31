@@ -74,6 +74,12 @@ import {
   type ServerMemberPermissionSettings,
   type SpaceMemberPermissionSettings,
 } from 'src/gallery/utils/space-member-management.js';
+import {
+  SpaceCapability,
+  capabilitiesOf,
+  projectRole,
+  type DelegableCapability,
+} from 'src/gallery/utils/space-roles.js';
 import { frameTimeForPlayer } from 'src/gallery/utils/video-faces.js';
 import { AlbumAssetCount } from 'src/repositories/album.repository.js';
 import type { ArgOf } from 'src/repositories/event.repository.js';
@@ -708,7 +714,10 @@ export class SharedSpaceService extends BaseService {
     }
 
     const oldRole = existingMember.role;
-    await this.sharedSpaceRepository.updateMember(spaceId, userId, { role: dto.role });
+    await this.sharedSpaceRepository.updateMember(spaceId, userId, {
+      role: dto.role,
+      ...(existingMember.roleId && { roleId: null }),
+    });
 
     const member = await this.sharedSpaceRepository.getMember(spaceId, userId);
     if (!member) {
@@ -886,6 +895,53 @@ export class SharedSpaceService extends BaseService {
     );
   }
 
+  /**
+  Creates or changes a custom role. The caller can hand out only what they hold, so a role that may manage roles
+  cannot be used to climb, and nobody changes the role they hold themselves.
+  */
+  async saveRole(auth: AuthDto, spaceId: string, dto: { id?: string; name: string; capabilities: SpaceCapability[] }) {
+    const caller = await this.requireCapability(auth, spaceId, SpaceCapability.RoleManage);
+    const existing = dto.id ? await this.sharedSpaceRepository.getRole(spaceId, dto.id) : undefined;
+    if (dto.id && !existing) {
+      throw new NotFoundException('Role not found');
+    }
+    if (dto.id && dto.id === caller.roleId) {
+      throw new ForbiddenException('Cannot change your own role');
+    }
+    this.requireHolds(caller, [...dto.capabilities, ...(existing?.capabilities ?? [])]);
+    return this.sharedSpaceRepository.saveRole({ ...dto, spaceId });
+  }
+
+  async assignRole(auth: AuthDto, spaceId: string, userId: string, roleId: string): Promise<void> {
+    const caller = await this.requireCapability(auth, spaceId, SpaceCapability.RoleManage);
+    if (auth.user.id === userId) {
+      throw new BadRequestException('Cannot change your own role');
+    }
+    const member = await this.sharedSpaceRepository.getMember(spaceId, userId);
+    const role = await this.sharedSpaceRepository.getRole(spaceId, roleId);
+    if (!member || !role) {
+      throw new NotFoundException('Member or role not found');
+    }
+    if (member.role === SharedSpaceRole.Owner) {
+      throw new ForbiddenException("Cannot change an owner's role");
+    }
+    this.requireHolds(caller, [...role.capabilities, ...capabilitiesOf(member)]);
+    await this.sharedSpaceRepository.updateMember(spaceId, userId, { roleId, role: projectRole(role.capabilities) });
+  }
+
+  /** What the caller lets the space's roles do to the caller's own photos. Nobody else can set it, owners included. */
+  async updateDelegation(auth: AuthDto, spaceId: string, delegates: DelegableCapability[]): Promise<void> {
+    await this.requireMembership(auth, spaceId);
+    await this.sharedSpaceRepository.updateMember(spaceId, auth.user.id, { delegates });
+  }
+
+  private requireHolds(caller: Parameters<typeof capabilitiesOf>[0], capabilities: string[]) {
+    const held = capabilitiesOf(caller);
+    if (capabilities.some((capability) => !held.has(capability))) {
+      throw new ForbiddenException('Cannot manage a role with more rights than your own');
+    }
+  }
+
   async updateMemberMetadataContribution(
     auth: AuthDto,
     spaceId: string,
@@ -1003,7 +1059,7 @@ export class SharedSpaceService extends BaseService {
   }
 
   async addAssets(auth: AuthDto, spaceId: string, dto: SharedSpaceAssetAddDto): Promise<void> {
-    await this.requireRole(auth, spaceId, SharedSpaceRole.Editor);
+    await this.requireCapability(auth, spaceId, SpaceCapability.AssetAdd);
     // Stacks are atomic in a space: contributing any member contributes the
     // whole stack. Otherwise a stack child can be added without its
     // collapse-primary and would count toward the space but never render in the
@@ -1641,7 +1697,7 @@ export class SharedSpaceService extends BaseService {
   }
 
   async removeAssets(auth: AuthDto, spaceId: string, dto: SharedSpaceAssetRemoveDto): Promise<string[]> {
-    await this.requireRole(auth, spaceId, SharedSpaceRole.Editor);
+    await this.requireCapability(auth, spaceId, SpaceCapability.AssetRemove);
 
     const space = await this.sharedSpaceRepository.getById(spaceId);
     if (!space) {
@@ -4798,6 +4854,14 @@ export class SharedSpaceService extends BaseService {
     const member = await this.sharedSpaceRepository.getMember(spaceId, auth.user.id);
     if (!member) {
       throw new ForbiddenException('Not a member of this space');
+    }
+    return member;
+  }
+
+  private async requireCapability(auth: AuthDto, spaceId: string, capability: SpaceCapability) {
+    const member = await this.requireMembership(auth, spaceId);
+    if (!capabilitiesOf(member).has(capability)) {
+      throw new ForbiddenException('Insufficient role');
     }
     return member;
   }
