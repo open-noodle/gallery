@@ -1358,7 +1358,6 @@
   "crop_faces_from_photo_description": "Mostrar o avatar de cada pessoa recortado da foto que você está vendo. Se desativado, será mostrado o rosto do perfil.",
   "crop_move_and_zoom": "Mova a foto e ajuste o zoom",
   "date_created": "Data de criação",
-  "date_format": "E, d 'de' MMM 'de' y • HH:mm",
   "default_locale": "Localidade padrão",
   "default_locale_description": "Formatar datas e números com base na localidade do navegador",
   "delete_group": "Excluir grupo",

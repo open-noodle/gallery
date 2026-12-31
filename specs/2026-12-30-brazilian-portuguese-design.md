@@ -22,7 +22,8 @@ English and did not say that data is collected while the app is closed.
 - In Brazilian Portuguese the plural branch `one` is also for 0. Where the English has no number in that branch, the text has one if it would claim something
   false for 0. A few texts count with a plural where the English has a plain number, so that they never say "1 fotos".
 
-It does not become a maintained language here.
+It becomes a language the fork keeps complete, the eleventh, as the maintainer asked: `AGENTS.md` lists it, and the tests that look for missing texts
+cover it. The web's list of these languages (`fork-locales.ts`) had missed Portugal's Portuguese, so both are added there.
 
 ## How it was made
 
