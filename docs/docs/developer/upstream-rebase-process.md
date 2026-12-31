@@ -393,21 +393,27 @@ make fork-patches-check
 ```
 
 `make ci-invariants-check` verifies manifest-defined workflow invariants, such
-as avoiding upstream `PUSH_O_MATIC` token dependencies and keeping Gallery image
-names in release workflows.
+as keeping jobs off Immich's self-hosted runners and keeping Gallery image names
+in release workflows.
 
-Some upstream workflows stay in the tree as upstream's unedited text, so a
-rebase never stops on them. `docs-destroy.yml` is one: it runs on every closed
-pull request and fails without Immich's Cloudflare and app secrets. Editing its
-trigger would bring the modify/delete conflicts back, so it is switched off in
-the repository settings instead, once per repository, by the owner:
+Immich's workflows keep its `create-workflow-token` step. Gallery has no app
+secret for it, so the step falls back to `github.token`, with the rights of the
+job's `permissions:`. Do not remove the step: Immich updates its version often,
+and each update would conflict.
+
+Some upstream workflows stay in the tree as upstream's unedited text and are
+switched off in the repository settings, so an update never stops on them. The
+owner does that once per repository:
 
 ```bash
-gh workflow disable docs-destroy.yml --repo open-noodle/gallery
+for f in backport check-openapi cli docs-deploy docs-destroy fix-format prepare-release sdk weblate-lock; do
+  gh workflow disable "$f.yml" --repo open-noodle/gallery
+done
 ```
 
-No check can see a repository setting. If closed pull requests start failing
-`docs-destroy.yml` runs, run the command again.
+No check can see a repository setting. If one of these starts running, for
+example `docs-destroy.yml` failing on closed pull requests, run the command
+again.
 
 `make fork-patches-check` verifies package patch metadata, including expected
 patch files and references in `pnpm-workspace.yaml`.
