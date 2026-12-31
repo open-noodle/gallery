@@ -1,0 +1,270 @@
+package de.opennoodle.gallery.bench
+
+import android.os.SystemClock
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.BySelector
+import androidx.test.uiautomator.Configurator
+import androidx.test.uiautomator.StaleObjectException
+import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.UiObject2
+import androidx.test.uiautomator.Until
+import java.io.ByteArrayOutputStream
+import java.util.regex.Pattern
+import org.junit.Assert.fail
+
+/**
+ * The app as a user has it, driven by touch for [RealAppBenchmark]. It measures builds older than itself, so it knows only screens and
+ * tags that v6.0.1 has too. What is not where it should be fails with the tags that are there: a gesture into nothing would be a very
+ * fast one.
+ */
+class RealApp(private val device: UiDevice, private val port: Int) {
+  private val width get() = device.displayWidth
+  private val height get() = device.displayHeight
+
+  fun shell(command: String): String = device.executeShellCommand(command).trim()
+
+  fun has(tag: String) = device.hasObject(By.res(tag))
+
+  fun missing(what: String): Nothing {
+    val out = ByteArrayOutputStream()
+    device.dumpWindowHierarchy(out)
+    val seen = Regex("resource-id=\"([^\"]+)\"").findAll(out.toString()).map { it.groupValues[1] }.distinct().toList()
+    fail("no $what; seen $seen")
+    error("unreachable")
+  }
+
+  fun tag(tag: String, timeout: Long = TIMEOUT): UiObject2 = device.wait(Until.findObject(By.res(tag)), timeout) ?: missing(tag)
+
+  fun gone(tag: String) {
+    if (device.wait(Until.gone(By.res(tag)), TIMEOUT) != true) missing("end of $tag")
+  }
+
+  /** What is found goes stale while the screen is drawn anew. */
+  private fun <T> steady(act: () -> T): T {
+    repeat(5) {
+      try {
+        return act()
+      } catch (_: StaleObjectException) {
+        SystemClock.sleep(100)
+      }
+    }
+    return act()
+  }
+
+  fun tap(tag: String) = steady { tag(tag).click() }
+
+  private fun type(tag: String, text: String) {
+    tap(tag)
+    steady { tag(tag).text = text }
+  }
+
+  /** It may lie over what is wanted next. */
+  private fun hideKeyboard() {
+    device.waitForIdle()
+    if ("mInputShown=true" in shell("dumpsys input_method")) device.pressBack()
+    device.waitForIdle()
+  }
+
+  /** Without UiAutomator's wait for half a second of quiet before every look, which would be measured with what is waited for. */
+  fun <T> atOnce(act: () -> T): T {
+    val configurator = Configurator.getInstance()
+    val before = configurator.waitForIdleTimeout
+    configurator.waitForIdleTimeout = 0
+    try {
+      return act()
+    } finally {
+      configurator.waitForIdleTimeout = before
+    }
+  }
+
+  // Photos
+
+  /** The first photo there is, by what it says of itself: its kind and its date. */
+  fun firstPhoto(): String = steady { photos().first().contentDescription }
+
+  private fun photos(): List<UiObject2> =
+    device.wait(Until.findObjects(PHOTO), TIMEOUT).orEmpty().ifEmpty { missing("photo") }.sortedWith(compareBy({ it.visibleBounds.top }, { it.visibleBounds.left }))
+
+  fun year(photo: String): Int = Regex("\\b(?:19|20)\\d\\d\\b").find(photo)?.value?.toInt() ?: error("no year in \"$photo\"")
+
+  fun launch() {
+    shell("am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n $ACTIVITY")
+  }
+
+  /** The newest photos on the screen, whatever was there before. */
+  fun toTop() {
+    // Out of a photo, its details or a search that a failed pass left open.
+    repeat(4) {
+      if (!has("viewer") && !has("search-close") && !has("search-hide-keyboard")) return@repeat
+      device.pressBack()
+      device.waitForIdle()
+    }
+    tap("tab:Photos")
+    val deadline = SystemClock.uptimeMillis() + TIMEOUT
+    // The first tap may only come back from another page.
+    while (year(firstPhoto()) != NEWEST) {
+      if (SystemClock.uptimeMillis() > deadline) fail("not at the top: ${firstPhoto()}")
+      tap("tab:Photos")
+      SystemClock.sleep(500)
+    }
+    device.waitForIdle()
+  }
+
+  fun fling(down: Boolean) {
+    val (from, to) = if (down) .8f to .2f else .2f to .8f
+    // 8 steps of 5 ms: a flick that keeps going when the finger is off.
+    device.swipe(width / 2, (height * from).toInt(), width / 2, (height * to).toInt(), 8)
+    SystemClock.sleep(900)
+  }
+
+  /** Holds the handle at the edge and moves it to [to] of the way down over [ms], then lets go there or, asked [andBack], where it was. */
+  fun scrub(to: Float, ms: Int, andBack: Boolean, halfway: () -> Unit = {}) {
+    // The handle shows itself once the list moves.
+    device.swipe(width / 2, height / 2, width / 2, height / 2 - height / 10, 10)
+    val track = steady { (device.wait(Until.findObject(SCRUBBER), TIMEOUT) ?: missing("scrubber")).visibleBounds }
+    val x = track.right - 20f
+    val steps = ms / 10
+    val touch = Touch()
+    touch.down(x, track.top + 4f)
+    SystemClock.sleep(150)
+    for (step in 1..steps) touch.move(x, track.top + 4f + (track.height() * to - 4f) * step / steps)
+    halfway()
+    if (andBack) for (step in steps downTo 0) touch.move(x, track.top + 4f + (track.height() * to - 4f) * step / steps)
+    touch.up()
+  }
+
+  // A photo
+
+  fun openPhoto() {
+    steady { photos().first().click() }
+    tag("viewer")
+    // Android explains the full screen once.
+    if (!knowsFullScreen) device.wait(Until.findObject(By.res("com.android.systemui:id/ok")), 3_000)?.click()
+    knowsFullScreen = true
+  }
+
+  fun openDetails() {
+    if (!has("viewer-menu")) tap("viewer-pages")
+    tap("viewer-menu")
+    tap("menu:OpenInfo")
+    tag("photo-details")
+  }
+
+  /** Down the details until [to] is on the screen. */
+  fun scrollDetails(to: String) {
+    val bounds = steady { tag("photo-details").visibleBounds }
+    repeat(8) {
+      if (has(to)) return
+      device.swipe(bounds.centerX(), (height * .8f).toInt(), bounds.centerX(), (height * .35f).toInt(), 20)
+      SystemClock.sleep(300)
+    }
+    if (!has(to)) missing(to)
+  }
+
+  fun closeDetails() {
+    device.pressBack()
+    gone("photo-details")
+  }
+
+  fun nextPhoto() {
+    device.swipe((width * .8f).toInt(), height / 2, (width * .2f).toInt(), height / 2, 12)
+    SystemClock.sleep(700)
+  }
+
+  fun closeViewer() {
+    device.pressBack()
+    gone("viewer")
+  }
+
+  // Search
+
+  fun openSearch() {
+    tap("tab:Search")
+    tag("search-field")
+  }
+
+  fun typeQuery(text: String) = type("search-field", text)
+
+  /** Until [tag] says a number of photos that is accepted, and none are dimmed as the last answer's. */
+  fun awaitCount(tag: String, accept: (Int) -> Boolean) {
+    val deadline = SystemClock.uptimeMillis() + TIMEOUT
+    var said = ""
+    while (SystemClock.uptimeMillis() < deadline) {
+      said = runCatching { texts(device.findObject(By.res(tag))) }.getOrDefault("")
+      val count = said.filter(Char::isDigit).toIntOrNull()
+      if (count != null && accept(count) && !has("search-busy")) return
+      SystemClock.sleep(16)
+    }
+    missing("expected number in $tag, last \"$said\"")
+  }
+
+  private fun texts(node: UiObject2?): String = node?.let { it.text ?: it.contentDescription ?: it.children.joinToString(" ", transform = ::texts) }.orEmpty()
+
+  fun closeSearch() {
+    if (has("search-hide-keyboard")) tap("search-hide-keyboard")
+    if (has("search-clear-text")) tap("search-clear-text")
+    tap("search-close")
+    gone("search-close")
+  }
+
+  // Signing in
+
+  /** From nothing to the moment the password is sent, whose time it returns. */
+  fun signIn(): Long {
+    shell("pm clear $APP")
+    launch()
+    type("address", "http://127.0.0.1:$port")
+    tap("next")
+    type("email", "alice@test.local")
+    hideKeyboard()
+    type("password", "password")
+    hideKeyboard()
+    tap("login")
+    // A server without TLS is asked about first.
+    if (device.wait(Until.hasObject(By.res(Pattern.compile("confirm|not-now|signed-in"))), TIMEOUT) != true) missing("answer to the sign-in")
+    if (has("plain-http")) {
+      if (!has("confirm")) device.findObject(By.scrollable(true))?.scrollUntil(androidx.test.uiautomator.Direction.DOWN, Until.findObject(By.res("confirm")))
+      tap("confirm")
+    }
+    val sent = SystemClock.uptimeMillis()
+    device.wait(Until.findObject(By.res(Pattern.compile("not-now|signed-in"))), TIMEOUT)?.let { if (it.resourceName == "not-now") it.click() }
+    tag("signed-in")
+    return sent
+  }
+
+  /** Until nothing has been synced for five seconds. The time the last sync ended, and the most memory on the way, in MB. */
+  fun awaitSynced(): Pair<Long, Int> = atOnce {
+    tag("sync-line")
+    var last = SystemClock.uptimeMillis()
+    var peak = 0
+    var sampled = 0L
+    val deadline = last + 15 * 60_000
+    while (SystemClock.uptimeMillis() - last < 5_000) {
+      val now = SystemClock.uptimeMillis()
+      if (now > deadline) fail("still syncing after 15 minutes")
+      if (has("sync-line")) last = SystemClock.uptimeMillis()
+      if (now - sampled > 2_000) {
+        peak = maxOf(peak, pss())
+        sampled = now
+      }
+      SystemClock.sleep(100)
+    }
+    last to peak
+  }
+
+  private fun pss(): Int = Regex("TOTAL(?: PSS)?:?\\s+(\\d+)").find(shell("dumpsys meminfo $APP"))?.let { it.groupValues[1].toInt() / 1024 } ?: fail("$APP is gone").let { 0 }
+
+  companion object {
+    const val APP = "de.opennoodle.gallery.preview"
+    private const val ACTIVITY = "$APP/de.opennoodle.gallery.app.MainActivity"
+    private const val TIMEOUT = 20_000L
+
+    /** The library's years: `tools/realbench/library.py`. */
+    const val NEWEST = 2026
+    const val OLDEST = 2007
+
+    private val PHOTO: BySelector = By.pkg(APP).clazz("android.widget.ImageView").descStartsWith("Image")
+    private val SCRUBBER: BySelector = By.pkg(APP).desc("Position in time")
+    private var knowsFullScreen = false
+  }
+}
