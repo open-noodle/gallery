@@ -63,6 +63,9 @@ export const getQueueJobTypeLabel = (name: JobName) => {
     case JobName.PetRecognitionQueueAll: {
       return 'Pet recognition';
     }
+    case JobName.S3UploadRetry: {
+      return 'S3 upload retry';
+    }
     default: {
       return name.replaceAll(/([a-z])([A-Z])/g, '$1 $2');
     }

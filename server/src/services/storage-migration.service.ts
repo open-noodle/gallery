@@ -300,7 +300,11 @@ export class StorageMigrationService extends BaseService {
   }
 
   @OnJob({ name: JobName.StorageBackendMigrationSingle, queue: QueueName.StorageBackendMigration })
-  async handleMigration(job: JobOf<JobName.StorageBackendMigrationSingle>): Promise<JobStatus> {
+  async handleMigration(
+    job: JobOf<JobName.StorageBackendMigrationSingle>,
+    // for a caller that must tell an error, such as S3 being away, from a file that cannot be moved (`Failed`)
+    { rethrow = false } = {},
+  ): Promise<JobStatus> {
     const { entityType, entityId, fileType, sourcePath, batchId, direction, deleteSource, includeExternalLibraries } =
       job;
 
@@ -427,6 +431,9 @@ export class StorageMigrationService extends BaseService {
       return JobStatus.Success;
     } catch (error: any) {
       this.logger.error(`Failed to migrate file ${sourcePath}: ${error.message}`, error.stack);
+      if (rethrow) {
+        throw error;
+      }
       return JobStatus.Failed;
     }
   }

@@ -184,6 +184,7 @@ export type GalleryJobItem =
   // Storage Backend Migration
   | { name: JobName.StorageBackendMigrationQueueAll; data: IStorageMigrationQueueAllJob }
   | { name: JobName.StorageBackendMigrationSingle; data: IStorageMigrationJob }
+  | { name: JobName.S3UploadRetry; data?: IBaseJob }
 
   // Shared Space Face Recognition
   | { name: JobName.SharedSpaceFaceMatch; data: ISharedSpaceFaceMatchJob }
@@ -239,4 +240,5 @@ export interface GallerySystemMetadata extends Record<SystemMetadataKey, Record<
   [SystemMetadataKey.SharedSpaceFaceJobCleanupState]: { cleanedAt?: string };
   [SystemMetadataKey.SpacePersonMetadataRestoreState]: { finishedAt?: string };
   [SystemMetadataKey.StorageTemplateS3State]: { pending: boolean; decidedAt: string; clearedAt?: string };
+  [SystemMetadataKey.S3UploadState]: { since: string };
 }

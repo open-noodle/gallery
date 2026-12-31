@@ -123,6 +123,41 @@ export class StorageMigrationRepository {
       .stream();
   }
 
+  /**
+  Assets created in this period that have a file on disk which belongs in S3: any file of an upload, or a file Gallery
+  made from a library's photo. A library's own files stay with it: its originals, their sidecars, and the videos taken
+  out of its motion photos, which have its `libraryId` without being external.
+
+  In random order, because the caller stops after some errors in a row: files that fail every night must not always
+  come first.
+  */
+  async getUploadsOnDisk({ since, before }: { since: Date; before: Date }): Promise<string[]> {
+    const rows = await this.db
+      .selectFrom('asset')
+      .select('asset.id')
+      .where('asset.createdAt', '>=', since)
+      .where('asset.createdAt', '<', before)
+      .where('asset.deletedAt', 'is', null)
+      .where((eb) =>
+        eb.or([
+          eb.and([eb('asset.libraryId', 'is', null), eb('asset.originalPath', 'like', '/%')]),
+          eb.exists(
+            eb
+              .selectFrom('asset_file')
+              .select('asset_file.id')
+              .whereRef('asset_file.assetId', '=', 'asset.id')
+              .where('asset_file.path', 'like', '/%')
+              .where((eb) =>
+                eb.or([eb('asset.libraryId', 'is', null), eb('asset_file.type', '!=', AssetFileType.Sidecar)]),
+              ),
+          ),
+        ]),
+      )
+      .orderBy(sql`random()`)
+      .execute();
+    return rows.map(({ id }) => id);
+  }
+
   /** whether any asset, trashed or not, has its original stored as an S3 key */
   async hasS3Originals(): Promise<boolean> {
     const row = await this.db

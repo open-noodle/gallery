@@ -424,12 +424,14 @@ Your server already had photos or videos in S3 and the storage template enabled 
 **What happens to an upload when Gallery cannot write to the bucket?**
 The upload still succeeds. The file stays on the server's disk, in the media location, and the server log shows a `Failed to move upload` error. So keep the media location on storage that survives a container update, even when new uploads go to S3.
 
+Gallery tries again every night, together with the other [nightly tasks](/administration/jobs-workers#jobs) (at midnight by default). It moves these files to the bucket and deletes them from the server's disk. If some are still left after that, the admin gets a notification with the number of photos and videos, and the server log shows the reason, such as an access key that is no longer valid.
+
 Thumbnails and converted videos are written to the bucket too. A photo or video uploaded during an outage therefore has none, and it is missing from smart search, people and text recognition. Once the bucket works again, an admin finishes these uploads:
 
 1. In **Administration > Job Queues**, press **Missing** on **Generate Thumbnails** and wait until it has finished.
 2. Press **Missing** on the other jobs you use, such as **Smart Search**, **Face detection**, **OCR** and **Transcode videos**. The first three need the thumbnails.
 
-These photos and videos work from the server's disk, so moving them to the bucket is optional. [Storage Migration](/features/storage-migration) to S3 does it, but it moves **every** file that is still on disk, not only the ones from the outage. If your server stored uploads on disk before it used S3, that includes your whole older library. With the storage template enabled, run **Storage template migration** afterwards, which gives the moved files their template path in the bucket.
+The nightly retry leaves files alone that were on disk before your server used S3, and uploads that S3 refused before you updated to a release with this retry. They work from the server's disk, so moving them is optional. [Storage Migration](/features/storage-migration) to S3 does it, but it moves **every** file that is still on disk, which can be your whole older library. With the storage template enabled, run **Storage template migration** afterwards, which gives the moved files their template path in the bucket.
 
 **What happens if I switch back to disk storage?**
 Files already stored in S3 will continue to be served from S3. Only new uploads will go to disk. Both backends are always active.
@@ -501,7 +503,7 @@ When S3 is the write backend, uploads follow this path:
 1. The file is written to the `upload/` folder of the media location on the server's disk.
 2. The file is uploaded to S3 under `upload/<user id>/…` using the `@aws-sdk/lib-storage` `Upload` class (supports automatic multipart for large files).
 3. The database is updated with the relative path.
-4. The local file is deleted. If step 2 or 3 failed, it stays on disk and the upload still succeeds (see the [FAQ](#faq)).
+4. The local file is deleted. If step 2 or 3 failed, it stays on disk, the upload still succeeds, and Gallery tries again every night (see the [FAQ](#faq)).
 5. After metadata extraction, if the storage template is enabled, the object and its sidecar are moved to their template keys under `library/<storage label or user id>/…` with a server-side copy, a size check and a delete (see [Why a Move Is a Copy and a Delete](#why-a-move-is-a-copy-and-a-delete)). On a server that is waiting for its first manual template migration after an upgrade, this step is skipped and the object stays under `upload/` until that run (see [After Upgrading With Files Already in S3](#after-upgrading-with-files-already-in-s3)).
 
 Profile images (both user-uploaded and OAuth-synced) are also written to disk first, then uploaded to S3 if the write backend is S3, and the local file is cleaned up. If that upload fails, the new picture is not saved and the old one stays.
