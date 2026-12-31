@@ -762,7 +762,7 @@
   "backup_paused_until": "La sauvegarde est en pause jusqu’à {time}",
   "backup_photos": "{count, plural, one {# photo} other {# photos}}",
   "backup_pick_one": "Choisissez au moins un album",
-  "backup_pictures_body": "La page de sauvegarde montre une petite image et la date de chaque photo en route, ainsi que le mois où en est la sauvegarde. Les listes des photos en attente ou en échec ont aussi des images.",
+  "backup_pictures_body": "La sauvegarde affiche le mois en cours de traitement et les vignettes des envois en cours, en attente ou en échec. Sur iPhone, dans un album sous « Sur cet appareil », appuyez longuement sur une photo, sélectionnez-en d’autres et touchez « Envoyer ».",
   "backup_pictures_title": "Voyez quelles photos sont en cours de sauvegarde",
   "backup_point_cloud": "Les photos dans iCloud comptent aussi",
   "backup_point_cloud_text": "Celles qui ne sont que dans iCloud sont récupérées une par une.",

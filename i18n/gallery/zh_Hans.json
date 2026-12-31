@@ -766,7 +766,7 @@
   "backup_paused_until": "备份已暂停至 {time}",
   "backup_photos": "{count, plural, other {# 张照片}}",
   "backup_pick_one": "请至少选择一个相册",
-  "backup_pictures_body": "“备份”页面会显示每张正在上传的照片的缩略图和日期，以及备份正在处理的月份。等待中和失败的照片列表也有缩略图。",
+  "backup_pictures_body": "备份页面会显示正在处理的月份，以及正在上传、等待上传和上传失败的照片缩略图。在 iPhone 上，打开“在本设备上”中的相册，长按一张照片，选择更多照片，然后轻点“上传”。",
   "backup_pictures_title": "查看正在备份哪些照片",
   "backup_point_cloud": "iCloud 中的照片也算在内",
   "backup_point_cloud_text": "仅在 iCloud 中的照片会逐个下载。",

@@ -764,7 +764,7 @@
   "backup_paused_until": "Sicherung ist bis {time} pausiert",
   "backup_photos": "{count, plural, one {# Foto} other {# Fotos}}",
   "backup_pick_one": "Wähle mindestens ein Album",
-  "backup_pictures_body": "Die Seite „Sicherung“ zeigt zu jedem Foto, das unterwegs ist, ein kleines Bild und das Datum, dazu den Monat, bei dem die Sicherung gerade ist. Auch die Listen der wartenden und fehlgeschlagenen Fotos haben jetzt Bilder.",
+  "backup_pictures_body": "Die Sicherung zeigt den aktuellen Monat und Vorschaubilder für laufende, ausstehende und fehlgeschlagene Uploads. Halte auf dem iPhone in einem Album unter „Auf diesem Gerät“ ein Foto gedrückt, wähle weitere aus und tippe auf „Hochladen“.",
   "backup_pictures_title": "Sieh, welche Fotos gerade gesichert werden",
   "backup_point_cloud": "Fotos in iCloud zählen auch",
   "backup_point_cloud_text": "Fotos, die nur in iCloud sind, werden einzeln geladen.",

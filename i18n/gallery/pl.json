@@ -762,7 +762,7 @@
   "backup_paused_until": "Kopia zapasowa wstrzymana do {time}",
   "backup_photos": "{count, plural, one {# zdjęcie} few {# zdjęcia} many {# zdjęć} other {# zdjęcia}}",
   "backup_pick_one": "Wybierz co najmniej jeden album",
-  "backup_pictures_body": "Strona kopii zapasowej pokazuje miniaturę i datę każdego zdjęcia w drodze oraz miesiąc, przy którym jest teraz kopia. Listy zdjęć, które czekają lub się nie powiodły, też mają miniatury.",
+  "backup_pictures_body": "Na ekranie kopii zapasowej widać aktualnie przetwarzany miesiąc oraz miniatury przesyłanych, oczekujących i nieprzesłanych zdjęć. Na iPhonie przytrzymaj zdjęcie w albumie w sekcji „Na tym urządzeniu”, zaznacz kolejne zdjęcia i stuknij „Prześlij”.",
   "backup_pictures_title": "Zobacz, które zdjęcia są właśnie kopiowane",
   "backup_point_cloud": "Zdjęcia w iCloud też się liczą",
   "backup_point_cloud_text": "Te tylko w iCloud są pobierane pojedynczo.",

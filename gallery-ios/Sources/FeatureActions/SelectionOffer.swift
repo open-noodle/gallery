@@ -64,6 +64,7 @@ public struct SelectionOffer: Hashable, Sendable {
   /// The prototype's. Everything else is under More.
   static func bar(on surface: ActionSurface) -> [SelectionItem] {
     switch surface {
+    case .deviceAlbum: [.action(.share), .action(.upload), .action(.delete)]
     case .trash: [.action(.restore), .action(.delete)]
     case .locked: [.action(.share), .action(.lock), .action(.delete)]
     default: [.action(.share), .action(.favorite), .addTo, .action(.archive), .action(.delete)]

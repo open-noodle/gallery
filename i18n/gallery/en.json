@@ -762,7 +762,7 @@
   "backup_paused_until": "Backup is paused until {time}",
   "backup_photos": "{count, plural, one {# photo} other {# photos}}",
   "backup_pick_one": "Pick at least one album",
-  "backup_pictures_body": "The Backup page shows a small picture and the date of each photo on its way, and the month the backup is working through. The lists of waiting and failed photos have pictures too.",
+  "backup_pictures_body": "Backup shows the month in progress and thumbnails for uploads, including queued and failed photos. On iPhone, touch and hold a photo in an album under “On this device”, select more photos and tap Upload.",
   "backup_pictures_title": "See which photos are being backed up",
   "backup_point_cloud": "Photos in iCloud count too",
   "backup_point_cloud_text": "Those only in iCloud are fetched one by one.",
