@@ -426,9 +426,10 @@ The upload still succeeds. The file stays on the server's disk, in the media loc
 
 Thumbnails and converted videos are written to the bucket too. A photo or video uploaded during an outage therefore has none, and it is missing from smart search, people and text recognition. Once the bucket works again, an admin finishes these uploads:
 
-1. Run [Storage Migration](/features/storage-migration) to S3 to move the files.
-2. In **Administration > Job Queues**, press **Missing** on **Generate Thumbnails** and wait until it has finished.
-3. Press **Missing** on the other jobs you use, such as **Smart Search**, **Face detection**, **OCR** and **Transcode videos**. The first three need the thumbnails.
+1. In **Administration > Job Queues**, press **Missing** on **Generate Thumbnails** and wait until it has finished.
+2. Press **Missing** on the other jobs you use, such as **Smart Search**, **Face detection**, **OCR** and **Transcode videos**. The first three need the thumbnails.
+
+These photos and videos work from the server's disk, so moving them to the bucket is optional. [Storage Migration](/features/storage-migration) to S3 does it, but it moves **every** file that is still on disk, not only the ones from the outage. If your server stored uploads on disk before it used S3, that includes your whole older library. With the storage template enabled, run **Storage template migration** afterwards, which gives the moved files their template path in the bucket.
 
 **What happens if I switch back to disk storage?**
 Files already stored in S3 will continue to be served from S3. Only new uploads will go to disk. Both backends are always active.
