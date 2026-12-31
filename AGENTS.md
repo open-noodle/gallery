@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project overview
 
-Gallery is a community fork of [Immich](https://github.com/immich-app/immich), a self-hosted photo and video management solution. The fork is currently based on **Immich v4.0.1** and regularly rebased onto upstream. Source package names are still `immich` / `immich-web` so the rebase path stays clean: only branding, Docker image names, and fork-only code diverge.
+Gallery is a community fork of [Immich](https://github.com/immich-app/immich), a self-hosted photo and video management solution. The fork is currently based on **Immich v4.0.1** and takes each new release as a merge commit (`make upstream-merge`, see `docs/docs/developer/upstream-rebase-process.md`). Source package names are still `immich` / `immich-web` so that merge stays clean: only branding, Docker image names, and fork-only code diverge.
 
 Fork-specific features layered on top of upstream include: shared spaces, smart search & filters, user groups, S3-compatible storage, auto-classification, video duplicate detection, pet detection, Google Photos import, and video trimming. The image editor (crop, rotate, mirror) and JSON logging (`IMMICH_LOG_FORMAT=json`) are Immich's; Gallery adds batch rotation and video trimming to the editor. The full list is at <https://opennoodle.de/features>.
 
@@ -38,7 +38,7 @@ Gallery is a layer on Immich, not a rewrite of it: fork data lives in fork table
 7. **Every authorization decision is covered by an enumerating test.** The two oracles reach only `checkAccess` and the viewer-scoped reads. A gate anywhere else (a space-role check through `requireRole` in `SharedSpaceService`, a role or setting check inside a service) gets a medium matrix that runs the real service over every combination of actor (each role from the enum, non-member, server admin who is not a member), each setting that changes the answer, and each operation. It takes its expectations from a truth table written in the spec, not from the production helper, checks the database afterwards so a denied request leaves no partial write, snapshots the outcome grid, and is mutation-checked once with the gate removed. The model is `test/medium/specs/services/shared-space-hide-timeline-role-matrix.spec.ts`. A change that widens who can do something ships off by default (opt-in through an admin or owner setting) unless its design records why not.
 8. **Fork tests go in fork test files.** A test of fork code sits beside it in the fork namespace. A fork test of upstream code goes in a sibling file, never into upstream's spec: `<name>.gallery.spec.ts` (server, web), `server/test/medium/specs/gallery/**`, `mobile/test/gallery/**`, or an ML `test_<feature>.py` listed in `docs/fork/ownership.yml` (`test_pet_detection.py`, `test_metrics.py`). Fork tests still inside upstream specs move out file by file when they next conflict.
 
-**No FUTO Backups code.** Immich bundles FUTO Backups; Gallery removes it, because its packages (`@futo-org/*`) and the `restic-proxy` image are under the Source First License (non-commercial use only, and no hiding of FUTO's payment functions). Drop it again on every rebase: `server/src/gallery/utils/no-futo-packages.spec.ts` fails when it returns. The API keeps upstream's `rollback` action and `futoBackupsJobId`; the `futo_backups_*` tables and `backups/yucca` files earlier releases created are left alone.
+**No FUTO Backups code.** Immich bundles FUTO Backups; Gallery removes it, because its packages (`@futo-org/*`) and the `restic-proxy` image are under the Source First License (non-commercial use only, and no hiding of FUTO's payment functions). Drop it again on every Immich update: `server/src/gallery/utils/no-futo-packages.spec.ts` fails when it returns. The API keeps upstream's `rollback` action and `futoBackupsJobId`; the `futo_backups_*` tables and `backups/yucca` files earlier releases created are left alone.
 
 Guards that fail when a rule breaks: the access and RBAC oracles (`server/test/medium/specs/utils/access-oracle.medium.spec.ts`, `rbac-oracle.medium.spec.ts`), the favorite gate (`server/src/utils/favorite-grep-gate.spec.ts`), the FK registry spec (`server/src/schema/gallery-upstream-fks.spec.ts`), the revert spec (`server/src/schema/revert-to-immich.spec.ts`), `node i18n/gallery/merge.mjs --check`, the upstream preflight (`tools/upstream-preflight`), and the Gallery Revert-to-Immich Validation workflow, which seeds a Gallery database, boots stock Immich on it and back, then runs the revert.
 
@@ -123,8 +123,8 @@ pnpm schema:reset          # Drop and recreate schema (destructive)
 
 **Fork migration layout:** Gallery keeps migrations in two source folders and records them in two ledgers:
 
-- `server/src/schema/migrations/`: upstream Immich migrations (replaced during rebases), recorded in `kysely_migrations`
-- `server/src/schema/migrations-gallery/`: fork-only migrations (never touched by rebases), recorded in `gallery_migrations`
+- `server/src/schema/migrations/`: upstream Immich migrations (changed only by Immich updates), recorded in `kysely_migrations`
+- `server/src/schema/migrations-gallery/`: fork-only migrations (never touched by Immich updates), recorded in `gallery_migrations`
 
 `kysely_migrations` therefore only ever holds upstream names, which is what a stock Immich server expects. All fork logic lives in `server/src/schema/gallery-migration-ledger.ts`; `DatabaseRepository.runMigrations()` calls it under the existing migration lock, inside one transaction:
 
@@ -254,9 +254,9 @@ git diff --name-only origin/main...HEAD | while read -r f; do git cat-file -e "r
 
 **Never refer to an upstream Immich PR with a form GitHub autolinks.** This repo is a **fork of
 `immich-app/immich`**, so GitHub resolves a bare `#30881` against the **parent** repo and files an
-"added a commit that referenced this pull request" event on Immich's PR. The rolling rebase branch
-replays every fork commit under a new SHA each cycle, so one such reference re-notifies that
-upstream PR on **every force-push**, not once.
+"added a commit that referenced this pull request" event on Immich's PR. A branch that
+is rebased and force-pushed pushes the reference again under a new SHA, and each push notifies that
+upstream PR once more.
 
 | Write this                        | Never this                                                     |
 | --------------------------------- | -------------------------------------------------------------- |
