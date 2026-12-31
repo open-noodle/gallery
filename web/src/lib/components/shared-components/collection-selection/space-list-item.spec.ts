@@ -1,4 +1,5 @@
 import type { SharedSpaceResponseDto } from '@immich/sdk';
+import { addMessages } from 'svelte-i18n';
 import { describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import SpaceListItem from './space-list-item.svelte';
@@ -24,6 +25,12 @@ describe('SpaceListItem', () => {
     const screen = await render(SpaceListItem, props({ recentAssetIds: [] }));
     expect(screen.getByTestId('space-row-badge').query()).not.toBeNull();
     expect(screen.getByTestId('collage-empty').query()).not.toBeNull();
+  });
+
+  it('counts its members in the words of the language', async () => {
+    addMessages('dev', { spaces_member_count: '{count, plural, one {# member} other {# members}}' });
+    const screen = await render(SpaceListItem, props({ memberCount: 1 }));
+    await expect.element(screen.getByText('1 member', { exact: true })).toBeInTheDocument();
   });
 
   it('renders a 4-tile collage when 4 recent assets', async () => {

@@ -336,11 +336,13 @@ class EligibilityTest {
   @Test
   fun `a photo becomes the picture of the person whose page it is seen from, for whoever may choose it`() {
     fun offered(context: ViewerContext) = viewerMenu(context).filter { it.first == ViewerAction.SetPersonPicture }.map { it.second }
-    fun seen(asset: AssetFacts, mayChoose: Boolean? = true, isOnline: Boolean = true, readOnly: Boolean = false) =
-      ViewerContext(asset, ME, ViewerOrigin.Other, isOnline = isOnline, readOnly = readOnly, person = mayChoose?.let(::ViewedPerson))
+    fun seen(asset: AssetFacts, mayChoose: Boolean? = true, isOnline: Boolean = true, readOnly: Boolean = false, origin: ViewerOrigin = ViewerOrigin.Other) =
+      ViewerContext(asset, ME, origin, isOnline = isOnline, readOnly = readOnly, person = mayChoose?.let(::ViewedPerson))
     assertEquals(listOf(null), offered(seen(theirs)))
     assertEquals(listOf(DisabledReason.Offline), offered(seen(theirs, isOnline = false)))
     for (none in listOf(seen(theirs, false), seen(theirs, null), seen(local), seen(theirs, readOnly = true))) assertEquals(emptyList<Any?>(), offered(none))
+    // Given a link that opened a photo over that page, then not: the photo need not show them.
+    assertEquals(emptyList<Any?>(), offered(seen(theirs, origin = ViewerOrigin.DeepLink)))
   }
 
   @Test

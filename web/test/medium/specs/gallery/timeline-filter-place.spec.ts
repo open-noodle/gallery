@@ -99,6 +99,22 @@ test.describe('the place in the timeline when the filters change', () => {
     await expect.poll(() => offsetOf(page, video)).toBeDefined();
   });
 
+  test('comes back from a filter that matches nothing', async ({ page, data, api }) => {
+    const answerFor = (type?: AssetTypeEnum) => galleryTimeBucketHandlers(type ? new MockData() : data);
+    api.on({
+      getTimeBuckets: (call) => answerFor(call.params?.$type).getTimeBuckets!(call),
+      getTimeBucket: (call) => answerFor(call.params.$type).getTimeBucket!(call),
+    });
+    const photo = at('2026-10-23T12');
+    await page.goto(Route.photos({ at: photo.id }));
+    await expect.poll(() => offsetOf(page, photo)).toBeDefined();
+    await page.getByTestId('filter-toggle-btn').click();
+    await page.getByTestId('media-type-video').click();
+    await page.getByTestId('empty-state-clear').click();
+
+    await expect.poll(() => offsetOf(page, photo)).toBeDefined();
+  });
+
   test('stays at the top when it is there', async ({ page }) => {
     await page.goto(Route.photos());
     await expect.poll(() => offsetOf(page, at('2026-12-25T15'))).toBeDefined();

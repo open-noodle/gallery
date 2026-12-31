@@ -12,6 +12,7 @@ grid fails.
 */
 import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import { Kysely } from 'kysely';
+import { SearchSuggestionRequestDto } from 'src/dtos/search.dto.js';
 import { AssetVisibility, SharedSpaceRole, TimeBucketSize } from 'src/enum.js';
 import { SearchOptionsRequestDto } from 'src/gallery/dtos/search.dto.js';
 import { FilterSuggestionRepository } from 'src/gallery/repositories/filter-suggestion.repository.js';
@@ -70,6 +71,9 @@ interface Reads {
   searchShared: Labels;
   suggestionsPhotos: Probe;
   suggestionsSpace: Probe;
+  /** The web filter panel's second-level lists (`GET /search/suggestions`): the cities under a country. */
+  citiesPhotos: Labels;
+  citiesSpace: Labels;
   /** `POST /search/options` (the mobile app's filters): the Shared favorites total and the chip's probe. */
   optionsPhotos: 'denied' | { total: number; hasSharedFavorites: boolean };
   optionsSpace: 'denied' | { total: number; hasSharedFavorites: boolean };
@@ -91,6 +95,8 @@ const expected = (actor: Actor, shares: boolean): Reads => {
     searchShared: ['OWN', ...shared].toSorted(),
     suggestionsPhotos: shared.length > 0,
     suggestionsSpace: isMember(actor) ? shared.length > 0 : 'denied',
+    citiesPhotos: ['OWN', ...shared].toSorted(),
+    citiesSpace: isMember(actor) ? shared : 'denied',
     optionsPhotos: { total: 1 + shared.length, hasSharedFavorites: shared.length > 0 },
     optionsSpace: isMember(actor) ? { total: shared.length, hasSharedFavorites: shared.length > 0 } : 'denied',
   };
@@ -190,6 +196,11 @@ const buildWorld = async (ctx: MediumTestContext, actor: Actor) => {
   await favorite(ctx, actorUser.id, OWN);
   for (const [name, id] of Object.entries({ P, PA, Q, R, N, OWN })) {
     labels.set(id, name);
+    await ctx.database
+      .updateTable('asset_exif')
+      .set({ country: 'Atlantis', city: name })
+      .where('assetId', '=', id)
+      .execute();
   }
 
   return { host, sharer, actor: actorUser as User, space, space2, labels };
@@ -239,6 +250,19 @@ const read = async (services: ReturnType<typeof setup>, world: World): Promise<R
       return { total: filtered.total!, hasSharedFavorites: availability!.hasSharedFavorites! };
     });
 
+  // Through the request's schema, which drops a field it does not know.
+  const cities = (scope: Record<string, unknown>) =>
+    attempt(async () => {
+      const dto = SearchSuggestionRequestDto.schema.parse({
+        type: 'city',
+        country: 'Atlantis',
+        isFavorite: 'true',
+        withSharedFavorites: 'true',
+        ...scope,
+      });
+      return ((await services.search.getSearchSuggestions(auth, dto)) as string[]).toSorted();
+    });
+
   return {
     spaceTabShared: await bucket({ spaceId: world.space.id, isFavorite: true, withSharedFavorites: true }),
     spaceTabPlain: await bucket({ spaceId: world.space.id, isFavorite: true }),
@@ -264,6 +288,8 @@ const read = async (services: ReturnType<typeof setup>, world: World): Promise<R
       const facets = await services.search.getFilterSuggestions(auth, { spaceId: world.space.id });
       return facets.hasSharedFavorites ?? false;
     }),
+    citiesPhotos: await cities({ withSharedSpaces: 'true' }),
+    citiesSpace: await cities({ spaceId: world.space.id }),
     optionsPhotos: await options({ withSharedSpaces: true, visibility: AssetVisibility.Timeline }),
     optionsSpace: await options({ spaceId: world.space.id }),
   };

@@ -3,6 +3,7 @@ package de.opennoodle.gallery.feature.collections.pick
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -195,7 +196,8 @@ fun AddToContent(
     }
   }
 
-  LazyColumn(Modifier.fillMaxWidth().testTag("add-to"), contentPadding = PaddingValues(bottom = 16.dp)) {
+  // As high as the sheet may be, whatever the lists hold: a short list, or one still being read, opened it low (#1607).
+  LazyColumn(Modifier.fillMaxSize().testTag("add-to"), contentPadding = PaddingValues(bottom = 16.dp)) {
     item("query") {
       OutlinedTextField(
         query, { query = it }, Modifier.fillMaxWidth().padding(bottom = 8.dp).testTag("add-to-query"), singleLine = true,

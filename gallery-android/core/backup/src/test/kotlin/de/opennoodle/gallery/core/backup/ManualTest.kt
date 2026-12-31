@@ -96,6 +96,47 @@ class ManualTest : BackupTest() {
   }
 
   @Test
+  fun `asked for while it waits in the queue it is sent once`() = app {
+    phone.add("a.jpg")
+    phone.now += 1
+    phone.add("b.jpg")
+    setUp(me)
+    index()
+    syncs()
+    // Both were asked about on the server, and the newer one is on its way.
+    var asked = false
+    onStep = {
+      if (it == "upload: before" && !asked) {
+        asked = true
+        engine.request(listOf(keyOf("a.jpg")))
+      }
+    }
+    assertDone(2, run())
+    assertEquals(listOf("b.jpg", "a.jpg"), uploads().map { it.name })
+  }
+
+  @Test
+  fun `asked for while another with its bytes waits in the queue they are sent once`() = app {
+    phone.add("a.jpg", content = "same")
+    phone.now += 1
+    phone.add("b.jpg")
+    phone.add("copy.jpg", "Pictures/Private/", content = "same")
+    setUp(me)
+    index()
+    syncs()
+    var asked = false
+    onStep = {
+      if (it == "upload: before" && !asked) {
+        asked = true
+        engine.request(listOf(keyOf("copy.jpg")))
+      }
+    }
+    assertDone(2, run())
+    assertEquals(listOf("b.jpg", "copy.jpg"), uploads().map { it.name })
+    assertEquals(emptyList<ManualRequest>(), journal.manual(account))
+  }
+
+  @Test
   fun `asked for while it is on its way over a network that now costs, it goes on`() = app {
     phone.add("a.jpg")
     setUp(me)

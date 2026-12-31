@@ -412,13 +412,13 @@ The Owner can toggle face recognition on or off from the space detail page heade
 
 ### Space People vs Personal People
 
-Space people are **separate** from the people in your personal library. When face recognition is enabled on a space, Gallery creates independent person entries scoped to that space. This means:
+Each space has its own set of people, built from the faces in all members' contributed photos. "Alice" in your personal library and "Alice" in a space are two entries, and Gallery can [link them](#linking-your-people-to-space-people).
 
-- A person named "Alice" in your personal library is a different entity from "Alice" in a shared space.
-- Naming, merging, and hiding people in a space does not affect your personal people, and vice versa.
-- Each space maintains its own set of people, built from faces detected across all members' contributed photos.
+While the two are not linked, naming, merging or hiding one does not affect the other. Once they are linked:
 
-The separation keeps each member's personal library private while face management inside the space stays collaborative.
+- **Names and birthdays fill gaps.** If you have not named your person, you see the name from the space, as long as you show the space in your timeline. A name you gave your own person always stays on it. Inside the space, everyone sees the space's name, unless they set a personal alias there.
+- **Merging carries over.** Merging two people in a space also merges the people they are linked to in your own library. It combines two people of another member only when an admin allows [merging across owners](#merging-people-across-owners).
+- **Hiding stays separate.** Hiding a person in a space does not hide them in your library, and the other way around.
 
 ### Linking your people to space people
 
@@ -487,7 +487,7 @@ Face clustering runs per user. For each new face, Gallery finds the nearest exis
 Shared spaces have to handle two things the personal pipeline doesn't:
 
 1. **Multiple contributors.** If Alice and Bob are both members of a space, Alice's personal "Dad" and Bob's personal "Dad" are two different people in the personal system (they belong to two different user libraries). In the space, they should appear as one person.
-2. **Per-space naming.** Naming, hiding, and merging in a space must not affect anyone's personal library.
+2. **Names of its own.** A space has its own names and hidden people, so renaming or hiding someone there must not rename or hide a person that a member has already named in their own library.
 
 To make that work, the space runs an extra **space-person deduplication pass** after face matching. It looks for space people whose faces are within the similarity threshold and merges them. This pass runs repeatedly until no more merges happen.
 
@@ -674,7 +674,7 @@ The feature follows the standard NestJS layered architecture:
 
 **New since last visit.** The `lastViewedAt` timestamp on each membership is updated via `PATCH /shared-spaces/:id/view` when a user opens a space. The `newAssetCount` and `lastContributor` fields in the response DTO are computed by querying assets added after this timestamp.
 
-**Face recognition (space-scoped).** Space-scoped people are separate from personal people. When face recognition is enabled and assets are added, the service queues `SharedSpaceFaceMatch` jobs. Each job fetches face embeddings from the asset and runs a vectorchord similarity search (`<=>` operator) against existing space people. Matches within the configured distance threshold are linked; unmatched faces create new person entries. Person aliases allow each member to set their own display names for recognized people.
+**Face recognition (space-scoped).** Space-scoped people have their own records, which a shared face identity can link to personal people. When face recognition is enabled and assets are added, the service queues `SharedSpaceFaceMatch` jobs. Each job fetches face embeddings from the asset and runs a vectorchord similarity search (`<=>` operator) against existing space people. Matches within the configured distance threshold are linked; unmatched faces create new person entries. Person aliases allow each member to set their own display names for recognized people.
 
 **Connected libraries (query-through).** When an admin links a library to a space via the `shared_space_library` junction table, no asset data is copied. Instead, every query that resolves "assets in this space" uses a SQL `UNION` of two sources:
 

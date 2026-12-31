@@ -1,10 +1,14 @@
 import { reactivePageMock as mockPage } from '#lib/gallery/__mocks__/reactive-page.mock.svelte.ts';
 import { sdkMock } from '#lib/gallery/__mocks__/sdk.mock.ts';
+import { authManager } from '#lib/managers/auth-manager.svelte.ts';
+import { globalSearchManager } from '#lib/managers/global-search-manager.svelte.ts';
 import type { TimelineManager } from '#lib/managers/timeline-manager/timeline-manager.svelte.ts';
+import { factory } from '#test/unit/factories.ts';
 import { AssetVisibility } from '@immich/sdk';
 import { flushSync } from 'svelte';
 import type { FilteredTimelineController } from './filtered-timeline-controller.svelte';
 import { createPersonTimeline, createSpacePersonTimeline } from './person-timeline';
+import { createPhotosTimeline } from './photos-timeline';
 
 const { gotoMock } = vi.hoisted(() => ({ gotoMock: vi.fn() }));
 
@@ -150,5 +154,30 @@ describe('space person timeline', () => {
       withStacked: true,
     });
     expect(controller.timelineQuery).not.toHaveProperty('spacePersonId');
+  });
+});
+
+// A search from here opens Photos, which does not know the ids of a space's people.
+it.each([
+  { name: "a person's page", url: '/people/person-1', build: createPerson },
+  { name: "a space person's page", url: '/spaces/space-1/people/person-1', build: createSpacePerson },
+])('$name keeps its filters out of the search', ({ url, build }) => {
+  mockPage.reset(`https://gallery.test${url}`);
+  const controller = build();
+  controller.onFiltersChange({ ...controller.filters, personIds: ['person-2'], rating: 4 });
+  flushSync();
+
+  expect(vi.mocked(globalSearchManager.registerSearchablePageFilters).mock.lastCall?.[0]()).toBeUndefined();
+});
+
+it('Photos hands its filters to the search', () => {
+  authManager.setUser(factory.user({ id: 'me' }));
+  mockPage.reset('https://gallery.test/photos');
+  const controller = create(() => createPhotosTimeline(getTimelineManager));
+  controller.onFiltersChange({ ...controller.filters, rating: 4 });
+  flushSync();
+
+  expect(vi.mocked(globalSearchManager.registerSearchablePageFilters).mock.lastCall?.[0]()).toMatchObject({
+    rating: 4,
   });
 });
