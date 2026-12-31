@@ -505,12 +505,12 @@ class BackupEndToEndTest(private val variant: String, port: Int) {
   @Test
   fun `a full quota`() {
     val me = newUser()
-    admin.call("PUT", "/admin/users/${me.userId}", data("quotaSizeInBytes" to 2_000))
+    admin.call("PATCH", "/admin/users/${me.userId}", data("quotaSizeInBytes" to 2_000))
     app(me) {
       add("a.png", png(64))
       val result = backUp()
       assertEquals("$variant", Stop.Blocked(GlobalReason.QuotaFull) to 0, result.stop to result.uploaded)
-      admin.call("PUT", "/admin/users/${me.userId}", data("quotaSizeInBytes" to 10_000_000))
+      admin.call("PATCH", "/admin/users/${me.userId}", data("quotaSizeInBytes" to 10_000_000))
       done(1, run())
     }
   }
