@@ -45,7 +45,7 @@
   <div
     role="region"
     aria-label={$t('demo_app_popup_title')}
-    class="demo-app-popup fixed inset-e-16 bottom-6 z-40 w-80 rounded-2xl border bg-light p-4 text-dark shadow-xl max-sm:inset-x-3 max-sm:bottom-3 max-sm:w-auto dark:border-white/10 dark:bg-gray-900"
+    class="demo-app-popup fixed inset-e-16 bottom-6 z-40 w-92 rounded-2xl border bg-light p-4 text-dark shadow-xl max-sm:inset-x-3 max-sm:bottom-3 max-sm:w-auto dark:border-white/10 dark:bg-gray-900"
   >
     <div class="flex items-start gap-3">
       <img src="/apple-icon-180.png" alt="" class="size-10 shrink-0 rounded-[9px] ring-1 ring-black/5" />
@@ -73,7 +73,7 @@
           <Qrcode value={`${page.url.origin}/install`} width={112} alt={$t('demo_app_popup_scan')} />
         </div>
       {/if}
-      <div class="flex min-w-0 flex-1 flex-col gap-2">
+      <div class={['flex min-w-0 flex-1 flex-col gap-2', platform && 'items-center']}>
         {#if platform !== 'android'}
           <a href={APP_STORE_URL} target="_blank" rel="noreferrer">
             <img src={appStoreBadge} alt="App Store" class="h-11 w-auto" />
