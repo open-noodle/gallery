@@ -18,9 +18,9 @@ Saved memories stay available after their normal display window. Hidden or delet
 
 ## On this day memories
 
-There is one card for each past year with photos from today's date. A card shows up to 10 photos, in the order they were taken:
+There is one card for each past year with photos from today's date. A card shows up to 20 photos, in the order they were taken:
 
-- Your favorites come first. When there are more than 10, they are spread over the day.
+- Your favorites come first. When there are more than 20, they are spread over the day.
 - The other places go to the best photos from different parts of the day: photos with a named person or pet first, then the sharper ones.
 - Of the photos taken within 2 minutes of each other, only the best is shown.
 - Screenshots are left out, unless you marked them as a favorite.

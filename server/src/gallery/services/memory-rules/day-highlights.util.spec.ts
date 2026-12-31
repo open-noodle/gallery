@@ -30,7 +30,7 @@ describe('pickDayHighlights', () => {
   });
 
   it('spreads a big day that was never analysed over the whole day', () => {
-    const picked = pickDayHighlights(spread(40)).map((id) => Number(id.slice(1)));
+    const picked = pickDayHighlights(spread(80)).map((id) => Number(id.slice(1)));
     expect(picked).toHaveLength(DAY_HIGHLIGHTS_CAP);
     for (const [index, value] of picked.entries()) {
       expect(Math.floor(value / 4)).toBe(index);
@@ -47,11 +47,11 @@ describe('pickDayHighlights', () => {
   });
 
   it('spreads the favorites when there are more than fit', () => {
-    const picked = pickDayHighlights(spread(40, (index) => ({ isFavorite: index % 2 === 0 })));
+    const picked = pickDayHighlights(spread(80, (index) => ({ isFavorite: index % 2 === 0 })));
     expect(picked).toHaveLength(DAY_HIGHLIGHTS_CAP);
     expect(picked.every((id) => Number(id.slice(1)) % 2 === 0)).toBe(true);
     expect(picked).toContain('p0');
-    expect(Number(picked.at(-1)!.slice(1))).toBeGreaterThanOrEqual(36);
+    expect(Number(picked.at(-1)!.slice(1))).toBeGreaterThanOrEqual(76);
   });
 
   it('prefers a named person, then the sharper photo, in each part of the day', () => {
@@ -60,8 +60,8 @@ describe('pickDayHighlights', () => {
       { sharpness: 100, hasNamedPerson: true },
       { sharpness: 200, hasNamedPerson: true },
     ];
-    const picked = pickDayHighlights(spread(30, (index) => facts[index % 3]!));
-    expect(picked).toEqual(Array.from({ length: 10 }, (_, index) => `p${index * 3 + 2}`));
+    const picked = pickDayHighlights(spread(60, (index) => facts[index % 3]!));
+    expect(picked).toEqual(Array.from({ length: DAY_HIGHLIGHTS_CAP }, (_, index) => `p${index * 3 + 2}`));
   });
 
   it('keeps the best of several shots of one moment, not the first', () => {
@@ -120,8 +120,8 @@ describe('pickDayHighlights', () => {
 
   it('takes a photo of a hidden person, which the card would not show, only when there is room', () => {
     const hidden = { hasHiddenPerson: true, hasNamedPerson: true, isFavorite: true, sharpness: 5000 };
-    expect(pickDayHighlights(spread(20, (index) => (index % 2 ? hidden : {})))).toEqual(
-      Array.from({ length: 10 }, (_, index) => `p${index * 2}`),
+    expect(pickDayHighlights(spread(40, (index) => (index % 2 ? hidden : {})))).toEqual(
+      Array.from({ length: DAY_HIGHLIGHTS_CAP }, (_, index) => `p${index * 2}`),
     );
     expect(pickDayHighlights([...spread(3), photo('hidden', '20:00', hidden)])).toEqual(['p0', 'p1', 'p2', 'hidden']);
   });

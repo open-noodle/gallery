@@ -6,8 +6,8 @@ import { getMemoryTypeFloor } from 'src/gallery/services/memory-rules/memory-typ
 import { BURST_WINDOW_MS } from 'src/gallery/services/memory-rules/trip.util.js';
 import type { YearMonthDay } from 'src/repositories/asset.repository.js';
 
-/** Photos on a "N years ago" card. */
-export const DAY_HIGHLIGHTS_CAP = 10;
+/** Most photos on a "N years ago" card. */
+export const DAY_HIGHLIGHTS_CAP = 20;
 
 const byTime = (left: OnThisDayAsset, right: OnThisDayAsset) =>
   left.localDateTime.getTime() - right.localDateTime.getTime();

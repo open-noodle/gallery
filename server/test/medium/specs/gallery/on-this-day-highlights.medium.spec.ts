@@ -164,7 +164,7 @@ describe('on-this-day highlights', () => {
     expect(memories).toHaveLength(2);
     expect(idsOf(2029)).toEqual(small);
     const best = idsOf(2030)!;
-    expect(best).toHaveLength(10);
+    expect(best).toHaveLength(20);
     expect(best.at(-1)).toBe(favorite);
     expect(best.slice(0, -1).every((id) => sharp.includes(id))).toBe(true);
   });
