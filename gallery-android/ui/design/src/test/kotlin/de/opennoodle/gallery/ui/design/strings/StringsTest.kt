@@ -136,6 +136,27 @@ class StringsTest {
   }
 
   @Test
+  fun `the Hungarian article fits what is filled in`() {
+    fun hungarian(pattern: String, vararg values: Pair<String, Any>) = made(pattern, tag = "hu").get(only, *values)
+    val photos = "Mind a(z) {n, plural, one {# fotó} other {# fotó}} mentve van"
+    assertEquals(listOf("Mind az 5 fotó mentve van", "Mind a 132 fotó mentve van", "Mind az 1\u00a0001 fotó mentve van"), listOf(5, 132, 1001).map { hungarian(photos, "n" to it) })
+    assertEquals("Mind a 12\u00a0480 fotó mentve van", hungarian(photos, "n" to 12_480))
+    assertEquals("Az „Erdély” album", hungarian("A(z) „{album}” album", "album" to "Erdély"))
+    assertEquals("A „Balaton” album", hungarian("A(z) „{album}” album", "album" to "Balaton"))
+    assertEquals("Marad a(z) 🏖", hungarian("Marad a(z) {album}", "album" to "🏖"))
+    assertEquals("the article a name has of its own", "Törlöd az „a(z) valami” albumot?", hungarian("Törlöd a(z) „{album}” albumot?", "album" to "a(z) valami"))
+    assertEquals("a name cannot bring a mark", "Marad a Béla", hungarian("Marad a(z) {name}", "name" to "\uE300Béla"))
+    assertEquals("Mind a(z) 5", made("Mind a(z) {n}", tag = "de").get(only, "n" to 5))
+    assertEquals("a text of Immich's", "Hozzáadva az „Őszi képek” albumhoz", strings("hu").get(S.add_to_album_bottom_sheet_added, "album" to "Őszi képek"))
+  }
+
+  @Test
+  fun `the Hungarian article looks past the marks of tags`() {
+    val rich = made("Marad a(z) <b>{name}</b> és a(z) {n}.", tag = "hu").rich(only, "name" to "Anna", "n" to 2)
+    assertEquals(listOf("Marad az " to emptyList(), "Anna" to listOf("b"), " és a 2." to emptyList()), rich.parts.map { it.text to it.tags })
+  }
+
+  @Test
   fun `a missing argument stays visible`() {
     assertEquals("Hello {name}", made("Hello {name}").get(only))
   }

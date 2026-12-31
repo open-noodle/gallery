@@ -107,6 +107,27 @@ struct StringsTests {
     #expect(rich.parts.map(\.tags) == [[], ["b"], []])
   }
 
+  @Test func theHungarianArticleFitsWhatIsFilledIn() {
+    func hungarian(_ pattern: String, _ values: KeyValuePairs<String, Argument>) -> String { made(pattern, tag: "hu")(only, values) }
+    let photos = "Mind a(z) {n, plural, one {# fotó} other {# fotó}} mentve van"
+    #expect(hungarian(photos, ["n": 5]) == "Mind az 5 fotó mentve van")
+    #expect(hungarian(photos, ["n": 132]) == "Mind a 132 fotó mentve van")
+    #expect(hungarian(photos, ["n": 1001]) == "Mind az 1001 fotó mentve van")
+    #expect(hungarian(photos, ["n": 12480]) == "Mind a 12\u{A0}480 fotó mentve van")
+    #expect(hungarian("A(z) „{album}” album", ["album": "Erdély"]) == "Az „Erdély” album")
+    #expect(hungarian("A(z) „{album}” album", ["album": "Balaton"]) == "A „Balaton” album")
+    #expect(hungarian("Marad a(z) {album}", ["album": "🏖"]) == "Marad a(z) 🏖")
+    #expect(hungarian("Törlöd a(z) „{album}” albumot?", ["album": "a(z) valami"]) == "Törlöd az „a(z) valami” albumot?", "a name's own article")
+    #expect(hungarian("Marad a(z) {name}", ["name": "\u{E300}Béla"]) == "Marad a Béla", "a name cannot bring a mark")
+    #expect(made("Mind a(z) {n}")(only, ["n": 5]) == "Mind a(z) 5", "German")
+    #expect(strings("hu")(S.add_to_album_bottom_sheet_added, ["album": "Őszi képek"]) == "Hozzáadva az „Őszi képek” albumhoz", "a text of Immich's")
+  }
+
+  @Test func theHungarianArticleLooksPastTheMarksOfTags() {
+    let rich = made("Marad a(z) <b>{name}</b> és a(z) {n}.", tag: "hu").rich(only, ["name": "Anna", "n": 2])
+    #expect(rich.parts.map(\.text) == ["Marad az ", "Anna", " és a 2."] && rich.parts.map(\.tags) == [[], ["b"], []])
+  }
+
   @Test func aMissingOrBrokenTranslationIsEnglishWithEnglishRules() {
     let english = "{n, plural, one {# photo} other {# photos}}"
     #expect(made(nil, english: english)(only, ["n": 1234]) == "1,234 photos")

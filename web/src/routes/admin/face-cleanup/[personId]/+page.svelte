@@ -6,6 +6,7 @@
   import type { FaceActionId } from '#lib/components/face-cleanup/face-actions.ts';
   import type { FacePhotoFace } from '#lib/components/face-cleanup/face-photo.ts';
   import AdminPageLayout from '#lib/components/layouts/AdminPageLayout.svelte';
+  import { withArticle } from '#lib/gallery/utils/hungarian-article.ts';
   import { Route } from '#lib/route.ts';
   import { getServerErrorMessage, handleError } from '#lib/utils/handle-error.ts';
   import { getAdminFaceThumbnailUrl } from '#lib/utils/people-utils.ts';
@@ -21,7 +22,7 @@
   import { Button, ConfirmModal, Icon, modalManager, toastManager } from '@immich/ui';
   import { mdiArrowLeft, mdiArrowRight, mdiCheckBold, mdiClose, mdiInformationOutline } from '@mdi/js';
   import { onMount } from 'svelte';
-  import { t, type Translations } from 'svelte-i18n';
+  import { locale, t, type Translations } from 'svelte-i18n';
   import { SvelteSet } from 'svelte/reactivity';
   import { goto } from '$app/navigation';
   import { faceCleanupBreadcrumbs, guidedCrumb } from '../breadcrumbs';
@@ -383,9 +384,12 @@
     }
     const confirmed = await modalManager.show(ConfirmModal, {
       title: $t('admin.face_cleanup_review_move_entire_confirm_title'),
-      prompt: $t('admin.face_cleanup_review_move_entire_confirm_body', {
-        values: { count: clusterTotal, owner: destinationName },
-      }),
+      prompt: withArticle(
+        $t('admin.face_cleanup_review_move_entire_confirm_body', {
+          values: { count: clusterTotal, owner: destinationName },
+        }),
+        $locale,
+      ),
       confirmText: $t('admin.face_cleanup_review_move_entire_confirm_cta', {
         values: { count: clusterTotal },
       }),
