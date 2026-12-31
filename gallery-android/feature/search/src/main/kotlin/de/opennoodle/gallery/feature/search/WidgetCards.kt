@@ -134,7 +134,7 @@ internal fun WidgetCard(
 ) {
   val colors = MaterialTheme.colorScheme
   val haptics = LocalHaptics.current
-  val widget = entry.id.descriptor
+  val widget = shown.descriptor
   val on = shown.isActive
   val ink = if (on) colors.onPrimary else colors.onSurface
   val soft = if (on) colors.onPrimary.copy(alpha = .85f) else colors.onSurfaceVariant
@@ -307,7 +307,9 @@ private fun GenericContent(c: WidgetContext) {
 /** The symbol and the short name, or the first value and "+N" (icon 24, label 500 12/16). */
 @Composable
 private fun Tile(c: WidgetContext) {
-  val short = WidgetValues.short(c.widget.tokens(c.filters).map { it.text }, c.widget.kind == SearchWidget.Kind.Toggle, c.words::text, c.words.key(c.widget.shortName))
+  // A fixed choice in the words it is offered in.
+  val fixed = if (c.widget.optionsFrom == SearchWidget.OptionsFrom.Fixed) c.all?.filter { it.id in c.chosen }?.map { it.label }?.ifEmpty { null } else null
+  val short = WidgetValues.short(fixed ?: c.widget.tokens(c.filters).map { it.text }, c.widget.kind == SearchWidget.Kind.Toggle, c.words::text, c.words.key(c.widget.shortName))
   Column(Modifier.fillMaxSize().clearAndSetSemantics { }, Arrangement.spacedBy(2.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
     Icon(c.widget.symbol(c.filters).icon(), null, Modifier.size(24.dp), tint = if (c.isActive) c.ink else c.soft)
     Text(

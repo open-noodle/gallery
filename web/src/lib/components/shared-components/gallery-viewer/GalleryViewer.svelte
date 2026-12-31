@@ -2,9 +2,13 @@
   import OnEvents from '#lib/components/OnEvents.svelte';
   import type { AssetCursor } from '#lib/components/asset-viewer/AssetViewer.svelte';
   import Thumbnail from '#lib/components/assets/thumbnail/Thumbnail.svelte';
-  import TimelineBucketCard from '#lib/components/timeline/TimelineBucketCard.svelte';
   import TimelineRouteGroupingBar from '#lib/components/timeline/TimelineRouteGroupingBar.svelte';
   import Portal from '#lib/elements/Portal.svelte';
+  import { keptPhotoShift } from '#lib/gallery/timeline/kept-photo.ts';
+  import TimelineOverview from '#lib/gallery/timeline/overview/TimelineOverview.svelte';
+  import { layoutOverview } from '#lib/gallery/timeline/overview/overview-layout.ts';
+  import { overviewSize } from '#lib/gallery/timeline/overview/overview-size.svelte.ts';
+  import { ringMonth, ringPhoto } from '#lib/gallery/timeline/overview/ring.ts';
   import { retryOnAnimationFrames } from '#lib/gallery/timeline/timeline-anchor.ts';
   import type { AssetMultiSelectManager } from '#lib/managers/asset-multi-select-manager.svelte.ts';
   import { assetViewerManager } from '#lib/managers/asset-viewer-manager.svelte.ts';
@@ -34,6 +38,7 @@
   import { type AssetResponseDto } from '@immich/sdk';
   import { modalManager, shortcuts, type ShortcutOptions } from '@immich/ui';
   import { debounce } from 'lodash-es';
+  import { tick, untrack } from 'svelte';
   import { t } from 'svelte-i18n';
 
   const {
@@ -64,6 +69,10 @@
     scrollTop never moves and virtualization freezes on the first viewport.
     */
     scrollElement?: HTMLElement;
+    /** Height of a row of photos. Defaults to one that suits the width. */
+    rowHeight?: number;
+    /** Where on the screen a change of `rowHeight` was asked for: the photo there stays in place. */
+    resizedAt?: () => { x: number; y: number } | undefined;
     /**
     Overrides click-to-open. Defaults to route navigation (`navigateToAsset`). Callers
     that own their own asset viewer (and so need extra context such as `spaceId`) pass
@@ -91,6 +100,8 @@
     allowDeletion = true,
     enableGrouping = false,
     scrollElement = undefined,
+    rowHeight = undefined,
+    resizedAt = undefined,
     onAssetOpen = undefined,
     withAssetViewer = true,
   }: Props = $props();
@@ -99,6 +110,19 @@
   let galleryTemporalAnchor = $state<TimelineTemporalAnchor | undefined>();
   let galleryViewerElement: HTMLElement | undefined = $state();
   let galleryBuckets = $derived(galleryGrouping === 'day' ? [] : buildGalleryViewerBuckets(assets, galleryGrouping));
+  let galleryOverview = $derived(
+    galleryGrouping === 'day'
+      ? undefined
+      : {
+          grouping: galleryGrouping,
+          layout: layoutOverview(
+            galleryGrouping,
+            galleryBuckets,
+            viewport.width,
+            overviewSize.columns(galleryGrouping, viewport.width),
+          ),
+        },
+  );
   let showRepresentativeBuckets = $derived(enableGrouping && galleryGrouping !== 'day' && assets.length > 0);
   let showGalleryGroupingControls = $derived(
     enableGrouping && assets.length > 0 && !assetInteraction.selectionActive && !assetViewerManager.isViewing,
@@ -110,7 +134,7 @@
     getJustifiedLayoutFromAssets(assets, {
       spacing: 2,
       heightTolerance: 0.5,
-      rowHeight: Math.floor(viewport.width) < 850 ? 100 : 235,
+      rowHeight: rowHeight ?? (Math.floor(viewport.width) < 850 ? 100 : 235),
       rowWidth: Math.floor(viewport.width),
     }),
   );
@@ -155,6 +179,32 @@
     updateSlidingWindow();
     element.addEventListener('scroll', updateSlidingWindow, { passive: true });
     return () => element.removeEventListener('scroll', updateSlidingWindow);
+  });
+
+  // The photo that was pinched, or the one in the middle, stays in place when the rows get another height. Before the
+  // DOM updates: the photos at the new place are then drawn at once, not after the scroll.
+  let laidOut: { rowHeight?: number; geometry: typeof geometry; count: number } | undefined;
+  $effect.pre(() => {
+    const next = { rowHeight, geometry, count: assets.length };
+    untrack(() => {
+      const was = laidOut;
+      laidOut = next;
+      const element = scrollElement;
+      // At the very top it stays at the top.
+      if (!was || was.rowHeight === rowHeight || was.count !== next.count || !element?.scrollTop) {
+        return;
+      }
+      const grid = galleryViewerElement?.getBoundingClientRect();
+      const view = element.getBoundingClientRect();
+      if (!grid) {
+        return;
+      }
+      const { x, y } = resizedAt?.() ?? { x: view.left + view.width / 2, y: view.top + view.height / 2 };
+      const point = { x: x - grid.left, y: y - grid.top };
+      scrollTop = Math.max(0, element.scrollTop + keptPhotoShift(was.geometry, geometry, next.count, point));
+      const top = scrollTop;
+      void tick().then(() => element.scrollTo({ top }));
+    });
   });
 
   const openAsset = (asset: AssetResponseDto) => {
@@ -392,11 +442,17 @@
   const isCurrentGalleryAnchor = (anchor: TimelineTemporalAnchor, grouping: TimelineGrouping) =>
     galleryGrouping === grouping &&
     galleryTemporalAnchor?.year === anchor.year &&
-    galleryTemporalAnchor?.month === anchor.month;
+    galleryTemporalAnchor?.month === anchor.month &&
+    galleryTemporalAnchor?.assetId === anchor.assetId;
 
   const getGalleryAnchorSelector = (anchor: TimelineTemporalAnchor, grouping: TimelineGrouping) => {
-    if (grouping === 'month' && anchor.month === undefined) {
-      return `[data-gallery-bucket-year="${anchor.year}"]`;
+    if (grouping === 'month') {
+      const year = `[data-period-year="${anchor.year}"]`;
+      return anchor.month === undefined ? year : `${year}[data-period-month="${anchor.month}"]`;
+    }
+
+    if (grouping === 'day' && anchor.assetId) {
+      return `[data-testid="gallery-viewer-asset-anchor-${anchor.assetId}"]`;
     }
 
     if (grouping === 'day' && anchor.month !== undefined) {
@@ -406,6 +462,9 @@
 
   const getFirstGalleryAssetIndexForAnchor = (anchor: TimelineTemporalAnchor) =>
     assets.findIndex((asset) => {
+      if (anchor.assetId) {
+        return asset.id === anchor.assetId;
+      }
       const date = getGalleryViewerAssetDate(asset);
       return date?.year === anchor.year && date.month === anchor.month;
     });
@@ -444,7 +503,12 @@
         return false;
       }
 
-      target?.scrollIntoView({ block: 'start', inline: 'nearest' });
+      target?.scrollIntoView({ block: anchor.assetId ? 'center' : 'start', inline: 'nearest' });
+      if (anchor.assetId) {
+        ringPhoto(container, anchor.assetId);
+      } else if (anchor.mark && anchor.month !== undefined) {
+        ringMonth(container, { year: anchor.year, month: anchor.month });
+      }
       galleryTemporalAnchor = undefined;
       return true;
     }, 1);
@@ -497,25 +561,20 @@
     />
   {/if}
 
-  {#if showRepresentativeBuckets}
+  {#if showRepresentativeBuckets && galleryOverview}
     <div
-      class="grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-4 p-4"
+      class="relative"
+      style:height="{galleryOverview.layout.height}px"
       data-testid="gallery-viewer-representative-buckets"
       data-grouping={galleryGrouping}
     >
-      {#each galleryBuckets as bucket (bucket.viewId)}
-        <div
-          data-testid={`gallery-viewer-bucket-anchor-${bucket.viewId}`}
-          data-gallery-bucket-year={bucket.date.year}
-          data-gallery-bucket-month={bucket.date.month ?? null}
-        >
-          <TimelineBucketCard
-            {bucket}
-            disabled={assetInteraction.selectionActive}
-            onActivate={handleGalleryBucketActivate}
-          />
-        </div>
-      {/each}
+      <TimelineOverview
+        {...galleryOverview}
+        periods={galleryBuckets}
+        width={viewport.width}
+        disabled={assetInteraction.selectionActive}
+        onActivate={handleGalleryBucketActivate}
+      />
     </div>
   {:else if assets.length > 0}
     <div

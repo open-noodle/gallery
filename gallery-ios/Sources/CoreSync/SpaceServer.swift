@@ -46,9 +46,11 @@ struct SpaceServer: Sendable {
 
   private static func member(_ p: Payload) -> SpaceNews.Member? {
     guard let user = p.idOrNil("userId") else { return nil }
+    let preferences = MemberPreference.allCases.compactMap { choice in p.boolOrNil(choice.rawValue).map { (choice, $0) } }
     return SpaceNews.Member(
       user: user, name: ServerText.line(p.text("name")), email: p.text("email"), role: p.textOrNil("role"), color: p.text("avatarColor", "primary"),
-      joinedAt: p.timeOrNil("joinedAt") ?? 0, showsInTimeline: p.bool("showInTimeline", true)
+      joinedAt: p.timeOrNil("joinedAt") ?? 0, showsInTimeline: p.bool("showInTimeline", true),
+      preferences: Dictionary(uniqueKeysWithValues: preferences)
     )
   }
 
@@ -92,6 +94,11 @@ struct SpaceServer: Sendable {
 
   func showInTimeline(_ space: RemoteId, _ show: Bool) async throws {
     try await call("PATCH", ["shared-spaces", "\(space)", "members", "me", "timeline"], ["showInTimeline": show])
+  }
+
+  /// The sender's own row, whatever their role.
+  func prefer(_ space: RemoteId, _ preference: MemberPreference, _ on: Bool) async throws {
+    try await call("PATCH", ["shared-spaces", "\(space)", "members", "me", "preferences"], [preference.rawValue: on])
   }
 
   /// As a viewer, as the Flutter app adds them. Returns the role and when they joined, as far as the answer says.

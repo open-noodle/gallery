@@ -12,8 +12,10 @@ import {
   getFilteredIdentityPeopleWithCounts,
 } from 'src/gallery/repositories/filter-suggestion.repository.js';
 import { ASPECT_CLASSES } from 'src/gallery/utils/aspect-class-sql.js';
-import { personIdentityId, personIsPet } from 'src/gallery/utils/person-sidecar.js';
+import { withoutParallelWorkers } from 'src/gallery/utils/database.js';
+import { personIsPet } from 'src/gallery/utils/person-sidecar.js';
 import { SEARCH_OPTIONS_PROBE, isSearchOptionsProbeTimeout } from 'src/gallery/utils/search-options-probe.js';
+import { favoriteFilterFor, sharedFavoriteExistsFor, sharesFavoritesWith } from 'src/gallery/utils/shared-favorites.js';
 import { isActiveDistanceThreshold } from 'src/gallery/utils/smart-search.js';
 import { withTimeBucketAssetFilters } from 'src/gallery/utils/time-bucket-filter.js';
 import { inViewerAlbum } from 'src/gallery/utils/viewer-albums.js';
@@ -32,7 +34,8 @@ import { favoriteExistsFor } from 'src/utils/favorite.js';
 import { without } from 'src/utils/filter-suggestions.js';
 import { hasSpacePeople } from 'src/utils/people-filter.js';
 
-export type SmartSearchFacetsOptions = Omit<SmartSearchOptions, 'orderDirection'>;
+export type SmartSearchFacetsOptions = Omit<SmartSearchOptions, 'orderDirection'> &
+  Pick<AssetFilter, 'hasUnidentifiedPeople'>;
 
 type SmartFacetExclude =
   | 'time'
@@ -123,7 +126,7 @@ const queryExcludes: Record<Facet, (options: SearchOptionsSmartQuery) => (keyof 
   tags: (options) => (options.tagIds === null ? ['tagIds'] : []),
   ratings: () => ['rating'],
   mediaTypes: () => ['type'],
-  favorites: () => ['isFavorite'],
+  favorites: () => ['isFavorite', 'withSharedFavorites'],
   albums: () => ['isInAlbum', 'isNotInAlbum'],
 };
 
@@ -144,6 +147,7 @@ export interface SearchOptionsAvailability {
   hasImages: boolean;
   hasVideos: boolean;
   hasFavorites: boolean;
+  hasSharedFavorites: boolean;
   hasAssetsInAlbum: boolean;
   hasAssetsNotInAlbum: boolean;
 }
@@ -248,7 +252,8 @@ const liveFace = (alias: string) =>
 const identityProfile = (identityId: unknown, callerId: string, spaceIds: string[], named: boolean) => sql<SqlBool>`(
   EXISTS (
     SELECT 1 FROM person
-    WHERE person."ownerId" = ${callerId} AND NOT person."isHidden" AND ${personIdentityId()} = ${identityId}
+    INNER JOIN person_identity ON person_identity."personGroupId" = person."personGroupId"
+    WHERE person."ownerId" = ${callerId} AND NOT person."isHidden" AND person_identity."identityId" = ${identityId}
       ${named ? sql`AND NULLIF(person.name, '') IS NOT NULL` : sql``}
   )
   OR EXISTS (
@@ -319,6 +324,7 @@ export interface SmartSearchFacetsResult {
   hasAssetsInAlbum: boolean;
   hasAssetsNotInAlbum: boolean;
   aspectClasses?: AssetAspectClass[];
+  hasUnidentifiedPeople?: boolean;
 }
 
 @Injectable()
@@ -363,6 +369,7 @@ export class SmartFacetRepository {
       const hasFavorites = await this.getSmartFacetHasFavorites(trx, options);
       const albumMembership = await this.getSmartFacetAlbumMembership(trx, options);
       const aspectClasses = await this.getSmartFacetAspectClasses(trx, options);
+      const hasUnidentifiedPeople = await this.getSmartFacetHasUnidentifiedPeople(trx, options);
 
       return {
         total,
@@ -379,6 +386,7 @@ export class SmartFacetRepository {
         hasFavorites,
         ...albumMembership,
         aspectClasses,
+        hasUnidentifiedPeople,
       };
     });
   }
@@ -433,8 +441,17 @@ export class SmartFacetRepository {
   })
   async getSearchOptions(options: SearchOptionsQuery): Promise<SearchOptionsResult> {
     if (options.mode === 'browse') {
-      // No temp table and no session setting, so the lists run concurrently on the pool, as getFilterSuggestions does.
-      return this.computeSearchOptions(this.db, options);
+      // No temp table, so the lists run concurrently on the pool, as getFilterSuggestions does. The availability probes
+      // stop at their first match and open transactions of their own.
+      const parts = await Promise.all(
+        options.dimensions.map((dimension) => {
+          const part = { ...options, dimensions: [dimension] };
+          return dimension === 'availability'
+            ? this.computeSearchOptions(this.db, part)
+            : withoutParallelWorkers(this.db, (trx) => this.computeSearchOptions(trx, part));
+        }),
+      );
+      return Object.assign({}, ...parts) as SearchOptionsResult;
     }
 
     return this.db.transaction().execute(async (trx) => {
@@ -688,21 +705,40 @@ export class SmartFacetRepository {
       scope: scope('mediaTypes'),
       build: (scoped) => scoped.select(one).where('asset.type', '=', type),
     });
+    // The favourites filter's own request (#763), with or without the shared hearts.
+    const favoriteScope =
+      (withSharedFavorites?: boolean) =>
+      (on: Kysely<DB>): ScopedAssets =>
+        options.mode === 'browse'
+          ? (on
+              .selectFrom('asset')
+              .$call((qb) =>
+                withTimeBucketAssetFilters(qb, { ...options.favorites, withSharedFavorites }, options.callerId),
+              ) as ScopedAssets)
+          : scope('favorites', {
+              timelineSpaceIds: options.search.favoriteSpaceIds ?? options.search.timelineSpaceIds,
+            })(on);
     const favorite: AvailabilityProbe =
       options.mode === 'browse'
-        ? {
-            scope: (on) =>
-              on
-                .selectFrom('asset')
-                .$call((qb) => withTimeBucketAssetFilters(qb, options.favorites, options.callerId)) as ScopedAssets,
-            build: (scoped) => scoped.select(one),
-          }
+        ? { scope: favoriteScope(), build: (scoped) => scoped.select(one) }
         : {
-            scope: scope('favorites', {
-              timelineSpaceIds: options.search.favoriteSpaceIds ?? options.search.timelineSpaceIds,
-            }),
+            scope: favoriteScope(),
             build: (scoped) => scoped.select(one).where((eb) => favoriteExistsFor(eb, options.callerId)),
           };
+    // Shared favorites (specs/2026-12-05-shared-favorites-design.md), on the request that filter sends, so a favourited
+    // stack child counts as it shows. In the scope, not the probe: it reads columns the shared set does not carry.
+    // Nobody sharing with the caller: the uncorrelated guard is a one-time filter, so no asset is scanned.
+    const sharedScope = { spaceId: options.mode === 'browse' ? options.favorites.spaceId : options.search.spaceId };
+    const sharedFavorite: AvailabilityProbe = {
+      scope: (on) =>
+        favoriteScope(true)(on).where((eb) =>
+          eb.and([
+            sharesFavoritesWith(eb, options.callerId, sharedScope),
+            sharedFavoriteExistsFor(eb, options.callerId, sharedScope),
+          ]),
+        ),
+      build: (scoped) => scoped.select(one),
+    };
 
     const probes: Record<keyof SearchOptionsAvailability, AvailabilityProbe> = {
       hasAssets: { scope: scope(), build: (scoped) => scoped.select(one) },
@@ -720,6 +756,7 @@ export class SmartFacetRepository {
       hasImages: mediaType(AssetType.Image),
       hasVideos: mediaType(AssetType.Video),
       hasFavorites: favorite,
+      hasSharedFavorites: sharedFavorite,
       hasAssetsInAlbum: album(true),
       hasAssetsNotInAlbum: album(false),
     };
@@ -999,12 +1036,12 @@ export class SmartFacetRepository {
         'in',
         kysely.selectFrom(sql<{ id: string }>`smart_search_facet_candidates`.as('candidates')).select('candidates.id'),
       )
-      .$call((qb) => withAssetFilter(qb, options, exclude && smartFacetFilterExcludes[exclude]))
+      .$call((qb) =>
+        withAssetFilter(qb, { ...options, authUserId: facetCallerId }, exclude && smartFacetFilterExcludes[exclude]),
+      )
       .$if(exclude !== 'media' && !!options.type, (qb) => qb.where('asset.type', '=', options.type!))
       .$if(exclude !== 'favorites' && options.isFavorite !== undefined, (qb) =>
-        qb.where((eb) =>
-          options.isFavorite ? favoriteExistsFor(eb, facetCallerId!) : eb.not(favoriteExistsFor(eb, facetCallerId!)),
-        ),
+        qb.where((eb) => favoriteFilterFor(eb, facetCallerId!, options)),
       )
       .$if(exclude !== 'albums' && !!options.isNotInAlbum && !options.albumIds?.length, (qb) =>
         // #1162: albums the caller can see, not any album.
@@ -1259,6 +1296,15 @@ export class SmartFacetRepository {
       )
       .executeTakeFirst();
     return ASPECT_CLASSES.filter((value) => present?.[value]);
+  }
+
+  private async getSmartFacetHasUnidentifiedPeople(
+    trx: Kysely<DB>,
+    options: SmartSearchFacetsOptions,
+  ): Promise<boolean> {
+    const filteredIds = this.buildSmartFacetFilteredAssetIds(trx, { ...options, hasUnidentifiedPeople: true });
+    const row = await trx.selectNoFrom((eb) => eb.exists(filteredIds).as('hasUnidentifiedPeople')).executeTakeFirst();
+    return !!row?.hasUnidentifiedPeople;
   }
 
   private async getSmartFacetMediaTypes(trx: Kysely<DB>, options: SmartSearchFacetsOptions): Promise<AssetType[]> {

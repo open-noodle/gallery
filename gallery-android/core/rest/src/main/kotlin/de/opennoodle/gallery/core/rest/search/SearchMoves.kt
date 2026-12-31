@@ -102,12 +102,16 @@ fun Filters.moved(from: SearchScope?, to: SearchScope, isQuery: Boolean, spaces:
   }
   var keep = copy(people = kept)
   var dropped = Filters(people = lost)
+  if (!to.offersSharedFavorites && favorites == FavoritesFilter.Shared) {
+    keep = keep.favorites(FavoritesFilter.Mine)
+    dropped = dropped.favorites(FavoritesFilter.Shared)
+  }
   if (keepsFixed) return FiltersMove(keep, dropped)
   for (section in to.fixed) {
     when (section) {
       Section.Albums -> { dropped = dropped.copy(album = album); keep = keep.copy(album = AlbumFilter.Any) }
       Section.Places -> { dropped = dropped.copy(place = place); keep = keep.copy(place = null) }
-      Section.Favorites -> { dropped = dropped.copy(favoritesOnly = favoritesOnly); keep = keep.copy(favoritesOnly = false) }
+      Section.Favorites -> { dropped = dropped.favorites(favorites); keep = keep.favorites(FavoritesFilter.All) }
       Section.Archived -> { dropped = dropped.copy(archivedOnly = archivedOnly); keep = keep.copy(archivedOnly = false) }
       Section.MediaType -> { dropped = dropped.copy(media = media); keep = keep.copy(media = MediaFilter.All) }
       else -> Unit
@@ -116,15 +120,26 @@ fun Filters.moved(from: SearchScope?, to: SearchScope, isQuery: Boolean, spaces:
   return FiltersMove(keep, dropped)
 }
 
-/** What was dropped on the way out comes back: the people who are not here again, and each fixed filter nothing has replaced. */
-fun Filters.restore(dropped: Filters): Filters = copy(
+/**
+ * What was dropped on the way out to [from] comes back: the people who are not here again, and each fixed filter nothing has replaced.
+ * Shared favorites come back over the viewer's own they became there, unless those were turned off since.
+ */
+fun Filters.restore(dropped: Filters, from: SearchScope): Filters = copy(
   people = people + dropped.people.filter { gone -> people.none { it.isSame(gone) } },
   album = if (album == AlbumFilter.Any) dropped.album else album,
   place = place ?: dropped.place,
-  favoritesOnly = favoritesOnly || dropped.favoritesOnly,
   archivedOnly = archivedOnly || dropped.archivedOnly,
   media = if (media == MediaFilter.All) dropped.media else media,
-)
+).let { back ->
+  val isOpen = Section.Favorites !in from.fixed
+  val choice = when {
+    favorites == FavoritesFilter.All -> if (isOpen) FavoritesFilter.All else dropped.favorites
+    favorites == FavoritesFilter.Mine && isOpen && dropped.favorites == FavoritesFilter.Shared -> FavoritesFilter.Shared
+    else -> favorites
+  }
+  // Archived only was chosen after them.
+  back.favorites(if (choice == FavoritesFilter.Shared && back.archivedOnly) FavoritesFilter.Mine else choice)
+}
 
 /** An album or a space: the field shows where it searches, as a pill. */
 val SearchScope.hasScopeControl: Boolean
@@ -171,7 +186,7 @@ data class SearchStack(
   fun back(spaces: SearchSpaces): SearchMove {
     val stop = trail.lastOrNull() ?: return SearchMove(this)
     val moved = state.filters.moved(scope, stop.scope, state.isQueryMode, spaces, keepsFixed = true)
-    val filters = moved.kept.restore(stop.dropped)
+    val filters = moved.kept.restore(stop.dropped, from = scope)
     return SearchMove(SearchStack(stop.tab, stop.depth, stop.page, stop.scope, state.copy(filters = filters), stop.anchor, trail.dropLast(1)), moved.dropped)
   }
 

@@ -46,7 +46,7 @@ final class ListBehaviourTests: XCTestCase {
     XCTAssertTrue(shows("Dolomites", timeout: 10))
     XCTAssertFalse(id("search-field").exists, "no field while not searching")
     id("album-options").tap()
-    tap("Album title")
+    tap("Title")
     settleScreen(1)
     let sorted = albums()
     XCTAssertEqual(Array(sorted.prefix(2)), ["Dolomites", "Empty"], "by title")

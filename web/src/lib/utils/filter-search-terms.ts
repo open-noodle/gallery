@@ -1,5 +1,7 @@
 import { buildFilterContext, type FilterState } from '#lib/components/filter-panel/filter-panel.ts';
 import { applyAspectClasses } from '#lib/gallery/filter-panel/aspect-class.ts';
+import { applyUnidentifiedPeople } from '#lib/gallery/filter-panel/unidentified-people.ts';
+import { isSharedFavoritesFilter } from '#lib/gallery/shared-favorites.ts';
 import type { SearchTerms } from '#lib/services/search.service.ts';
 import { AssetTypeEnum } from '@immich/sdk';
 
@@ -61,6 +63,9 @@ export function filterStateToSearchTerms(filters: FilterState): SearchTerms {
   if (filters.isFavorite !== undefined) {
     terms.isFavorite = filters.isFavorite;
   }
+  if (isSharedFavoritesFilter(filters)) {
+    terms.withSharedFavorites = true;
+  }
   if (filters.isNotInAlbum === true) {
     terms.isNotInAlbum = true;
   }
@@ -68,6 +73,7 @@ export function filterStateToSearchTerms(filters: FilterState): SearchTerms {
     terms.isInAlbum = true;
   }
   applyAspectClasses(terms, filters.aspectClasses);
+  applyUnidentifiedPeople(terms, filters.hasUnidentifiedPeople);
   if (filters.mediaType !== 'all') {
     terms.type = filters.mediaType === 'image' ? AssetTypeEnum.Image : AssetTypeEnum.Video;
   }

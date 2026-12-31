@@ -64,6 +64,7 @@
   // Options
   let deleteSource = $state(false);
   let concurrency = $state(5);
+  let includeExternalLibraries = $state(false);
 
   // Estimate & Status
   let estimate: EstimateResponse | undefined = $state(undefined);
@@ -100,7 +101,7 @@
   async function fetchEstimate() {
     loadingEstimate = true;
     try {
-      const text = await getEstimateRaw({ direction });
+      const text = await getEstimateRaw({ direction, includeExternalLibraries });
       estimate = JSON.parse(text) as EstimateResponse;
     } catch (error) {
       handleError(error, $t('admin.storage_migration_fetch_estimate_failed'));
@@ -128,6 +129,7 @@
         direction,
         deleteSource,
         concurrency,
+        includeExternalLibraries,
         fileTypes: {
           originals,
           thumbnails,
@@ -175,9 +177,11 @@
   });
 
   $effect(() => {
-    // Re-fetch estimate when direction changes
+    // Re-fetch estimate when the direction or the external library choice changes
     // eslint-disable-next-line @typescript-eslint/no-unused-expressions
     direction;
+    // eslint-disable-next-line @typescript-eslint/no-unused-expressions
+    includeExternalLibraries;
     if (mounted) {
       void fetchEstimate();
     }
@@ -283,6 +287,22 @@
             <input type="checkbox" bind:checked={deleteSource} />
             <span>{$t('admin.storage_migration_delete_source')}</span>
           </label>
+
+          {#if direction === StorageMigrationDirection.ToS3}
+            <div class="flex flex-col gap-1">
+              <label class="flex cursor-pointer items-center gap-2">
+                <input
+                  type="checkbox"
+                  bind:checked={includeExternalLibraries}
+                  aria-describedby="external-libraries-help"
+                />
+                <span>{$t('admin.storage_migration_external_libraries')}</span>
+              </label>
+              <span id="external-libraries-help" class="text-xs text-gray-500 dark:text-gray-400">
+                {$t('admin.storage_migration_external_libraries_help')}
+              </span>
+            </div>
+          {/if}
 
           <div class="flex flex-col gap-1">
             <label for="concurrency-slider" class="text-sm font-medium">

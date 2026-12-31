@@ -89,6 +89,8 @@ enum Followup: Hashable, Sendable {
   case stack(previous: Data)
   /// Into the server albums linked to the selected device albums the photo is in, if album sync is on when it is accepted.
   case albums(DeviceKey)
+  /// Into one stack with the other frames of its burst, under the one Photos shows.
+  case burst(DeviceKey)
 }
 
 struct PendingFollowup: Hashable, Sendable {

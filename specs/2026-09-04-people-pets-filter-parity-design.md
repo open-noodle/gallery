@@ -108,7 +108,7 @@ Mirroring `/people`'s hard-won details:
 
 **Persistence scope.** The space tab reuses the existing `peopleViewSettings.filterBy` store rather than introducing a per-space key. One filter preference across People surfaces matches how `sortBy` already behaves and avoids a settings key per space.
 
-**`petsEnabled` and the control.** A space with pets disabled has no pets to show. The Pets option is **still offered** and yields an empty grid with the existing empty state. #935 ("do not offer filter sections that cannot filter anything") governs whole _filter sections_; here the three options are one control whose shape should not shift under the user mid-session. Deliberate and reviewable, not an oversight.
+**`petsEnabled` and the control.** A space with pets disabled has no pets to show. The Pets option is **still offered** and yields an empty grid with the existing empty state. #935 ("do not offer filter sections that cannot filter anything") governs whole _filter sections_; here the three options are one control whose shape should not shift under the user mid-session. Deliberate and reviewable, not an oversight. The native apps no longer do this: `specs/2026-12-23-native-people-filter-no-pets-design.md`.
 
 ### Arm 2b — Web space show/hide screen: badge pets
 

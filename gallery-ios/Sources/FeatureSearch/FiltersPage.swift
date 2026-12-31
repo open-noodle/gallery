@@ -86,7 +86,7 @@ struct FiltersPage: View {
     // A drag in edit mode must not close the page.
     .interactiveDismissDisabled(isEditing)
     .sheet(item: $sheet) { shown in
-      if case let .picker(id) = shown { PickerSheet(model: model, widget: id.descriptor) { sheet = nil } }
+      if case let .picker(id) = shown { PickerSheet(model: model, widget: model.widget(id)) { sheet = nil } }
     }
     .confirmationDialog(tr(S.search_edit_reset_message), isPresented: $asksReset, titleVisibility: .visible) {
       Button(tr(S.search_edit_reset_layout), role: .destructive) {
@@ -636,7 +636,7 @@ struct WidgetCard: View {
   @Environment(\.colorScheme) private var scheme
 
   var body: some View {
-    let widget = entry.id.descriptor
+    let widget = state.descriptor
     let ink = Color.on(rgb: accent.rgb(scheme))
     let c = WidgetContext(model: model, widget: widget, size: entry.size, isActive: state.isActive, ink: ink) { tap(widget) }
     // Exactly its cells, whatever its contents would like: what does not fit is cut, never pushed onto the next widget.

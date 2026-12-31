@@ -62,6 +62,8 @@ final class Cloud: Sendable {
     var tombstones: [String: RemoteId] = [:]
     var quotas: [String: Int64] = [:]
     var ended = Set<String>()
+    /// By stack, its cover.
+    var covers: [RemoteId: RemoteId] = [:]
     var events: [Event] = []
     var tokens: [String] = []
     var types: [String]? = [".jpg", ".heic", ".mov", ".png", ".mp4"]
@@ -296,6 +298,16 @@ final class Cloud: Sendable {
     state.withLock { $0.tombstones[gone.owner + hex(gone.sha1)] = kept }
   }
 
+  /// The names in each stack, its cover first, the others sorted.
+  var stacks: [[String]] {
+    state.withLock { state in
+      state.covers.map { stack, cover in
+        [state.assets[cover]?.name ?? "?"]
+          + state.assets.values.filter { $0.stack == stack && $0.id != cover }.map(\.name).sorted()
+      }.sorted { $0[0] < $1[0] }
+    }
+  }
+
   func used(_ user: String) -> Int64 { of(user).reduce(0) { $0 + Int64($1.size) } }
 
   private static func find(_ state: State, _ owner: String, _ sha1: String, isGallery: Bool) -> (RemoteId, Bool)? {
@@ -450,7 +462,11 @@ final class Cloud: Sendable {
         return Self.error("Not found or no asset.update access")
       }
       state.next += 1
-      for id in ids { state.assets[id]?.stack = .number(state.next) }
+      let taken = Set(state.covers.filter { ids.contains($0.value) }.keys)
+      let all = ids + state.order.filter { id in state.assets[id]?.stack.map { taken.contains($0) } == true }
+      for stack in taken { state.covers[stack] = nil }
+      for id in all { state.assets[id]?.stack = .number(state.next) }
+      state.covers[.number(state.next)] = ids[0]
       state.events.append(.stacked(ids))
       return .json("{}", 201)
     }

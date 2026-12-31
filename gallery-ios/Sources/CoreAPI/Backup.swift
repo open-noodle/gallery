@@ -206,6 +206,8 @@ public struct RunningUpload: Hashable, Sendable {
   public let device: DeviceKey
   public let row: RowKey?
   public let name: String
+  /// When the photo was taken, in epoch milliseconds. Nil where nobody said so.
+  public let createdAt: Int64?
   public let kind: UploadKind
   public var step: Step
   public var sent: Int64
@@ -214,12 +216,13 @@ public struct RunningUpload: Hashable, Sendable {
   public var speed: Double
 
   public init(
-    device: DeviceKey, row: RowKey?, name: String, kind: UploadKind, step: Step, sent: Int64 = 0, total: Int64? = nil,
-    speed: Double = 0
+    device: DeviceKey, row: RowKey?, name: String, createdAt: Int64? = nil, kind: UploadKind, step: Step, sent: Int64 = 0,
+    total: Int64? = nil, speed: Double = 0
   ) {
     self.device = device
     self.row = row
     self.name = name
+    self.createdAt = createdAt
     self.kind = kind
     self.step = step
     self.sent = sent
@@ -269,11 +272,22 @@ public struct BackupStatus: Hashable, Sendable {
   public var checkedAt: Int64?
   /// Parts of the server's data this version cannot read.
   public var held: Set<String>
+  /// When the newest photo was taken that is not on the server and has nothing of its own in its way. Left out is what failed,
+  /// does not fit, waits for the user or may not go over this network, and during a run what is newer than all the run has begun
+  /// with: it comes to that after what it has in hand. The newest go first, but photos in iCloud and photos on the device go side
+  /// by side, so older ones may be there already: it says where the backup is, not that all before it is done. Nil when none is
+  /// left.
+  public var newestLeft: Int64?
+  /// None is left of the kind that may go now: `newestLeft` is one that waits, as videos do for Wi-Fi while photos may use mobile
+  /// data.
+  public var newestLeftWaits: Bool
 
   public init(
     sentence: BackupSentence, reason: BackupReason?, photos: BackupReason?, videos: BackupReason?, totals: BackupTotals?,
-    onlyPicked: Bool, running: [RunningUpload], checkedAt: Int64?, held: Set<String>
+    onlyPicked: Bool, running: [RunningUpload], checkedAt: Int64?, held: Set<String>, newestLeft: Int64? = nil, newestLeftWaits: Bool = false
   ) {
+    self.newestLeft = newestLeft
+    self.newestLeftWaits = newestLeftWaits
     self.sentence = sentence
     self.reason = reason
     self.photos = photos

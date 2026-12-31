@@ -1,6 +1,12 @@
 import type { TimelineManager } from '#lib/managers/timeline-manager/timeline-manager.svelte.ts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { getTimelineTopVisibleAnchor, retryOnAnimationFrames, scrollTimelineToTemporalAnchor } from './timeline-anchor';
+import { HEADING_HEIGHT } from './overview/overview-layout';
+import {
+  getTimelineTopVisibleAnchor,
+  resolveTemporalAnchor,
+  retryOnAnimationFrames,
+  scrollTimelineToTemporalAnchor,
+} from './timeline-anchor';
 
 function buildManager(timelineManager: Partial<TimelineManager>) {
   return timelineManager as TimelineManager;
@@ -27,7 +33,8 @@ describe('scrollTimelineToTemporalAnchor', () => {
     const didScroll = scrollTimelineToTemporalAnchor(timelineManager, { year: 2015 });
 
     expect(didScroll).toBe(true);
-    expect(scrollTo).toHaveBeenCalledWith(120);
+    // Below the pinned year.
+    expect(scrollTo).toHaveBeenCalledWith(120 - HEADING_HEIGHT);
   });
 
   it('scrolls to matching representative month bucket when grouping month', () => {
@@ -52,7 +59,7 @@ describe('scrollTimelineToTemporalAnchor', () => {
     const didScroll = scrollTimelineToTemporalAnchor(timelineManager, { year: 2015, month: 8 });
 
     expect(didScroll).toBe(true);
-    expect(scrollTo).toHaveBeenCalledWith(240);
+    expect(scrollTo).toHaveBeenCalledWith(240 - HEADING_HEIGHT);
   });
 
   it('scrolls to detailed month container in day mode', () => {
@@ -162,6 +169,20 @@ describe('getTimelineTopVisibleAnchor', () => {
     expect(getTimelineTopVisibleAnchor(timelineManager)).toEqual({ year: 2020, month: 8 });
   });
 
+  it('returns the next card when the top falls into the gap between two', () => {
+    const timelineManager = buildManager({
+      isInitialized: true,
+      grouping: 'year',
+      scrollTop: 300,
+      timelineBuckets: [
+        { date: { year: 2026 }, top: 0, height: 296 },
+        { date: { year: 2020 }, top: 308, height: 296 },
+      ] as TimelineManager['timelineBuckets'],
+    });
+
+    expect(getTimelineTopVisibleAnchor(timelineManager)).toEqual({ year: 2020 });
+  });
+
   it('returns a year-only anchor at the top in year grouping', () => {
     const timelineManager = buildManager({
       isInitialized: true,
@@ -208,6 +229,80 @@ describe('getTimelineTopVisibleAnchor', () => {
 
   it('returns undefined when the timeline is not initialized', () => {
     expect(getTimelineTopVisibleAnchor(buildManager({ isInitialized: false }))).toBeUndefined();
+  });
+});
+
+describe('resolveTemporalAnchor', () => {
+  const inDays = (findAssetAbsolutePosition: (id: string) => { top: number; height: number } | undefined) => {
+    let scrollTop = 0;
+    return buildManager({
+      grouping: 'day',
+      months: [
+        { yearMonth: { year: 2015, month: 8 }, top: 360, height: 900, findAssetAbsolutePosition },
+      ] as unknown as TimelineManager['months'],
+      viewportHeight: 600,
+      maxScroll: 5000,
+      get scrollTop() {
+        return scrollTop;
+      },
+      scrollTo: vi.fn((top: number) => (scrollTop = top)),
+      loadTimelineMonth: vi.fn(() => Promise.resolve()),
+    });
+  };
+  const anchor = { year: 2015, month: 8, assetId: 'photo' };
+  const nextFrame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+
+  it('loads the month, scrolls to the photo with its day title in view, and rings it', async () => {
+    const timelineManager = inDays(() => ({ top: 800, height: 235 }));
+    const scope = document.createElement('div');
+    scope.innerHTML = '<div data-asset="photo"></div>';
+
+    await expect(resolveTemporalAnchor(timelineManager, anchor, scope, () => false)).resolves.toBe(true);
+
+    expect(timelineManager.loadTimelineMonth).toHaveBeenCalledWith({ year: 2015, month: 8 }, { cancelable: false });
+    expect(timelineManager.scrollTop).toBe(728);
+    await nextFrame();
+    expect(scope.querySelector(':scope [data-asset] > [data-testid="overview-ring"]')).not.toBeNull();
+  });
+
+  it('stays at the month, without a ring, when the photo is gone', async () => {
+    const timelineManager = inDays(() => undefined);
+    const scope = document.createElement('div');
+
+    await expect(resolveTemporalAnchor(timelineManager, anchor, scope, () => false)).resolves.toBe(true);
+
+    expect(timelineManager.scrollTop).toBe(360);
+    expect(scope.querySelector('[data-testid="overview-ring"]')).toBeNull();
+  });
+
+  it('does not scroll on once it was cancelled while the month loaded', async () => {
+    const timelineManager = inDays(() => ({ top: 800, height: 235 }));
+    // Not reached, or the timeline would drop the anchor of the view that is next.
+    expect(await resolveTemporalAnchor(timelineManager, anchor, undefined, () => true)).toBe(false);
+    expect(timelineManager.scrollTop).toBe(360);
+  });
+
+  it('rings a marked month only', async () => {
+    let scrollTop = 0;
+    const timelineManager = buildManager({
+      grouping: 'month',
+      timelineBuckets: [
+        { date: { year: 2015, month: 8 }, top: 240, height: 208 },
+      ] as TimelineManager['timelineBuckets'],
+      viewportHeight: 600,
+      maxScroll: 1200,
+      get scrollTop() {
+        return scrollTop;
+      },
+      scrollTo: (top: number) => void (scrollTop = top),
+    });
+    const scope = document.createElement('div');
+    scope.innerHTML = '<div data-period-year="2015" data-period-month="8"></div>';
+
+    await resolveTemporalAnchor(timelineManager, { year: 2015, month: 8 }, scope, () => false);
+    expect(scope.querySelector('[data-testid="overview-ring"]')).toBeNull();
+    await resolveTemporalAnchor(timelineManager, { year: 2015, month: 8, mark: true }, scope, () => false);
+    expect(scope.querySelector('[data-testid="overview-ring"]')).not.toBeNull();
   });
 });
 

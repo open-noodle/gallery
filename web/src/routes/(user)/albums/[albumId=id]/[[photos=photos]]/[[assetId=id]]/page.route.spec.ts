@@ -192,14 +192,26 @@ describe('album detail filter panel route', () => {
 
     await expect.element(page.getByTestId('filter-panel-shell')).toBeInTheDocument();
 
-    const clip = page.getByTestId('album-filter-panel-surface').element();
-    expect(clip.contains(page.getByTestId('filter-panel-shell').element())).toBe(true);
+    const surface = page.getByTestId('album-filter-panel-surface').element();
+    expect(surface.contains(page.getByTestId('filter-panel-shell').element())).toBe(true);
     // rounded-lg is 16px in this theme — the same radius UserPageLayout gives every other page.
-    expect(clip.className).toContain('rounded-lg');
-    expect(clip.className).toContain('overflow-hidden');
-    // py-4: inset equally from the app bar above and the window edge below, so the card doesn't
-    // sit flush against either.
-    expect(clip.parentElement?.className).toContain('py-4');
+    // It goes on the panel's own two boxes: clipping them leaves see-through corners in Chrome at 2x.
+    expect(surface.className).toContain('*:*:rounded-lg *:rounded-lg');
+    expect(surface.className).not.toContain('overflow-hidden');
+    // pt-2: the card's top lines up with the Years / Months / All pill (the toolbar's own py-2),
+    // pb-4: it is lifted off the window edge below.
+    expect(surface.parentElement?.className).toContain('pt-2');
+    expect(surface.parentElement?.className).toContain('pb-4');
+    // Below 768 px the toolbar has max-md:pt-4 under the floating top bar: the panel follows it.
+    expect(surface.parentElement?.className).toContain('max-md:pt-4');
+    expect(surface.parentElement?.className).not.toContain('py-4');
+  });
+
+  it('adds room under the top bar below 768 px, above the filter toolbar', async () => {
+    await renderPage();
+
+    const toolbar = page.getByTestId('filter-toolbar-root').element();
+    expect(toolbar.className).toContain('max-md:pt-4');
   });
 
   it('registers cmdk selection context for album view mode only', async () => {
@@ -302,9 +314,33 @@ describe('album detail filter panel route', () => {
     await expect.element(page.getByTestId('timeline-options')).toMatchTextContent('"timelineAlbumId"');
 
     await userEvent.click(page.getByTestId('tags-item-tag-no-match'));
-    await expect.element(page.getByText('space_album_no_photos_to_add_match_filters')).toBeInTheDocument();
-    await userEvent.click(page.getByText('space_album_clear_all_filters'));
-    await expect.element(page.getByText('space_album_no_photos_to_add_match_filters')).not.toBeInTheDocument();
+    await expect
+      .element(page.getByTestId('empty-state-message'))
+      .toMatchTextContent('space_album_no_photos_match_filters');
+    await userEvent.click(page.getByTestId('empty-state-clear'));
+    await expect.element(page.getByTestId('empty-state-message')).not.toBeInTheDocument();
+  });
+
+  it('browse: filters that match nothing show the message under the album title, inside the mounted timeline', async () => {
+    const stubGlobals = globalThis as typeof globalThis & { __timelineStubAssetCount?: number };
+    stubGlobals.__timelineStubAssetCount = 0;
+    try {
+      const album = factory.album({ albumName: 'Summer Trips', assetCount: 2 });
+      mockPage.url = new URL('https://gallery.test/albums/album-1?favorite=true');
+      await renderPage(album);
+      await expect
+        .element(page.getByTestId('empty-state-message'))
+        .toMatchTextContent('space_album_no_photos_match_filters');
+      // The title stays, and the timeline is neither hidden nor unmounted (which would reset its manager and loop).
+      await expect.element(page.getByPlaceholder('add_a_title')).toHaveValue('Summer Trips');
+      await expect.element(page.getByTestId('album-details')).toBeInTheDocument();
+      expect(page.getByTestId('timeline-options').element().closest('.hidden')).toBeNull();
+
+      await userEvent.click(page.getByTestId('empty-state-clear'));
+      await expect.element(page.getByTestId('empty-state-message')).not.toBeInTheDocument();
+    } finally {
+      stubGlobals.__timelineStubAssetCount = undefined;
+    }
   });
 
   it('keeps already-in-album assets disabled after picker filters change', async () => {

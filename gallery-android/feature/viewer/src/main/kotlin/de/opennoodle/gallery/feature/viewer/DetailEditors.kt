@@ -54,7 +54,9 @@ import de.opennoodle.gallery.ui.design.components.LoadingSpinner
 import de.opennoodle.gallery.ui.design.components.MainButton
 import de.opennoodle.gallery.ui.design.components.Problem
 import de.opennoodle.gallery.ui.design.components.QuietButton
+import de.opennoodle.gallery.ui.design.components.LocalTextStays
 import de.opennoodle.gallery.ui.design.components.Sheet
+import de.opennoodle.gallery.ui.design.components.TextStays
 import de.opennoodle.gallery.ui.design.strings.LocalStrings
 import de.opennoodle.gallery.ui.design.strings.S
 import de.opennoodle.gallery.ui.design.strings.tr
@@ -115,7 +117,7 @@ fun DateTimeDialog(start: LocalDateTime, zone: String, onSave: (OffsetDateTime) 
         },
         dismissButton = { QuietButton(tr(S.cancel), "date-cancel") { step = Step.Main } },
         modifier = Modifier.inWindow(),
-      ) { DatePicker(state) }
+      ) { TextStays(LocalTextStays.current) { DatePicker(state) } }
     }
     Step.Time -> {
       val state = rememberTimePickerState(moment.hour, moment.minute, is24)

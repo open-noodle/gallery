@@ -25,24 +25,37 @@ export class StorageMigrationRepository {
 
   // --- Streaming queries ---
 
-  streamOriginals(direction: StorageMigrationDirection) {
-    return this.db
-      .selectFrom('asset')
-      .select(['id', 'originalPath'])
-      .$if(direction === 'toS3', (qb) => qb.where('originalPath', 'like', '/%'))
-      .$if(direction === 'toDisk', (qb) => qb.where('originalPath', 'not like', '/%'))
-      .stream();
+  streamOriginals(direction: StorageMigrationDirection, includeExternalLibraries = false) {
+    return (
+      this.db
+        .selectFrom('asset')
+        .select(['id', 'originalPath'])
+        // an external library's files stay where the library has them unless the admin asked for them; a migration to
+        // disk always sees the ones on S3, to put them back
+        .$if(direction === 'toS3', (qb) => qb.where('originalPath', 'like', '/%'))
+        .$if(direction === 'toS3' && !includeExternalLibraries, (qb) => qb.where('isExternal', '=', false))
+        .$if(direction === 'toDisk', (qb) => qb.where('originalPath', 'not like', '/%'))
+        .stream()
+    );
   }
 
-  streamAssetFiles(direction: StorageMigrationDirection, fileTypes: AssetFileType[]) {
-    return this.db
-      .selectFrom('asset_file')
-      .innerJoin('asset', 'asset.id', 'asset_file.assetId')
-      .select(['asset_file.id', 'asset_file.assetId', 'asset_file.path', 'asset_file.type'])
-      .where('asset_file.type', 'in', fileTypes)
-      .$if(direction === 'toS3', (qb) => qb.where('asset_file.path', 'like', '/%'))
-      .$if(direction === 'toDisk', (qb) => qb.where('asset_file.path', 'not like', '/%'))
-      .stream();
+  streamAssetFiles(direction: StorageMigrationDirection, fileTypes: AssetFileType[], includeExternalLibraries = false) {
+    return (
+      this.db
+        .selectFrom('asset_file')
+        .innerJoin('asset', 'asset.id', 'asset_file.assetId')
+        .select(['asset_file.id', 'asset_file.assetId', 'asset_file.path', 'asset_file.type'])
+        .where('asset_file.type', 'in', fileTypes)
+        .$if(direction === 'toS3', (qb) => qb.where('asset_file.path', 'like', '/%'))
+        // the sidecar of an external asset sits in the library's folder
+        .$if(direction === 'toS3' && !includeExternalLibraries, (qb) =>
+          qb.where((eb) =>
+            eb.not(eb.and([eb('asset_file.type', '=', AssetFileType.Sidecar), eb('asset.isExternal', '=', true)])),
+          ),
+        )
+        .$if(direction === 'toDisk', (qb) => qb.where('asset_file.path', 'not like', '/%'))
+        .stream()
+    );
   }
 
   streamEncodedVideos(direction: StorageMigrationDirection) {
@@ -155,19 +168,26 @@ export class StorageMigrationRepository {
 
   // --- Estimate queries ---
 
-  async getOriginalsSizeEstimate(direction: StorageMigrationDirection): Promise<number> {
+  async getOriginalsSizeEstimate(
+    direction: StorageMigrationDirection,
+    includeExternalLibraries = false,
+  ): Promise<number> {
     const result = await this.db
       .selectFrom('asset')
       .innerJoin('asset_exif', 'asset_exif.assetId', 'asset.id')
       .select((eb) => eb.fn.coalesce(eb.fn.sum<number>('asset_exif.fileSizeInByte'), eb.lit(0)).as('totalSize'))
       .$if(direction === 'toS3', (qb) => qb.where('asset.originalPath', 'like', '/%'))
+      .$if(direction === 'toS3' && !includeExternalLibraries, (qb) => qb.where('asset.isExternal', '=', false))
       .$if(direction === 'toDisk', (qb) => qb.where('asset.originalPath', 'not like', '/%'))
       .executeTakeFirstOrThrow();
 
     return result.totalSize;
   }
 
-  async getFileCounts(direction: StorageMigrationDirection): Promise<StorageMigrationFileCounts> {
+  async getFileCounts(
+    direction: StorageMigrationDirection,
+    includeExternalLibraries = false,
+  ): Promise<StorageMigrationFileCounts> {
     const pathFilter = direction === 'toS3' ? 'like' : ('not like' as const);
     const pathPattern = '/%';
 
@@ -177,17 +197,28 @@ export class StorageMigrationRepository {
           .selectFrom('asset')
           .select((eb) => eb.fn.countAll<number>().as('count'))
           .where('originalPath', pathFilter, pathPattern)
+          .$if(direction === 'toS3' && !includeExternalLibraries, (qb) => qb.where('isExternal', '=', false))
           .executeTakeFirstOrThrow(),
 
         this.db
           .selectFrom('asset_file')
+          .innerJoin('asset', 'asset.id', 'asset_file.assetId')
           .select((eb) => [
-            eb.fn.countAll<number>().filterWhere('type', '=', AssetFileType.Thumbnail).as('thumbnails'),
-            eb.fn.countAll<number>().filterWhere('type', '=', AssetFileType.Preview).as('previews'),
-            eb.fn.countAll<number>().filterWhere('type', '=', AssetFileType.FullSize).as('fullsize'),
-            eb.fn.countAll<number>().filterWhere('type', '=', AssetFileType.Sidecar).as('sidecars'),
+            eb.fn.countAll<number>().filterWhere('asset_file.type', '=', AssetFileType.Thumbnail).as('thumbnails'),
+            eb.fn.countAll<number>().filterWhere('asset_file.type', '=', AssetFileType.Preview).as('previews'),
+            eb.fn.countAll<number>().filterWhere('asset_file.type', '=', AssetFileType.FullSize).as('fullsize'),
+            eb.fn
+              .countAll<number>()
+              .filterWhere((fb) =>
+                fb.and([
+                  fb('asset_file.type', '=', AssetFileType.Sidecar),
+                  // the sidecar of an external asset moves to S3 only with its library
+                  ...(direction === 'toS3' && !includeExternalLibraries ? [fb('asset.isExternal', '=', false)] : []),
+                ]),
+              )
+              .as('sidecars'),
           ])
-          .where('path', pathFilter, pathPattern)
+          .where('asset_file.path', pathFilter, pathPattern)
           .executeTakeFirstOrThrow(),
 
         this.db
@@ -242,6 +273,76 @@ export class StorageMigrationRepository {
       personThumbnails: personThumbnails.count + videoFaceFrames.count,
       profileImages: profileImages.count,
     };
+  }
+
+  /**
+  The library of an external asset, or of the external asset a file belongs to; none for any other entity. `deletedAt`
+  is set once the library was deleted: its photos then wait for their own deletion, which leaves their files in place.
+  */
+  async getExternalLibrary(
+    entityType: string,
+    entityId: string,
+  ): Promise<{ importPaths: string[]; deletedAt: Date | null } | undefined> {
+    if (entityType !== 'asset' && entityType !== 'assetFile') {
+      return;
+    }
+    const row = await this.db
+      .selectFrom('asset')
+      .leftJoin('library', 'library.id', 'asset.libraryId')
+      .select(['library.importPaths', 'library.deletedAt'])
+      .where('asset.isExternal', '=', true)
+      .$if(entityType === 'asset', (qb) => qb.where('asset.id', '=', entityId))
+      .$if(entityType === 'assetFile', (qb) =>
+        qb.where('asset.id', '=', (eb) =>
+          eb.selectFrom('asset_file').select('asset_file.assetId').where('asset_file.id', '=', entityId),
+        ),
+      )
+      .executeTakeFirst();
+    return row && { importPaths: row.importPaths ?? [], deletedAt: row.deletedAt };
+  }
+
+  /**
+  Whether a photo of any external library has `path` (on disk, or its key on S3) as its original or its sidecar. Several
+  can: two libraries on one folder, or a RAW and its JPEG with one sidecar. Both lookups go through the index on
+  `(libraryId, originalPath)`; `asset_file.path` has none.
+  */
+  async isLibraryFileInUse(path: string): Promise<boolean> {
+    const original = await this.db
+      .selectFrom('library')
+      .innerJoin('asset', 'asset.libraryId', 'library.id')
+      .select('asset.id')
+      .where('asset.originalPath', '=', path)
+      .limit(1)
+      .executeTakeFirst();
+    if (original) {
+      return true;
+    }
+    if (!path.toLowerCase().endsWith('.xmp')) {
+      return false;
+    }
+
+    // A sidecar is `<original>.xmp` or `<original without its extension>.xmp`, so the originals it can belong to start
+    // with its own path less `.xmp`. An original may have moved while its sidecar has not, so both forms are looked up.
+    const stem = path.slice(0, -'.xmp'.length);
+    const stems = stem.startsWith('/') ? [stem, stem.slice(1)] : [stem, `/${stem}`];
+    const lastCharacter = String.fromCodePoint(0x10_ff_ff);
+    for (const from of stems) {
+      const sidecar = await this.db
+        .selectFrom('library')
+        .innerJoin('asset', 'asset.libraryId', 'library.id')
+        .innerJoin('asset_file', 'asset_file.assetId', 'asset.id')
+        .select('asset_file.id')
+        .where('asset.originalPath', '>=', from)
+        .where('asset.originalPath', '<', `${from}${lastCharacter}`)
+        .where('asset_file.type', '=', AssetFileType.Sidecar)
+        .where('asset_file.path', '=', path)
+        .limit(1)
+        .executeTakeFirst();
+      if (sidecar) {
+        return true;
+      }
+    }
+    return false;
   }
 
   // --- Optimistic update methods ---

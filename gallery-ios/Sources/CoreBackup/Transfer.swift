@@ -520,7 +520,7 @@ func followups(_ item: BackupItem, _ accepted: Accepted) -> [Followup] {
   if accepted.relation == .other { return [] }
   var out: [Followup] = []
   if let previous = item.previousSha1, previous != accepted.sha1 { out.append(.stack(previous: previous)) }
-  return out + [.remember(item.device), .albums(item.device)]
+  return out + [.remember(item.device), .albums(item.device)] + (item.isInBurst ? [.burst(item.device)] : [])
 }
 
 /// Takes the bytes of one file, digests them, and hands them on. From one thread at a time.

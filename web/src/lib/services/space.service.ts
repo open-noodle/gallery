@@ -42,7 +42,7 @@ export const updateSpaceDetails = async (
   const $t = get(t);
 
   try {
-    // `description` is omitted entirely when unchanged (SpaceEditModal decides this) so a pure
+    // `description` is omitted entirely when unchanged (space-details-settings decides this) so a pure
     // rename doesn't clobber an untouched `null` description with `''`. When the caller DOES
     // include `description` — e.g. the user cleared it — it must be sent verbatim: an empty
     // string clears it server-side, whereas `undefined` would be dropped from the update

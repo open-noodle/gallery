@@ -111,6 +111,19 @@ class TilesTest {
   }
 
   @Test
+  fun `the frame that takes a picture asks for one more, in which it is drawn, and that one for none`() = scene {
+    val index = rows(1, 2)
+    fun frame(position: Int): Boolean {
+      tiles.request(index, position, TileTier.Medium)
+      return tiles.endFrame(4).also { test.runCurrent() }
+    }
+    // The photo is looked up, its picture is loaded, and then taken.
+    assertEquals(listOf(false, false, true, false, false, false), List(6) { frame(0) })
+    load = { photo, side -> Loaded(graphics.picture("${photo.ref.row.low} $side", side), isExact = false) }
+    assertEquals("a stand-in, as without the server", listOf(false, false, true, false, false, false), List(6) { frame(1) })
+  }
+
+  @Test
   fun `no burst lands in one frame`() = scene {
     val index = rows(*LongArray(10) { it + 1L })
     val all = IntArray(10) { it }

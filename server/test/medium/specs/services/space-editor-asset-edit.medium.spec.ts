@@ -160,7 +160,10 @@ describe('space editor on a member asset', () => {
       ctx
         .getService(DuplicateService)
         .resolve(auth, { groups: [{ duplicateId, keepAssetIds: [asset.id], trashAssetIds: [other.id] }] }),
-    ).rejects.toThrow();
+    ).resolves.toEqual([{ id: duplicateId, success: false, error: 'not_found' }]);
+    for (const { id } of [asset, other]) {
+      await expect(ctx.get(AssetRepository).getById(id)).resolves.toMatchObject({ duplicateId, deletedAt: null });
+    }
     await expect(ctx.getService(StackService).create(auth, { assetIds: [asset.id, other.id] })).rejects.toBeInstanceOf(
       BadRequestException,
     );

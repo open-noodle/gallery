@@ -72,6 +72,8 @@ describe(PersonService.name, () => {
 
   beforeEach(() => {
     ({ sut, mocks } = newTestService(PersonService));
+    mocks.sharedSpace.getPersonIdsHoldingFaces.mockResolvedValue([]);
+    mocks.sharedSpace.recountPersons.mockResolvedValue();
     vi.mocked(updatePersonWithType).mockImplementation(async (_databaseRepository, personRepository, person) => {
       const { type: _type, ...personUpdate } = person;
       return personRepository.update(personUpdate);
@@ -4918,6 +4920,11 @@ describe(PersonService.name, () => {
   });
 
   describe('deleteFace', () => {
+    beforeEach(() => {
+      mocks.sharedSpace.getPersonIdsHoldingFaces.mockResolvedValue([]);
+      mocks.sharedSpace.recountPersons.mockResolvedValue();
+    });
+
     it('should force delete a face', async () => {
       const auth = AuthFactory.create();
       const faceId = newUuid();

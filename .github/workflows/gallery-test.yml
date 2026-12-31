@@ -71,6 +71,8 @@ jobs:
               - 'server/test/medium/specs/repositories/**'
             .github:
               - '.github/**'
+              # openvino-builder-tag.test.mjs fails when the OpenVINO stage gains an input its tag misses.
+              - 'machine-learning/Dockerfile'
           force-filters: |
             - '.github/workflows/test.yml'
             - '.github/workflows/gallery-test.yml'

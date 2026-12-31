@@ -69,7 +69,7 @@ object PageSearch {
     Route.Connect, Route.Settings, Route.LanguageSettings, Route.PreferenceSettings, Route.PhotoGridSettings, Route.ViewerSettings, Route.AdvancedSettings,
     is Route.HeaderSettings, Route.NetworkingSettings, Route.SyncStatus, Route.WhatsNew, Route.BarSettings, Route.Collections, is Route.Troubleshoot, Route.Logs,
     Route.Licenses, Route.DeviceIndex, Route.Backup, Route.BackupAlbums, Route.BackupOptions, Route.BackupVerify, Route.FreeUpSpace, is Route.BackupPhotos,
-    is Route.BackupChecked, Route.NotificationSettings, is Route.Asset, is Route.AlbumActivity, is Route.SpaceMembers, is Route.AddPhotos, is Route.Memory,
+    is Route.BackupChecked, Route.NotificationSettings, is Route.Asset, is Route.AlbumActivity, is Route.SpaceMembers, is Route.SpacePreferences, is Route.AddPhotos, is Route.Memory,
     is Route.SharedLink, is Route.NewLink, is Route.Search, Route.Cleanup, is Route.CleanupRewind, is Route.CleanupQueue, is Route.CleanupYear, is Route.Incoming,
     is Route.OpenedFile, Route.Create, is Route.Collage,
     -> null

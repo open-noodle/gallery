@@ -2,6 +2,7 @@ import type { FilterPanelConfig, FilterState } from '#lib/components/filter-pane
 import { reactivePageMock as mockPage } from '#lib/gallery/__mocks__/reactive-page.mock.svelte.ts';
 import { sdkMock } from '#lib/gallery/__mocks__/sdk.mock.ts';
 import { albumStackPreferences } from '#lib/gallery/stack/album-stack-preferences.svelte.ts';
+import { filterPanelStartsClosed } from '#lib/gallery/stores/preferences.store.ts';
 import { assetMultiSelectManager } from '#lib/managers/asset-multi-select-manager.svelte.ts';
 import { authManager } from '#lib/managers/auth-manager.svelte.ts';
 import type { TimelineManager } from '#lib/managers/timeline-manager/timeline-manager.svelte.ts';
@@ -61,6 +62,7 @@ const emptySuggestions = () => ({
   hasAssetsInAlbum: false,
   hasAssetsNotInAlbum: false,
   aspectClasses: [],
+  hasUnidentifiedPeople: false,
 });
 
 const facets = (total: number) =>
@@ -257,6 +259,43 @@ describe('FilteredTimelineController', () => {
       sut.searchResults = [factory.asset()];
       navigate('/albums/a1?q=dog');
       expect(sut.searchResults).toEqual([]);
+    });
+  });
+
+  describe('similar photos', () => {
+    it('searches by the photo in the URL, by relevance, and keeps it when a filter changes', async () => {
+      navigate('/photos?similar=asset-1');
+      const sut = createController();
+      expect(sut.showSearchResults).toBe(true);
+      expect(sut.filters.sortOrder).toBe('relevance');
+
+      sdkMock.searchSmartFacets.mockResolvedValueOnce(facets(2));
+      await sut.loadSmartFacets(sut.filters);
+      const [{ smartSearchFacetsDto }] = sdkMock.searchSmartFacets.mock.calls.at(-1)!;
+      expect(smartSearchFacetsDto).toMatchObject({ queryAssetId: 'asset-1', withSharedSpaces: true });
+      expect(smartSearchFacetsDto).not.toHaveProperty('query');
+
+      sut.onFiltersChange({ ...sut.filters, isFavorite: true });
+      const url = new URL(gotoMock.mock.calls[0][0], 'https://gallery.test');
+      expect(Object.fromEntries(url.searchParams)).toEqual({ similar: 'asset-1', favorite: 'true' });
+    });
+
+    it('closing the search keeps the filters and returns to the timeline', () => {
+      navigate('/photos?similar=asset-1&favorite=true');
+      const sut = createController();
+      sut.clearSearch();
+      navigate(gotoMock.mock.calls[0][0]);
+      expect(sut.showSearchResults).toBe(false);
+      expect(sut.filters).toMatchObject({ isFavorite: true, sortOrder: 'desc' });
+      expect(mockPage.url.searchParams.has('similar')).toBe(false);
+    });
+
+    it('a typed search replaces the photo', () => {
+      navigate('/photos?similar=asset-1');
+      const sut = createController();
+      navigate('/photos?q=dog');
+      expect(sut.similarTo).toBeUndefined();
+      expect(sut.query).toBe('dog');
     });
   });
 
@@ -470,6 +509,24 @@ describe('FilteredTimelineController', () => {
   // 9: a persistent route switching entity must keep the typed-search names for the new URL,
   // whichever of its entity effect and the controller's URL effect runs first.
   describe('entity switch', () => {
+    it.each([
+      { alwaysClosed: false, collapsedOnNextAlbum: false },
+      { alwaysClosed: true, collapsedOnNextAlbum: true },
+    ])('with "always closed" $alwaysClosed, closes the panel on the next album: $collapsedOnNextAlbum', (row) => {
+      localStorage.clear();
+      filterPanelStartsClosed.set(row.alwaysClosed);
+      let entity = $state('album-1');
+      const sut = createController({ entityKey: () => entity });
+      expect(sut.filterCollapsed).toBe(row.alwaysClosed);
+
+      sut.filterCollapsed = false;
+      flushSync();
+      entity = 'album-2';
+      flushSync();
+      expect(sut.filterCollapsed).toBe(row.collapsedOnNextAlbum);
+      filterPanelStartsClosed.set(false);
+    });
+
     // eslint-disable-next-line unicorn/no-unnecessary-parameters
     const switchTo = (url: string, setEntity: (id: string) => void, id: string) => {
       storeTypedSearchNames(url, { personNames: new Map([['p1', 'Ann']]), tagNames: new Map() });
@@ -639,5 +696,84 @@ describe('FilteredTimelineController', () => {
       flushSync();
       expect(sut.options).toMatchObject({ albumId: 'a1', withStacked: true, stackCountInAlbum: true });
     });
+  });
+});
+
+describe('temporal picker buckets while the timeline reloads', () => {
+  const june = { timeBucket: '2024-06-01', count: 3 };
+  const july = { timeBucket: '2024-07-01', count: 1 };
+
+  /** What TimelineManager does on a filter change: empty its buckets, then fill them again. */
+  const reloadingTimeline = () => {
+    const state = $state({ isInitialized: true, timelineBuckets: [june], assetCount: 3, months: [] });
+    return state;
+  };
+
+  it('keeps the last loaded buckets until the reload finishes', () => {
+    const manager = reloadingTimeline();
+    const controller = createController({ getTimelineManager: () => manager as unknown as TimelineManager });
+    expect(controller.panelTimeBuckets).toEqual([june]);
+
+    manager.isInitialized = false;
+    manager.timelineBuckets = [];
+    expect(controller.panelTimeBuckets).toEqual([june]);
+
+    manager.timelineBuckets = [july];
+    manager.isInitialized = true;
+    expect(controller.panelTimeBuckets).toEqual([july]);
+  });
+
+  it('never carries buckets over to another entity', () => {
+    const manager = reloadingTimeline();
+    let entity = $state('album-1');
+    const controller = createController({
+      getTimelineManager: () => manager as unknown as TimelineManager,
+      entityKey: () => entity,
+    });
+    expect(controller.panelTimeBuckets).toEqual([june]);
+
+    manager.isInitialized = false;
+    manager.timelineBuckets = [];
+    entity = 'album-2';
+
+    expect(controller.panelTimeBuckets).toEqual([]);
+  });
+});
+
+describe('the photo grid across a reload', () => {
+  const month = (isLoaded: boolean) => ({ isInOrNearViewport: true, isLoaded });
+  const reactiveTimeline = () => {
+    const state = $state({ isInitialized: true, assetCount: 3, months: [month(true)], timelineBuckets: [] });
+    return state;
+  };
+
+  it('keeps the result count instead of saying 0 while reloading', () => {
+    const manager = reactiveTimeline();
+    const controller = createController({ getTimelineManager: () => manager as unknown as TimelineManager });
+    expect(controller.resultCount).toBe(3);
+
+    manager.isInitialized = false;
+    manager.assetCount = 0;
+    expect(controller.resultCount).toBe(3);
+
+    manager.assetCount = 7;
+    manager.isInitialized = true;
+    expect(controller.resultCount).toBe(7);
+  });
+
+  it('is loading until the months in view have their photos', () => {
+    const manager = reactiveTimeline();
+    const controller = createController({ getTimelineManager: () => manager as unknown as TimelineManager });
+    expect(controller.isTimelineLoading).toBe(false);
+
+    manager.isInitialized = false;
+    expect(controller.isTimelineLoading).toBe(true);
+
+    manager.months = [month(false)];
+    manager.isInitialized = true;
+    expect(controller.isTimelineLoading).toBe(true);
+
+    manager.months = [month(true)];
+    expect(controller.isTimelineLoading).toBe(false);
   });
 });

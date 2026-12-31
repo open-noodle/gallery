@@ -464,6 +464,88 @@ describe('getAssetSummary and getNewAssetCount — album leg (C2 consistency)', 
   });
 });
 
+// #1636: cross-owner contributions live in album_space_asset. A contributed photo is always one the space already had
+// by another path, so "new" is its upload time and the contributor its owner, as for the album's own photos.
+describe('getNewAssetCount and getLastContributor — contributed photos', () => {
+  const since = new Date('2025-01-01T00:00:00.000Z');
+
+  const seedContributions = async () => {
+    const { ctx, sut } = setup();
+    const { user, space, album } = await seedSpaceAndAlbum(ctx);
+    await sut.addAlbum({ spaceId: space.id, albumId: album.id, addedById: user.id });
+    const { user: photoOwner } = await ctx.newUser({ name: 'Photo Owner' });
+    const { user: editor } = await ctx.newUser({ name: 'Editor' });
+    const contribute = async (createdAt: string, albumId = album.id, spaceId = space.id, ownerId = photoOwner.id) => {
+      const { asset } = await ctx.newAsset({ ownerId, createdAt: new Date(createdAt) });
+      await ctx.newAlbumSpaceAsset({ albumId, assetId: asset.id, spaceId, addedById: editor.id });
+      return asset;
+    };
+    const linkAlbum = async (showInTimeline = true) => {
+      const { result } = await ctx.newAlbum({ ownerId: user.id });
+      await sut.addAlbum({ spaceId: space.id, albumId: result.id, addedById: user.id, showInTimeline });
+      return result;
+    };
+    return { ctx, sut, user, space, album, photoOwner, contribute, linkAlbum };
+  };
+
+  it("counts a contributed photo next to one of the album's own", async () => {
+    const { ctx, sut, user, space, album, contribute } = await seedContributions();
+    const { asset } = await ctx.newAsset({ ownerId: user.id, createdAt: new Date('2025-06-01T00:00:00.000Z') });
+    await ctx.newAlbumAsset({ albumId: album.id, assetId: asset.id });
+    await contribute('2025-06-02T00:00:00.000Z');
+
+    await expect(sut.getNewAssetCount(space.id, since)).resolves.toBe(2);
+  });
+
+  it('counts a photo reachable several ways once', async () => {
+    const { ctx, sut, space, contribute, linkAlbum } = await seedContributions();
+    await contribute('2025-06-01T00:00:00.000Z');
+    const shared = await contribute('2025-06-02T00:00:00.000Z');
+    await ctx.newSharedSpaceAsset({ spaceId: space.id, assetId: shared.id });
+    const otherAlbum = await linkAlbum();
+    await ctx.newAlbumSpaceAsset({ albumId: otherAlbum.id, assetId: shared.id, spaceId: space.id });
+
+    await expect(sut.getNewAssetCount(space.id, since)).resolves.toBe(2);
+  });
+
+  it('leaves out off-timeline albums, deleted albums and contributions made through another space', async () => {
+    const { ctx, sut, user, space, album, photoOwner, contribute, linkAlbum } = await seedContributions();
+    await contribute('2025-06-01T00:00:00.000Z');
+
+    // Every excluded photo is newer and has its own owner, so letting one in changes both answers.
+    const { user: stranger } = await ctx.newUser({ name: 'Stranger' });
+    const offTimeline = await linkAlbum(false);
+    await contribute('2025-06-02T00:00:00.000Z', offTimeline.id, space.id, stranger.id);
+    const deleted = await linkAlbum();
+    await contribute('2025-06-03T00:00:00.000Z', deleted.id, space.id, stranger.id);
+    await ctx.softDeleteAlbum(deleted.id);
+    const { space: otherSpace } = await ctx.newSharedSpace({ createdById: user.id });
+    await sut.addAlbum({ spaceId: otherSpace.id, albumId: album.id, addedById: user.id });
+    await contribute('2025-06-04T00:00:00.000Z', album.id, otherSpace.id, stranger.id);
+
+    await expect(sut.getNewAssetCount(space.id, since)).resolves.toBe(1);
+    await expect(sut.getLastContributor(space.id, since)).resolves.toEqual({ id: photoOwner.id, name: 'Photo Owner' });
+  });
+
+  it('does not call an old photo new because it was contributed today', async () => {
+    const { sut, space, contribute } = await seedContributions();
+    await contribute('2025-06-01T00:00:00.000Z');
+    await contribute('2024-06-01T00:00:00.000Z');
+
+    await expect(sut.getNewAssetCount(space.id, since)).resolves.toBe(1);
+    await expect(sut.getNewAssetCount(space.id, new Date('2025-07-01T00:00:00.000Z'))).resolves.toBe(0);
+  });
+
+  it('names the owner of the newest contributed photo as last contributor', async () => {
+    const { ctx, sut, user, space, album, photoOwner, contribute } = await seedContributions();
+    const { asset } = await ctx.newAsset({ ownerId: user.id, createdAt: new Date('2025-06-01T00:00:00.000Z') });
+    await ctx.newAlbumAsset({ albumId: album.id, assetId: asset.id });
+    await contribute('2025-06-02T00:00:00.000Z');
+
+    await expect(sut.getLastContributor(space.id, since)).resolves.toEqual({ id: photoOwner.id, name: 'Photo Owner' });
+  });
+});
+
 describe('isFaceInSpace — album leg', () => {
   it('returns true when face belongs to an asset in a linked album', async () => {
     const { ctx, sut } = setup();

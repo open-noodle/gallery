@@ -63,7 +63,9 @@ public final class DeletedOnServerCopies: DeletedOnServerRemoval {
       case let .failure(unread): kept[key] = unread.reason
       }
     }
-    let checked = await stillAsChecked(library, sure, kept: &kept)
+    let same = await stillAsChecked(library, sure, kept: &kept), whole = Set(same)
+    // A frame that is not among them may be nowhere else.
+    let checked = await withWholeBursts(library, same, kept: &kept, else: .notOnServer) { _, frame in whole.contains(frame.key) }
     if checked.isEmpty { return CopyDeletion(kept: kept) }
     let gone = (try? await remover.remove(DeletedOnServerAllowance(checked))) ?? []
     return CopyDeletion(deleted: gone, kept: kept, declined: gone.isEmpty)

@@ -64,7 +64,9 @@ fun isShown(action: ViewerAction, context: ViewerContext): Boolean {
     ViewerAction.Cast -> context.isCasting || hasRemote
     ViewerAction.SetAlbumCover -> open && context.album?.isOwner == true && !context.isOfSelection
     ViewerAction.SetSpaceCover -> open && hasRemote && context.space?.mayCover == true && !context.isOfSelection
-    ViewerAction.SetPersonPicture -> open && hasRemote && context.person?.mayChoose == true && !context.isOfSelection
+    // A link opens its photo over any page, and that photo need not show the page's person.
+    ViewerAction.SetPersonPicture ->
+      open && hasRemote && context.person?.mayChoose == true && !context.isOfSelection && context.origin != ViewerOrigin.DeepLink
     ViewerAction.SimilarPhotos -> open && asset.isServerPhoto
     ViewerAction.SetProfilePicture -> open && asset.isServerPhoto && context.isOwner
     ViewerAction.ViewInTimeline -> context.isOwner && context.origin !in NOT_IN_TIMELINE

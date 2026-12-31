@@ -493,7 +493,13 @@ export class S3StorageBackend implements StorageBackend {
     const tempPath = join(tmpdir(), `immich-${randomUUID()}${suffix}`);
     const { stream } = await this.get(key);
     const writeStream = createWriteStream(tempPath);
-    await pipeline(stream, writeStream);
+    try {
+      await pipeline(stream, writeStream);
+    } catch (error) {
+      // the write stream created the file, and no caller gets a cleanup for a download that failed
+      await unlink(tempPath).catch(() => {});
+      throw error;
+    }
 
     return {
       tempPath,

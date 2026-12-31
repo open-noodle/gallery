@@ -4,6 +4,7 @@ import de.opennoodle.gallery.core.api.AlbumSelection
 import de.opennoodle.gallery.core.api.Backoff
 import de.opennoodle.gallery.core.api.BackupCursor
 import de.opennoodle.gallery.core.api.BackupFacts
+import de.opennoodle.gallery.core.api.HashFailure
 import de.opennoodle.gallery.core.api.MediaAccess
 import de.opennoodle.gallery.core.api.MediaReadException
 import de.opennoodle.gallery.core.device.Phone
@@ -20,6 +21,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 import mockwebserver3.MockResponse
 import mockwebserver3.MockResponseBody
 import mockwebserver3.SocketEffect
@@ -32,6 +34,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.InputStream
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 
 /** Automatic backup: what goes, when, in what order, and what comes of failures. */
@@ -348,6 +351,39 @@ class UploadTest : BackupTest() {
     assertStops(GlobalReason.Off) { turn(false) }
     turn(true)
     assertDone(1, run())
+  }
+
+  /**
+   * Found by FaultTest (seeds 1800026 and 2600180): the sign-in stops the work of the session before it replaces it. The run waited for
+   * that upload for good, and every later run waited for the run.
+   */
+  @Test
+  fun `signing in again to the same account while a photo is on its way ends the run, and the next one goes on`() = app {
+    phone.add("a.jpg")
+    setUp(me)
+    index()
+    val there = CompletableDeferred<Unit>()
+    val answered = CountDownLatch(1)
+    cloud.after = { request, answer ->
+      if (request.isUpload()) {
+        there.complete(Unit)
+        answered.await(LONG, TimeUnit.MILLISECONDS)
+      }
+      answer
+    }
+    val running = scope.async { run() }
+    there.await()
+    var stop: Stop? = null
+    onSessionSave = { stop = withTimeoutOrNull(LONG) { running.await() }?.stop }
+    signIn(me)
+    onSessionSave = {}
+    answered.countDown()
+    assertEquals(Stop.SessionOver, stop)
+    // The server may have it, so it is asked about.
+    assertEquals(listOf(AttemptPhase.Checking), journal.attempts(account).map { it.phase })
+    assertEquals(Stop.Done, run().stop)
+    assertEquals(1, cloud.of(me).size)
+    assertEquals(emptyList<Attempt>(), journal.attempts(account))
   }
 
   @Test
@@ -713,6 +749,65 @@ class UploadTest : BackupTest() {
     phone.faults.clear()
     install.clock += Backoff.LONGEST
     assertDone(1, run())
+  }
+
+  /** The server refuses them ("File is empty"), and five refusals one after the other read as a server in trouble. Hashed by [App.hash], as an earlier build did. */
+  @Test
+  fun `empty photos are set aside as unreadable and do not end the run as server trouble`() = app {
+    val good = (1..10).map { "good$it.jpg" }
+    val empty = (1..8).map { "empty$it.jpg" }
+    good.forEach { phone.add(it) }
+    phone.now += 10
+    empty.forEach { phone.add(it, content = "") }
+    setUp(me)
+    val result = backUp()
+    assertEquals(listOf(Stop.Done, 10, 8), listOf(result.stop, result.uploaded, result.failed))
+    assertEquals(good.toSet(), names().toSet())
+    assertEquals("nothing empty was sent", emptyList<Any>(), cloud.events.filterIsInstance<Cloud.Event.Rejected>())
+    assertEquals(null, status().reason)
+    assertEquals(empty.toSet(), lists().getValue(BackupGroup.Failed).toSet())
+    assertTrue(all(BackupGroup.Failed).all { it.reason == PhotoReason.Unreadable })
+    assertEquals("not before its time", 0, run().failed)
+    // One of them has bytes now.
+    install.clock += Backoff.LONGEST
+    phone.edit(phone.files.single { it.name == "empty3.jpg" }, "bytes at last")
+    assertDone(1, backUp())
+    assertEquals("bytes at last", String(cloud.of(me).single { it.name == "empty3.jpg" }.bytes))
+    assertEquals(7, lists().getValue(BackupGroup.Failed).size)
+  }
+
+  /** The app's own hasher at work, as in an app that is opened. */
+  @Test
+  fun `an empty photo the app has not hashed yet is not sent, and is once it has bytes`() = app {
+    repeat(8) { phone.add("empty$it.jpg", content = "") }
+    phone.add("good.jpg")
+    setUp(me)
+    device.start()
+    device.refresh()
+    until("the good one is hashed and the empty ones were tried") {
+      device.hashing.first().counts.let { it.hashed == 1 && it.failed == mapOf(HashFailure.Unreadable to 8) }
+    }
+    syncs()
+    assertDone(1, run())
+    assertEquals(null, status().reason)
+    assertEquals("until the hasher gives them up as unreadable", List(8) { PhotoReason.Hashing }, all(BackupGroup.Waiting).map { it.reason })
+    phone.edit(phone.files.single { it.name == "empty3.jpg" }, "bytes at last")
+    device.refresh()
+    until("it is hashed") { device.hashing.first().counts.hashed == 2 }
+    assertDone(1, run())
+    assertEquals(setOf("good.jpg", "empty3.jpg"), names().toSet())
+    assertEquals("nothing empty was sent", emptyList<Any>(), cloud.events.filterIsInstance<Cloud.Event.Rejected>())
+  }
+
+  @Test
+  fun `an empty photo that was asked for says that it cannot be read`() = app {
+    phone.add("empty.jpg", "Pictures/Private/", content = "")
+    signIn(me)
+    scan()
+    engine.request(listOf(key(phone.files.single())))
+    run()
+    assertEquals(AttemptError.Unreadable, journal.manual(account).single().error)
+    assertEquals(emptyList<Any>(), cloud.events.filterIsInstance<Cloud.Event.Rejected>())
   }
 
   /** The media store answers with an error now and then (a card taken out, its process restarting): that file waits, the run goes on. */

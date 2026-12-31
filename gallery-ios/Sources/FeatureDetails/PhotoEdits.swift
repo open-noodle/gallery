@@ -84,11 +84,16 @@ func endedByReturn(_ old: String, _ new: String) -> String? {
   /// Text recognition shown on the photo; off until asked for (`ocr_toggle_button.widget.dart`).
   public var showsText = false
   @ObservationIgnored private var reading: Set<RemoteId> = []
-  /// The photo whose details were last shown, the text in it and the albums it is in, by name.
-  private(set) var shownFor: RemoteId?
-  private(set) var shownText: [RecognizedText] = []
-  private(set) var shownAlbums: [AlbumMention] = []
-  private(set) var shownSpaces: [SpaceMention] = []
+  /// The text in a photo and the albums and spaces it is in, by name.
+  struct Shown: Hashable {
+    var text: [RecognizedText] = []
+    var albums: [AlbumMention] = []
+    var spaces: [SpaceMention] = []
+  }
+
+  /// Of the last photos whose details were shown: those of the one in front and of the ones beside it are there at once.
+  private(set) var shown: [RemoteId: Shown] = [:]
+  @ObservationIgnored private var order: [RemoteId] = []
 
   struct Confirmed: Hashable {
     var description: String?
@@ -107,11 +112,10 @@ func endedByReturn(_ old: String, _ new: String) -> String? {
   public func shown(_ row: ViewerRow) { Task { await readShown(row) } }
 
   func readShown(_ row: ViewerRow) async {
-    shownFor = row.ref.remote
-    shownText = []
-    shownAlbums = []
-    shownSpaces = []
     guard let id = row.ref.remote else { return }
+    order.removeAll { $0 == id }
+    order.append(id)
+    if order.count > 5 { shown[order.removeFirst()] = nil }
     async let text: Void = readText(id)
     async let albums: Void = readAlbums(id)
     async let spaces: Void = readSpaces(id)
@@ -119,19 +123,19 @@ func endedByReturn(_ old: String, _ new: String) -> String? {
   }
 
   private func readText(_ id: RemoteId) async {
-    guard let texts = services.texts, let lines = try? await texts.text(in: id), shownFor == id else { return }
-    shownText = lines
+    guard let texts = services.texts, let lines = try? await texts.text(in: id), order.contains(id) else { return }
+    shown[id, default: Shown()].text = lines
   }
 
   private func readAlbums(_ id: RemoteId) async {
-    guard !services.isOffline(), let read = try? await services.server.albums(with: id), shownFor == id else { return }
-    shownAlbums = read.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+    guard !services.isOffline(), let read = try? await services.server.albums(with: id), order.contains(id) else { return }
+    shown[id, default: Shown()].albums = read.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
   }
 
   /// From what was synced, so offline too.
   private func readSpaces(_ id: RemoteId) async {
-    guard services.capabilities().contains(.sharedSpaces), let read = try? await services.spaces(id), shownFor == id else { return }
-    shownSpaces = read.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+    guard services.capabilities().contains(.sharedSpaces), let read = try? await services.spaces(id), order.contains(id) else { return }
+    shown[id, default: Shown()].spaces = read.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
   }
 
   // MARK: what may be done
@@ -166,6 +170,8 @@ func endedByReturn(_ old: String, _ new: String) -> String? {
     for id in ids {
       server[id] = nil
       confirmed[id] = nil
+      shown[id] = nil
+      order.removeAll { $0 == id }
     }
   }
 
@@ -189,6 +195,45 @@ func endedByReturn(_ old: String, _ new: String) -> String? {
   func isBusy(_ b: Busy) -> Bool { busy.contains(b) }
 
   // MARK: changes
+
+  /// A description that is being written.
+  private struct Draft {
+    let id = UUID()
+    var row: ViewerRow
+    var text: String
+    var was: String
+    var putBack: @MainActor (String) -> Void
+  }
+
+  /// Not sent yet, and with the server.
+  @ObservationIgnored private var draft: Draft?
+  @ObservationIgnored private var sent: Draft?
+  @ObservationIgnored private(set) var sending: Task<Void, Never>?
+
+  /// What is written of a photo so far. It is sent by `endWriting`; `putBack` is told what stood there before if the server refuses.
+  func write(_ row: ViewerRow, _ text: String, was: String, putBack: @escaping @MainActor (String) -> Void) {
+    // The field and the viewer both say that the edit is over, in either order.
+    let isSent = sent.map { $0.row.ref == row.ref && $0.text == text } == true
+    draft = isSent ? nil : Draft(row: row, text: text, was: was, putBack: putBack)
+  }
+
+  /// The edit is over, or the details are about to go: they may be gone before their field hears that it lost the focus.
+  public func endWriting() {
+    guard let d = draft else { return }
+    draft = nil
+    sent = d
+    let before = sending
+    sending = Task {
+      // A word the keyboard corrected at the very end comes after what was there without it.
+      await before?.value
+      // What stands there by now: the one before it may have been taken.
+      let was = d.row.ref.remote.flatMap { confirmed[$0]?.description } ?? d.was
+      let isTaken = await setDescription(d.row, d.text, was: was)
+      // Only the last one is put back, and not over what is being written meanwhile.
+      if !isTaken, sent?.id == d.id, draft?.row.ref != d.row.ref { d.putBack(was) }
+      if sent?.id == d.id { sent = nil }
+    }
+  }
 
   /// True when the server took it.
   @discardableResult

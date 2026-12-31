@@ -83,7 +83,7 @@ private func json(_ value: Any) -> Data { (try? JSONSerialization.data(withJSONO
 /// A refusal writes nothing: the screen goes back to what it showed, with a message.
 struct SpaceCallMatrixTests {
   private enum Call: CaseIterable {
-    case edit, setCover, permit, delete, leave, showInTimeline, viewed, addMembers, removeMember, setRole, addPhotos, removePhotos
+    case edit, setCover, permit, delete, leave, showInTimeline, sharePersonNames, shareFavorites, viewed, addMembers, removeMember, setRole, addPhotos, removePhotos
 
     /// The control that leads to it. Viewed has none: opening the page does it.
     var control: SpaceOperation? {
@@ -94,6 +94,7 @@ struct SpaceCallMatrixTests {
       case .delete: .delete
       case .leave: .leave
       case .showInTimeline: .showInTimeline
+      case .sharePersonNames, .shareFavorites: .setPreferences
       case .viewed: nil
       case .addMembers: .addMembers
       case .removeMember: .removeMembers
@@ -112,6 +113,8 @@ struct SpaceCallMatrixTests {
     .delete: ("a---", "a---"),
     .leave: ("-aa-", "-aa-"),
     .showInTimeline: ("aaa-", "aaa-"),
+    .sharePersonNames: ("aaa-", "aaa-"),
+    .shareFavorites: ("aaa-", "aaa-"),
     .viewed: ("aaa-", "aaa-"),
     .addMembers: ("a---", "aa--"),
     .removeMember: ("a---", "a---"),
@@ -159,7 +162,10 @@ struct SpaceCallMatrixTests {
             try tx.upsert(.sharedSpaceMember, space, other, "viewer", 0, true)
             if let role { try tx.upsert(.sharedSpaceMember, space, viewer, role.rawValue, 0, true) }
             try tx.upsert(.sharedSpaceAsset, space, there)
-            let news = SpaceNews(id: space, name: "Space", createdBy: creator, newPhotos: 2, management: management)
+            let members = [
+              SpaceNews.Member(user: other, name: "Other", role: "viewer", preferences: [.shareFavorites: false, .sharePersonNames: false]),
+            ] + (role.map { [SpaceNews.Member(user: viewer, name: "Me", role: $0.rawValue, preferences: [.shareFavorites: false, .sharePersonNames: false])] } ?? [])
+            let news = SpaceNews(id: space, name: "Space", createdBy: creator, members: members, newPhotos: 2, management: management)
             try tx.setServerDocument(SpaceNews.cacheKey, of: p.session.account, to: SpaceNews.encode([news]), now: 0)
           }
 
@@ -178,6 +184,8 @@ struct SpaceCallMatrixTests {
           case .delete: await p.spaces.start(.delete(space)).value.error
           case .leave: await p.spaces.start(.leave(space)).value.error
           case .showInTimeline: await p.spaces.start(.showInTimeline(space, false)).value.error
+          case .sharePersonNames: await p.spaces.start(.prefer(space, .sharePersonNames, true)).value.error
+          case .shareFavorites: await p.spaces.start(.prefer(space, .shareFavorites, true)).value.error
           case .viewed: await p.spaces.start(.viewed(space)).value.error
           case .addMembers: await p.spaces.start(.addMembers(space, [newcomer])).value.error
           case .removeMember: await p.spaces.start(.removeMember(space, other)).value.error
@@ -186,6 +194,14 @@ struct SpaceCallMatrixTests {
           case .removePhotos: await p.spaces.remove([there], from: space).value.error
           }
           let after = try await p.everything()
+          if call == .shareFavorites || call == .sharePersonNames {
+            let preference = call == .shareFavorites ? MemberPreference.shareFavorites : .sharePersonNames
+            let sent = p.server.requests.filter { $0.method == "PATCH" }
+            #expect(sent.map { $0.path.joined(separator: "/") } == ["shared-spaces/\(space)/members/me/preferences"], "the sender's own: \(at)")
+            #expect(sent.map { String(decoding: $0.body ?? Data(), as: UTF8.self) } == ["{\"\(preference.rawValue)\":true}"], "one choice alone: \(at)")
+            let now = try await p.space()?.preferences
+            #expect(now?[preference] == (role == nil ? nil : allows), "\(at)")
+          }
           if allows {
             #expect(error == nil, "done: \(at)")
             #expect(before != after || call == .permit, "written at once: \(at)")

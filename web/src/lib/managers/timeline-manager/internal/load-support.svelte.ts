@@ -1,4 +1,5 @@
 import { getTimelineAlbumQueryOptions, mergeTimeBucketAssets } from '#lib/gallery/timeline/album-picker-support.ts';
+import { takeEarly } from '#lib/gallery/timeline/early-months.ts';
 import { toTimeBucketRequest } from '#lib/gallery/timeline/request-options.ts';
 import { authManager } from '#lib/managers/auth-manager.svelte.ts';
 import { queryClient } from '#lib/queries/client.ts';
@@ -95,7 +96,7 @@ async function queryTimeBucket(params: Parameters<typeof getTimeBucketQuery>[0],
   const cancel = () => void queryClient.cancelQueries({ queryKey: query.queryKey, exact: true });
   signal.addEventListener('abort', cancel);
   try {
-    return await queryClient.query(query);
+    return (await takeEarly(params)) ?? (await queryClient.query(query));
   } finally {
     signal.removeEventListener('abort', cancel);
   }

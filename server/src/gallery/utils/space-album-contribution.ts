@@ -104,14 +104,12 @@ export const tryContributeDeniedAssets = async (
 Runs right after upstream's removeAssets util in AlbumService.removeAssets, before upstream counts what was removed.
 #764: a contribution is never in `album_asset`, so the util reports it NOT_FOUND. The caller already passed
 AlbumAssetDelete, so removing it (deleting the `album_space_asset` row) is authorized; the underlying asset is
-untouched. Face/sync cleanup (AlbumAssetsRemove) only applies to real album_asset rows, not contributions.
+untouched. Both kinds go into one AlbumAssetsRemove, whose handler keeps the faces of photos still in the space.
 */
 export const removeAlbumAssetContributions = async (
   deps: Pick<SpaceAlbumContributionDependencies, 'event' | 'spaceAlbum'>,
   { albumId, results }: { albumId: string; results: BulkIdResponseDto[] },
 ): Promise<void> => {
-  const albumAssetRemovedIds = results.filter(({ success }) => success).map(({ id }) => id);
-
   const notFoundIds = results
     .filter(({ success, error }) => !success && error === BulkIdErrorReason.NOT_FOUND)
     .map(({ id: assetId }) => assetId);
@@ -130,8 +128,9 @@ export const removeAlbumAssetContributions = async (
     }
   }
 
-  if (albumAssetRemovedIds.length > 0) {
-    await deps.event.emit('AlbumAssetsRemove', { albumId, assetIds: albumAssetRemovedIds });
+  const removedIds = results.filter(({ success }) => success).map(({ id }) => id);
+  if (removedIds.length > 0) {
+    await deps.event.emit('AlbumAssetsRemove', { albumId, assetIds: removedIds });
   }
 };
 
