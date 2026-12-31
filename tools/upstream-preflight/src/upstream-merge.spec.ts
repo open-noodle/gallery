@@ -119,6 +119,31 @@ describe('make upstream-merge', () => {
     expect(text).not.toContain('mise sql');
   });
 
+  it('names an import it dropped although the code still in conflict uses it', () => {
+    const file = 'server/src/b.service.ts';
+    const write = (branch: string, ...text: string[]) => {
+      repo.git('checkout', '-q', branch);
+      repo.write(file, lines(...text));
+      return repo.commit(`b on ${branch}`);
+    };
+    const old = "import { Old } from 'old';";
+    const between = ['', 'a();', 'b();', 'c();', 'd();', ''];
+    const base = write('release', old, ...between, 'Old(1);');
+    repo.git('update-ref', 'refs/upstream/v1.0.0', base);
+    repo.git('checkout', '-q', 'update');
+    repo.git('merge', '-q', '--no-edit', 'release');
+    const fork = "import { Fork } from 'fork';";
+    write('update', old, fork, ...between, 'Old(2);');
+    const added = "import { New } from 'b';";
+    const immich = write('immich', added, ...between, 'New();');
+    repo.git('checkout', '-q', 'update');
+
+    const text = start(immich);
+
+    expect(unmerged()).toContain(file);
+    expect(text).toMatch(/Check these[^#]*b\.service\.ts: Old/);
+  });
+
   it('commits with the branch and the Immich commit as parents, once all is settled', () => {
     const tip = repo.git('rev-parse', 'HEAD');
     start();

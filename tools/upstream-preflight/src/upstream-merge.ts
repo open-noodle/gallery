@@ -304,11 +304,10 @@ export function startUpstreamMerge(
     } else if (/\.(ts|svelte)$/.test(file)) {
       const result = mergeConflictedImports(cwd, file);
       if (!result) continue;
-      if (result.hunks > 0) continue;
-      settled.push(`- ${file}`);
       if (result.droppedButUsed.length > 0) {
         warnings.push(`- ${file}: ${result.droppedButUsed.join(', ')}`);
       }
+      if (result.hunks === 0) settled.push(`- ${file}`);
     }
   }
   section("Generated files: took Immich's side", generated);
