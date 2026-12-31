@@ -174,7 +174,7 @@ private struct ReadyView: View {
       // Once per batch, over the photos; never right after a sign-in.
       if main != nil, WhatsNew.decide(core.appSettings, signedInNow: false) { isShowingWhatsNew = true }
     }
-    .sheet(isPresented: $isShowingWhatsNew) { WhatsNewSheet().modifier(Look(accent: accent, settings: look)) }
+    .sheet(isPresented: $isShowingWhatsNew) { WhatsNewSheet(server: core.facts.state.value.capabilities).modifier(Look(accent: accent, settings: look)) }
     // What was opened in the app, and what was shared and failed.
     .sheet(isPresented: Binding { sharing.isShowing && !isShowingWhatsNew } set: { if !$0 { sharing.dismissed() } }) {
       SharePage(model: sharing.page, strings: language.strings).modifier(Look(accent: accent, settings: look))
