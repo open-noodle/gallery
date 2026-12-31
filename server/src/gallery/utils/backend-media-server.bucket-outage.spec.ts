@@ -30,6 +30,18 @@ const refusal = new Error('the bucket refuses writes');
 const contentTypes: Record<string, string> = { jpeg: 'image/jpeg', webp: 'image/webp', mp4: 'video/mp4' };
 const personGroupId = newUuid();
 
+/** one holder at a time for each name, as the real lock */
+const newLock = () => {
+  const last = new Map<string, Promise<void>>();
+  return async (name: string): Promise<AsyncDisposable> => {
+    const previous = last.get(name);
+    const { promise, resolve } = Promise.withResolvers<void>();
+    last.set(name, promise);
+    await previous;
+    return { [Symbol.asyncDispose]: () => Promise.resolve(resolve()) };
+  };
+};
+
 type Job = [string, AssetType, (id: string, ownerId: string) => JobItem];
 
 const thumbnailJob = (id: string): JobItem => ({ name: JobName.AssetGenerateThumbnails, data: { id } });
@@ -118,6 +130,7 @@ describe('files made while the bucket refuses writes', () => {
       logger: mocks.logger as never,
     });
     storageBackends.diskBackend = new DiskStorageBackend(mediaLocation, mocks.storage as never);
+    mocks.lock.lock.mockImplementation(newLock());
 
     disk.set(asset.originalPath, 'original');
     const render = (path: unknown) => Promise.resolve(void disk.set(path as string, `render ${++renders}`));
@@ -384,14 +397,21 @@ describe('files made while the bucket refuses writes', () => {
     );
   });
 
-  it('fails a trim, as before, and keeps no trimmed video that nothing names', async () => {
+  it.each([
+    ['everything', () => true],
+    ['only an image', (key: string) => !key.endsWith('.mp4')],
+    ['only the video', (key: string) => key.endsWith('.mp4')],
+  ])('fails a trim, as before, when the bucket refuses %s of it', async (_name, isRefused) => {
     const [, type, job] = trimJob;
     const { asset, mocks, paths, run } = setup(type);
+    beforePut = (key) => {
+      isBucketWritable = !isRefused(key);
+      return Promise.resolve();
+    };
 
     await expect(run(job(asset.id, asset.ownerId))).rejects.toThrow(refusal);
 
     expect(paths()).toEqual([]);
-    expect(stored().bucket).toEqual([]);
     expect(stored().disk).not.toContain(getEditedEncodedVideoPath(asset));
     expect(mocks.videoTrim.setDuration).not.toHaveBeenCalled();
   });
@@ -511,29 +531,59 @@ describe('files made while the bucket refuses writes', () => {
     expect(personSaves()).toBe(before + 1);
   });
 
-  it.each([
-    ['a new photo', false],
-    ['a photo whose files were kept on disk', true],
-  ])('names no missing file when two jobs make the files of %s at once', async (_name, isKept) => {
-    const { asset, paths, run } = setup(AssetType.Image);
-    if (isKept) {
-      await run(thumbnailJob(asset.id));
-    }
-
-    // "All" queues both jobs for an edited photo, and both make its edited files
-    isBucketWritable = true;
-    beforePut = async (key) => {
-      if (!key.includes('_edited')) {
-        return;
+  it.each(
+    [
+      // such as an upload's own job, and "Missing" pressed meanwhile
+      ['two thumbnail jobs', thumbnailJob, thumbnailJob, ''] as const,
+      // such as an edit right after the upload, or "All" on an edited photo: both make the edited files
+      ['a thumbnail job and an edit job', thumbnailJob, editJob, '_edited'] as const,
+    ].flatMap(([name, first, second, shared]) => [
+      [`${name} make the files of a new photo`, first, second, shared, false] as const,
+      [`${name} make files that were kept on disk again`, first, second, shared, true] as const,
+    ]),
+  )('ends with every file in the bucket when %s at once', async (_name, first, second, shared, isKept) => {
+    // the second job starts while the first one sends a file that both make, and the bucket refuses the nth upload from then
+    for (let n = 1; n <= 10; n++) {
+      disk.clear();
+      bucket.clear();
+      isBucketWritable = false;
+      const { asset, paths, run } = setup(AssetType.Image);
+      if (isKept) {
+        await run(first(asset.id));
       }
+
+      isBucketWritable = true;
+      const errors = new Set<unknown>();
+      let uploads = 0;
+      let other: Promise<unknown> | undefined;
+      beforePut = (key) => {
+        if (key.includes(shared)) {
+          other ??= run(second(asset.id)).catch((error) => errors.add(error));
+        }
+        return other && ++uploads === n ? Promise.reject(refusal) : Promise.resolve();
+      };
+      await run(first(asset.id)).catch((error) => errors.add(error));
+      await other;
       beforePut = () => Promise.resolve();
-      await run(editJob(asset.id));
-    };
-    // the first job can fail, because the second one has uploaded and deleted a file it still needs
-    await run(thumbnailJob(asset.id)).catch(() => {});
+
+      expect({ n, missing: paths().filter((path) => !isStored(path)) }).toEqual({ n, missing: [] });
+      expect(paths().length).toBeGreaterThan(0);
+      expect(stored().bucket).toEqual(paths());
+      // no job fails because the other one has deleted its file
+      expect([...errors].filter((error) => error !== refusal)).toEqual([]);
+    }
+  });
+
+  it.each(imageJobs)('makes %s while an upload or a move of the original holds its lock', async (...args) => {
+    const [, type, job] = args;
+    const { asset, mocks, paths, run } = setup(type);
+    await using _original = await mocks.lock.lock(asset.id);
+
+    await run(job(asset.id, asset.ownerId));
 
     expect(paths().length).toBeGreaterThan(0);
-    expect(paths().filter((path) => !isStored(path))).toEqual([]);
+    // one lock for each asset, not one for all of them
+    expect(mocks.lock.lock).toHaveBeenLastCalledWith(expect.stringMatching(`.+${asset.id}`));
   });
 
   it.each([...jobs, trimJob])('writes %s to disk on a server that does not use S3', async (...args) => {
@@ -553,6 +603,7 @@ describe('files made while the bucket refuses writes', () => {
     expect(queued).toEqual([]);
     expect(mocks.storage.createPlainReadStream).not.toHaveBeenCalled();
     expect(mocks.storage.checkFileExists).not.toHaveBeenCalled();
+    expect(mocks.lock.lock).not.toHaveBeenCalled();
     expect(mocks.logger.error).not.toHaveBeenCalled();
   });
 });

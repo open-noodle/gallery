@@ -136,8 +136,10 @@ export class VideoTrimService extends MediaService {
       // Clean up temp frame
       await this.storageRepository.unlink(framePath).catch(() => {});
 
-      // Persist output files to S3 if needed
-      await this.backendMedia.persistImageFiles(asset, thumbnailResult.files);
+      // Persist output files to S3 if needed. A refused image fails the trim, as the refused video below does: another
+      // trim could delete one that is kept. Trims do not take `lockImageFiles`, because the thumbnail job of the video
+      // would then wait for the trim and delete its images.
+      await this.backendMedia.persistImageFiles(asset, thumbnailResult.files, { keepRefused: false });
 
       // persistFile unlinks the local file after uploading, so this must come AFTER
       // probe() and extractFrame() have read outputPath.

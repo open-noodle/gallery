@@ -433,13 +433,25 @@ export class BackendMediaServer {
   }
 
   /**
+  Lets one job at a time make the image files of an asset, where they go to S3. Two would write them at the same local
+  paths: one keeps a file the bucket refused, and the other deletes it after its own upload. Take it before reading the
+  asset's files. It is not the lock of the asset itself, which an upload or a move of the original can hold for long.
+  */
+  async lockImageFiles(assetId: string): Promise<AsyncDisposable | undefined> {
+    return (await this.getRemoteWriteBackend()) ? this.deps.lockRepository.lock(`image-files:${assetId}`) : undefined;
+  }
+
+  /**
   Persists every generated image file and rewrites its path to the stored location.
   Every ffmpeg/sharp output path must go through this — forgetting it is how the
   trim thumbnails ended up unpersisted on S3 (gh#671).
+
+  A file the bucket refuses stays on disk, which needs `lockImageFiles`. With `keepRefused: false` the refusal throws.
   */
   async persistImageFiles(
     asset: ThumbnailPathEntity & { files: { path: string; type: AssetFileType; isEdited: boolean }[] },
     files: { path: string; type: AssetFileType; isEdited: boolean }[],
+    { keepRefused = true }: { keepRefused?: boolean } = {},
   ): Promise<void> {
     for (const file of files) {
       const relativeKey = getRelativeImagePath(asset, {
@@ -454,6 +466,9 @@ export class BackendMediaServer {
       try {
         file.path = await this.persistFile(file.path, relativeKey, mimeTypes.lookup(file.path), { unlink });
       } catch (error) {
+        if (!keepRefused) {
+          throw error;
+        }
         await this.keepOnDisk(error, file.path, current?.path);
       }
     }

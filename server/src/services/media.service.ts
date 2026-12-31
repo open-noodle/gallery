@@ -171,6 +171,7 @@ export class MediaService extends BaseService {
     id,
     ...editJob
   }: JobOf<JobName.AssetEditThumbnailGeneration>): Promise<JobStatus> {
+    await using _lock = await this.backendMedia.lockImageFiles(id);
     const asset = await this.assetJobRepository.getForGenerateThumbnailJob(id);
     const config = await this.getConfig({ withCache: true });
 
@@ -220,6 +221,7 @@ export class MediaService extends BaseService {
 
   @OnJob({ name: JobName.AssetGenerateThumbnails, queue: QueueName.ThumbnailGeneration })
   async handleGenerateThumbnails({ id }: JobOf<JobName.AssetGenerateThumbnails>): Promise<JobStatus> {
+    await using _lock = await this.backendMedia.lockImageFiles(id);
     const asset = await this.assetJobRepository.getForGenerateThumbnailJob(id);
     const config = await this.getConfig({ withCache: true });
 
