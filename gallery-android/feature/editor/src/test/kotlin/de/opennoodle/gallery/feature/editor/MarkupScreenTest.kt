@@ -2,6 +2,7 @@ package de.opennoodle.gallery.feature.editor
 
 import android.graphics.BitmapFactory
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -24,6 +25,10 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.geometry.Offset
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
+import com.github.takahirom.roborazzi.RoborazziOptions
+import com.github.takahirom.roborazzi.RoborazziTaskType
+import com.github.takahirom.roborazzi.captureRoboImage
 import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.core.rest.editor.AdjustSupport
 import de.opennoodle.gallery.core.rest.editor.EditTools
@@ -33,6 +38,8 @@ import de.opennoodle.gallery.core.rest.editor.MarkupFont
 import de.opennoodle.gallery.core.rest.editor.MarkupKind
 import de.opennoodle.gallery.core.rest.editor.MarkupMark
 import de.opennoodle.gallery.core.rest.editor.MarkupRead
+import java.io.File
+import kotlin.math.hypot
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -260,6 +267,33 @@ class MarkupScreenTest {
     press("markup-delete")
     assertTrue(marks.isEmpty())
     assertGone("markup-delete")
+  }
+
+  /** The photo is four colours that meet in its middle: enlarged from the right of it, they meet further to the left. */
+  @OptIn(ExperimentalRoborazziApi::class)
+  @Test
+  fun `a magnifier enlarges while a finger moves it, and the same once it rests`() {
+    show()
+    add(MarkupKind.Magnifier)
+    val reach = marks.single().points.let { hypot((it[2] - it[0]) * 400, (it[3] - it[1]) * 300) / 400 }
+    val aside = (reach * .4).toFloat()
+    fun seen(): Color {
+      val file = File.createTempFile("seen", ".png")
+      compose.onNodeWithTag("editor-canvas").captureRoboImage(file, RoborazziOptions(taskType = RoborazziTaskType.Record))
+      val canvas = BitmapFactory.decodeFile(file.path).also { file.delete() }
+      val photo = canvas.width - 48 * compose.density.density
+      return Color(canvas.getPixel((canvas.width / 2 - aside / 2 * photo).toInt(), (canvas.height / 2 - reach * .4 * photo).toInt()))
+    }
+    val left = seen()
+    finger {
+      down(center)
+      for (i in 1..10) moveTo(center + Offset(aside * (width - 48 * density) * i / 10, 0f))
+    }
+    assertTrue("it moved: ${marks.single().points}", marks.single().points[0] > .5 + aside / 2)
+    val held = seen()
+    assertTrue("$left and $held", left.red > .6f && held.green > held.red)
+    finger { up() }
+    assertEquals(held, seen())
   }
 
   @OptIn(ExperimentalTestApi::class)

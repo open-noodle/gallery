@@ -9,7 +9,7 @@ import kotlin.math.max
 data class Loupe(val x: Double, val y: Double, val radius: Double) {
   companion object {
     /** How much larger it shows what is under it. */
-    private const val ZOOM = 2.0
+    const val ZOOM = 2.0
 
     /** Null for a mark that is none. [width] and [height] are the photo's shape. */
     fun of(mark: MarkupMark, width: Double, height: Double): Loupe? {
@@ -39,9 +39,10 @@ data class Loupe(val x: Double, val y: Double, val radius: Double) {
   /** Pixels of a photo: [width] by [height] of them, from ([left], [top]) on. */
   data class Part(val left: Int, val top: Int, val width: Int, val height: Int)
 
-  private fun middle(view: MarkupView) = view.toFrame(MarkupPoint(x, y))
+  fun middle(view: MarkupView) = view.toFrame(MarkupPoint(x, y))
 
-  private fun reach(view: MarkupView) = radius * view.unit * 1000
+  /** Its radius in [view]. */
+  fun reach(view: MarkupView) = radius * view.unit * 1000
 
   /** What it covers of a photo as large as [view], and a pixel around it; null beside the photo. */
   fun part(view: MarkupView): Part? {

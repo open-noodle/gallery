@@ -1405,6 +1405,7 @@
   "editor_device_offline_note": "De server is niet bereikbaar, dus je bewerkt de foto op dit apparaat. Opslaan voegt een nieuwe foto toe en laat deze zoals hij is.",
   "editor_device_only_note": "Deze foto staat alleen op dit apparaat. Opslaan voegt een nieuwe foto toe en laat deze zoals hij is.",
   "editor_device_saved": "Opgeslagen als nieuwe foto op dit apparaat",
+  "editor_device_short_note": "Opslaan voegt een nieuwe foto toe",
   "editor_device_still_note": "De nieuwe foto heeft geen beweging.",
   "editor_draw_box": "Kader tekenen",
   "editor_draw_box_hint": "Sleep over het deel van de foto dat je wilt houden.",

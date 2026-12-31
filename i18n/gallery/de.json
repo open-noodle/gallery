@@ -1406,6 +1406,7 @@
   "editor_device_offline_note": "Der Server ist nicht erreichbar, daher bearbeitest du das Foto auf diesem Gerät. Beim Speichern kommt ein neues Foto hinzu, dieses bleibt, wie es ist.",
   "editor_device_only_note": "Dieses Foto ist nur auf diesem Gerät. Beim Speichern kommt ein neues Foto hinzu, dieses bleibt, wie es ist.",
   "editor_device_saved": "Als neues Foto auf diesem Gerät gespeichert",
+  "editor_device_short_note": "Speichern erstellt ein neues Foto",
   "editor_device_still_note": "Das neue Foto enthält keine Bewegung.",
   "editor_draw_box": "Rahmen zeichnen",
   "editor_draw_box_hint": "Ziehe über den Teil des Fotos, den du behalten möchtest.",

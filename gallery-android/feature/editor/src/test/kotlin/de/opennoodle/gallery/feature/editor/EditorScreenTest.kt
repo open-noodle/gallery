@@ -1,7 +1,9 @@
 package de.opennoodle.gallery.feature.editor
 
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -16,6 +18,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
+import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.opennoodle.gallery.core.model.AppError
@@ -600,7 +604,8 @@ class EditorScreenTest {
     showHere()
     for (tool in listOf("Looks", "Adjust", "Crop")) compose.onNodeWithTag("tool-$tool", useUnmergedTree = true).assertExists()
     assertGone("tool-Portrait")
-    compose.onNodeWithTag("editor-notice").assertTextContains("This photo is only on this device. Saving adds a new photo and leaves this one as it is.")
+    compose.onNodeWithTag("editor-notice").assertTextContains("Saving adds a new photo")
+    compose.onNodeWithTag("editor-notice").assertContentDescriptionEquals("This photo is only on this device. Saving adds a new photo and leaves this one as it is.")
     compose.onNodeWithTag("save").assertIsNotEnabled()
     tap("tool-Crop")
     tap("rotate-right")
@@ -613,11 +618,79 @@ class EditorScreenTest {
     compose.onNodeWithText("Saved as a new photo on this device").assertIsDisplayed()
   }
 
+  /** One line, which a tap opens and a swipe puts away for as long as the editor is open. */
   @Test
-  fun `it says why the phone's file is edited, and that a motion photo keeps no motion`() {
+  fun `it says in one line what a save does, and a tap says why`() {
     showHere(HERE.copy(isOnServer = true, isMotion = true))
-    compose.onNodeWithTag("editor-notice").assertTextContains("The server can't be reached", substring = true)
-    compose.onNodeWithTag("editor-notice").assertTextContains("The new photo has no motion.", substring = true)
+    val note = compose.onNodeWithTag("editor-notice")
+    val line = note.fetchSemanticsNode().size.height
+    note.assertTextContains("Saving adds a new photo")
+    note.performClick()
+    note.assertTextContains("The server can't be reached", substring = true)
+    note.assertTextContains("The new photo has no motion.", substring = true)
+    assertTrue(note.fetchSemanticsNode().size.height > line)
+    note.performClick()
+    note.performTouchInput { swipe(center, center + Offset(width * .1f, 0f), 400) }
+    compose.waitForIdle()
+    note.assertIsDisplayed()
+    note.performTouchInput { swipeLeft() }
+    compose.waitForIdle()
+    assertGone("editor-notice")
+    tap("tool-Adjust")
+    assertGone("editor-notice")
+  }
+
+  /** As the details of a photo: a finger pulls it up, and the photo keeps to what is left. */
+  @Test
+  fun `the panel is pulled up for more of its tools, and down again from their top`() {
+    showNewest()
+    tap("tool-Adjust")
+    fun canvas() = compose.onNodeWithTag("editor-canvas").fetchSemanticsNode().size.height
+    val low = canvas()
+    val panel = compose.onNodeWithTag("editor-panel")
+    // Not far enough: it goes back.
+    panel.performTouchInput { swipe(center, center - Offset(0f, 40f), 1_000) }
+    compose.waitForIdle()
+    assertEquals(low, canvas())
+    panel.performTouchInput { swipe(bottomCenter - Offset(0f, 20f), topCenter, 600) }
+    compose.waitForIdle()
+    val high = canvas()
+    assertTrue("$high of $low", high < low * .8f && high > low / 3)
+    tap("tool-Looks")
+    assertEquals("it stays up for the next tool", high, canvas())
+    tap("tool-Adjust")
+    // Up, it scrolls, and scrolls back before it goes down.
+    panel.performTouchInput { swipe(center, center - Offset(0f, 300f), 600) }
+    compose.waitForIdle()
+    assertEquals(high, canvas())
+    panel.performTouchInput { swipe(center, center + Offset(0f, 100f), 600) }
+    compose.waitForIdle()
+    assertEquals(high, canvas())
+    tap("editor-handle")
+    assertEquals(low, canvas())
+  }
+
+  @Test
+  fun `a server that turns out to be away leaves the photo of this phone`() {
+    calls.failing = AppError.Unreachable
+    stage.open(PHOTO, gallery, HERE.copy(isOnServer = true))
+    compose.setContent { Window { EditorOverlay(stage, {}) } }
+    compose.waitUntil(10_000) { stage.opened?.here != null && stage.opened?.session?.state?.value is EditorState.Ready }
+    compose.onNodeWithTag("editor-notice").assertIsDisplayed()
+    assertGone("editor-problem")
+    tap("tool-Crop")
+    tap("rotate-right")
+    compose.onNodeWithTag("save").assertIsEnabled()
+  }
+
+  @Test
+  fun `a server that refuses is not away`() {
+    calls.failing = AppError.Forbidden
+    stage.open(PHOTO, gallery, HERE.copy(isOnServer = true))
+    compose.setContent { Window { EditorOverlay(stage, {}) } }
+    readyOrFailed()
+    compose.onNodeWithTag("editor-problem").assertIsDisplayed()
+    assertNull(stage.opened!!.here)
   }
 
   @Test

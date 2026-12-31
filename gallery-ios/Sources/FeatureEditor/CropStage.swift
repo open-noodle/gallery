@@ -153,7 +153,9 @@ struct CropStage: View {
     Group {
       if let shown {
         let degrees = model.adjust.straighten - shown.straightened
-        Image(decorative: magnified.flatMap { $0.of == magnifiers ? $0.image : nil } ?? shown.image, scale: 1).resizable()
+        let wanted = magnifiers, made = magnified.flatMap { $0.of == wanted ? $0.image : nil }
+        Image(decorative: made ?? shown.image, scale: 1).resizable()
+          .overlay { if made == nil { LiveLoupes(image: shown.image, loupes: wanted.loupes, straightened: shown.straightened) } }
           .scaleEffect(degrees == 0 ? 1 : Straighten.zoom(width: w, height: h, degrees: degrees))
           .rotationEffect(.degrees(degrees))
       } else {
@@ -407,6 +409,27 @@ private final class Together: NSObject, UIGestureRecognizerDelegate {
   var fingers = 2
 
   func gestureRecognizer(_: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith _: UIGestureRecognizer) -> Bool { true }
+}
+
+/// What magnifiers show while a finger moves them, which cannot wait for the picture that is made as the server makes it: the
+/// photo larger, seen through each. At rest that picture takes its place.
+private struct LiveLoupes: View {
+  let image: CGImage
+  let loupes: [Loupe]
+  let straightened: Double
+
+  var body: some View {
+    Canvas { context, size in
+      let view = MarkupView(width: size.width, height: size.height, degrees: straightened)
+      let photo = context.resolve(Image(decorative: image, scale: 1))
+      for loupe in loupes {
+        let (middle, radius) = loupe.place(in: view), k = Loupe.zoom
+        var seen = context
+        seen.clip(to: Path(ellipseIn: CGRect(x: middle.x - radius, y: middle.y - radius, width: 2 * radius, height: 2 * radius)))
+        seen.draw(photo, in: CGRect(x: middle.x * (1 - k), y: middle.y * (1 - k), width: size.width * k, height: size.height * k))
+      }
+    }
+  }
 }
 
 private struct StagePinch: UIGestureRecognizerRepresentable {

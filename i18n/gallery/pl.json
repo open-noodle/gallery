@@ -1404,6 +1404,7 @@
   "editor_device_offline_note": "Serwer jest niedostępny, więc edytujesz zdjęcie na tym urządzeniu. Zapisanie dodaje nowe zdjęcie, a to pozostaje bez zmian.",
   "editor_device_only_note": "To zdjęcie jest tylko na tym urządzeniu. Zapisanie dodaje nowe zdjęcie, a to pozostaje bez zmian.",
   "editor_device_saved": "Zapisano jako nowe zdjęcie na tym urządzeniu",
+  "editor_device_short_note": "Zapisanie dodaje nowe zdjęcie",
   "editor_device_still_note": "Nowe zdjęcie nie zawiera ruchu.",
   "editor_draw_box": "Narysuj ramkę",
   "editor_draw_box_hint": "Przeciągnij po części zdjęcia, którą chcesz zachować.",

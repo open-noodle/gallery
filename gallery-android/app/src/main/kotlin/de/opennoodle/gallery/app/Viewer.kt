@@ -388,7 +388,7 @@ private class AppViewerActions(
     val id = photo.ref.remote ?: return ActOutcome.Done
     val tools = core.editTools(photo) ?: return ActOutcome.Done
     if (!online) return ActOutcome.Told(strings().get(S.editor_needs_server))
-    core.editor?.open(id, tools)
+    core.editor?.open(id, tools, PhotoHere.of(photo)?.takeIf { core.editPlace(photo, online = false) == EditPlace.Device })
     return ActOutcome.Done
   }
 

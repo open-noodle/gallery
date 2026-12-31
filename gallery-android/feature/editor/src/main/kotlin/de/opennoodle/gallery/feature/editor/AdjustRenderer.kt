@@ -27,8 +27,11 @@ import kotlinx.coroutines.withContext
 /** Where the pictures of the editor are worked out: off the main thread, except in a test, which then knows when they are there. */
 internal val LocalDrawing = staticCompositionLocalOf<CoroutineDispatcher> { Dispatchers.Default }
 
-/** What the canvas draws: [image], straightened by [straightened] degrees already; the canvas turns it by the rest. */
-class Rendered(val image: ImageBitmap, val straightened: Double = 0.0)
+/**
+ * What the canvas draws: [image], straightened by [straightened] degrees already; the canvas turns it by the rest. [loupes] are the
+ * magnifiers that are in it; the canvas draws others itself.
+ */
+class Rendered(val image: ImageBitmap, val straightened: Double = 0.0, val loupes: List<Loupe> = emptyList())
 
 /**
  * The live preview of colours: [source] drawn as the server will save it ([AdjustPixels]), off the main thread, in as many parts as
@@ -86,7 +89,7 @@ class AdjustRenderer(
         buffers[target].setPixels(drawn, 0, width, 0, 0, width, height)
       }
       lastMillis = (System.nanoTime() - started) / 1e6
-      Rendered(images[target], degrees)
+      Rendered(images[target], degrees, loupes)
     }
   }
 

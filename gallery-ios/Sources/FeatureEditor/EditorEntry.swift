@@ -27,6 +27,13 @@ import UIMotion
     editPlace(services.facts(row)) == .device ? PhotoHere(row) : nil
   }
 
+  /// The photo to edit on this device should the server turn out to be away; nil when only the server can edit it.
+  public func fallback(_ row: ViewerRow) -> PhotoHere? {
+    var facts = services.facts(row)
+    facts.isOffline = true
+    return editPlace(facts) == .device ? PhotoHere(row) : nil
+  }
+
   /// The server's answer for somebody else's photo; asks for it the first time.
   private func answer(_ row: ViewerRow) -> Bool? {
     guard let id = row.ref.remote, row.owner != services.user() else { return nil }

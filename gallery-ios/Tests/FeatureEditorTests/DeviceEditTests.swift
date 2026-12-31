@@ -128,6 +128,49 @@ final class LibraryFake: DeviceEditing {
     #expect(EditorModel(F.services(EditorServerFake(F.asset())).0, id: F.photo).notes.isEmpty)
   }
 
+  // MARK: The server turns out to be away
+
+  /// The app has not noticed yet that the server is away, so the editor asks it first.
+  func fellBack(_ error: AppError, in call: String = "asset", hasFile: Bool = true, _ change: (inout EditorServerFake.State) -> Void = { _ in }) async -> EditorModel {
+    let server = EditorServerFake(F.asset())
+    server.set { $0.refuse[call] = error; change(&$0) }
+    var services = F.services(server).0
+    services.device = LibraryFake(DeviceCopyTests.file(DeviceCopyTests.quarters()))
+    let here = PhotoHere(key: DeviceKey("d"), name: "IMG_1.HEIC", taken: .now, isOnServer: true)
+    let model = EditorModel(services, id: F.photo, orHere: hasFile ? here : nil)
+    await model.load()
+    return model
+  }
+
+  @Test(arguments: [AppError.offline, .unreachable, .localNetworkNotAllowed, .unverifiedNetwork])
+  func aServerThatIsAwayLeavesThePhotoOfThisDevice(_ error: AppError) async {
+    for call in ["asset", "adjust"] {
+      let m = await fellBack(error, in: call)
+      #expect(m.phase == .ready && m.notes == [S.editor_device_offline_note] && !m.needsServer, "\(call)")
+      #expect(m.transform?.size == PixelSize(width: 80, height: 40) && !m.hasChanges && !m.offersCopy, "\(call)")
+    }
+  }
+
+  @Test func onlyAnAbsentServerDoesThatAndOnlyWithTheFile() async {
+    for error in [AppError.forbidden, .gone, .unauthorized, .unsupported] { #expect(await fellBack(error).phase == .failed, "\(error)") }
+    #expect(await fellBack(.unreachable, hasFile: false).phase == .failed)
+  }
+
+  @Test func editsTheServerToldOfAreNotLeftOut() async {
+    let m = await fellBack(.unreachable, in: "markup") { $0.adjust = ImageAdjust(exposure: 30) }
+    #expect(m.phase == .failed, "the file here lacks them")
+  }
+
+  @Test func theFileStandsInOnlyForAPhotoTheServerDidNotEdit() {
+    var services = F.services(EditorServerFake(F.asset())).0
+    services.device = LibraryFake(nil)
+    let entry = EditorEntry(services), id = RemoteId(high: 4, low: 1), key = DeviceKey("d")
+    #expect(entry.onDevice(Self.row(id, key)) == nil && entry.fallback(Self.row(id, key))?.isOnServer == true)
+    var edited = Self.row(id, key)
+    edited.isEdited = true
+    #expect(entry.fallback(edited) == nil && entry.fallback(Self.row(id, nil)) == nil)
+  }
+
   // MARK: Where Edit is offered
 
   static func row(_ remote: RemoteId?, _ device: DeviceKey?) -> ViewerRow {

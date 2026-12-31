@@ -8,9 +8,9 @@ final class EditorMarkupTests: XCTestCase {
 
   private func id(_ identifier: String) -> XCUIElement { app.descendants(matching: .any).matching(identifier: identifier).firstMatch }
 
-  private func openMarkup() {
+  private func openMarkup(_ more: [String] = []) {
     app = XCUIApplication()
-    app.launchArguments = ["-page", "editor"]
+    app.launchArguments = ["-page", "editor"] + more
     app.launchWhole()
     XCTAssertTrue(id("editor-tools").waitToExist(timeout: 20), "the editor opened")
     let tab = id("editor-tab-markup")
@@ -79,6 +79,58 @@ final class EditorMarkupTests: XCTestCase {
     id("editor-reset").tapWhenStill()
     XCTAssertTrue(id("editor-undo").isEnabled)
     XCTAssertFalse(id("editor-redo").isEnabled)
+  }
+
+  /// Pulled up, the panel shows more of its tools, and the photo above it is smaller and whole.
+  func testThePanelIsPulledUpAndDown() {
+    openMarkup()
+    let tools = id("editor-tools"), stage = id("editor-stage"), whole = app.frame.height
+    id("editor-tab-adjust").tapWhenStill()
+    screenStill()
+    let low = tools.frame.minY, room = stage.frame.height
+    // By what lies in the panel, from between the sliders.
+    let inside = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 30, dy: whole - 90))
+    inside.press(forDuration: 0.05, thenDragTo: inside.withOffset(CGVector(dx: 0, dy: -220)))
+    screenStill()
+    let high = tools.frame.minY
+    XCTAssertLessThan(high, low - 100, "the panel is up")
+    XCTAssertEqual(whole - high, whole * 0.56, accuracy: 40, "as high as the details of a photo")
+    XCTAssertEqual(stage.frame.height, room - (low - high), accuracy: 2, "the photo keeps to what is left")
+    id("editor-tab-looks").tapWhenStill()
+    screenStill()
+    XCTAssertEqual(tools.frame.minY, high, accuracy: 1, "it stays up for the next tool")
+    id("editor-tab-adjust").tapWhenStill()
+    // Up, it scrolls, and only from the top it goes down.
+    inside.press(forDuration: 0.05, thenDragTo: inside.withOffset(CGVector(dx: 0, dy: -200)))
+    screenStill()
+    XCTAssertEqual(tools.frame.minY, high, accuracy: 1)
+    id("editor-handle").tapWhenStill()
+    screenStill()
+    XCTAssertEqual(tools.frame.minY, low, accuracy: 1, "the handle takes a touch too")
+    // Not far enough: it goes back.
+    let grip = id("editor-handle").coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+    grip.press(forDuration: 0.05, thenDragTo: grip.withOffset(CGVector(dx: 0, dy: -30)), withVelocity: .slow, thenHoldForDuration: 0.3)
+    screenStill()
+    XCTAssertEqual(tools.frame.minY, low, accuracy: 1)
+  }
+
+  /// The server is gone and the app has not noticed: the photo of this device opens, and one line says so until it is swiped away.
+  func testTheNoteOfThisDeviceIsOneLineThatOpensAndGoes() {
+    openMarkup(["-away", "1"])
+    let note = id("editor-device-note")
+    XCTAssertTrue(note.waitToExist(timeout: 5))
+    let line = note.frame.height
+    XCTAssertLessThan(line, 30, "one line")
+    note.tapWhenStill()
+    screenStill()
+    XCTAssertGreaterThan(note.frame.height, line * 1.8, "all of it")
+    note.tapWhenStill()
+    screenStill()
+    note.swipeLeft()
+    XCTAssertTrue(note.waitToGo(timeout: 5))
+    // Four tools stand in one control, without Portrait.
+    app.buttons["Adjust"].firstMatch.tapWhenStill()
+    XCTAssertFalse(note.exists, "nor with another tool")
   }
 
   /// A menu after typing does not bring the keyboard back.

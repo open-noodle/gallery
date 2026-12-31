@@ -1404,6 +1404,7 @@
   "editor_device_offline_note": "No se puede acceder al servidor, así que estás editando la foto de este dispositivo. Al guardar se añade una foto nueva y esta se queda como está.",
   "editor_device_only_note": "Esta foto solo está en este dispositivo. Al guardar se añade una foto nueva y esta se queda como está.",
   "editor_device_saved": "Guardada como foto nueva en este dispositivo",
+  "editor_device_short_note": "Al guardar se añade una foto nueva",
   "editor_device_still_note": "La foto nueva no tiene movimiento.",
   "editor_draw_box": "Dibujar un recuadro",
   "editor_draw_box_hint": "Arrastra sobre la parte de la foto que quieres conservar.",

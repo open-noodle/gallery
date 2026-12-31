@@ -37,7 +37,11 @@ import UIMotion
   @ObservationIgnored public let services: EditorServices
   /// Nil for a photo that is edited on this device.
   public let id: RemoteId?
-  public let photo: PhotoHere?
+  public private(set) var photo: PhotoHere?
+  /// The same photo on this device, which is edited when the server turns out to be away. The app may not have noticed yet.
+  private let fallback: PhotoHere?
+  /// Swiped away: what `notes` say is known.
+  public var hidesNotes = false
   /// Its file, as it was when the editor opened.
   @ObservationIgnored private var file: Data?
   public private(set) var phase = Phase.loading
@@ -112,10 +116,11 @@ import UIMotion
   /// Told when the editor is done: saved, discarded or left without changes.
   @ObservationIgnored public var onClose: @MainActor () -> Void = {}
 
-  public init(_ services: EditorServices, id: RemoteId) {
+  public init(_ services: EditorServices, id: RemoteId, orHere fallback: PhotoHere? = nil) {
     self.services = services
     self.id = id
     photo = nil
+    self.fallback = fallback
     guide = services.cropGuide()
   }
 
@@ -123,6 +128,7 @@ import UIMotion
     self.services = services
     id = nil
     self.photo = photo
+    fallback = nil
     guide = services.cropGuide()
   }
 
@@ -195,7 +201,20 @@ import UIMotion
       // A saved blur shows at once, before anyone looks at its tab.
       if adjust.portrait.isActive { Task { await loadDepth() } }
     } catch {
+      // What the server said before it went may be edits, which the file here does not show.
+      let isUnedited = !hasUnknownEdits && adjustBase.isNeutral && transformBase?.isNeutral ?? true
+      if let fallback, isAway(error), isUnedited {
+        photo = fallback
+        return await load(fallback)
+      }
       phase = .failed
+    }
+  }
+
+  private func isAway(_ error: any Error) -> Bool {
+    switch error as? AppError {
+    case .offline?, .unreachable?, .localNetworkNotAllowed?, .unverifiedNetwork?: true
+    default: false
     }
   }
 

@@ -6,7 +6,7 @@ public struct Loupe: Hashable, Sendable {
   public var y: Double
   public var radius: Double
   /// How much larger it shows what is under it.
-  static let zoom = 2.0
+  public static let zoom = 2.0
 
   public init(x: Double, y: Double, radius: Double) {
     self.x = x
@@ -21,6 +21,11 @@ public struct Loupe: Hashable, Sendable {
     self.init(x: p[0], y: p[1], radius: hypot((p[2] - p[0]) * width, (p[3] - p[1]) * height) / max(width, height))
   }
 
+  /// Its middle and its radius in the frame of `view`.
+  public func place(in view: MarkupView) -> (middle: MarkupPoint, radius: Double) {
+    (view.toFrame(MarkupPoint(x, y)), radius * view.unit * 1000)
+  }
+
   /// Magnifies parts of RGBA pixels, after their colours: `magnify` in `native/crates/native_core/src/markup.rs`, which draws
   /// the saved photo, and `web/src/lib/gallery/edit/magnify.ts`. The shared fixture has the server's own pictures.
   public static func magnify(
@@ -28,7 +33,7 @@ public struct Loupe: Hashable, Sendable {
   ) {
     let view = MarkupView(width: Double(width), height: Double(height), degrees: degrees)
     for loupe in loupes {
-      let middle = view.toFrame(MarkupPoint(loupe.x, loupe.y)), radius = loupe.radius * view.unit * 1000
+      let (middle, radius) = loupe.place(in: view)
       func edge(_ value: Double, _ end: Int) -> Int { Int(min(max(value, 0), Double(end))) }
       let top = edge((middle.y - radius).rounded(.down), height), bottom = edge((middle.y + radius).rounded(.up), height)
       let left = edge((middle.x - radius).rounded(.down), width), right = edge((middle.x + radius).rounded(.up), width)

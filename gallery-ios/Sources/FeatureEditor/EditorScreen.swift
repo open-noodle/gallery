@@ -10,7 +10,14 @@ import UIMotion
 public struct EditorScreen: View {
   @State private var model: EditorModel
   @Environment(\.strings) private var tr
+  /// The panel's height as it opens, and pulled up.
   @State private var panel: CGFloat = 272
+  @State private var tall: CGFloat = 440
+  @State private var isUp = false
+  /// Its height under a finger.
+  @State private var pulled: CGFloat?
+  @State private var isAtTop = true
+  @Environment(\.motionPolicy) private var policy
   @FocusState private var isTyping: Bool
   @Environment(\.verticalSizeClass) private var height
 
@@ -112,18 +119,53 @@ public struct EditorScreen: View {
       .background(Color.black)
       .disabled(model.isSaving)
       tools
-        .frame(width: isLow ? 360 : nil, height: isLow || takesItsOwn ? nil : panel)
+        .frame(width: isLow ? 360 : nil, height: isLow || takesItsOwn ? nil : pulled ?? (isUp ? tall : panel))
         .fixedSize(horizontal: false, vertical: !isLow && takesItsOwn)
         .frame(maxHeight: isLow ? .infinity : nil, alignment: .top)
         .background(.bar)
     }
     // One height for every tool, so that the photo stays where it is; what does not fit scrolls.
-    .onGeometryChange(for: CGFloat.self) { [isLow] in isLow ? $0.size.height : min(max($0.size.height * 0.38, 200), 272) } action: { if !isTyping { panel = $0 } }
+    .onGeometryChange(for: [CGFloat].self) { [isLow] in
+      let height = $0.size.height, around = $0.safeAreaInsets.top + $0.safeAreaInsets.bottom
+      if isLow { return [height, height] }
+      let low = min(max(height * 0.38, 200), 272)
+      // As high as the details of a photo in the viewer.
+      return [low, max((height + around) * Approved.Viewer.panel - $0.safeAreaInsets.bottom, low)]
+    } action: { if !isTyping { (panel, tall) = ($0[0], $0[1]) } }
+  }
+
+  /// The panel can be pulled up, as the details of a photo can: the photo gets smaller above it and stays whole.
+  private var canPull: Bool { !isLow && !isTyping && !model.isSaving && model.tool != .trim && !(model.tool == .markup && model.markup.isSigning) }
+
+  private func pull(_ on: Bool) {
+    withAnimation(policy.move(Motion.photo)) { (isUp, pulled) = (on, nil) }
+  }
+
+  private func pulled(_ state: UIGestureRecognizer.State, _ way: CGFloat, _ speed: CGFloat) {
+    let start = isUp ? tall : panel, over = max(tall - panel, 1)
+    let share = (start - way - panel) / over, was = ((pulled ?? start) - panel) / over, at = Approved.Viewer.detailsAt
+    switch state {
+    case .began, .changed:
+      pulled = panel + min(max(share, 0), 1) * over
+      if (was < at) != (share < at) { model.services.feel(.threshold) }
+    case .ended: pull(speed < -Approved.Viewer.detailsSpeed || (share > at && speed < Approved.Viewer.detailsSpeed))
+    default: pull(isUp)
+    }
+  }
+
+  private var handle: some View {
+    Button { pull(!isUp) } label: {
+      Capsule().fill(.tertiary).frame(width: 36, height: 5).frame(maxWidth: .infinity).frame(height: 18).contentShape(Rectangle())
+    }
+    .buttonStyle(.plain)
+    .accessibilityLabel(tr(isUp ? S.collapse : S.expand))
+    .accessibilityIdentifier("editor-handle")
   }
 
   /// The tabs stay in sight above what scrolls. The keyboard, and a finger that signs, leave no room for them.
   private var tools: some View {
     VStack(spacing: 0) {
+      if canPull { handle }
       if imageTools.count > 1, !isTyping, !(model.tool == .markup && model.markup.isSigning) {
         Group {
           if imageTools.count > 4 {
@@ -137,7 +179,7 @@ public struct EditorScreen: View {
           }
         }
         .padding(.horizontal, 20)
-        .padding(.top, 12)
+        .padding(.top, canPull ? 0 : 12)
         .frame(maxWidth: 640)
         .frame(maxWidth: .infinity)
       }
@@ -145,8 +187,8 @@ public struct EditorScreen: View {
         VStack(spacing: 16) {
           if !isTyping {
             if model.hasUnknownEdits { Notice(tr(S.editor_unknown_edits), .note) }
-            if !model.notes.isEmpty {
-              Notice(model.notes.map { tr($0) }.joined(separator: " "), .note).accessibilityIdentifier("editor-device-note")
+            if !model.notes.isEmpty, !model.hidesNotes {
+              ShortNote(short: tr(S.editor_device_short_note), whole: model.notes.map { tr($0) }.joined(separator: " ")) { model.hidesNotes = true }
             }
           }
           switch model.tool {
@@ -164,10 +206,12 @@ public struct EditorScreen: View {
         .frame(maxWidth: .infinity)
       }
       .scrollBounceBehavior(.basedOnSize)
+      .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top <= 1 } action: { isAtTop = $1 }
       // A finger that signs does not scroll.
       .scrollDisabled(model.tool == .markup && model.markup.isSigning)
     }
     .contentShape(Rectangle())
+    .gesture(PanelPull(isOn: canPull, isUp: isUp, isAtTop: isAtTop, moved: pulled))
     .disabled(model.isSaving)
   }
 

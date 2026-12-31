@@ -1408,6 +1408,7 @@
   "editor_device_offline_note": "无法连接服务器，因此你正在编辑此设备上的照片。保存时会添加一张新照片，这张保持不变。",
   "editor_device_only_note": "这张照片仅在此设备上。保存时会添加一张新照片，这张保持不变。",
   "editor_device_saved": "已在此设备上另存为新照片",
+  "editor_device_short_note": "保存时会添加一张新照片",
   "editor_device_still_note": "新照片不包含动态效果。",
   "editor_draw_box": "绘制选框",
   "editor_draw_box_hint": "拖动选择照片中要保留的部分。",

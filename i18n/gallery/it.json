@@ -1404,6 +1404,7 @@
   "editor_device_offline_note": "Il server non è raggiungibile, quindi stai modificando la foto su questo dispositivo. Salvando si aggiunge una nuova foto e questa resta com'è.",
   "editor_device_only_note": "Questa foto è solo su questo dispositivo. Salvando si aggiunge una nuova foto e questa resta com'è.",
   "editor_device_saved": "Salvata come nuova foto su questo dispositivo",
+  "editor_device_short_note": "Salvando si aggiunge una nuova foto",
   "editor_device_still_note": "La nuova foto non ha movimento.",
   "editor_draw_box": "Disegna un riquadro",
   "editor_draw_box_hint": "Trascina sulla parte della foto che vuoi tenere.",

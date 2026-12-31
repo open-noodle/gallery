@@ -82,7 +82,12 @@ class OpenEdit internal constructor(
   internal val scope: CoroutineScope,
   val here: PhotoHere? = null,
   private val copy: PhoneCopy? = null,
+  /** The same photo on this phone, edited there when the server turns out to be away: the app may not have noticed yet. */
+  internal val fallback: PhotoHere? = null,
 ) {
+  /** Swiped away: what a save on this phone does is known. */
+  internal var hidesNote by mutableStateOf(false)
+
   internal suspend fun picture(ports: EditorPorts, longest: Int): Bitmap = copy?.picture(longest) ?: ports.picture(photo!!, longest)
 
   /** The tool shown; null is the first there is. */
@@ -166,14 +171,15 @@ class EditorStage(private val scope: CoroutineScope, internal val ports: EditorP
   /** Where a new photo went, which is said once the editor is closed. */
   internal var added by mutableStateOf<StringKey?>(null)
 
-  fun open(photo: RemoteId, tools: EditTools) = open(photo, tools, null, null)
+  /** [fallback] opens in its place when the server cannot be reached. */
+  fun open(photo: RemoteId, tools: EditTools, fallback: PhotoHere? = null) = open(photo, tools, null, null, fallback)
 
   /** On this phone, for a photo that is another one once it is saved. */
   fun open(here: PhotoHere) = open(here, null, null)
 
-  private fun open(photo: RemoteId, tools: EditTools, kept: EditSession.Kept?, tool: EditorTool?) {
+  private fun open(photo: RemoteId, tools: EditTools, kept: EditSession.Kept?, tool: EditorTool?, fallback: PhotoHere? = null) {
     val own = begin()
-    opened = OpenEdit(photo, tools, ports.session(photo, tools, kept, own), own).also { it.tool = tool }
+    opened = OpenEdit(photo, tools, ports.session(photo, tools, kept, own), own, fallback = fallback.takeIf { ports.phone != null }).also { it.tool = tool }
   }
 
   private fun open(here: PhotoHere, kept: EditSession.Kept?, tool: EditorTool?) {

@@ -1404,6 +1404,7 @@
   "editor_device_offline_note": "Le serveur est injoignable, vous modifiez donc la photo de cet appareil. L'enregistrement ajoute une nouvelle photo et laisse celle-ci telle quelle.",
   "editor_device_only_note": "Cette photo n'est que sur cet appareil. L'enregistrement ajoute une nouvelle photo et laisse celle-ci telle quelle.",
   "editor_device_saved": "Enregistrée comme nouvelle photo sur cet appareil",
+  "editor_device_short_note": "L'enregistrement ajoute une photo",
   "editor_device_still_note": "La nouvelle photo n'est pas animée.",
   "editor_draw_box": "Tracer un cadre",
   "editor_draw_box_hint": "Faites glisser sur la partie de la photo à conserver.",

@@ -3,6 +3,8 @@ package de.opennoodle.gallery.feature.editor
 import android.graphics.Bitmap
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -52,6 +54,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
@@ -170,6 +173,10 @@ internal fun EditorScreen(open: OpenEdit, stage: EditorStage, modifier: Modifier
   }
   OnBack(BackLayer.Page) { leave() }
 
+  // The app may not have noticed that the server is away, and the photo is here too.
+  val standIn = open.fallback?.takeIf { (state as? EditorState.Failed)?.error?.isServerAway == true }
+  LaunchedEffect(standIn) { if (standIn != null) stage.open(standIn) }
+
   LaunchedEffect(state) {
     val done = state
     if (done == EditorState.Saved || done is EditorState.Copied) {
@@ -222,12 +229,15 @@ internal fun EditorScreen(open: OpenEdit, stage: EditorStage, modifier: Modifier
         )
         when (val now = state) {
           EditorState.Loading, EditorState.Saved, is EditorState.Copied -> Box(Modifier.fillMaxSize())
-          is EditorState.Failed -> Failure(
+          is EditorState.Failed -> if (standIn != null) Box(Modifier.fillMaxSize()) else Failure(
             now.error, mayRetry = if (open.here == null) now.error.isServerAway || now.error == AppError.Unreachable else now.error != AppError.Unsupported,
             onRetry = open.session::load,
           )
-          // One height for every tool, so that the photo stays where it is; what does not fit scrolls.
-          is EditorState.Ready -> Ready(open, now, online, wide, minOf(300.dp, (this@BoxWithConstraints.maxHeight - 56.dp) * .5f), stage.ports)
+          // One height for every tool, so that the photo stays where it is; what does not fit scrolls, or the panel is pulled up.
+          is EditorState.Ready -> {
+            val height = this@BoxWithConstraints.maxHeight
+            Ready(open, now, online, wide, minOf(300.dp, (height - 56.dp) * .5f), height * PULLED_UP, stage.ports)
+          }
         }
       }
     }
@@ -311,7 +321,7 @@ private fun Failure(error: AppError, mayRetry: Boolean, onRetry: () -> Unit) {
 }
 
 @Composable
-private fun Ready(open: OpenEdit, ready: EditorState.Ready, online: Boolean, wide: Boolean, panelHeight: Dp, ports: EditorPorts) {
+private fun Ready(open: OpenEdit, ready: EditorState.Ready, online: Boolean, wide: Boolean, panelHeight: Dp, tallHeight: Dp, ports: EditorPorts) {
   // A photo that has a portrait keeps its tool, also where no new depth maps are made.
   val hasPortrait = ready.original.adjust.portrait.isActive
   val tools = EditorTool.of(ready.tools, ready.support, ports.makesDepth || hasPortrait, ready.canDraw)
@@ -326,6 +336,9 @@ private fun Ready(open: OpenEdit, ready: EditorState.Ready, online: Boolean, wid
     if (EditorTool.Portrait in tools && (tool == EditorTool.Portrait || ready.draft.adjust.portrait.isActive)) open.loadDepth(ports, drawing)
   }
   // Something to know first, or what went wrong.
+  val whole = open.here?.let { here ->
+    listOfNotNull(tr(if (here.isOnServer) S.editor_device_offline_note else S.editor_device_only_note), if (here.isMotion) tr(S.editor_device_still_note) else null).joinToString(" ")
+  }
   val (notice, failed) = when {
     !online -> tr(S.editor_offline_kept) to false
     ready.error != null -> ready.error!!.let {
@@ -334,10 +347,6 @@ private fun Ready(open: OpenEdit, ready: EditorState.Ready, online: Boolean, wid
       else (if (it is AppError.Validation && !it.message.isNullOrBlank()) ServerText.line(it.message) else tr(if (ready.copyFailed) S.editor_save_copy_error else S.editor_edits_applied_error)) to true
     }
     ready.transformsLocked && tool == EditorTool.Crop -> tr(S.editor_newer_edits) to false
-    open.here != null -> listOfNotNull(
-      tr(if (open.here.isOnServer) S.editor_device_offline_note else S.editor_device_only_note),
-      if (open.here.isMotion) tr(S.editor_device_still_note) else null,
-    ).joinToString(" ") to false
     else -> null to false
   }
   var position by remember { mutableLongStateOf(ready.draft.trim?.startMs ?: 0) }
@@ -382,6 +391,8 @@ private fun Ready(open: OpenEdit, ready: EditorState.Ready, online: Boolean, wid
       if (notice != null && !typing) {
         val place = Modifier.padding(horizontal = 20.dp, vertical = 8.dp).testTag("editor-notice")
         if (failed) Problem(notice, place) else Notice(notice, place, warning = false)
+      } else if (whole != null && !typing && !open.hidesNote) {
+        ShortNote(tr(S.editor_device_short_note), whole, { open.hidesNote = true }, Modifier.padding(horizontal = 20.dp).testTag("editor-notice"))
       }
       val draft = ready.draft
       val session = open.session
@@ -488,12 +499,22 @@ private fun Ready(open: OpenEdit, ready: EditorState.Ready, online: Boolean, wid
       }
     }
   } else {
+    val pull = rememberPanelPull(panelHeight, tallHeight)
+    val canPull = enabled && tool != EditorTool.Trim && !typing && !signing
     Column(Modifier.fillMaxSize()) {
       preview(Modifier.weight(1f).fillMaxWidth())
       // A video has one tool, and typing takes what it needs.
-      Column(Modifier.fillMaxWidth().then(if (tool == EditorTool.Trim || typing) Modifier.heightIn(max = panelHeight) else Modifier.height(panelHeight))) {
-        tabs()
-        Column(Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(scroll).padding(bottom = 8.dp)) { panel() }
+      val height = when {
+        tool == EditorTool.Trim || typing -> Modifier.heightIn(max = panelHeight)
+        signing -> Modifier.height(panelHeight)
+        else -> Modifier.height(with(LocalDensity.current) { pull.height.toDp() })
+      }
+      Column(Modifier.fillMaxWidth().then(height).then(if (canPull) Modifier.nestedScroll(pull.scrolls) else Modifier)) {
+        Column(if (canPull) Modifier.fillMaxWidth().draggable(pull.drags, Orientation.Vertical, onDragStopped = { pull.settle(it) }) else Modifier.fillMaxWidth()) {
+          if (canPull) PanelHandle(pull)
+          tabs()
+        }
+        Column(Modifier.fillMaxWidth().weight(1f, fill = false).testTag("editor-panel").verticalScroll(scroll).padding(bottom = 8.dp)) { panel() }
       }
     }
   }
@@ -587,7 +608,7 @@ private fun PhotoPreview(
   }
   // A photo without a known size is drawn by its picture's, and offers no crop.
   val size = ready.size ?: PhotoSize(bitmap.width, bitmap.height)
-  val latest by androidx.compose.runtime.rememberUpdatedState(Drawn.of(ready.draft, size, open.depthReady?.map, open.showsDepth))
+  val latest by androidx.compose.runtime.rememberUpdatedState(Drawn.of(ready.draft, size, open.depthReady?.map, open.showsDepth, isHeld = ready.history.before != null))
   LaunchedEffect(renderer, small) {
     val draft = small
     snapshotFlow { latest }.conflate().collect { look ->
@@ -635,6 +656,7 @@ private fun PhotoPreview(
     tapped = open.tapped,
     onTap = onTap?.let { tap -> { x, y -> tap(x, y, size) } },
     marks = if (open.showsDepth) emptyList() else draft.marks,
+    loupes = if (open.showsDepth) emptyList() else Loupe.of(draft.marks, size.width.toDouble(), size.height.toDouble()),
     pad = pad,
   )
 }
@@ -642,11 +664,12 @@ private fun PhotoPreview(
 /** What the preview is made of. Two of the same are drawn once. */
 private data class Drawn(val adjust: Adjust, val region: CropBox, val depth: DepthMap?, val showsDepth: Boolean, val loupes: List<Loupe> = emptyList()) {
   companion object {
-    fun of(draft: EditDraft, size: PhotoSize, depth: DepthMap?, showsDepth: Boolean): Drawn {
+    /** Magnifiers under a finger ([isHeld]) are the canvas' to draw, at once. */
+    fun of(draft: EditDraft, size: PhotoSize, depth: DepthMap?, showsDepth: Boolean, isHeld: Boolean): Drawn {
       val adjust = draft.adjust
       if (showsDepth && depth != null) return Drawn(Adjust(straighten = adjust.straighten), CropBox.Whole, depth, true)
       val region = if (adjust.vignette == 0.0) CropBox.Whole else draft.transform.crop
-      val loupes = Loupe.of(draft.marks, size.width.toDouble(), size.height.toDouble())
+      val loupes = if (isHeld) emptyList() else Loupe.of(draft.marks, size.width.toDouble(), size.height.toDouble())
       // A portrait is worked out on the straightened photo, as on the server.
       if (depth != null && adjust.portrait.isActive) return Drawn(adjust, region, depth, false, loupes)
       // Without a vignette or a magnifier neither the crop nor the straightening changes the pixels: the canvas draws those.

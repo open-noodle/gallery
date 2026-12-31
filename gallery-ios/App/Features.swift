@@ -695,7 +695,7 @@ import UITimeline
     if let photo = editorEntry.onDevice(row) {
       model = EditorModel(editing, photo: photo)
     } else if let id = row.ref.remote {
-      model = EditorModel(editing, id: id)
+      model = EditorModel(editing, id: id, orHere: editorEntry.fallback(row))
     } else {
       return
     }

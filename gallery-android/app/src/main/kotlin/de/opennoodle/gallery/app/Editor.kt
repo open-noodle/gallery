@@ -74,8 +74,8 @@ fun rememberEditor(core: AppCore, context: Context): EditorStage {
 fun AppCore.editTools(photo: AssetDetails): EditTools? = EditTools.of(photo, viewer(), EditorServer.of(facts.state.value))
 
 /** Where [photo] is edited here and now; null: nowhere. */
-fun AppCore.editPlace(photo: AssetDetails): EditPlace? =
-  EditPlace.of(photo, online = connection.link.value?.isAvailable == true, readOnly = appSettings.state.value.readOnly)
+fun AppCore.editPlace(photo: AssetDetails, online: Boolean = connection.link.value?.isAvailable == true): EditPlace? =
+  EditPlace.of(photo, online, readOnly = appSettings.state.value.readOnly)
 
 private class AppEditorPorts(private val core: AppCore, private val context: Context, scope: CoroutineScope) : EditorPorts {
   override val online: StateFlow<Boolean> =

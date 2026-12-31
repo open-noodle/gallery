@@ -14,7 +14,7 @@ import UIMotion
 import UITimeline
 
 /// The editor over the bundled library, with a server that keeps edits in memory and answers as the launch arguments say:
-/// -latency 0.4 -refuse 1 -offline 1 -readOnly 1 -theirs 1 -server stock|5.8|5.10. `-page editor` opens it on the photo at
+/// -latency 0.4 -refuse 1 -offline 1 -away 1 (gone, which the app has not noticed, with the photo on this device) -readOnly 1 -theirs 1 -server stock|5.8|5.10. `-page editor` opens it on the photo at
 /// `-show` (or the fourth), `-page editor-video` on the first video.
 @MainActor final class Editing {
   let entry: EditorEntry
@@ -41,6 +41,7 @@ import UITimeline
     }
     s.makesDepth = { support == "5.10" }
     s.isOffline = { o.offline }
+    if UserDefaults.standard.bool(forKey: "away") { s.device = BenchLibrary(server) }
     s.isReadOnly = { o.readOnly }
     s.feel = { Haptics.shared.play($0) }
     services = s
@@ -62,8 +63,25 @@ import UITimeline
 
   func model(_ row: ViewerRow) -> EditorModel? {
     guard let id = row.ref.remote else { return nil }
-    return EditorModel(services, id: id)
+    let here = PhotoHere(key: DeviceKey("bench/\(id.low)"), name: "IMG_1.HEIC", taken: .now, isOnServer: true)
+    return EditorModel(services, id: id, orHere: services.device == nil ? nil : here)
   }
+}
+
+/// The same photos as files of this device. What is saved goes nowhere.
+private struct BenchLibrary: DeviceEditing {
+  let server: BenchEditorServer
+  init(_ server: BenchEditorServer) { self.server = server }
+
+  func file(_ key: DeviceKey) async throws -> Data {
+    guard let low = UInt64(key.localIdentifier.dropFirst(6)) else { throw AppError.gone }
+    let picture = try await server.original(RemoteId(high: 0, low: low), longest: 2048)
+    guard let data = UIImage(cgImage: picture).jpegData(compressionQuality: 0.9) else { throw AppError.gone }
+    return data
+  }
+
+  func mayAdd() async -> Bool { true }
+  func add(_ jpeg: Data, name: String) async throws {}
 }
 
 /// Holds each photo's edits, adjustment and trim for as long as the bench runs; says the files are ready after the latency.
@@ -104,6 +122,7 @@ final class BenchEditorServer: EditorServer, EditReadiness, EditorPictures, @unc
 
   func asset(_ id: RemoteId) async throws -> EditableAsset {
     try await wait()
+    if UserDefaults.standard.bool(forKey: "away") { throw AppError.unreachable }
     let fx = Fixtures.photos[source(id)]
     let kind: EditorFacts.Kind = fx.motion ? .motion : fx.video ? .video : .image
     return EditableAsset(

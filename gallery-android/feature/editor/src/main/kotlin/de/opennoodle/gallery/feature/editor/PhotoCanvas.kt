@@ -33,6 +33,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.scale
@@ -58,7 +59,9 @@ import de.opennoodle.gallery.core.rest.editor.CropGuideChoice
 import de.opennoodle.gallery.core.rest.editor.Frame
 import de.opennoodle.gallery.core.rest.editor.Grip
 import de.opennoodle.gallery.core.rest.editor.GuideStep
+import de.opennoodle.gallery.core.rest.editor.Loupe
 import de.opennoodle.gallery.core.rest.editor.MarkupMark
+import de.opennoodle.gallery.core.rest.editor.MarkupView
 import de.opennoodle.gallery.core.rest.editor.Orientation
 import de.opennoodle.gallery.core.rest.editor.StageZoom
 import de.opennoodle.gallery.core.rest.editor.Straighten
@@ -120,7 +123,7 @@ internal fun gripAt(at: Offset, shown: Rect, reach: Float): Grip? {
  * until it lets go ([onSettle]), and a screen reader moves each side as a value of its own. Two fingers zoom unless the crop [isWhole],
  * and one moves the zoomed photo where there is no [pad] to take it. A turn or a mirror plays as one spring of the whole layer. With [onTap] a tap on the photo tells where it
  * was, in parts of the photo as seen, and [tapped] is marked for a moment; for a screen reader the Focus slider does the same. [marks]
- * are drawn on the photo, and [pad] lies over it, told where the photo is.
+ * are drawn on the photo, with [loupes] for its magnifiers, and [pad] lies over it, told where the photo is.
  */
 @Composable
 internal fun PhotoCanvas(
@@ -137,6 +140,7 @@ internal fun PhotoCanvas(
   tapped: Tapped? = null,
   onTap: ((Float, Float) -> Unit)? = null,
   marks: List<MarkupMark> = emptyList(),
+  loupes: List<Loupe> = emptyList(),
   pad: (@Composable (FramePlace) -> Unit)? = null,
 ) {
   val density = LocalDensity.current
@@ -281,7 +285,7 @@ internal fun PhotoCanvas(
           },
         ),
     ) {
-      drawPhoto(picture, degrees - picture.straightened, place.rect, frame.orientation)
+      drawPhoto(picture, degrees - picture.straightened, place.rect, frame.orientation, if (loupes == picture.loupes) emptyList() else loupes)
       drawMarks(marks, inFrame)
       dim(place.rect, shown)
       if (tapped != null && mark.value > 0) {
@@ -317,7 +321,8 @@ private fun change(from: Orientation, to: Orientation): Change = when (to) {
   else -> Change.Other
 }
 
-private fun DrawScope.drawPhoto(picture: Rendered, degrees: Double, rect: Rect, orientation: Orientation) {
+/** [loupes]: magnifiers under a finger, which cannot wait for a picture made as the server makes it. */
+private fun DrawScope.drawPhoto(picture: Rendered, degrees: Double, rect: Rect, orientation: Orientation, loupes: List<Loupe>) {
   val image = picture.image
   val sideways = orientation.isTurnedSideways
   val w = if (sideways) rect.height else rect.width
@@ -325,10 +330,19 @@ private fun DrawScope.drawPhoto(picture: Rendered, degrees: Double, rect: Rect, 
   translate(rect.center.x, rect.center.y) {
     rotate(orientation.quarterTurns * 90f, pivot = Offset.Zero) {
       scale(if (orientation.mirrored) -1f else 1f, 1f, pivot = Offset.Zero) {
-        fun draw() = drawImage(
+        fun photo() = drawImage(
           image, srcOffset = IntOffset.Zero, srcSize = IntSize(image.width, image.height),
           dstOffset = IntOffset((-w / 2).roundToInt(), (-h / 2).roundToInt()), dstSize = IntSize(w.roundToInt(), h.roundToInt()),
         )
+        val view = MarkupView(w.toDouble(), h.toDouble(), picture.straightened)
+        fun draw() {
+          photo()
+          for (loupe in loupes) {
+            val middle = loupe.middle(view).let { Offset(it.x.toFloat() - w / 2, it.y.toFloat() - h / 2) }
+            val round = Path().apply { addOval(Rect(middle, loupe.reach(view).toFloat())) }
+            clipPath(round) { scale(Loupe.ZOOM.toFloat(), pivot = middle) { photo() } }
+          }
+        }
         if (degrees == 0.0) draw() else clipRect(-w / 2, -h / 2, w / 2, h / 2) {
           rotate(degrees.toFloat(), pivot = Offset.Zero) {
             scale(Straighten.zoom(w.toDouble(), h.toDouble(), degrees).toFloat(), pivot = Offset.Zero) { draw() }

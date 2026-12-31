@@ -108,6 +108,8 @@ class PicturesTest {
   @Test fun onlyHere() = picture("here", here = HERE) { it.sampled(); compose.waitForIdle(); tap("look-Golden") }
   @Test fun hereOfflineRightToLeft() = picture("here-offline-rtl", language = "ar", here = HERE.copy(isOnServer = true, isMotion = true)) { it.sampled() }
   @Test fun hereLargestFont() = picture("here-font-200", fontScale = 2f, language = "de", here = HERE) { it.sampled() }
+  @Test fun panelUp() = picture("panel-up", ports = newest()) { it.sampled(); tap("tool-Adjust"); tap("editor-handle") }
+  @Test fun hereOpened() = picture("here-opened", here = HERE.copy(isOnServer = true)) { it.sampled(); tap("editor-notice") }
   @Test fun looksTablet() = picture("looks-tablet", Tablet, ports = newest()) { it.sampled(); compose.waitForIdle(); tap("look-Film") }
   @Test fun everySlider() = picture("adjust-all", Tablet, ports = newest(Adjust(exposure = 12.0, warmth = 30.0, vignette = 60.0))) { it.sampled(); tap("tool-Adjust") }
   @Test fun straightened() = picture("crop-straightened", ports = newest(Adjust(straighten = 6.0), guide = CropGuideChoice(CropGuide.Spiral, 1))) { tap("tool-Crop") }
