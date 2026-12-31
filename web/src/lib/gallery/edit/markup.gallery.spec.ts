@@ -4,6 +4,7 @@ import {
   cornersFor,
   drawMarks,
   extend,
+  freePlace,
   markAt,
   neaten,
   photoMatrix,
@@ -233,5 +234,31 @@ describe('drawMarks', () => {
     const turned = draw([text], view({ rotation: 90 }));
     expect(upright.width).toBeGreaterThan(upright.height * 2);
     expect(turned.height).toBeGreaterThan(turned.width * 2);
+  });
+});
+
+describe('freePlace', () => {
+  const region = { x: 0, y: 0, width: 600, height: 400 };
+  const star = ([x, y]: Point, on: View) => {
+    const [u, v] = toPhoto(on, x, y);
+    return mark(MarkupKind.Star, [u - 0.1, v - 0.1, u + 0.1, v + 0.1]);
+  };
+
+  it.each(Object.entries(VIEWS))('puts nothing on what was added before: %s', (_, on) => {
+    const marks: MarkupMark[] = [];
+    const places: Point[] = [];
+    for (let i = 0; i < 6; i++) {
+      const place = freePlace(marks, on, region);
+      for (const other of places) {
+        expect(Math.hypot(place[0] - other[0], place[1] - other[1])).toBeGreaterThan(20);
+      }
+      places.push(place);
+      marks.push(star(place, on));
+    }
+    expect(places[0]).toEqual([300, 200]);
+  });
+
+  it('does not mind a line through the middle', () => {
+    expect(freePlace([mark(MarkupKind.Pen, [0.4, 0.4, 0.6, 0.6])], view(), region)).toEqual([300, 200]);
   });
 });
