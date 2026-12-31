@@ -1,3 +1,5 @@
+import type { Stats } from 'node:fs';
+import type { Mock } from 'vitest';
 import { isDiskPath } from 'src/backends/disk-storage.backend.js';
 import { StorageCore } from 'src/cores/storage.core.js';
 import {
@@ -35,8 +37,10 @@ describe(S3UploadRetryService.name, () => {
   // the size of each file, by its path or key
   let disk: Map<string, number>;
   let bucket: Map<string, number>;
+  // when a file on disk was last written, if not long ago
+  let written: Map<string, Date>;
   let isRefused: (key: string) => boolean;
-  let put: ReturnType<typeof vi.fn>;
+  let put: Mock<(key: string, size: number) => Promise<void>>;
 
   const paths = (id: string) => [rows.get(id)!.originalPath, ...rows.get(id)!.files.map(({ path }) => path)];
 
@@ -87,6 +91,7 @@ describe(S3UploadRetryService.name, () => {
     rows = new Map();
     disk = new Map();
     bucket = new Map();
+    written = new Map();
     isRefused = () => false;
     put = vi.fn((key: string, size: number) =>
       isRefused(key) ? Promise.reject(new Error('AccessDenied')) : Promise.resolve(void bucket.set(key, size)),
@@ -110,6 +115,13 @@ describe(S3UploadRetryService.name, () => {
       stat: (key: string) => Promise.resolve({ size: bucket.get(key) }),
       put,
     } as any);
+
+    mocks.storage.stat.mockImplementation((path) => {
+      const mtime = written.get(path) ?? new Date('2026-12-01T00:00:00.000Z');
+      return disk.has(path)
+        ? Promise.resolve({ size: disk.get(path), mtime, mtimeMs: mtime.getTime() } as Stats)
+        : Promise.reject(Object.assign(new Error('no such file'), { code: 'ENOENT' }));
+    });
 
     mocks.storageMigration.getExternalLibrary.mockResolvedValue(undefined);
     mocks.storageMigration.createLogEntry.mockResolvedValue({} as any);
@@ -405,6 +417,80 @@ describe(S3UploadRetryService.name, () => {
             description: expect.stringMatching(/^The files of 16 photos and videos could not be moved/),
           }),
         );
+      });
+    });
+
+    // Gallery writes thumbnails and converted videos in place, at the path of the old one
+    describe('when a file is being made again', () => {
+      const video = '/data/upload/user/video.encoded_video';
+
+      it('should leave one that changed in the last hour for the next night, and move the others', async () => {
+        addAsset('video', [AssetFileType.Preview, AssetFileType.EncodedVideo]);
+        written.set(video, new Date('2026-12-30T23:00:00.000Z'));
+
+        await expect(sut.handleRetry()).resolves.toBe(JobStatus.Failed);
+
+        expect(paths('video')).toEqual(['upload/user/video.jpg', 'upload/user/video.preview', video]);
+        expect(disk.keys().toArray()).toEqual([video]);
+        expect(bucket.keys().toArray()).toEqual(['upload/user/video.jpg', 'upload/user/video.preview']);
+        expect(templateJobs()).toHaveLength(1);
+      });
+
+      it('should move one that changed before that', async () => {
+        addAsset('video', [AssetFileType.EncodedVideo]);
+        written.set(video, new Date('2026-12-30T22:59:59.999Z'));
+
+        await expect(sut.handleRetry()).resolves.toBe(JobStatus.Success);
+
+        expect(paths('video')).toEqual(['upload/user/video.jpg', 'upload/user/video.encoded_video']);
+        expect(disk.size).toBe(0);
+      });
+
+      // a client sends that date with the file, and a camera with a wrong clock can put it in the future
+      it('should not go by the date of an original or its sidecar', async () => {
+        addAsset('photo', [AssetFileType.Sidecar]);
+        for (const path of paths('photo')) {
+          written.set(path, new Date('2036-01-01T00:00:00.000Z'));
+        }
+
+        await expect(sut.handleRetry()).resolves.toBe(JobStatus.Success);
+
+        expect(paths('photo')).toEqual(['upload/user/photo.jpg', 'upload/user/photo.sidecar']);
+      });
+
+      it.each([
+        ['size', () => disk.set(video, 1)],
+        ['date', () => written.set(video, now)],
+      ])('should keep one on disk whose %s changes while it is copied', async (_, change) => {
+        addAsset('video', [AssetFileType.EncodedVideo]);
+        put.mockImplementation((key: string, size: number) => {
+          bucket.set(key, size);
+          if (key.endsWith('.encoded_video')) {
+            change();
+          }
+          return Promise.resolve();
+        });
+
+        await expect(sut.handleRetry()).resolves.toBe(JobStatus.Failed);
+
+        expect(paths('video')).toEqual(['upload/user/video.jpg', video]);
+        expect(disk.keys().toArray()).toEqual([video]);
+        // the job that makes it may store it in the bucket itself, and then no later night looks at this asset
+        expect(templateJobs()).toHaveLength(1);
+      });
+
+      // the bucket has the only copy then
+      it('should still name the copy when the file is gone after it', async () => {
+        addAsset('video', [AssetFileType.EncodedVideo]);
+        put.mockImplementation((key: string, size: number) => {
+          bucket.set(key, size);
+          disk.delete(`/data/${key}`);
+          return Promise.resolve();
+        });
+
+        await expect(sut.handleRetry()).resolves.toBe(JobStatus.Success);
+
+        expect(paths('video')).toEqual(['upload/user/video.jpg', 'upload/user/video.encoded_video']);
       });
     });
 

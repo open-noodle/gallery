@@ -2010,10 +2010,24 @@ describe(`${StorageMigrationService.name} upload lock`, () => {
     expect(source.exists).not.toHaveBeenCalled();
   });
 
+  // the lock of whoever writes the sidecar, see BackendMediaServer.writeSidecar
+  it.each([
+    { direction: 'toS3' as const, sourcePath: '/usr/src/app/upload/library/user-1/IMG.jpg.xmp' },
+    { direction: 'toDisk' as const, sourcePath: 'library/user-1/IMG.jpg.xmp' },
+  ])("takes the sidecar's lock for a sidecar ($direction)", async ({ direction, sourcePath }) => {
+    job.direction = direction;
+    const sidecar = { entityType: 'assetFile' as const, entityId: 'file-1', fileType: AssetFileType.Sidecar };
+
+    await expect(sut.handleMigration({ ...job, ...sidecar, direction, sourcePath })).resolves.toBe(JobStatus.Skipped);
+
+    expect(mocks.lock.lock).toHaveBeenCalledExactlyOnceWith('sidecar:library/user-1/IMG.jpg.xmp');
+    expect(order).toEqual(['lock', 'exists', 'dispose']);
+  });
+
   it.each([
     { entityType: 'asset' as const, fileType: 'encodedVideo' },
     { entityType: 'asset' as const, fileType: 'depthMap' },
-    { entityType: 'assetFile' as const, fileType: AssetFileType.Sidecar },
+    { entityType: 'assetFile' as const, fileType: AssetFileType.Preview },
     { entityType: 'person' as const, fileType: null },
   ])('takes no lock for any other file ($entityType $fileType)', async ({ entityType, fileType }) => {
     await expect(sut.handleMigration({ ...job, entityType, fileType })).resolves.toBe(JobStatus.Skipped);

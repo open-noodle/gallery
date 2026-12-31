@@ -74,7 +74,7 @@ export class S3UploadRetryService extends StorageMigrationService {
     let errorsInARow = 0;
     for (const id of ids) {
       try {
-        await this.moveAsset(id, batchId);
+        await this.moveAsset(id, batchId, period.before);
         errorsInARow = 0;
       } catch (error: Error | any) {
         this.logger.error(`Could not finish moving asset ${id} to S3: ${error}`);
@@ -95,8 +95,11 @@ export class S3UploadRetryService extends StorageMigrationService {
     return left === 0 ? JobStatus.Success : JobStatus.Failed;
   }
 
-  /** Moves the files an asset still has on disk. Throws at the first error, such as a refusal by S3. */
-  private async moveAsset(id: string, batchId: string): Promise<void> {
+  /**
+  Moves the files an asset still has on disk, except those Gallery made after `before`. Throws at the first error, such
+  as a refusal by S3.
+  */
+  private async moveAsset(id: string, batchId: string, before: Date): Promise<void> {
     const asset = await this.assetRepository.getById(id, { files: true });
     if (!asset) {
       return;
@@ -121,11 +124,11 @@ export class S3UploadRetryService extends StorageMigrationService {
 
     const results = new Set<JobStatus>();
     for (const file of isUpload ? [original, ...others] : others) {
-      if (!isDiskPath(file.sourcePath)) {
+      if (!isDiskPath(file.sourcePath) || (await this.isMadeAfter(before, file))) {
         continue;
       }
       const job = { ...file, batchId, direction: 'toS3' as const, deleteSource: true };
-      results.add(await this.handleMigration(job, { rethrow: true }));
+      results.add(await this.handleMigration(job, { rethrow: true, skipIfChanged: true }));
     }
     if (results.has(JobStatus.Failed)) {
       return;
@@ -136,6 +139,24 @@ export class S3UploadRetryService extends StorageMigrationService {
     if (isUpload && asset.visibility !== AssetVisibility.Hidden && results.has(JobStatus.Success)) {
       await this.jobRepository.queue({ name: JobName.StorageTemplateMigrationSingle, data: { id } });
     }
+  }
+
+  /**
+  Whether this is a file Gallery made, and has written to since `date`. Such a file is written in place when it is made
+  again, and converting a video can take hours, so it may be only half there. The date of an original or a sidecar is
+  the one its client sent, which says nothing about that.
+  */
+  private async isMadeAfter(date: Date, { fileType, sourcePath }: { fileType: string; sourcePath: string }) {
+    if (fileType === 'original' || fileType === AssetFileType.Sidecar) {
+      return false;
+    }
+
+    const file = await this.statFile(sourcePath);
+    if (!file || file.mtime < date) {
+      return false;
+    }
+    this.logger.log(`Leaving ${sourcePath} for the next night: it was written at ${file.mtime.toISOString()}`);
+    return true;
   }
 
   /** Keeps one notice with the number of assets that are left. It is a new one only when the number changes. */

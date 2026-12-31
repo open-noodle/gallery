@@ -564,10 +564,12 @@ export class MetadataService extends BaseService {
       return JobStatus.Skipped;
     }
 
-    await this.backendMedia.writeSidecar(sidecarPath, (path) => this.metadataRepository.writeTags(path, exif));
+    const writtenPath = await this.backendMedia.writeSidecar(id, sidecarPath, (path) =>
+      this.metadataRepository.writeTags(path, exif),
+    );
 
     if (asset.files.length === 0) {
-      await this.assetRepository.upsertFile({ assetId: id, type: AssetFileType.Sidecar, path: sidecarPath });
+      await this.assetRepository.upsertFile({ assetId: id, type: AssetFileType.Sidecar, path: writtenPath });
     }
 
     await this.assetRepository.unlockProperties(asset.id, lockedProperties);

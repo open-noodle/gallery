@@ -16,6 +16,7 @@ import { AssetFileType, AssetType, CacheControl, ImageFormat, ImmichHeader, Stor
 import type { GalleryAssetRepository } from 'src/gallery/repositories/gallery-asset.repository.js';
 import type { VideoFaceRepository } from 'src/gallery/repositories/video-face.repository.js';
 import { toS3Key } from 'src/gallery/utils/s3-key.js';
+import { storageBackends } from 'src/gallery/utils/storage-backends.js';
 import {
   getRelativeImagePath,
   getRelativeNestedPath,
@@ -265,23 +266,29 @@ export class BackendMediaServer {
   }
 
   /**
-  Runs `write` on the sidecar at `sidecarPath`: in place on disk; for an S3 key against a local temp file that is
-  then uploaded. An existing S3 sidecar is downloaded first so its contents are kept; otherwise `write` creates a
-  fresh XMP at the temp path.
+  Runs `write` on the asset's sidecar: in place on disk; for an S3 key against a local temp file that is then uploaded.
+  An existing S3 sidecar is downloaded first so its contents are kept; otherwise `write` creates a fresh XMP at the
+  temp path.
 
-  Writes of one S3 key run one at a time. Two jobs writing an asset's sidecar at once would otherwise both start from
-  the same object (or from none), and the later upload would drop what the earlier one wrote. The lock is not shared
-  with the other writers of a sidecar key (a storage-template move inside S3, a storage migration): a copy of theirs
-  that lands between the check below and the upload is still overwritten.
+  `path` is where the caller's row says the sidecar is. While this waits for the lock, a storage migration can move it
+  between the disk and S3, so the row is asked again. Returns the path that was written.
   */
-  async writeSidecar(sidecarPath: string, write: (localPath: string) => Promise<unknown>): Promise<void> {
-    if (isDiskPath(sidecarPath)) {
-      await write(sidecarPath);
-      return;
+  async writeSidecar(assetId: string, path: string, write: (localPath: string) => Promise<unknown>): Promise<string> {
+    // without S3 nothing moves it
+    if (isDiskPath(path) && !storageBackends.s3Backend) {
+      await write(path);
+      return path;
     }
 
-    const { lockRepository, storageRepository } = this.deps;
-    await using _lock = await lockRepository.lock(`sidecar:${sidecarPath}`);
+    const { assetRepository, storageRepository } = this.deps;
+    await using _lock = await this.lockSidecar(path);
+    const asset = await assetRepository.getById(assetId, { files: true });
+    const sidecarPath = getAssetFiles(asset?.files ?? []).sidecarFile?.path ?? path;
+    if (isDiskPath(sidecarPath)) {
+      await write(sidecarPath);
+      return sidecarPath;
+    }
+
     const backend = await this.backendFor(sidecarPath);
     const sidecarExists = await backend.exists(sidecarPath);
     let localSidecar: { localPath: string; cleanup: () => Promise<void> };
@@ -307,6 +314,21 @@ export class BackendMediaServer {
     } finally {
       await localSidecar.cleanup();
     }
+    return sidecarPath;
+  }
+
+  /**
+  One job at a time writes a sidecar or moves it between the disk and S3. `path` is its place in either: both give the
+  same lock.
+
+  Two jobs writing an S3 sidecar at once would both start from the same object (or from none), and the later upload
+  would drop what the earlier one wrote. A write during a move would go to the file that the move deletes. A
+  storage-template move inside S3 does not take the lock: a copy of its that lands during a write is still overwritten.
+  */
+  lockSidecar(path: string): Promise<AsyncDisposable> {
+    // the key that StorageMigrationService gives a file: a library's own file is outside the media location
+    const key = isDiskPath(path) ? (toS3Key(path, StorageCore.getMediaLocation()) ?? path.slice(1)) : path;
+    return this.deps.lockRepository.lock(`sidecar:${key}`);
   }
 
   /** The configured write backend when it is not the disk: a locally written file then has to be uploaded to it. */

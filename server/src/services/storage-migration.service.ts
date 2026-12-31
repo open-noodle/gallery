@@ -1,5 +1,6 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
+import type { Stats } from 'node:fs';
 import { join } from 'node:path';
 import { StorageCore } from 'src/cores/storage.core.js';
 import { OnJob } from 'src/decorators.js';
@@ -302,15 +303,20 @@ export class StorageMigrationService extends BaseService {
   @OnJob({ name: JobName.StorageBackendMigrationSingle, queue: QueueName.StorageBackendMigration })
   async handleMigration(
     job: JobOf<JobName.StorageBackendMigrationSingle>,
-    // for a caller that must tell an error, such as S3 being away, from a file that cannot be moved (`Failed`)
-    { rethrow = false } = {},
+    {
+      // for a caller that must tell an error, such as S3 being away, from a file that cannot be moved (`Failed`)
+      rethrow = false,
+      // for a caller that runs while Gallery makes files again: leave one on disk that changes while it is copied
+      skipIfChanged = false,
+    } = {},
   ): Promise<JobStatus> {
     const { entityType, entityId, fileType, sourcePath, batchId, direction, deleteSource, includeExternalLibraries } =
       job;
 
     try {
       // An original waits for the asset's lock, which a resumable upload holds while it moves the file to S3 at the key
-      // computed here and then deletes the local file, the target a migration to disk computes. Other files take none.
+      // computed here and then deletes the local file, the target a migration to disk computes. A sidecar takes a lock of
+      // its own below, and other files take none.
       const isOriginal = entityType === 'asset' && fileType === 'original';
       await using _lock = isOriginal ? await this.lockRepository.lock(entityId) : undefined;
       const sourceBackend = this.resolveSourceBackend(direction);
@@ -360,6 +366,8 @@ export class StorageMigrationService extends BaseService {
       await using _fileLock = library
         ? await this.lockRepository.lock(`library-file:${direction === 'toS3' ? targetPath : sourcePath}`)
         : undefined;
+      const isSidecar = entityType === 'assetFile' && fileType === AssetFileType.Sidecar;
+      await using _sidecarLock = isSidecar ? await this.backendMedia.lockSidecar(sourcePath) : undefined;
 
       // Check source exists
       const sourceExists = await sourceBackend.exists(sourcePath);
@@ -367,6 +375,7 @@ export class StorageMigrationService extends BaseService {
         this.logger.warn(`Source file not found, skipping: ${sourcePath}`);
         return JobStatus.Skipped;
       }
+      const before = skipIfChanged ? await this.storageRepository.stat(sourcePath) : undefined;
 
       // Idempotency: check if target already exists
       const targetExists = await targetBackend.exists(targetPath);
@@ -395,6 +404,15 @@ export class StorageMigrationService extends BaseService {
         // Copy: get stream from source, put to target
         const { stream } = await sourceBackend.get(sourcePath);
         await targetBackend.put(targetPath, stream);
+      }
+
+      // The jobs that make thumbnails and videos write them in place and take no lock, so the copy can be the old version
+      // or half of the new one. The file stays, and the job that makes it stores its own version over the copy. A file
+      // that is gone cannot stay: its row then names the copy.
+      const after = before && (await this.statFile(sourcePath));
+      if (after && (after.size !== before.size || after.mtimeMs !== before.mtimeMs)) {
+        this.logger.warn(`Leaving ${sourcePath} where it is: it changed while it was copied`);
+        return JobStatus.Skipped;
       }
 
       // Update DB path with optimistic concurrency
@@ -486,6 +504,18 @@ export class StorageMigrationService extends BaseService {
     }
 
     return { rolledBack, failed, total };
+  }
+
+  /** The size and dates of a file on disk, or undefined when it is gone. */
+  protected async statFile(path: string): Promise<Stats | undefined> {
+    try {
+      return await this.storageRepository.stat(path);
+    } catch (error: any) {
+      if (error.code === 'ENOENT') {
+        return;
+      }
+      throw error;
+    }
   }
 
   private resolveSourceBackend(direction: StorageMigrationDirection) {

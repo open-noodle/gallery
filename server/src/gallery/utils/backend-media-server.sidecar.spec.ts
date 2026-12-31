@@ -7,13 +7,22 @@ writers' tags.
 
 The fake backend keeps objects in memory; the fake exiftool (`write`) merges its tags into whatever the local file
 holds, the way exiftool merges into an existing XMP and creates a fresh one when there is none.
+
+A storage migration, and the nightly retry with it, moves a sidecar between the disk and S3 and then deletes the file it
+copied. The second part runs the real job that writes a sidecar against the real one that moves it.
 */
 import { Readable } from 'node:stream';
 import { setTimeout as sleep } from 'node:timers/promises';
 import type { Mock } from 'vitest';
+import type { DiskStorageBackend } from 'src/backends/disk-storage.backend.js';
 import { S3StorageBackend } from 'src/backends/s3-storage.backend.js';
+import { StorageCore } from 'src/cores/storage.core.js';
+import { AssetFileType, JobStatus } from 'src/enum.js';
 import { BackendMediaServer } from 'src/gallery/utils/backend-media-server.js';
+import { storageBackends } from 'src/gallery/utils/storage-backends.js';
 import { BaseService } from 'src/services/base.service.js';
+import { MetadataService } from 'src/services/metadata.service.js';
+import { StorageMigrationService } from 'src/services/storage-migration.service.js';
 import { StorageService } from 'src/services/storage.service.js';
 import { ServiceMocks, newTestService } from 'test/utils.js';
 
@@ -68,11 +77,11 @@ describe(`${BackendMediaServer.name} writeSidecar on S3`, () => {
   */
   const writeTwiceAtOnce = async () => {
     const secondHasRead = Promise.withResolvers<void>();
-    const first = sut.writeSidecar(KEY, async (localPath) => {
+    const first = sut.writeSidecar('asset-1', KEY, async (localPath) => {
       await Promise.race([secondHasRead.promise, sleep(50)]);
       await writeTags(FIRST_TAGS)(localPath);
     });
-    const second = sut.writeSidecar(KEY, async (localPath) => {
+    const second = sut.writeSidecar('asset-1', KEY, async (localPath) => {
       secondHasRead.resolve();
       await writeTags(SECOND_TAGS)(localPath);
     });
@@ -150,7 +159,7 @@ describe(`${BackendMediaServer.name} writeSidecar on S3`, () => {
       return Promise.resolve();
     });
 
-    await sut.writeSidecar(KEY, writeTags(FIRST_TAGS));
+    await sut.writeSidecar('asset-1', KEY, writeTags(FIRST_TAGS));
 
     expect(order).toEqual([`lock sidecar:${KEY}`, 'exists', 'put', 'release']);
   });
@@ -160,15 +169,15 @@ describe(`${BackendMediaServer.name} writeSidecar on S3`, () => {
     mocks.lock.lock.mockResolvedValue({ [Symbol.asyncDispose]: release });
     s3.put.mockRejectedValue(new Error('upload failed'));
 
-    await expect(sut.writeSidecar(KEY, writeTags(FIRST_TAGS))).rejects.toThrow('upload failed');
+    await expect(sut.writeSidecar('asset-1', KEY, writeTags(FIRST_TAGS))).rejects.toThrow('upload failed');
 
     expect(release).toHaveBeenCalledTimes(1);
   });
 
-  it('takes no lock for a sidecar on disk', async () => {
+  it('takes no lock for a sidecar on disk without S3', async () => {
     const write = vi.fn(() => Promise.resolve());
 
-    await sut.writeSidecar('/data/library/user-1/2024/IMG.jpg.xmp', write);
+    await sut.writeSidecar('asset-1', '/data/library/user-1/2024/IMG.jpg.xmp', write);
 
     expect(write).toHaveBeenCalledWith('/data/library/user-1/2024/IMG.jpg.xmp');
     expect(mocks.lock.lock).not.toHaveBeenCalled();
@@ -177,8 +186,206 @@ describe(`${BackendMediaServer.name} writeSidecar on S3`, () => {
   it('merges into an existing sidecar when nothing else writes (control)', async () => {
     objects.set(KEY, USER_SIDECAR);
 
-    await sut.writeSidecar(KEY, writeTags(FIRST_TAGS));
+    await sut.writeSidecar('asset-1', KEY, writeTags(FIRST_TAGS));
 
     expect(objects.get(KEY)).toBe(`${USER_SIDECAR}${FIRST_TAGS}`);
+  });
+});
+
+describe('a sidecar that is written while a storage migration moves it', () => {
+  const ORIGINAL = '/data/library/user-1/2024/IMG.jpg';
+  const DISK_PATH = `${ORIGINAL}.xmp`;
+  const EDIT = 'an edited description';
+
+  let metadata: MetadataService;
+  let migration: StorageMigrationService;
+  /** what is stored at each disk path, and at each S3 key */
+  let disk: Map<string, string>;
+  let bucket: Map<string, string>;
+  /** the path that the sidecar's row names, or undefined when there is no row */
+  let row: string | undefined;
+  /** runs before each file is sent to the other storage */
+  let beforePut: () => Promise<unknown>;
+  /** runs before exiftool writes */
+  let beforeWrite: () => Promise<unknown>;
+  /** runs once the job that writes the sidecar has read its row */
+  let afterRead: () => Promise<unknown>;
+  let lock: ServiceMocks['lock']['lock'];
+
+  const at = (path: string) => (path.startsWith('/') ? disk : bucket);
+  const files = () => (row ? [{ id: 'file-1', type: AssetFileType.Sidecar, path: row, isEdited: false }] : []);
+
+  const newBackend = (files: () => Map<string, string>) => ({
+    exists: (path: string) => Promise.resolve(files().has(path)),
+    stat: (path: string) => Promise.resolve({ size: files().get(path)!.length }),
+    get: (path: string) => Promise.resolve({ stream: Readable.from([Buffer.from(files().get(path)!)]) }),
+    put: async (path: string, source: Readable) => {
+      const content = Buffer.concat(await source.toArray()).toString();
+      await beforePut();
+      files().set(path, content);
+    },
+    delete: (path: string) => Promise.resolve(void files().delete(path)),
+    downloadToTemp: (path: string) => {
+      const tempPath = `/tmp/${path.replaceAll('/', '_')}`;
+      disk.set(tempPath, files().get(path)!);
+      return Promise.resolve({ tempPath, cleanup: () => Promise.resolve(void disk.delete(tempPath)) });
+    },
+  });
+
+  const edit = () => metadata.handleSidecarWrite({ id: 'asset-1' });
+  const move = (direction: 'toS3' | 'toDisk') =>
+    migration.handleMigration({
+      entityType: 'assetFile',
+      entityId: 'file-1',
+      fileType: AssetFileType.Sidecar,
+      sourcePath: row!,
+      batchId: 'batch-1',
+      direction,
+      deleteSource: true,
+    });
+
+  beforeEach(() => {
+    let mocks: ServiceMocks;
+    ({ sut: metadata, mocks } = newTestService(MetadataService));
+    ({ sut: migration } = newTestService(StorageMigrationService, {
+      lock: mocks.lock as never,
+      storageMigration: mocks.storageMigration as never,
+    }));
+
+    disk = new Map();
+    bucket = new Map();
+    beforePut = () => Promise.resolve();
+    beforeWrite = () => Promise.resolve();
+    afterRead = () => Promise.resolve();
+
+    const s3 = newBackend(() => bucket) as unknown as S3StorageBackend;
+    storageBackends.s3Backend = s3;
+    vi.spyOn(StorageCore, 'getMediaLocation').mockReturnValue('/data');
+    vi.spyOn(StorageService, 'getS3Backend').mockReturnValue(s3);
+    vi.spyOn(StorageService, 'getDiskBackend').mockReturnValue(newBackend(() => disk) as unknown as DiskStorageBackend);
+
+    lock = mocks.lock.lock.mockImplementation(newLock());
+    mocks.storage.unlink.mockImplementation((path) => Promise.resolve(void disk.delete(path)));
+    mocks.storage.createPlainReadStream.mockImplementation((path) => Readable.from([Buffer.from(disk.get(path)!)]));
+    mocks.metadata.writeTags.mockImplementation(async (path, { Description }) => {
+      await beforeWrite();
+      disk.set(path, `${disk.get(path) ?? ''}${Description}`);
+    });
+
+    mocks.assetJob.getLockedPropertiesForMetadataExtraction.mockImplementation(async () => {
+      await afterRead();
+      return ['description'];
+    });
+    mocks.assetJob.getForSidecarWriteJob.mockImplementation(() =>
+      Promise.resolve({
+        id: 'asset-1',
+        originalPath: ORIGINAL,
+        files: files(),
+        exifInfo: { description: EDIT },
+      } as never),
+    );
+    mocks.asset.getById.mockImplementation(() => Promise.resolve({ id: 'asset-1', files: files() } as never));
+    mocks.asset.upsertFile.mockImplementation(({ path }) => Promise.resolve(void (row = path)));
+    mocks.storageMigration.getExternalLibrary.mockResolvedValue(undefined);
+    mocks.storageMigration.isLibraryFileInUse.mockResolvedValue(false);
+    mocks.storageMigration.createLogEntry.mockResolvedValue({} as never);
+    mocks.storageMigration.updateAssetFilePath.mockImplementation((_, from, to) => {
+      const isSaved = row === from;
+      row = isSaved ? to : row;
+      return Promise.resolve(isSaved);
+    });
+  });
+
+  afterEach(() => {
+    storageBackends.s3Backend = undefined;
+    vi.restoreAllMocks();
+  });
+
+  describe.each([
+    { direction: 'toS3' as const, from: DISK_PATH, to: KEY },
+    { direction: 'toDisk' as const, from: KEY, to: DISK_PATH },
+  ])('$direction', ({ direction, from, to }) => {
+    beforeEach(() => {
+      row = from;
+      at(from).set(from, USER_SIDECAR);
+    });
+
+    /** the sidecar is in its new place with everything in it, and nowhere else */
+    const expectMovedWithEdit = () => {
+      expect(row).toBe(to);
+      expect(at(to).get(to)).toBe(`${USER_SIDECAR}${EDIT}`);
+      expect([...disk.keys(), ...bucket.keys()]).toEqual([to]);
+    };
+
+    it('keeps an edit that is made while the sidecar is copied', async () => {
+      let edited: Promise<unknown> | undefined;
+      beforePut = () => {
+        edited ??= edit();
+        return sleep(20);
+      };
+
+      await expect(move(direction)).resolves.toBe(JobStatus.Success);
+      await expect(edited).resolves.toBe(JobStatus.Success);
+
+      expectMovedWithEdit();
+    });
+
+    // no comparison before and after the copy can see this edit: the sidecar changes once it has been moved
+    it('keeps an edit that begins before the move and is written after it', async () => {
+      let moved: Promise<unknown> | undefined;
+      beforeWrite = () => {
+        moved ??= move(direction);
+        return sleep(20);
+      };
+
+      await expect(edit()).resolves.toBe(JobStatus.Success);
+      await expect(moved).resolves.toBe(JobStatus.Success);
+
+      expectMovedWithEdit();
+    });
+
+    it('keeps an edit whose job read the row before the move and gets to write after it', async () => {
+      afterRead = () => move(direction);
+
+      await expect(edit()).resolves.toBe(JobStatus.Success);
+
+      expectMovedWithEdit();
+    });
+  });
+
+  it('names the sidecar that another job created and moved after this one found none', async () => {
+    row = undefined;
+    afterRead = () => {
+      row = KEY;
+      bucket.set(KEY, USER_SIDECAR);
+      return Promise.resolve();
+    };
+
+    await expect(edit()).resolves.toBe(JobStatus.Success);
+
+    expect(row).toBe(KEY);
+    expect([...bucket]).toEqual([[KEY, `${USER_SIDECAR}${EDIT}`]]);
+    expect([...disk]).toEqual([]);
+  });
+
+  it('creates a sidecar next to its photo when there is none (control)', async () => {
+    row = undefined;
+
+    await expect(edit()).resolves.toBe(JobStatus.Success);
+
+    expect(row).toBe(DISK_PATH);
+    expect([...disk]).toEqual([[DISK_PATH, EDIT]]);
+    expect([...bucket]).toEqual([]);
+  });
+
+  it.each([
+    { path: DISK_PATH, key: KEY },
+    { path: KEY, key: KEY },
+    { path: '/mnt/photos/IMG.jpg.xmp', key: 'mnt/photos/IMG.jpg.xmp' },
+    { path: 'mnt/photos/IMG.jpg.xmp', key: 'mnt/photos/IMG.jpg.xmp' },
+  ])('locks $path by its place in S3', async ({ path, key }) => {
+    await (metadata as any).backendMedia.lockSidecar(path);
+
+    expect(lock).toHaveBeenCalledExactlyOnceWith(`sidecar:${key}`);
   });
 });
