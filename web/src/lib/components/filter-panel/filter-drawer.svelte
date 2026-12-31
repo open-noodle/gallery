@@ -1,8 +1,8 @@
 <script lang="ts">
   import { focusTrap } from '#lib/actions/focus-trap.ts';
   import Portal from '#lib/elements/Portal.svelte';
-  import { t } from 'svelte-i18n';
   import type { Snippet } from 'svelte';
+  import { t } from 'svelte-i18n';
 
   interface Props {
     onClose: () => void;
