@@ -1,6 +1,6 @@
 # The native iOS app (gallery-ios/). Nothing here signs or publishes one.
-# The jobs on macOS take a virtual machine on a maintainer's Mac while it is online (deployment/mac-runner), else the
-# xcode-27 runner image: the upload extension needs the iOS 27 SDK.
+# The jobs on macOS take a virtual machine on a maintainer's Mac while it is online (gallery-pick-mac-runner.yml), else
+# the xcode-27 runner image: the upload extension needs the iOS 27 SDK.
 name: Gallery iOS
 on:
   workflow_dispatch:

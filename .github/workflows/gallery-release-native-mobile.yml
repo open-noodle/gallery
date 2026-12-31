@@ -80,7 +80,7 @@ jobs:
     if: ${{ !cancelled() && needs.validate.result == 'success' && (inputs.platform == 'both' || inputs.platform == 'ios') }}
     environment: mobile-build
     # Needs Xcode 27 (the iOS 27 SDK parts and the upload extension), as gallery-ios.yml. A virtual machine on a
-    # maintainer's Mac while it is online (deployment/mac-runner), else the hosted image.
+    # maintainer's Mac while it is online (gallery-pick-mac-runner.yml), else the hosted image.
     runs-on: ${{ needs.pick.outputs.label || 'xcode-27' }}
     timeout-minutes: 60
     permissions:

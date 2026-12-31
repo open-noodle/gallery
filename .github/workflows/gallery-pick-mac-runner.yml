@@ -1,6 +1,6 @@
 # Chooses where an iOS job runs: a maintainer's Mac while it is online and the run is trusted, else the hosted xcode-27
-# image. The Mac checks for itself what it runs (deployment/mac-runner/job-started.sh); the conditions here only keep a run
-# it would refuse from being sent to it. A pull request from a fork may see no variables, and then takes the hosted runner.
+# image. The Mac's side is in the private repository open-noodle/mac-runner; it checks for itself what it runs, by the
+# workflow's file name too. The conditions here only keep a run it would refuse from being sent to it. A pull request from a fork may see no variables, and then takes the hosted runner.
 name: Pick a Mac runner
 on:
   workflow_call:
