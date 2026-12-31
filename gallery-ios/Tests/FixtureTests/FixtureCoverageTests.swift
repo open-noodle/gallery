@@ -25,6 +25,13 @@ struct FixtureCoverageTests {
       file: "search_fuzzy/search_fuzzy.json", test: "SearchFuzzyFixtureTests", functions: SearchFuzzyFixtureTests.functions, tags: []
     ),
     Runner(
+      file: "native_actions/native_actions.json", test: "NativeActionFixtureTests", functions: NativeActionFixtureTests.functions, tags: []
+    ),
+    Runner(
+      file: "collection_access/collection_access.json", test: "CollectionAccessFixtureTests", functions: CollectionAccessFixtureTests.functions,
+      tags: []
+    ),
+    Runner(
       file: "search_layout/search_layout.json", test: "SearchLayoutFixtureTests", functions: SearchLayoutFixtureTests.functions, tags: []
     ),
     Runner(
@@ -159,7 +166,7 @@ struct FixtureCoverageTests {
     let contracts = ["albums_contract/": "AlbumContractTests", "spaces_contract/": "SpaceContractTests",
       "sharing_contract/": "SharingContractTests", "space_albums_contract/": "SpaceAlbumContractTests",
     ]
-    #expect(files.filter { file in !file.hasPrefix("images/") && !contracts.keys.contains { file.hasPrefix($0) } } == ["README.md", "actions.json"])
+    #expect(files.filter { file in !file.hasPrefix("images/") && !contracts.keys.contains { file.hasPrefix($0) } } == ["README.md"])
     let tests = Fixtures.repo.appendingPathComponent("gallery-ios/Tests")
     let source = try String(contentsOf: tests.appendingPathComponent("GalleryImagesTests/DecodeTests.swift"), encoding: .utf8)
     #expect(!pictures.isEmpty)

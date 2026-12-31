@@ -2,70 +2,18 @@ import CoreModel
 import Foundation
 import Testing
 
-/// Who is offered what with the albums of a space, every space role and somebody outside it against every role in the album
-/// and every control. Written here from the server, never from the code under test: `shared-space.service.ts` (`linkAlbum`: space
-/// editor and `AlbumUpdate`; `unlinkAlbum`: space editor or the album's owner, rbac-6; `updateAlbumLink`, `setAlbumFolder` and the
-/// folder calls: space editor; `getLinkedAlbums`, `getAlbumFolders`, `updateAlbumTimelineForMember`: any member) and `access-grants.ts` (`AlbumAssetCreate`,
-/// `AlbumAssetDelete`: space editors of any space it is linked to, besides the album's own owner and editors). A link of the album
-/// scoped to the space: `shared-link.service.ts` `create` with `spaceId`, `requireSpaceEditor`, whatever the album role (#1387).
+/// What a server lacks, folders and their names. Who is offered what with the albums of a space is the cases of
+/// `gallery-android/fixtures/collection_access` (`CollectionAccessFixtureTests`).
 struct SpaceAlbumPolicyTests {
-  /// Space owner, editor, viewer, not a member; in each, album owner, editor, viewer, none. `a` offered, `-` not.
-  private static let table: [SpaceAlbumOperation: String] = [
-    .view: "aaaa aaaa aaaa ----",
-    .link: "aaaa aaaa ---- ----",
-    .createAlbum: "aaaa aaaa ---- ----",
-    .unlink: "aaaa aaaa a--- ----",
-    .showInSpace: "aaaa aaaa ---- ----",
-    .showInMyTimeline: "aaaa aaaa aaaa ----",
-    .manageFolders: "aaaa aaaa ---- ----",
-    .moveAlbum: "aaaa aaaa ---- ----",
-    .addPhotos: "aaaa aaaa aa-- ----",
-    .removePhotos: "aaaa aaaa aa-- ----",
-    .shareLink: "aaaa aaaa ---- ----",
-  ]
-
-  /// Without folders on the server, these are not offered to anyone.
-  private static let needsFolders: Set<SpaceAlbumOperation> = [.manageFolders, .moveAlbum]
-
   private static let spaceRoles: [SpaceRole?] = [.owner, .editor, .viewer, nil]
-  private static let albumRoles: [AlbumRole?] = [.owner, .editor, .viewer, nil]
 
-  private func context(spaces: Bool = true, albums: Bool = true, folders: Bool = true, hiding: Bool = true, online: Bool = true, readOnly: Bool = false) -> SpaceContext {
+  private func context(spaces: Bool = true, albums: Bool = true, folders: Bool = true, hiding: Bool = true) -> SpaceContext {
     var all: Set<Capability> = []
     if spaces { all.insert(.sharedSpaces) }
     if albums { all.insert(.spaceAlbums) }
     if folders { all.insert(.spaceAlbumFolders) }
     if hiding { all.insert(.spaceAlbumHiding) }
-    return SpaceContext(Capabilities(all, loaded: true), readOnly: readOnly, isOnline: online)
-  }
-
-  @Test func everyRoleInTheSpaceAndTheAlbumAgainstEveryControl() {
-    #expect(Set(Self.table.keys) == Set(SpaceAlbumOperation.allCases), "a new control is a new row")
-    #expect(Set(Self.spaceRoles.compactMap { $0 }) == Set(SpaceRole.allCases), "a new role is a new column")
-    #expect(Set(Self.albumRoles.compactMap { $0 }) == Set(AlbumRole.allCases))
-    for (operation, row) in Self.table {
-      let cells = Array(row.replacingOccurrences(of: " ", with: ""))
-      for (s, space) in Self.spaceRoles.enumerated() {
-        for (a, album) in Self.albumRoles.enumerated() {
-          let offered = cells[s * 4 + a] == "a"
-          for online in [true, false] {
-            for readOnly in [true, false] {
-              for folders in [true, false] {
-                let expected: AlbumAccess = if !offered || readOnly || !folders && Self.needsFolders.contains(operation) {
-                  .hidden
-                } else if operation == .view || online {
-                  .allowed
-                } else {
-                  .offline
-                }
-                let got = spaceAlbumAccess(operation, space, album: album, context(folders: folders, online: online, readOnly: readOnly))
-                #expect(got == expected, "\(operation) as \(String(describing: space)) / album \(String(describing: album)), online \(online), read-only \(readOnly), folders \(folders)")
-              }
-            }
-          }
-        }
-      }
-    }
+    return SpaceContext(Capabilities(all, loaded: true))
   }
 
   @Test func anOlderServerHidesItAllAndNeverFails() {
