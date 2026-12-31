@@ -257,6 +257,21 @@ export function mergeImports(
     return null;
   }
 
+  // Our order is kept, so where Immich moved an import that is there for its effect, or one around it, a person decides.
+  const order = (block: ImportBlock, other: ImportBlock) =>
+    block.statements
+      .map(({ parsed }) => parsed.module)
+      .filter((module) =>
+        other.statements.some(({ parsed }) => parsed.module === module),
+      )
+      .join('\n');
+  if (
+    baseBlock.statements.some(({ parsed }) => parsed.sideEffectOnly) &&
+    order(baseBlock, theirBlock) !== order(theirBlock, baseBlock)
+  ) {
+    return null;
+  }
+
   const merged = mergeBindings(baseBlock, ourBlock, theirBlock);
   if (!merged) return null;
   const lines = renderBlock(merged, ourBlock, theirBlock);

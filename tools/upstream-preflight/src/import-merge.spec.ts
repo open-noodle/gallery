@@ -240,6 +240,16 @@ describe('mergeImports', () => {
     expect(mergeImports(plain, ours, theirs)).toBeNull();
   });
 
+  it('leaves the file alone when Immich moved an import that is there for its effect', () => {
+    expect(
+      mergeImports(
+        file("import 'a.css';", "import { A } from 'm';"),
+        file("import 'a.css';", "import { A, Fork } from 'm';"),
+        file("import { A } from 'm';", "import 'a.css';"),
+      ),
+    ).toBeNull();
+  });
+
   it('leaves the file alone when the blocks sit in different Svelte scripts', () => {
     const instance = "<script>\nimport A from 'a';\n</script>";
     const module = "<script module>\nimport A from 'a';\n</script>";

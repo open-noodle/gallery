@@ -21,6 +21,7 @@ struct SearchStartTests {
     #expect(own.from == .person(anna) && own.state.filters.people.map(\.name) == ["Anna"])
     let moved = own.state.filters.moved(from: own.from, to: .photos(), isQuery: false, spaces: SearchSpaces(timeline: ["x"]))
     #expect(moved.kept.people.map(\.filterId) == ["person:\(anna)"] && moved.dropped.people.isEmpty)
+    #expect(moved.kept.people.map(\.name) == ["Anna"] && moved.kept.people.map(\.profile) == own.state.filters.people.map(\.profile), "the chip keeps its name and face")
     let spaced = SearchStart.person(Person(PersonRef(anna, space: space), name: "Anna"))
     #expect(spaced.from == .spacePerson(space: space, person: anna))
     let shown = spaced.state.filters.moved(from: spaced.from, to: .photos(), isQuery: false, spaces: SearchSpaces(timeline: ["\(space)"]))
