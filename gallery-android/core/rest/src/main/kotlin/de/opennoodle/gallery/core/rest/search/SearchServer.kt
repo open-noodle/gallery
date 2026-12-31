@@ -67,7 +67,7 @@ interface SearchServer {
 
 /**
  * Over the session's transport, with the requests exactly as the Flutter app sends them (`search.repository.dart`), which the
- * recorded contracts hold. Answers are read by hand: older servers leave out what the generated models require.
+ * recorded contracts hold. Answers are read by hand: older servers leave out what the server's description requires.
  */
 class LiveSearchServer(private val transport: HttpTransport) : SearchServer {
   override suspend fun capabilities(): SearchCapabilities {

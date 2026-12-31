@@ -27,7 +27,7 @@ data class SpatialFacts(val isOffered: Boolean, val hasChoice: Boolean, val choi
   }
 }
 
-/** `GET /assets/{id}`, read by hand: an older server leaves fields out that the generated model wants. */
+/** `GET /assets/{id}`, read by hand: an older server leaves fields out that the server's description requires. */
 suspend fun spatialFactsOf(caller: ApiCaller, asset: RemoteId, viewer: RemoteId?): SpatialFacts {
   val text = caller.transport.execute(ApiRequest("GET", listOf("assets", "$asset"), most = Most.ONE))
   val json = try {

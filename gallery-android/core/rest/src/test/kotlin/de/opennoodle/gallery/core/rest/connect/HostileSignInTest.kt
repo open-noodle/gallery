@@ -4,12 +4,12 @@ import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.core.model.AppException
 import de.opennoodle.gallery.core.model.SessionState
 import de.opennoodle.gallery.core.rest.ApiCaller
-import de.opennoodle.gallery.core.rest.api.UsersApi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import mockwebserver3.Dispatcher
@@ -113,12 +113,12 @@ class HostileSignInTest {
   }
 
   @Test
-  fun `the generated calls read no JSON without a bottom`() {
+  fun `a call reads no JSON without a bottom`() {
     assertEquals(SignInResult.SignedIn, password())
-    val api = UsersApi(ApiCaller(rig.connection.transport((rig.sessions.state.value as SessionState.Active).session)))
+    val api = ApiCaller(rig.connection.transport((rig.sessions.state.value as SessionState.Active).session))
     for ((open, close) in shapes + ("""{"preferences":[""" to "]}")) {
       answers["/api/users/me"] = { json("""{"x":${open.repeat(70)}1${close.repeat(70)}}""") }
-      val error = runCatching { runBlocking { api.getMyUser() } }.exceptionOrNull()
+      val error = runCatching { runBlocking { api.fetch<JsonObject>("GET", listOf("users", "me")) } }.exceptionOrNull()
       val said = (error as? AppException)?.error
       assertEquals("undecodable answer: too deep", (said as? AppError.Bug)?.cause?.message)
     }
