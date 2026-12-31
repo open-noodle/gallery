@@ -49,6 +49,14 @@ struct StringsTests {
     }
   }
 
+  /// The help under the navigation bar's pages names the page that always stays as its tab does (`ShellPlace.title`).
+  @Test func theNavigationBarsHelpNamesTheTabsAsTheyAre() {
+    for tag in ["en", "de", "fr", "it", "nl", "pl", "es", "pt", "ru", "zh-Hans", "zh-Hant"] {
+      let s = strings(tag), help = s(S.setting_nav_bar_fixed_ios)
+      #expect(help.hasPrefix(s(S.library)), "\(tag): \(help)")
+    }
+  }
+
   @Test func pluralsFollowTheLanguage() {
     func photos(_ tag: String, _ n: Int) -> String { strings(tag)(S.assets_count, ["count": .number(n)]) }
     #expect([1, 5].map { photos("en", $0) } == ["1 asset", "5 assets"])

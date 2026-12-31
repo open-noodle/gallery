@@ -169,10 +169,8 @@ struct DetailsView: View {
           }
         }
         line(row.isVideo ? "video" : "photo", row.name, text.file(row, f))
-        line(
-          row.ref.remote != nil ? "checkmark.icloud" : "icloud.slash",
-          s(row.ref.remote != nil ? S.viewer_backed_up : S.viewer_not_backed_up),
-          s(row.isInCloud ? S.viewer_in_icloud : row.ref.device != nil ? S.viewer_also_here : S.viewer_not_here))
+        let place = DetailsText.whereabouts(onServer: row.ref.remote != nil, onDevice: row.ref.device != nil, inCloud: row.isInCloud)
+        line(row.ref.remote != nil ? "checkmark.icloud" : "icloud.slash", s(place.kept), s(place.here))
       })
     return all.sorted { ($0.order, $0.id.name) < ($1.order, $1.id.name) }
   }
