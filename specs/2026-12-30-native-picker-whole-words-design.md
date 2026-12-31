@@ -23,7 +23,10 @@ Where the longest word of a name does not fit beside the count and the button, t
 and then places the end beside or under the name. A word is what stands between spaces: Android does not break a line after a hyphen here, although the text's
 own smallest width says that it does.
 
-**iOS:** `PickerViews` builds the row the same way. To be checked and written on a Mac.
+**iOS:** the rows broke in the same way, and at the largest sizes the counts broke too ("1,7 / 55"). `WordsLine` draws a name with its count, and `BesideOrUnder`, a
+SwiftUI `Layout`, places the two. The words are measured as hidden texts in the name's own font; the system says where a line may break, so a hyphen and Chinese
+characters are places to break. The name with its count is a button and "Cities" another, so they are placed one after the other: first "Cities" goes under the
+row, and only where the name does not fit beside its count either, the count goes under the name.
 
 ## Why not something else
 
@@ -39,3 +42,6 @@ A word wider than the whole row still breaks: "Bosznia-Hercegovina", Hungarian f
 
 Android: tests of the row (beside while the words fit, under where one would break, a word with a hyphen) and one that opens the places at 200 % and reads the
 lines the names are drawn in. The pictures of the lists did not change.
+
+iOS: tests of the words, and of the row's height at the widths where its parts just fit and just do not. The lists were looked at in the simulator in English and
+Hungarian, at the normal size and three accessibility sizes.
