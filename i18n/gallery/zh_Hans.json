@@ -1887,7 +1887,7 @@
   "pin_code_digits_entered": "已输入 {count} 位，共 {total} 位",
   "pin_code_setup_successfully_ios": "PIN 码已设置",
   "pin_codes_do_not_match": "PIN 码不一致",
-  "place_search_body": "打开一个地点并点按底部的“搜索”，即可只搜索该地点的照片。在 iPhone 上，地点的第一行照片不再被标题遮住。",
+  "place_search_body": "打开地点即可搜索该地点的照片。在地点页面或地图下方长按一张照片，即可选择多张照片进行分享或添加到相册。iPhone 上的标题不再遮挡第一行照片。",
   "place_search_title": "搜索地点的照片",
   "places_empty_description": "带有拍摄地点的照片会显示在这里。",
   "preparing_assets": "正在准备资源...",

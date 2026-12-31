@@ -31,6 +31,10 @@ public final class ListPhotos {
 
   public var isEmpty: Bool { state == .ready && index.size == 0 }
 
+  public static func canSelect(on surface: ActionSurface, readOnly: Bool) -> Bool {
+    !readOnly && (surface == .place || surface == .map)
+  }
+
   public func retry() { source.refresh() }
 
   /// Until it is cancelled.
@@ -75,6 +79,7 @@ public struct ListPhotosGrid: View {
   private let pictures: GridPictures
   private let fixedPlace: String?
   private let made: (ListPhotos) -> Void
+  private let selectionBar: ((TimelineModel) -> AnyView)?
   private let open: (RowKey, CGRect, any PhotoPlaces, TimelineModel) -> Void
   private let key: AnyHashable?
   /// What it says while it has no photos: a symbol, a title and a line.
@@ -97,6 +102,7 @@ public struct ListPhotosGrid: View {
   public init(
     _ source: @escaping () -> any TimelineSource, _ pictures: GridPictures, place: String?, key: AnyHashable? = nil,
     empty: (symbol: String, title: String, text: String)? = nil, made: @escaping (ListPhotos) -> Void = { _ in },
+    selectionBar: ((TimelineModel) -> AnyView)? = nil,
     open: @escaping (RowKey, CGRect, any PhotoPlaces, TimelineModel) -> Void
   ) {
     self.source = source
@@ -105,6 +111,7 @@ public struct ListPhotosGrid: View {
     self.pictures = pictures
     fixedPlace = place
     self.made = made
+    self.selectionBar = selectionBar
     self.open = open
   }
 
@@ -112,6 +119,12 @@ public struct ListPhotosGrid: View {
     ZStack {
       if let grid, let photos {
         TimelineLayers(grid, head: 8, foot: Approved.Shell.foot, overviewHead: 8, rtl: direction == .rightToLeft)
+        if let selectionBar {
+          selectionBar(grid)
+            .opacity(grid.searchHeader == nil ? 1 : 0)
+            .allowsHitTesting(grid.searchHeader == nil)
+            .accessibilityHidden(grid.searchHeader != nil)
+        }
         // While searching the grid is search's, which says when nothing matches.
         if !grid.isSearching {
           switch photos.state {
@@ -138,9 +151,27 @@ public struct ListPhotosGrid: View {
       stage.appear(grid, in: place)
     }
     .onDisappear { if let grid { stage.disappear(grid, in: place) } }
+    .onChange(of: selectionBar != nil) { _, enabled in
+      grid?.selectable = enabled
+      if !enabled { grid?.view?.clearSelection() }
+    }
+    .navigationBarBackButtonHidden(grid?.selecting == true)
+    .toolbarVisibility(grid?.selecting == true ? .hidden : .automatic, for: .tabBar)
     .toolbar {
-      // While searching, the count of the results where the name was.
-      if let search = grid?.searchHeader { ToolbarItem(placement: .principal) { search(.bar(nil)) } }
+      if let grid, grid.selecting {
+        ToolbarItem(placement: .topBarLeading) {
+          Button(tr(S.deselect_all), systemImage: "xmark") { grid.view?.clearSelection() }
+            .keyboardShortcut(.cancelAction).accessibilityIdentifier("clear-selection")
+        }
+        ToolbarItem(placement: .principal) {
+          Text(tr(S.selected_count, ["count": .number(grid.selected)])).font(.headline).accessibilityIdentifier("selected")
+        }
+        ToolbarItem(placement: .topBarTrailing) {
+          Button(tr(S.all)) { grid.view?.selectAll() }.accessibilityLabel(tr(S.select_all)).accessibilityIdentifier("select-all")
+        }
+      } else if let search = grid?.searchHeader {
+        ToolbarItem(placement: .principal) { search(.bar(nil)) }
+      }
     }
     .onChange(of: key) { replace() }
     .task(id: Running(background: phase == .background, photos: photos.map(ObjectIdentifier.init))) {
@@ -156,14 +187,17 @@ public struct ListPhotosGrid: View {
   private func replace() {
     guard let grid, let last = photos else { return }
     let next = ListPhotos(source(), replacing: last)
-    next.onIndex = { [weak grid] index, isOther in grid?.update(index, fresh: isOther) }
+    next.onIndex = { [weak grid] index, isOther in
+      if isOther { grid?.view?.clearSelection() }
+      grid?.update(index, fresh: isOther)
+    }
     photos = next
     made(next)
   }
 
   private func make(_ photos: ListPhotos) -> TimelineModel {
     let grid = TimelineModel(pictures.thumbs, details: pictures, strings: tr, words: DateText(locale: tr.locale.locale))
-    grid.selectable = false
+    grid.selectable = selectionBar != nil
     grid.update(photos.index, fresh: true)
     pictures.listen(grid) { [weak grid] in grid?.detailsChanged() }
     photos.onIndex = { [weak grid] index, isOther in grid?.update(index, fresh: isOther) }

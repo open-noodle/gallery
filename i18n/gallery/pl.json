@@ -1874,7 +1874,7 @@
   "pin_code_digits_entered": "Wpisano {count} z {total} cyfr",
   "pin_code_setup_successfully_ios": "Kod PIN ustawiony",
   "pin_codes_do_not_match": "Kody PIN nie są takie same",
-  "place_search_body": "Otwórz miejsce i dotknij Szukaj na dole, aby szukać tylko wśród zdjęć z tego miejsca. Na iPhonie pierwszy rząd zdjęć z miejsca nie jest już ukryty za tytułem.",
+  "place_search_body": "Otwórz miejsce, aby przeszukać zdjęcia z tego miejsca. Przytrzymaj zdjęcie na stronie miejsca lub pod mapą, aby zaznaczyć kilka zdjęć i udostępnić je lub dodać do albumu. Na iPhonie tytuł już nie zasłania pierwszego rzędu.",
   "place_search_title": "Szukanie wśród zdjęć z miejsca",
   "places_empty_description": "Tutaj pojawiają się zdjęcia, o których wiadomo, gdzie je zrobiono.",
   "preparing_assets": "Przygotowywanie zasobów...",

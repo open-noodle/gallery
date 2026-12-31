@@ -6,6 +6,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -29,6 +30,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.opennoodle.gallery.core.api.AssetDetails
 import de.opennoodle.gallery.core.api.MapFilter
 import de.opennoodle.gallery.core.api.MapSettings
+import de.opennoodle.gallery.core.api.Selection
 import de.opennoodle.gallery.core.api.ThemeChoice
 import de.opennoodle.gallery.core.api.TimelineScope
 import de.opennoodle.gallery.core.model.AssetRef
@@ -100,6 +102,23 @@ class MapScreenTest {
   private fun show(size: DpSize = Phone, dark: Boolean = false) {
     compose.setContent { Content(size, dark) }
     compose.waitForIdle()
+  }
+
+  @Test
+  fun `clearing a selection brings back grouping and the dock without leaving the map`() {
+    val shown = (state.photos as PhotosState.Shown).photos
+    compose.setContent {
+      val work = rememberCoroutineScope()
+      if (plain.selection == null) plain.selection = Selection(work, shown.source, null)
+      CompositionLocalProvider(LocalPageDock provides dock) { Content() }
+    }
+    compose.runOnIdle { plain.selection!!.set(shown.snapshot, 0..1, true) }
+    compose.onNodeWithTag("grouping:All").assertDoesNotExist()
+    assertTrue(dock.selecting)
+    compose.onNodeWithTag("stop-selecting").performClick()
+    compose.onNodeWithTag("grouping:All").assertExists()
+    assertFalse(dock.selecting)
+    assertEquals(0, backs)
   }
 
   @Test

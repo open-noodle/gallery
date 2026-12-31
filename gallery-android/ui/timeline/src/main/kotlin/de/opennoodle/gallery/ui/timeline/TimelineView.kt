@@ -897,6 +897,7 @@ class TimelineView(context: Context, private val fontScale: Float = context.reso
   private var downY = 0f
   private var lastX = 0f
   private var lastY = 0f
+  private var lastScrollY = 0f
   private var tracker: VelocityTracker? = null
   private val sheet = SheetDrag(this)
   private var selectFrom = -1
@@ -932,8 +933,7 @@ class TimelineView(context: Context, private val fontScale: Float = context.reso
       MotionEvent.ACTION_POINTER_UP -> {
         // The finger that stays does not make the list jump.
         val k = if (e.actionIndex == 0) 1 else 0
-        lastX = e.getX(k)
-        lastY = e.getY(k) + sheet.offset(e)
+        rememberPointer(e, k)
       }
       MotionEvent.ACTION_MOVE -> moved(e)
       MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> up(e, velocity)
@@ -941,11 +941,16 @@ class TimelineView(context: Context, private val fontScale: Float = context.reso
     return true
   }
 
+  private fun rememberPointer(e: MotionEvent, index: Int = 0) {
+    lastX = e.getX(index)
+    lastY = e.getY(index)
+    lastScrollY = lastY + sheet.offset(e)
+  }
+
   private fun down(e: MotionEvent) {
     downX = e.x
     downY = e.y
-    lastX = e.x
-    lastY = e.y + sheet.offset(e)
+    rememberPointer(e)
     painter.cursor = -1
     sheet.begin()
     val wasMoving = !scroller.isFinished
@@ -979,13 +984,12 @@ class TimelineView(context: Context, private val fontScale: Float = context.reso
         // From the crossing on, so nothing jumps.
         parent?.requestDisallowInterceptTouchEvent(true)
       }
-      Mode.Scroll -> if (model.isZooming) model.carry(y - lastY) else drag(y - lastY, e.x)
+      Mode.Scroll -> if (model.isZooming) model.carry(y - lastScrollY) else drag(y - lastScrollY, e.x)
       Mode.Select -> selectTo(model.layout().at(e.x, model.scroll + e.y, false))
       Mode.Scrub -> scrubber.move(e.y)
       Mode.Pinch, Mode.None -> Unit
     }
-    lastX = e.x
-    lastY = y
+    rememberPointer(e)
     if (mode == Mode.Select) push()
     postInvalidateOnAnimation()
   }

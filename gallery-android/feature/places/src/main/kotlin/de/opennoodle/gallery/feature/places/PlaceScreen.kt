@@ -31,17 +31,13 @@ import de.opennoodle.gallery.ui.design.components.LargePage
 import de.opennoodle.gallery.ui.design.components.RoundButton
 import de.opennoodle.gallery.ui.design.components.dockedPhotosRoom
 import de.opennoodle.gallery.ui.design.components.largePageTop
+import de.opennoodle.gallery.ui.design.shell.BackLayer
 import de.opennoodle.gallery.ui.design.shell.GroupingRow
+import de.opennoodle.gallery.ui.design.shell.OnBack
 import de.opennoodle.gallery.ui.design.strings.S
 import de.opennoodle.gallery.ui.design.strings.tr
 import de.opennoodle.gallery.ui.timeline.overview.OverviewState
 import de.opennoodle.gallery.ui.timeline.overview.rememberOverviewState
-
-@Composable
-fun PlacePage(model: PlaceModel, host: PhotosHost, onMap: (GeoPoint) -> Unit, onBack: () -> Unit, modifier: Modifier = Modifier) {
-  val state by model.state.collectAsStateWithLifecycle()
-  PlaceScreen(state, host, onMap, onBack, modifier)
-}
 
 /** One place: its photos. All of it is on the phone. */
 @Composable
@@ -51,12 +47,17 @@ fun PlaceScreen(
   val grouping = rememberOverviewState()
   val photos = state.photos
   // The dock's Search searches the place.
-  val dock = dockedPhotosRoom(grouping.takeIf { (photos as? PhotosState.Shown)?.photos?.snapshot?.size?.let { it > 0 } == true })
+  val selection = host.selection
+  val selected = selection?.state?.collectAsStateWithLifecycle()?.value?.size ?: 0
+  val selecting = selected > 0
+  OnBack(BackLayer.Selection, selecting) { selection?.clear() }
   val count = (photos as? PhotosState.Shown)?.photos?.snapshot?.size
+  val dock = dockedPhotosRoom(grouping.takeIf { count != null && count > 0 }, selecting = selecting)
   LargePage(
-    state.city, onBack, modifier,
+    if (selecting) tr(S.selected_count, "count" to selected) else state.city, onBack.takeUnless { selecting }, modifier,
     actions = {
-      state.at?.takeIf { !state.server.isOff }?.let { at -> RoundButton(PlacesIcons.Map, tr(S.view_in_map), "view-in-map") { onMap(at) } }
+      if (selecting) RoundButton(Icons.Close, tr(S.close), "stop-selecting") { selection?.clear() }
+      else state.at?.takeIf { !state.server.isOff }?.let { at -> RoundButton(PlacesIcons.Map, tr(S.view_in_map), "view-in-map") { onMap(at) } }
     },
   ) {
     Column(Modifier.padding(top = largePageTop()).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))) {
@@ -74,8 +75,8 @@ fun PlaceScreen(
           is PhotosState.Shown ->
             if (photos.photos.snapshot.size == 0) Note(Icons.PhotosOutline, tr(S.nothing_here_yet), "photos-empty")
             else {
-              host.Photos(photos.photos, grouping, dock ?: (bottom + 84.dp), Modifier.fillMaxSize())
-              if (dock == null) GroupingPill(grouping, Modifier.align(Alignment.BottomCenter).padding(bottom = bottom + 16.dp))
+              host.Photos(photos.photos, grouping, if (selecting) bottom + 96.dp else dock ?: (bottom + 84.dp), Modifier.fillMaxSize())
+              if (!selecting && dock == null) GroupingPill(grouping, Modifier.align(Alignment.BottomCenter).padding(bottom = bottom + 16.dp))
             }
         }
       }

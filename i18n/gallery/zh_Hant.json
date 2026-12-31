@@ -1882,7 +1882,7 @@
   "pin_code_digits_entered": "已輸入 {count} 位，共 {total} 位",
   "pin_code_setup_successfully_ios": "PIN 碼已設定",
   "pin_codes_do_not_match": "PIN 碼不一致",
-  "place_search_body": "開啟一個地點並點按底部的「搜尋」，即可只搜尋該地點的相片。在 iPhone 上，地點的第一列相片不再被標題遮住。",
+  "place_search_body": "開啟地點即可搜尋該地點的相片。在地點頁面或地圖下方長按一張相片，即可選取多張相片來分享或加入相簿。iPhone 上的標題不再遮住第一列相片。",
   "place_search_title": "搜尋地點的相片",
   "places_empty_description": "含有拍攝地點的相片會顯示在這裡。",
   "preparing_assets": "正在準備項目...",

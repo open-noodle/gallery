@@ -36,6 +36,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberBottomSheetScaffoldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -72,6 +73,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import de.opennoodle.gallery.core.api.AssetDetails
 import de.opennoodle.gallery.core.api.MapSettings
+import de.opennoodle.gallery.core.api.Selection
 import de.opennoodle.gallery.core.api.TimelineScope
 import de.opennoodle.gallery.core.model.AssetRef
 import de.opennoodle.gallery.core.model.GeoBounds
@@ -122,13 +124,13 @@ interface MapActions {
  */
 @Composable
 fun MapPage(
-  model: MapModel, at: GeoPoint?, kit: MapKit, pictures: PlacePictures, host: PhotosHost, onOpen: OpenPhoto?, isOnTop: Boolean, onBack: () -> Unit, modifier: Modifier = Modifier,
+  model: MapModel, state: MapPageState, at: GeoPoint?, kit: MapKit, pictures: PlacePictures, host: PhotosHost, onOpen: OpenPhoto?, isOnTop: Boolean,
+  onBack: () -> Unit, modifier: Modifier = Modifier,
   search: ListSearch? = null, onSearchEverywhere: ((String) -> Unit)? = null,
 ) {
   LaunchedEffect(model, isOnTop) { model.cover(!isOnTop) }
   val searched = search?.open?.collectAsStateWithLifecycle()?.value?.takeIf { it.list == SearchedList.Map }?.query?.text
   LaunchedEffect(model, searched) { model.search(searched) }
-  val state by model.state.collectAsStateWithLifecycle()
   val actions = remember(model, onBack) {
     object : MapActions {
       override fun shows(bounds: GeoBounds, zoom: Double) = model.shows(bounds, zoom)
@@ -150,9 +152,17 @@ fun MapScreen(
   isOnTop: Boolean = true, searched: String? = null, onSearchEverywhere: ((String) -> Unit)? = null,
 ) {
   val room = dockedListRoom(searched != null)
+  val selection = host.selection
+  val selecting = selection?.state?.collectAsStateWithLifecycle()?.value?.isEmpty == false
+  OnBack(BackLayer.Selection, selecting) { selection?.clear() }
+  val pageDock = LocalPageDock.current
+  DisposableEffect(pageDock, selecting) {
+    pageDock?.selecting = selecting
+    onDispose { pageDock?.selecting = false }
+  }
   // The search's field and the keyboard lie over the map and its sheet, which stay where they are: else opening them would show less
   // of the map, and count the photos in sight anew.
-  val dock = LocalPageDock.current?.takeIf { it.isShown }?.room ?: 0.dp
+  val dock = pageDock?.takeIf { it.isShown }?.room ?: 0.dp
   if (state.server.isOff) return TurnedOff(actions::back, modifier)
   val map = rememberMapState(at?.let { MapPosition(it, AT_ZOOM) })
   val messages = remember { SnackbarHostState() }
@@ -181,7 +191,7 @@ fun MapScreen(
   val content = remember(markers, here) { MapContent(markers, here = here) }
   // Nothing on the map is called what is typed: the Library may still have photos of it.
   val everywhere = onSearchEverywhere?.takeIf { state.places?.isEmpty() == true }?.let { go -> { go(searched.orEmpty()) } }
-  val frame = Frame(state, map, kit, content, onOpen, actions, locating, isOnTop, dock, room, everywhere) { settings = true }
+  val frame = Frame(state, map, kit, content, onOpen, actions, locating, isOnTop, dock, room, everywhere, selection?.takeIf { selecting }) { settings = true }
   val shown = (state.photos as? PhotosState.Shown)?.photos
   Surface(modifier.fillMaxSize().testTag("map-page"), color = MaterialTheme.colorScheme.surface) {
     BoxWithConstraints {
@@ -222,7 +232,7 @@ private fun GoesToPlaces(state: MapPageState, map: MapState) {
 
 private class Frame(
   val state: MapPageState, val map: MapState, val kit: MapKit, val content: MapContent, val onOpen: OpenPhoto?, val actions: MapActions, val locating: Locating,
-  val isOnTop: Boolean, val dock: Dp, val room: Dp, val onEverywhere: (() -> Unit)?, val onSettings: () -> Unit,
+  val isOnTop: Boolean, val dock: Dp, val room: Dp, val onEverywhere: (() -> Unit)?, val selection: Selection?, val onSettings: () -> Unit,
 )
 
 /** What the dock or the search's field covers at the bottom, above the keyboard while it is up. */
@@ -238,7 +248,7 @@ private fun Below(frame: Frame, photos: ShownPhotos?, host: PhotosHost, height: 
   val scope = rememberCoroutineScope()
   // How many there are stays in sight above the dock.
   val peek = minOf(maxOf(height * .25f, 148.dp) + frame.dock, height * .75f)
-  OnBack(BackLayer.Details, sheet.bottomSheetState.currentValue == SheetValue.Expanded) { scope.launch { sheet.bottomSheetState.partialExpand() } }
+  OnBack(BackLayer.Details, frame.selection == null && sheet.bottomSheetState.currentValue == SheetValue.Expanded) { scope.launch { sheet.bottomSheetState.partialExpand() } }
   BottomSheetScaffold(
     sheetContent = {
       Column(Modifier.fillMaxWidth().height(height * .75f - HANDLE)) {
@@ -277,14 +287,18 @@ private fun List(frame: Frame, photos: ShownPhotos?, host: PhotosHost, modifier:
       style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis,
     )
     Surface(Modifier.padding(horizontal = 16.dp, vertical = 10.dp).align(Alignment.CenterHorizontally), CircleShape, MaterialTheme.colorScheme.surfaceContainerHigh) {
-      GroupingRow(grouping, Modifier.width(300.dp).height(48.dp))
+      if (frame.selection == null) GroupingRow(grouping, Modifier.width(300.dp).height(48.dp))
+      else Box(Modifier.width(300.dp).height(48.dp), contentAlignment = Alignment.Center) {
+        val selected by frame.selection.state.collectAsStateWithLifecycle()
+        Text(tr(S.selected_count, "count" to selected.size), style = MaterialTheme.typography.titleMedium)
+      }
     }
     val bottom = if (frame.room > 0.dp) covered(frame.room) else WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom).asPaddingValues().calculateBottomPadding()
     Box(Modifier.weight(1f).fillMaxWidth()) {
       when {
         frame.state.photos is PhotosState.Failed -> Note(Icons.Warning, tr(S.failed_to_load_assets), "photos-failed", onRetry = frame.state.photos.retry)
         photos == null || photos.snapshot.size == 0 -> Unit
-        else -> host.Photos(photos, grouping, bottom + 16.dp, Modifier.fillMaxSize())
+        else -> host.Photos(photos, grouping, bottom + if (frame.selection != null) 96.dp else 16.dp, Modifier.fillMaxSize())
       }
     }
   }
@@ -357,7 +371,8 @@ private fun BoxScope.Over(frame: Frame, sheet: Dp, height: Dp) {
       .padding(horizontal = 14.dp, vertical = 10.dp),
     Arrangement.spacedBy(10.dp), Alignment.CenterVertically,
   ) {
-    FloatingButton(Icons.Back, tr(S.back), "back", onClick = frame.actions::back)
+    if (frame.selection != null) FloatingButton(Icons.Close, tr(S.close), "stop-selecting", onClick = frame.selection::clear)
+    else FloatingButton(Icons.Back, tr(S.back), "back", onClick = frame.actions::back)
     Box(Modifier.weight(1f), Alignment.Center) {
       val text = when {
         state.places?.isEmpty() == true -> tr(S.search_mode_places_none)

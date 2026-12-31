@@ -54,7 +54,8 @@ import XCTest
       window.isHidden = false
       defer { window.isHidden = true }
       for _ in 0..<300 where stage.grid(of: place.rawValue) == nil { try await Task.sleep(for: .seconds(0.01)) }
-      XCTAssertNotNil(stage.grid(of: place.rawValue), "\(place)")
+      let grid = try XCTUnwrap(stage.grid(of: place.rawValue), "\(place)")
+      XCTAssertFalse(grid.selectable)
       for other in ShellPlace.allCases where other != place { XCTAssertNil(stage.grid(of: other.rawValue), "\(place), asked in \(other)") }
     }
   }
@@ -65,7 +66,9 @@ import XCTest
     let pictures = pictures(), stage = GridStage(), window = UIWindow(windowScene: scene), tab = ShellPlace.library.rawValue
     let services = PlacesServices(library: NoPlaces(), server: NoPlaces(), strings: StringCatalog.shared.strings(.english), toasts: Toasts())
     let page = NavigationStack {
-      PlacePage(PlacesModel(services), city: "Kyoto") { ListPhotosGrid({ Unread() }, pictures, place: nil) { _, _, _, _ in } }
+      PlacePage(PlacesModel(services), city: "Kyoto") {
+        ListPhotosGrid({ Unread() }, pictures, place: nil, selectionBar: { _ in AnyView(EmptyView()) }) { _, _, _, _ in }
+      }
     }
     window.rootViewController = UIHostingController(rootView: page.environment(stage).environment(\.shellPlace, tab))
     window.isHidden = false
@@ -74,6 +77,7 @@ import XCTest
     for _ in 0..<300 where stage.grid(of: tab)?.view?.window == nil || bar(window) == nil { try await Task.sleep(for: .seconds(0.01)) }
     window.layoutIfNeeded()
     let grid = try XCTUnwrap(stage.grid(of: tab)?.view), top = try XCTUnwrap(bar(window))
+    XCTAssertTrue(grid.selectable)
     XCTAssertGreaterThan(top.bounds.height, 0)
     XCTAssertGreaterThanOrEqual(grid.convert(grid.bounds, to: nil).minY, top.convert(top.bounds, to: nil).maxY)
   }
