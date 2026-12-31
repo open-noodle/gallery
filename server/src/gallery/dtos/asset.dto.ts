@@ -1,6 +1,6 @@
 import { createZodDto } from '@immich/nestjs-standard-schema/zod';
 import z from 'zod';
-import { stringToBool } from 'src/validation.js';
+import { latitudeSchema, longitudeSchema, stringToBool } from 'src/validation.js';
 
 const AssetInfoQuerySchema = z
   .object({
@@ -10,7 +10,7 @@ const AssetInfoQuerySchema = z
 
 export class AssetInfoQueryDto extends createZodDto(AssetInfoQuerySchema) {}
 
-/** UpdateAssetBaseSchema: overrides upstream's `isFavorite`. */
+/** UpdateAssetBaseSchema: overrides upstream's `isFavorite`, `latitude` and `longitude`. */
 export const GalleryUpdateAssetBaseExtension = {
   // #763: deprecated alias for PUT /assets/favorites. Still routes into the SAME service method
   // (AssetService.updateFavorites) as the canonical endpoint, behind this DTO's stricter
@@ -19,6 +19,8 @@ export const GalleryUpdateAssetBaseExtension = {
     .boolean()
     .optional()
     .describe('Mark as favorite. Deprecated: use PUT /assets/favorites instead (favorites are per-user).'),
+  latitude: latitudeSchema.nullish().describe('Latitude coordinate, or null to clear the location'),
+  longitude: longitudeSchema.nullish().describe('Longitude coordinate, or null to clear the location'),
 };
 
 /** AssetDownloadOriginalSchema */
