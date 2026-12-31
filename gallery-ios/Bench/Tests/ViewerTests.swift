@@ -354,9 +354,9 @@ import XCTest
   func testTheScreenTurnsWhileItOpens() async throws {
     await show(try photo)
     for _ in 0..<4 { viewer.step(frame) }
+    // The viewer's own size: since iOS 27.3 a window keeps that of its scene, whatever frame it is given.
     let b = window.bounds
-    window.frame = CGRect(x: 0, y: 0, width: b.height, height: b.width)
-    viewer.view.frame = window.bounds
+    viewer.view.frame = CGRect(x: 0, y: 0, width: b.height, height: b.width)
     viewer.view.setNeedsLayout()
     viewer.view.layoutIfNeeded()
     fly()
