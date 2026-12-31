@@ -111,7 +111,8 @@ store. Promoting a build to the App Store is manual.
 - Foundation's calendar is Julian before 1582 and Dart's is not: server times are parsed by hand, never with
   `ISO8601FormatStyle`.
 - Swift compares strings by grapheme, Dart and Kotlin by UTF-16 unit: use `utf16Order` wherever order or matching must
-  agree across the apps.
+  agree across the apps, and `unicodeScalars` where a word typed halfway must match (Hindi or Thai: a vowel sign that is not typed
+  yet is part of the same `Character`).
 - A hand-written continuation must check `Task.isCancelled` once; checked twice, it can be resumed twice and the app ends
   (`Later` in `CoreHTTP`).
 - `synchronous=FULL` alone leaves a commit in an Apple drive's cache: `fullfsync` is on (about 4 ms per commit).
