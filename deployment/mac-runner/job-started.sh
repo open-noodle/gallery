@@ -1,7 +1,7 @@
 #!/bin/bash
-# Runs on the Mac before every job (ACTIONS_RUNNER_HOOK_JOB_STARTED). The Mac is somebody's own computer and jobs run as
-# their user, so this decides what may run on it. It is installed outside the checkout: a pull request can point any
-# workflow at this runner, but it cannot change this file.
+# Runs in the virtual machine before its job (ACTIONS_RUNNER_HOOK_JOB_STARTED) and decides whether the job may run there.
+# runner.sh copies it from the Mac into each new machine: a pull request can point any workflow at this runner, but it
+# cannot change this file.
 #
 # A refusal kills the runner's worker instead of only failing: after a failed hook, steps with `if: always()` still run.
 set -uo pipefail
@@ -17,7 +17,6 @@ done
 
 refuse() {
   echo "::error::This Mac does not take this job: $1"
-  echo "$(date '+%F %T') refused ${GITHUB_WORKFLOW_REF:-?} run ${GITHUB_RUN_ID:-?} by ${GITHUB_ACTOR:-?}: $1" >>"$here/jobs.log"
   if [ "${worker:-0}" -gt 1 ]; then
     sleep 1
     kill -9 "$worker"
@@ -60,9 +59,4 @@ case "${GITHUB_EVENT_NAME:-}" in
   *) refuse "event ${GITHUB_EVENT_NAME:-unknown}" ;;
 esac
 
-# No idle sleep while the job runs. Closing the lid still sleeps the Mac.
-if [ "${worker:-0}" -gt 1 ]; then
-  /usr/bin/caffeinate -ims -w "$worker" </dev/null >/dev/null 2>&1 &
-fi
-echo "$(date '+%F %T') accepted ${GITHUB_WORKFLOW_REF} run ${GITHUB_RUN_ID:-?} by ${GITHUB_ACTOR:-?}" >>"$here/jobs.log"
 echo 'This Mac takes the job.'

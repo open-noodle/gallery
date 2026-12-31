@@ -79,8 +79,8 @@ jobs:
     # Also when picking failed: then on the hosted runner.
     if: ${{ !cancelled() && needs.validate.result == 'success' && (inputs.platform == 'both' || inputs.platform == 'ios') }}
     environment: mobile-build
-    # Needs Xcode 27 (the iOS 27 SDK parts and the upload extension), as gallery-ios.yml. A maintainer's Mac while it is
-    # online (deployment/mac-runner), else the hosted image.
+    # Needs Xcode 27 (the iOS 27 SDK parts and the upload extension), as gallery-ios.yml. A virtual machine on a
+    # maintainer's Mac while it is online (deployment/mac-runner), else the hosted image.
     runs-on: ${{ needs.pick.outputs.label || 'xcode-27' }}
     timeout-minutes: 60
     permissions:
@@ -102,11 +102,6 @@ jobs:
 
       - name: Select Xcode 27
         run: |
-          # A maintainer's Mac has one Xcode, already selected, and no sudo.
-          if [ "$RUNNER_ENVIRONMENT" = self-hosted ]; then
-            xcodebuild -version | grep '^Xcode 27' || { echo "::error::The selected Xcode is not 27"; exit 1; }
-            exit 0
-          fi
           xcode=$(ls -d /Applications/Xcode_27*.app 2>/dev/null | sort -V | tail -1)
           if [ -z "$xcode" ]; then
             echo "::error::No Xcode 27 on this runner: $(ls -d /Applications/Xcode*.app | tr '\n' ' ')"
@@ -122,7 +117,7 @@ jobs:
           package-manager-cache: false
 
       - name: Install XcodeGen
-        run: command -v xcodegen || brew install xcodegen
+        run: brew install xcodegen
 
       - name: Generate sources and project
         run: |
@@ -139,9 +134,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/asc"
           echo "$API_KEY_CONTENT" | base64 --decode > "$RUNNER_TEMP/asc/AuthKey_${API_KEY_ID}.p8"
 
-      # Not on a maintainer's Mac: its login keychain has the certificate, and this changes the default keychain.
       - name: Keychain with the distribution certificate
-        if: runner.environment == 'github-hosted'
         env:
           IOS_CERTIFICATE_P12: ${{ secrets.IOS_CERTIFICATE_P12 }}
           PASSWORD: ${{ secrets.IOS_CERTIFICATE_PASSWORD }}
@@ -168,7 +161,7 @@ jobs:
           export GALLERY_GRAPH
           xcodebuild -project GalleryPreview.xcodeproj -scheme GalleryPreview -configuration Release \
             -destination generic/platform=iOS -archivePath "$RUNNER_TEMP/Gallery.xcarchive" \
-            -derivedDataPath "$RUNNER_TEMP/derived" -allowProvisioningUpdates \
+            -allowProvisioningUpdates \
             -authenticationKeyPath "$RUNNER_TEMP/asc/AuthKey_${API_KEY_ID}.p8" \
             -authenticationKeyID "$API_KEY_ID" -authenticationKeyIssuerID "$API_KEY_ISSUER_ID" \
             GALLERY_IDENTITY=gallery DEVELOPMENT_TEAM="$TEAM_ID" CODE_SIGN_STYLE=Automatic \
@@ -221,8 +214,8 @@ jobs:
       - name: Clean up
         if: always()
         run: |
-          if [ "$RUNNER_ENVIRONMENT" = github-hosted ]; then security delete-keychain build.keychain || true; fi
-          rm -rf "$RUNNER_TEMP/asc" "$RUNNER_TEMP/derived" "$RUNNER_TEMP/Gallery.xcarchive"
+          security delete-keychain build.keychain || true
+          rm -rf "$RUNNER_TEMP/asc"
 
   android:
     name: Android to Play internal

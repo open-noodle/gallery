@@ -1,75 +1,72 @@
 #!/bin/bash
-# Makes this Mac a GitHub Actions runner for the iOS workflows, or updates it. See README.md.
+# Makes this Mac run the iOS workflows' jobs, each in a virtual machine of its own, or updates that. See README.md.
+# Run it in a terminal: the first time it asks for the Mac's password, to install softnet as root.
 set -euo pipefail
+here=$(cd "$(dirname "$0")" && pwd)
+# shellcheck source=settings.sh
+source "$here/settings.sh"
 
-REPO=${REPO:-open-noodle/gallery}
-RUNNER_DIR=${RUNNER_DIR:-$HOME/actions-runner-gallery}
-RUNNER_NAME=${RUNNER_NAME:-macbook}
+DIR=$HOME/gallery-vm-runner
+SERVICE=de.opennoodle.gallery-vm-runner
 GH_ACCOUNT=${GH_ACCOUNT:-$(gh api user --jq .login)}
 TRUSTED_ACTORS=${TRUSTED_ACTORS:-$GH_ACCOUNT}
-VERSION=2.339.1
-SHA256=7858ee3f0b31047857e4d2a5ab1858ac57dc585152033cc3c806434376826962
-HEARTBEAT=de.opennoodle.gallery-runner-heartbeat
 
 [ "$(uname -sm)" = 'Darwin arm64' ] || { echo 'Needs a Mac with Apple silicon.' >&2; exit 1; }
-xcodebuild -version | grep '^Xcode 27' >/dev/null || { echo 'Needs Xcode 27 as the selected Xcode.' >&2; exit 1; }
+(($(sw_vers -productVersion | cut -d. -f1) >= 26)) || { echo 'Needs macOS 26 or newer (softnet).' >&2; exit 1; }
 
-here=$(cd "$(dirname "$0")" && pwd)
-guard="$RUNNER_DIR/guard"
-mkdir -p "$guard"
-install -m 755 "$here/job-started.sh" "$here/heartbeat.sh" "$guard/"
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+fetch() { # <name> <version> <sha256>
+  curl -fsSLo "$tmp/$1.tar.gz" "https://github.com/openai/$1/releases/download/$2/$1.tar.gz"
+  echo "$3  $tmp/$1.tar.gz" | shasum -a 256 -c -
+  mkdir "$tmp/$1"
+  tar xzf "$tmp/$1.tar.gz" -C "$tmp/$1"
+}
+
+mkdir -p "$DIR"
+if [ "$("$DIR/tart.app/Contents/MacOS/tart" --version 2>/dev/null)" != "$TART_VERSION" ]; then
+  fetch tart "$TART_VERSION" "$TART_SHA256"
+  rm -rf "$DIR/tart.app"
+  mv "$tmp/tart/tart.app" "$DIR/"
+fi
+if ! softnet_ok || [ "$("$SOFTNET_DIR/softnet" --version)" != "softnet $SOFTNET_VERSION" ]; then
+  fetch softnet "$SOFTNET_VERSION" "$SOFTNET_SHA256"
+  echo 'softnet needs root to make the network of a VM; it drops that right before the VM starts.'
+  sudo install -d -o root -g wheel -m 755 "$SOFTNET_DIR"
+  sudo install -o root -g wheel -m 4755 "$tmp/softnet/softnet" "$SOFTNET_DIR/softnet"
+fi
+
+install -m 755 "$here/settings.sh" "$here/runner.sh" "$here/job-started.sh" "$DIR/"
 {
-  printf 'REPO=%q\n' "$REPO"
-  printf 'RUNNER_NAME=%q\n' "$RUNNER_NAME"
   printf 'GH_ACCOUNT=%q\n' "$GH_ACCOUNT"
   printf 'TRUSTED_ACTORS=%q\n' "$TRUSTED_ACTORS"
-} >"$guard/config"
+} >"$DIR/config"
 
-cd "$RUNNER_DIR"
-if [ ! -x config.sh ]; then
-  curl -fsSLo runner.tar.gz \
-    "https://github.com/actions/runner/releases/download/v$VERSION/actions-runner-osx-arm64-$VERSION.tar.gz"
-  echo "$SHA256  runner.tar.gz" | shasum -a 256 -c -
-  tar xzf runner.tar.gz
-  rm runner.tar.gz
+# gallery-base stays until settings.sh names another image or runner.
+made_from=$(shasum -a 256 "$here/build-image.sh" "$here/settings.sh" | shasum -a 256)
+if [ "$(cat "$DIR/made-from" 2>/dev/null)" != "$made_from" ]; then
+  "$here/build-image.sh"
+  echo "$made_from" >"$DIR/made-from"
 fi
 
-# Before the runner is registered, so it never takes a job without the guard.
-cat >.env <<ENV
-LANG=en_US.UTF-8
-ACTIONS_RUNNER_HOOK_JOB_STARTED=$guard/job-started.sh
-ENV
-
-if [ ! -f .runner ]; then
-  token=$(gh api -X POST "repos/$REPO/actions/runners/registration-token" --jq .token)
-  ./config.sh --unattended --replace --url "https://github.com/$REPO" --token "$token" \
-    --name "$RUNNER_NAME" --labels gallery-mac --work _work
-fi
-
-# Jobs get this PATH, not that of the shell config.sh ran in.
-echo '/opt/homebrew/bin:/opt/homebrew/sbin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin' >.path
-
-[ -f .service ] || ./svc.sh install
-./svc.sh stop >/dev/null 2>&1 || true
-# The service's file asks for a security session of its own, where the login keychain is locked and codesign fails with
-# errSecInternalComponent. Without it the runner is in the user's session.
-plutil -remove SessionCreate "$(cat .service)" 2>/dev/null || true
-./svc.sh start
-
-plist="$HOME/Library/LaunchAgents/$HEARTBEAT.plist"
+plist=$HOME/Library/LaunchAgents/$SERVICE.plist
 cat >"$plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-  <key>Label</key><string>$HEARTBEAT</string>
-  <key>ProgramArguments</key><array><string>$guard/heartbeat.sh</string></array>
+  <key>Label</key><string>$SERVICE</string>
+  <key>ProgramArguments</key><array><string>$DIR/runner.sh</string></array>
   <key>RunAtLoad</key><true/>
-  <key>StartInterval</key><integer>120</integer>
-  <key>StandardErrorPath</key><string>$guard/heartbeat.log</string>
+  <key>KeepAlive</key><true/>
+  <key>ThrottleInterval</key><integer>60</integer>
+  <key>ExitTimeOut</key><integer>30</integer>
+  <key>ProcessType</key><string>Interactive</string>
+  <key>StandardErrorPath</key><string>$DIR/errors.log</string>
 </dict>
 </plist>
 PLIST
-launchctl bootout "gui/$UID/$HEARTBEAT" 2>/dev/null || true
+launchctl bootout "gui/$UID/$SERVICE" 2>/dev/null || true
+until ! launchctl print "gui/$UID/$SERVICE" >/dev/null 2>&1; do sleep 1; done
 launchctl bootstrap "gui/$UID" "$plist"
-echo "Runner $RUNNER_NAME is installed in $RUNNER_DIR, for jobs of: $TRUSTED_ACTORS"
+echo "This Mac runs the iOS jobs of: $TRUSTED_ACTORS"

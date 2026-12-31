@@ -1,6 +1,6 @@
 # The native iOS app (gallery-ios/). Nothing here signs or publishes one.
-# The jobs on macOS take a maintainer's Mac while it is online (deployment/mac-runner), else the xcode-27 runner image: the
-# upload extension needs the iOS 27 SDK.
+# The jobs on macOS take a virtual machine on a maintainer's Mac while it is online (deployment/mac-runner), else the
+# xcode-27 runner image: the upload extension needs the iOS 27 SDK.
 name: Gallery iOS
 on:
   workflow_dispatch:
@@ -56,11 +56,6 @@ jobs:
       # The image's default Xcode 27 is older than the 27.2 the app is built with.
       - name: Select Xcode 27
         run: |
-          # A maintainer's Mac has one Xcode, already selected, and no sudo.
-          if [ "$RUNNER_ENVIRONMENT" = self-hosted ]; then
-            xcodebuild -version | grep '^Xcode 27' || { echo "::error::The selected Xcode is not 27"; exit 1; }
-            exit 0
-          fi
           xcode=$(ls -d /Applications/Xcode_27*.app 2>/dev/null | sort -V | tail -1)
           if [ -z "$xcode" ]; then
             echo "::error::No Xcode 27 on this runner: $(ls -d /Applications/Xcode*.app | tr '\n' ' ')"
@@ -119,11 +114,6 @@ jobs:
 
       - name: Select Xcode 27
         run: |
-          # A maintainer's Mac has one Xcode, already selected, and no sudo.
-          if [ "$RUNNER_ENVIRONMENT" = self-hosted ]; then
-            xcodebuild -version | grep '^Xcode 27' || { echo "::error::The selected Xcode is not 27"; exit 1; }
-            exit 0
-          fi
           xcode=$(ls -d /Applications/Xcode_27*.app 2>/dev/null | sort -V | tail -1)
           if [ -z "$xcode" ]; then
             echo "::error::No Xcode 27 on this runner: $(ls -d /Applications/Xcode*.app | tr '\n' ' ')"
@@ -140,7 +130,7 @@ jobs:
           package-manager-cache: false
 
       - name: Install XcodeGen
-        run: command -v xcodegen || brew install xcodegen
+        run: brew install xcodegen
 
       - name: Generate the API client and the strings
         run: node tools/openapi.mjs && node tools/strings.mjs && node tools/fetch-sqlite.mjs
@@ -150,7 +140,7 @@ jobs:
       # them, when the demo lacks one.
       - name: Fixtures
         run: |
-          command -v cwebp || brew install webp
+          brew install webp
           node tools/fetch-fixtures.mjs
 
       - name: Simulator
