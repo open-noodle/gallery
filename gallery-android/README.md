@@ -463,8 +463,10 @@ moment seen before opens offline; the rest says it needs the server. `ExtrasCont
 where `AssetEditsV1` is declared); trims (`/trim`) and colours (`/adjust`) are Gallery's side tables, from 5.9.0 only, because an older
 Gallery kept trims as an action of `asset_edit` and every installed app fails its sync on an action it cannot decode. Only those three
 actions are ever sent (`EditAction.wire`), and a photo whose edits hold one of a kind this app does not know keeps them: crop and turn are
-then not offered (`TransformEdits.of` is null). `EditorServer` and `EditTools` say who gets what: the owner's own stills and videos of two
-seconds, as the action matrix has edits.
+then not offered (`TransformEdits.of` is null). `EditorServer` and `EditTools` say who gets what: stills, and videos of two
+seconds or more, of the viewer's own, and of others where the server says so (`POST /assets/editable`, from 5.8.0): a space's owners and
+editors edit its members' photos, as on iOS and the web. `EditRights` asks about each such photo once, when it is looked at; without a
+yes there is no Edit. Turning a selection is still for the viewer's own (`AssetAction.Rotate`).
 
 - `Orientation` is one of the eight a photo can have, so any list of mirrors and turns compares by what it does; `CropFrame` is the crop
   as seen and dragged, in pixels of the photo as seen. `AdjustPixels` draws colours as the server saves them (each step clamped, as the

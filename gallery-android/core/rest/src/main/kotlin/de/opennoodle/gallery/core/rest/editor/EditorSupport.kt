@@ -42,12 +42,14 @@ data class EditTools(val transforms: Boolean = false, val adjust: Boolean = fals
 
   companion object {
     /**
-     * Only the owner's photos (edits are of owned photos; `edit_asset.action.dart`), on the server, out of the trash.
+     * The owner's photos, and those of others where the server says so ([serverSays], of `POST /assets/editable`): a space's owners and
+     * editors edit its members' photos. No answer is no. On the server, out of the trash and the locked folder.
      * Stills only, as the server allows (`AssetService.editAsset`): not a live photo, a GIF, an SVG or a panorama it knows by its
      * name. A video of two seconds or more is trimmed. Null: no editor at all.
      */
-    fun of(photo: AssetDetails, viewer: RemoteId?, server: EditorServer): EditTools? {
-      if (photo.ref.remote == null || viewer == null || photo.owner != viewer) return null
+    fun of(photo: AssetDetails, viewer: RemoteId?, server: EditorServer, serverSays: Boolean? = null): EditTools? {
+      if (photo.ref.remote == null || viewer == null || photo.owner == null) return null
+      if (photo.owner != viewer && !(server.othersPhotos && serverSays == true)) return null
       if (photo.deletedAt != null || photo.visibility == AssetVisibility.Locked) return null
       val tools = when (photo.kind) {
         AssetKind.Image -> {

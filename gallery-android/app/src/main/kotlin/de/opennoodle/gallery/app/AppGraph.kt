@@ -152,6 +152,7 @@ import de.opennoodle.gallery.core.rest.folders.LiveFolderLists
 import de.opennoodle.gallery.core.rest.connect.LiveServerFacts
 import de.opennoodle.gallery.core.rest.connect.ServerSignIn
 import de.opennoodle.gallery.core.rest.connect.SignIn
+import de.opennoodle.gallery.core.rest.editor.EditServer
 import de.opennoodle.gallery.core.rest.links.LiveSharedLinks
 import de.opennoodle.gallery.core.rest.links.SharedLinks
 import de.opennoodle.gallery.core.rest.memories.LiveMemoryLists
@@ -621,6 +622,11 @@ class AppCore(
     }
 
   /** Who is signed in, for what is said about others' photos. */
+  internal val editRights = EditRights(scope, { (sessions.state.value as? SessionState.Active)?.session?.account.takeIf { connection.link.value?.isAvailable == true } }) { photo ->
+    val session = (sessions.state.value as? SessionState.Active)?.session ?: throw AppException(AppError.Unauthorized)
+    EditServer(connection.transport(session)).mayEdit(photo)
+  }
+
   fun viewer(): RemoteId? = (sessions.state.value as? SessionState.Active)?.session?.account?.userId
 
   /** Shares, downloads and uploads that a selection asks for. */
