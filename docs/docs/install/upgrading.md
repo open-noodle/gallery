@@ -40,6 +40,7 @@ Servers released from January 2027 on do not recognize a Gallery app older than 
 - The People page lists pets only under its pets filter.
 - Album counts leave out photos that members added through a Space.
 - A search by date can differ from the timeline for photos taken around midnight.
+- Trip and recap memories are not shown in 5.5.0 to 5.8.x.
 - Memories may fail to load in an app older than 5.8.0.
 - Albums inside Spaces stop updating in 5.2.0 to 5.2.2.
 

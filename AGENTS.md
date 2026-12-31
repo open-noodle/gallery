@@ -176,7 +176,7 @@ Tested from this layout down to `v5.8.0-rc.1` on a seeded database and back up a
 
 ### Mobile (Flutter), deprecated
 
-**The Flutter app is deprecated.** Do not add features to `mobile/` or fix bugs there, and do not ask for either in a review: mobile work goes into the native apps. `mobile/` changes only when an Immich rebase brings a change, or when something else in the repository would stop building or passing without it. The notes below are for those cases, and for looking up how a feature behaved.
+**The Flutter app is deprecated.** Do not add features to `mobile/` or fix bugs there, and do not ask for either in a review: mobile work goes into the native apps. `mobile/` changes only when an Immich update brings a change, or when something else in the repository would stop building or passing without it. The notes below are for those cases, and for looking up how a feature behaved.
 
 - **State management**: Riverpod (hooks_riverpod)
 - **Local DB**: Drift (SQLite)
@@ -305,7 +305,7 @@ git log origin/main..HEAD --format=%B | grep -nE '(^|[^0-9A-Za-z_/-])#[0-9]{5,}|
 - **Match each file's existing register and terminology.** The German, Italian and Spanish files address the user informally (`du` / `tu` / `tú`); French and Russian use the formal `vous` / `вы`. `pt` is the Portuguese of Portugal, formal and without a pronoun ("Escolha", "as suas fotos"), with its own words (ficheiro, telemóvel, ecrã, reciclagem), never the Brazilian ones; `pt_BR` is a separate file. Reuse the word the file already uses for a concept: look up the nearest existing key instead of inventing a synonym.
 - **Mind gender agreement** when the subject is a noun the file already translates: `la barre latérale` and `боковая панель` are feminine, `panel boczny` masculine, so "Always compact" inflects differently in each.
 - Keys are **alphabetically sorted**, 2-space indent, unescaped Unicode. Insert in place rather than appending, then run `npx prettier --write i18n/`, which covers the overlay. CI checks the formatting.
-- Gallery has no translation service of its own: fork strings in the other locales fall back to English, and only the ten above are maintained. Upstream's strings in every locale arrive with each rebase, translated through Immich's Weblate.
+- Gallery has no translation service of its own: fork strings in the other locales fall back to English, and only the ten above are maintained. Upstream's strings in every locale arrive with each Immich update, translated through Immich's Weblate.
 
 ## OpenAPI workflow
 
