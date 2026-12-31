@@ -9,7 +9,7 @@ import { basename, dirname, join } from 'node:path';
 import { DiskStorageBackend, isDiskPath } from 'src/backends/disk-storage.backend.js';
 import { FACE_THUMBNAIL_SIZE, THUMBNAIL_DECODING_TIER } from 'src/constants.js';
 import { StorageCore, ThumbnailPathEntity } from 'src/cores/storage.core.js';
-import { AssetFace } from 'src/database.js';
+import { AssetFace, AssetFile } from 'src/database.js';
 import { SystemConfig } from 'src/dtos/config.dto.js';
 import { AssetEditAction, type CropParameters } from 'src/dtos/editing.dto.js';
 import { AssetFileType, AssetType, CacheControl, ImageFormat, ImmichHeader, StorageFolder } from 'src/enum.js';
@@ -17,8 +17,10 @@ import type { GalleryAssetRepository } from 'src/gallery/repositories/gallery-as
 import type { VideoFaceRepository } from 'src/gallery/repositories/video-face.repository.js';
 import { toS3Key } from 'src/gallery/utils/s3-key.js';
 import {
+  getRelativeEncodedVideoPath,
   getRelativeImagePath,
   getRelativeNestedPath,
+  getRelativePersonThumbnailPath,
   getRelativeProfileImagePath,
 } from 'src/gallery/utils/storage-keys.js';
 import { widenSmallFace } from 'src/gallery/utils/video-faces.js';
@@ -29,9 +31,11 @@ import type { LockRepository } from 'src/repositories/lock.repository.js';
 import { LoggingRepository } from 'src/repositories/logging.repository.js';
 import type { BoundingBox } from 'src/repositories/machine-learning.repository.js';
 import { MediaRepository } from 'src/repositories/media.repository.js';
+import type { PersonId, PersonRepository } from 'src/repositories/person.repository.js';
+import type { StorageMigrationRepository } from 'src/repositories/storage-migration.repository.js';
 import { StorageRepository } from 'src/repositories/storage.repository.js';
 import type { GenerateThumbnailOptions, ImageDimensions, UploadFile } from 'src/types.js';
-import { getAssetFiles } from 'src/utils/asset.util.js';
+import { getAssetFile, getAssetFiles } from 'src/utils/asset.util.js';
 import {
   ContentDisposition,
   ImmichFileResponse,
@@ -94,6 +98,8 @@ type BackendMediaServerDependencies = {
   lockRepository: LockRepository;
   logger: LoggingRepository;
   mediaRepository: MediaRepository;
+  personRepository: PersonRepository;
+  storageMigrationRepository: StorageMigrationRepository;
   storageRepository: StorageRepository;
   videoFaceRepository: VideoFaceRepository;
   getConfig: (options: { withCache: boolean }) => Promise<SystemConfig>;
@@ -345,31 +351,85 @@ export class BackendMediaServer {
   }
 
   /**
-  `persistFile` for the files an upload is not finished without: one the bucket refuses stays on disk, as the upload
-  itself does (see `moveUploadToBackend`), until an admin runs a storage migration to S3, and its local path is
-  returned. Failing the job would be final, because jobs are not retried, and an uploaded photo's smart search, face
-  and text recognition are only queued after a thumbnail job that succeeded.
+  Leaves a file the bucket refused (`error`) on disk, as an upload is left there (see `moveUploadToBackend`), until an
+  admin runs a storage migration to S3. Failing the job would be final, because jobs are not retried, and an uploaded
+  photo's smart search, face and text recognition are only queued after a thumbnail job that succeeded.
 
-  `currentPath` is the path the file's row names now, if it has one. When that is an S3 key, a refused file fails the
+  `readPath` is the path the job read from the file's row, if it has one. When that is an S3 key, the refusal fails the
   job as before: the object is still good, and a row moved to the disk would leave it in the way of a later migration.
+  It also fails the job when `save`, for a caller that saves the path here, returns that it did not.
   */
-  async persistOrKeep(
+  private async keepOnDisk(
+    error: unknown,
+    localPath: string,
+    readPath: string | null | undefined,
+    save: () => Promise<boolean> = () => Promise.resolve(true),
+  ): Promise<void> {
+    const isInBucket = !!readPath && !isDiskPath(readPath);
+    // another job that makes the same file may have uploaded and unlinked it already: then there is nothing to keep
+    if (isInBucket || !(await this.deps.storageRepository.checkFileExists(localPath)) || !(await save())) {
+      throw error;
+    }
+    this.deps.logger.error(`Failed to move ${localPath} to the storage backend, so it stays on disk: ${error}`);
+  }
+
+  /**
+  `persistFile` for a single file, whose path it also saves. The local file goes only after that, because saving can
+  fail while the row names this very file, as it does after an outage. It goes at once: a queued deletion could hit the
+  file the next job makes at the same path.
+
+  `row.saveKept` saves the path of a file that stays on disk, but only while the row names `from`. Since the job read
+  the row, a storage migration can have moved the old file to the bucket, or another job can have stored the same file
+  there, and both delete the file on disk.
+  */
+  private async persistAndSave(
     localPath: string,
     relativeKey: string,
-    currentPath?: string | null,
-    options?: { unlink?: boolean },
+    readPath: string | null,
+    row: { save: (path: string) => Promise<unknown>; saveKept: (from: string | null) => Promise<boolean> },
   ): Promise<string> {
+    let path: string;
     try {
-      return await this.persistFile(localPath, relativeKey, mimeTypes.lookup(localPath), options);
+      path = await this.persistFile(localPath, relativeKey, mimeTypes.lookup(localPath), { unlink: false });
     } catch (error) {
-      const isInBucket = !!currentPath && !isDiskPath(currentPath);
-      // another job that makes the same file may have uploaded and unlinked it already: then there is nothing to keep
-      if (isInBucket || !(await this.deps.storageRepository.checkFileExists(localPath))) {
-        throw error;
-      }
-      this.deps.logger.error(`Failed to move ${localPath} to the storage backend, so it stays on disk: ${error}`);
+      await this.keepOnDisk(
+        error,
+        localPath,
+        readPath,
+        // the row can also name this very file by now, because another job that makes it was refused as well
+        async () => (await row.saveKept(readPath)) || row.saveKept(localPath),
+      );
       return localPath;
     }
+    await row.save(path);
+    if (path !== localPath) {
+      await this.deps.storageRepository.unlink(localPath).catch(() => {
+        /* ignore */
+      });
+    }
+    return path;
+  }
+
+  /** Stores the converted video written at `localPath`, on S3 if that is the write backend, and saves its path. */
+  async saveEncodedVideo(asset: ThumbnailPathEntity & { files: AssetFile[] }, localPath: string): Promise<void> {
+    const file = { assetId: asset.id, type: AssetFileType.EncodedVideo };
+    const readPath = getAssetFile(asset.files, file.type, { isEdited: false })?.path ?? null;
+    await this.persistAndSave(localPath, getRelativeEncodedVideoPath(asset), readPath, {
+      save: (path) => this.deps.assetRepository.upsertFile({ ...file, path, isEdited: false }),
+      saveKept: (from) =>
+        this.deps.galleryAssetRepository.saveFileIfUnchanged({ ...file, readPath: from, path: localPath }),
+    });
+  }
+
+  /** The same for the thumbnail of a person whose row named `readPath`. Returns the path it saved. */
+  savePersonThumbnail(person: PersonId, localPath: string, readPath: string): Promise<string> {
+    const format = localPath.split('.').pop() as ImageFormat;
+    return this.persistAndSave(localPath, getRelativePersonThumbnailPath(person, format), readPath, {
+      save: (thumbnailPath) => this.deps.personRepository.update({ ...person, thumbnailPath }),
+      // an unchanged path is saved too: that moves `updatedAt`, which tells clients to fetch the picture again
+      saveKept: (from) =>
+        this.deps.storageMigrationRepository.updatePersonThumbnailPath(person.personGroupId, from ?? '', localPath),
+    });
   }
 
   /**
@@ -391,7 +451,11 @@ export class BackendMediaServer {
       // A local file its row still names stays until the row is saved, because the job can fail before that. `syncFiles`
       // then queues its deletion, as for every path it replaces.
       const unlink = current?.path !== file.path;
-      file.path = await this.persistOrKeep(file.path, relativeKey, current?.path, { unlink });
+      try {
+        file.path = await this.persistFile(file.path, relativeKey, mimeTypes.lookup(file.path), { unlink });
+      } catch (error) {
+        await this.keepOnDisk(error, file.path, current?.path);
+      }
     }
   }
 

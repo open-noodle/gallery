@@ -40,9 +40,8 @@ const imageJobs: Job[] = [
   ['the thumbnails of a video', AssetType.Video, thumbnailJob],
   ['the thumbnails of an edited photo', AssetType.Image, editJob],
 ];
-/** the jobs that keep a refused file */
-const jobs: Job[] = [
-  ...imageJobs,
+/** the jobs that make one file and save its path themselves */
+const oneFileJobs: Job[] = [
   ['a converted video', AssetType.Video, (id) => ({ name: JobName.AssetEncodeVideo, data: { id } })],
   [
     "a person's thumbnail",
@@ -50,6 +49,8 @@ const jobs: Job[] = [
     (_id, ownerId) => ({ name: JobName.PersonGenerateThumbnail, data: { ownerId, personGroupId } }),
   ],
 ];
+/** the jobs that keep a refused file */
+const jobs: Job[] = [...imageJobs, ...oneFileJobs];
 const trimJob: Job = [
   'a trimmed video',
   AssetType.Video,
@@ -103,6 +104,8 @@ describe('files made while the bucket refuses writes', () => {
     const asset = (type === AssetType.Image ? factory.edit() : factory).build();
     let rows: FileRow[] = [];
     let personThumbnail = '';
+    /** how often the person was saved, which moves the `updatedAt` that tells clients to fetch the picture again */
+    let personSaves = 0;
     let renders = 0;
     const queued: JobItem[] = [];
 
@@ -167,6 +170,14 @@ describe('files made while the bucket refuses writes', () => {
       rows = [...rows.filter(({ type, isEdited }) => type !== file.type || isEdited !== file.isEdited), file];
     };
     mocks.asset.upsertFile.mockImplementation((file) => Promise.resolve(save(file as FileRow)));
+    mocks.galleryAsset.saveFileIfUnchanged.mockImplementation(({ type, readPath, path }) => {
+      const row = rows.find((row) => row.type === type && !row.isEdited);
+      const isUnchanged = (row?.path ?? null) === readPath;
+      if (isUnchanged) {
+        save({ type, path, isEdited: false } as FileRow);
+      }
+      return Promise.resolve(isUnchanged);
+    });
     mocks.asset.upsertFiles.mockImplementation((files) => {
       for (const file of files) {
         save(file as FileRow);
@@ -180,9 +191,20 @@ describe('files made while the bucket refuses writes', () => {
         thumbnailPath: personThumbnail,
       }),
     );
+    const savePerson = (thumbnailPath: string) => {
+      personThumbnail = thumbnailPath;
+      personSaves++;
+    };
     mocks.person.update.mockImplementation(({ thumbnailPath }) => {
-      personThumbnail = thumbnailPath!;
+      savePerson(thumbnailPath!);
       return Promise.resolve({} as never);
+    });
+    mocks.storageMigration.updatePersonThumbnailPath.mockImplementation((id, oldPath, newPath) => {
+      const isUnchanged = id === personGroupId && personThumbnail === oldPath;
+      if (isUnchanged) {
+        savePerson(newPath);
+      }
+      return Promise.resolve(isUnchanged);
     });
 
     // a FileDelete runs at once, every other job is only collected
@@ -229,6 +251,17 @@ describe('files made while the bucket refuses writes', () => {
       /** the path every row names */
       paths: () => [...rows.map(({ path }) => path), personThumbnail].filter(Boolean).toSorted(),
       types: () => rows.map(({ type }) => type),
+      personSaves: () => personSaves,
+      /** moves a converted video or a person's thumbnail on disk, and its row with it, to another path or an S3 key */
+      move: (from: string, to: string) => {
+        (isDiskPath(to) ? disk : bucket).set(to, disk.get(from)!);
+        if (type === AssetType.Video) {
+          save({ type: AssetFileType.EncodedVideo, path: to, isEdited: false } as FileRow);
+        } else {
+          savePerson(to);
+        }
+        disk.delete(from);
+      },
     };
   };
 
@@ -303,6 +336,21 @@ describe('files made while the bucket refuses writes', () => {
     expect(queued).toEqual([]);
   });
 
+  it.each(jobs)('replaces %s in the bucket without queueing the deletion of the new one', async (...args) => {
+    const [, type, job] = args;
+    const { asset, paths, queued, run } = setup(type);
+    isBucketWritable = true;
+    await run(job(asset.id, asset.ownerId));
+    const [before, objects] = [paths(), new Map(bucket)];
+
+    await run(job(asset.id, asset.ownerId));
+
+    expect(paths()).toEqual(before);
+    expect(before.filter((path) => bucket.get(path) === objects.get(path))).toEqual([]);
+    expect(stored()).toEqual({ disk: [asset.originalPath], bucket: before });
+    expect(queued).toEqual([]);
+  });
+
   it('keeps the files of a first edit on disk, beside the thumbnails in the bucket', async () => {
     const { asset, paths, run } = setup(AssetType.Image);
     const edits = asset.edits.splice(0);
@@ -348,18 +396,119 @@ describe('files made while the bucket refuses writes', () => {
     expect(mocks.videoTrim.setDuration).not.toHaveBeenCalled();
   });
 
-  it.each(imageJobs)('keeps %s on disk until their rows name the bucket', async (...args) => {
+  it.each(jobs)('keeps %s on disk until the database names the bucket', async (...args) => {
     const [, type, job] = args;
     const { asset, mocks, paths, run } = setup(type);
     await run(job(asset.id, asset.ownerId));
     const kept = paths();
 
     isBucketWritable = true;
-    mocks.asset.upsertFiles.mockRejectedValueOnce(new Error('the database is down'));
-    await expect(run(job(asset.id, asset.ownerId))).rejects.toThrow('the database is down');
+    const outage = new Error('the database is down');
+    mocks.asset.upsertFile.mockRejectedValueOnce(outage);
+    mocks.asset.upsertFiles.mockRejectedValueOnce(outage);
+    mocks.person.update.mockRejectedValueOnce(outage);
+    await run(job(asset.id, asset.ownerId)).catch((error) => expect(error).toBe(outage));
 
+    expect(kept.length).toBeGreaterThan(0);
     expect(paths()).toEqual(kept);
     expect(kept.filter((path) => !isStored(path))).toEqual([]);
+  });
+
+  it.each(oneFileJobs)('deletes %s on disk itself once it is in the bucket', async (...args) => {
+    const [, type, job] = args;
+    const { asset, paths, queued, run } = setup(type);
+    await run(job(asset.id, asset.ownerId));
+
+    isBucketWritable = true;
+    await run(job(asset.id, asset.ownerId));
+
+    expect(stored()).toEqual({ disk: [asset.originalPath], bucket: paths() });
+    // a queued deletion could run after the next job has made its file at the same path
+    expect(queued).toEqual([]);
+  });
+
+  it.each(
+    oneFileJobs.flatMap(([name, type, job]) => [
+      [`${name} that was kept on disk`, type, job, true] as const,
+      [`${name} made for the first time`, type, job, false] as const,
+    ]),
+  )('leaves %s in the bucket when it got there while a new version was refused', async (_name, type, job, isKept) => {
+    const { asset, mocks, move, paths, run } = setup(type);
+    if (isKept) {
+      await run(job(asset.id, asset.ownerId));
+      expect(paths().filter((path) => isDiskPath(path))).toHaveLength(1);
+    }
+
+    // a storage migration, or another job that makes it, takes it there right after this job has looked whether its own
+    // file is still on disk
+    let key: string | undefined;
+    mocks.storage.checkFileExists.mockImplementationOnce((path) => {
+      key = toS3Key(path, mediaLocation)!;
+      move(path, key);
+      return Promise.resolve(true);
+    });
+    const result = await run(job(asset.id, asset.ownerId)).catch((error) => error);
+
+    expect(paths()).toEqual([key]);
+    expect(stored()).toEqual({ disk: [asset.originalPath], bucket: [key] });
+    expect(result).toBe(refusal);
+  });
+
+  it.each(oneFileJobs)('keeps %s once when two jobs make it at the same time', async (...args) => {
+    const [, type, job] = args;
+    const { asset, mocks, paths, run } = setup(type);
+
+    // the second job starts and ends after the first one has read that there is no file yet
+    mocks.storage.checkFileExists.mockImplementationOnce(async (path) => {
+      await run(job(asset.id, asset.ownerId));
+      return disk.has(path);
+    });
+    await run(job(asset.id, asset.ownerId));
+
+    expect(paths()).toHaveLength(1);
+    expect(stored()).toEqual({ disk: [asset.originalPath, ...paths()].toSorted(), bucket: [] });
+  });
+
+  it.each(oneFileJobs)('keeps %s in place of an earlier version at another path on disk', async (...args) => {
+    const [, type, job] = args;
+    const { asset, move, paths, run } = setup(type);
+    await run(job(asset.id, asset.ownerId));
+    const [kept] = paths();
+    // such as a person's thumbnail from before the image format was changed
+    move(kept, `${kept}.old`);
+
+    await run(job(asset.id, asset.ownerId));
+
+    expect(paths()).toEqual([kept]);
+    expect(isStored(kept)).toBe(true);
+  });
+
+  it.each(jobs)('keeps a new version of %s at the same path while the bucket still refuses', async (...args) => {
+    const [, type, job] = args;
+    const { asset, paths, run } = setup(type);
+    await run(job(asset.id, asset.ownerId));
+    const kept = paths();
+    const contents = kept.map((path) => disk.get(path));
+
+    await run(job(asset.id, asset.ownerId));
+
+    expect(paths()).toEqual(kept);
+    for (const [i, path] of kept.entries()) {
+      expect(disk.get(path)).toEqual(expect.stringContaining('render'));
+      expect(disk.get(path)).not.toBe(contents[i]);
+    }
+  });
+
+  it('saves a person again when a new thumbnail stays at the same path, so that clients fetch it', async () => {
+    const [, type, job] = oneFileJobs[1];
+    const { asset, paths, personSaves, run } = setup(type);
+    await run(job(asset.id, asset.ownerId));
+    const [kept, before] = [paths(), personSaves()];
+
+    await run(job(asset.id, asset.ownerId));
+
+    expect(paths()).toEqual(kept);
+    expect(personSaves()).toBe(before + 1);
   });
 
   it.each([

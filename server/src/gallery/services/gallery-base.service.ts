@@ -137,6 +137,8 @@ export abstract class GalleryBaseService {
       lockRepository: this.lockRepository,
       logger: this.logger,
       mediaRepository: this.mediaRepository,
+      personRepository: this.personRepository,
+      storageMigrationRepository: this.storageMigrationRepository,
       storageRepository: this.storageRepository,
       videoFaceRepository: this.videoFaceRepository,
       getConfig: (options) => this.getConfig(options),

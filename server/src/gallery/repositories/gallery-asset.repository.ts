@@ -378,16 +378,46 @@ export class GalleryAssetRepository {
       return false;
     }
 
+    if (foundPath !== null) {
+      return this.saveFileIfUnchanged({ assetId, type: AssetFileType.Sidecar, readPath, path: foundPath });
+    }
+
+    const { numDeletedRows } = await this.db
+      .deleteFrom('asset_file')
+      .where('assetId', '=', asUuid(assetId))
+      .where('type', '=', AssetFileType.Sidecar)
+      .where('isEdited', '=', false)
+      .where('path', '=', readPath!)
+      .executeTakeFirst();
+    return Number(numDeletedRows) > 0;
+  }
+
+  /**
+  Points the asset's row of this file type (not an edited one) at `path` only while the row is still the one the caller
+  read (`readPath`, or no row when null), so that a path saved since then is kept. Returns whether a row changed.
+  */
+  // No @GenerateSql, for the reason given at `saveSidecarCheck`.
+  async saveFileIfUnchanged({
+    assetId,
+    type,
+    readPath,
+    path,
+  }: {
+    assetId: string;
+    type: AssetFileType;
+    readPath: string | null;
+    path: string;
+  }): Promise<boolean> {
     if (readPath === null) {
       try {
         const result = await this.db
           .insertInto('asset_file')
-          .values({ assetId, type: AssetFileType.Sidecar, path: foundPath!, isEdited: false })
+          .values({ assetId, type, path, isEdited: false })
           .onConflict((oc) => oc.columns(['assetId', 'type', 'isEdited']).doNothing())
           .executeTakeFirst();
         return Number(result.numInsertedOrUpdatedRows ?? 0) > 0;
       } catch (error) {
-        // the asset was deleted since the check read it
+        // the asset was deleted since the caller read it
         if (isStaleAssetForeignKeyConstraint(error)) {
           return false;
         }
@@ -395,25 +425,15 @@ export class GalleryAssetRepository {
       }
     }
 
-    const result = await (foundPath === null
-      ? this.db
-          .deleteFrom('asset_file')
-          .where('assetId', '=', asUuid(assetId))
-          .where('type', '=', AssetFileType.Sidecar)
-          .where('isEdited', '=', false)
-          .where('path', '=', readPath)
-          .executeTakeFirst()
-          .then(({ numDeletedRows }) => numDeletedRows)
-      : this.db
-          .updateTable('asset_file')
-          .set({ path: foundPath })
-          .where('assetId', '=', asUuid(assetId))
-          .where('type', '=', AssetFileType.Sidecar)
-          .where('isEdited', '=', false)
-          .where('path', '=', readPath)
-          .executeTakeFirst()
-          .then(({ numUpdatedRows }) => numUpdatedRows));
-    return Number(result) > 0;
+    const { numUpdatedRows } = await this.db
+      .updateTable('asset_file')
+      .set({ path })
+      .where('assetId', '=', asUuid(assetId))
+      .where('type', '=', type)
+      .where('isEdited', '=', false)
+      .where('path', '=', readPath)
+      .executeTakeFirst();
+    return Number(numUpdatedRows) > 0;
   }
 
   // Gallery-fork: derivative files are stored by ownerId with no library dimension, so the

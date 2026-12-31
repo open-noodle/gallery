@@ -24,7 +24,6 @@ import {
   VideoContainer,
 } from 'src/enum.js';
 import type { ImageAdjust } from 'src/gallery/dtos/image-adjust.dto.js';
-import { getRelativeEncodedVideoPath, getRelativePersonThumbnailPath } from 'src/gallery/utils/storage-keys.js';
 import { AssetJobRepository } from 'src/repositories/asset-job.repository.js';
 import { BoundingBox } from 'src/repositories/machine-learning.repository.js';
 import { EmbeddedImage } from 'src/repositories/media.repository.js';
@@ -507,13 +506,8 @@ export class MediaService extends BaseService {
     };
 
     await this.mediaRepository.generateThumbnail(decoded, thumbnailOptions, thumbnailPath);
-
-    // Persist person thumbnail to S3 if needed
-    const { format } = image.thumbnail;
-    const relativeKey = getRelativePersonThumbnailPath({ ownerId, personGroupId }, format);
-    const finalPath = await this.backendMedia.persistOrKeep(thumbnailPath, relativeKey, data.thumbnailPath);
-
-    await this.personRepository.update({ ownerId, personGroupId, thumbnailPath: finalPath });
+    const person = { ownerId, personGroupId };
+    const finalPath = await this.backendMedia.savePersonThumbnail(person, thumbnailPath, data.thumbnailPath);
     if (data.thumbnailPath && data.thumbnailPath !== thumbnailPath && data.thumbnailPath !== finalPath) {
       await this.jobRepository.queue({ name: JobName.FileDelete, data: { files: [data.thumbnailPath] } });
     }
@@ -706,16 +700,7 @@ export class MediaService extends BaseService {
 
     this.logger.log(`Successfully encoded ${asset.id}`);
 
-    // Persist encoded video to S3 if needed
-    const current = getAssetFile(asset.files, AssetFileType.EncodedVideo, { isEdited: false });
-    const finalPath = await this.backendMedia.persistOrKeep(output, getRelativeEncodedVideoPath(asset), current?.path);
-
-    await this.assetRepository.upsertFile({
-      assetId: asset.id,
-      type: AssetFileType.EncodedVideo,
-      path: finalPath,
-      isEdited: false,
-    });
+    await this.backendMedia.saveEncodedVideo(asset, output);
 
     return JobStatus.Success;
   }
