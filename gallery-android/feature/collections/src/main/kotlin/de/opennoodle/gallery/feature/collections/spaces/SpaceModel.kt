@@ -8,9 +8,11 @@ import de.opennoodle.gallery.core.api.CollectionResult
 import de.opennoodle.gallery.core.api.CollectionsPort
 import de.opennoodle.gallery.core.api.MemberAction
 import de.opennoodle.gallery.core.api.MemberPermission
+import de.opennoodle.gallery.core.api.MemberPreference
 import de.opennoodle.gallery.core.api.SelectionFiles
 import de.opennoodle.gallery.core.api.ServerList
 import de.opennoodle.gallery.core.api.ServerListState
+import de.opennoodle.gallery.core.api.ServerMember
 import de.opennoodle.gallery.core.api.ServerUser
 import de.opennoodle.gallery.core.api.Space
 import de.opennoodle.gallery.core.api.SpaceAlbums
@@ -30,6 +32,7 @@ import de.opennoodle.gallery.feature.collections.ScopePhotos
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -37,6 +40,14 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+
+/** What the viewer chooses for themselves in a space. [preference] is null for the one that is synced. */
+enum class SpaceChoice(val preference: MemberPreference?) {
+  Timeline(null),
+  PersonNames(MemberPreference.SharePersonNames),
+  Favorites(MemberPreference.ShareFavorites),
+}
 
 @Immutable
 class SpaceState(
@@ -48,8 +59,23 @@ class SpaceState(
   /** Its photos may only not have arrived yet (a sync banner, not an empty space). */
   val isFirstSync: Boolean = false,
   /** What the server last said of who is in it. */
-  val members: ServerListState<*> = ServerListState<Unit>(),
+  val members: ServerListState<List<ServerMember>> = ServerListState(),
+  /** Chosen here, shown at once: until the server refuses, or until it says so itself. */
+  val asked: Map<SpaceChoice, Boolean> = emptyMap(),
+  /** One choice at a time: the switches wait for the answer. */
+  val isChoosing: Boolean = false,
 ) {
+  /** What the space says; null where the server did not, as an older one that has no such choice. */
+  internal fun said(choice: SpaceChoice): Boolean? = when (val preference = choice.preference) {
+    null -> space?.showsInTimeline
+    else -> members.value?.firstOrNull { it.user == context.viewer }?.preferences?.get(preference.wire)
+  }
+
+  /** Those this server has. */
+  val choices: List<SpaceChoice> get() = SpaceChoice.entries.filter { said(it) != null }
+
+  fun isOn(choice: SpaceChoice): Boolean = asked[choice] ?: said(choice) ?: false
+
   fun access(operation: SpaceOperation): CollectionAccess =
     spaceAccess(operation, space?.role, context, space?.management, space?.hasPeople ?: true)
 
@@ -73,6 +99,9 @@ class SpaceModel(
 
   private val members = collections.lists.members(space)
 
+  /** The choices asked for and not yet said back, and whether one waits for its answer. */
+  private val choosing = MutableStateFlow(emptyMap<SpaceChoice, Boolean>() to false)
+
   val state: StateFlow<SpaceState> = combine(
     collections.space(space).map { it to true }.onStart { emit(null to false) },
     context,
@@ -80,6 +109,12 @@ class SpaceModel(
     status.map { it.completedAt == null }.distinctUntilChanged(),
     members.state,
   ) { (space, isRead), context, albums, first, members -> SpaceState(space, isRead, context, albums, first, members) }
+    .combine(choosing) { now, (asked, isChoosing) ->
+      // What the server says since is not asked for any more.
+      val open = asked.filter { (choice, on) -> isChoosing || now.said(choice) != on }
+      if (open.size < asked.size) choosing.update { (all, busy) -> all.filterKeys { it in open } to busy }
+      SpaceState(now.space, now.isRead, now.context, now.albums, now.isFirstSync, now.members, open, isChoosing)
+    }
     .stateIn(scope, SharingStarted.WhileSubscribed(KEPT_MS), SpaceState())
 
   val users: ServerList<List<ServerUser>> get() = collections.lists.users
@@ -91,7 +126,17 @@ class SpaceModel(
     members.refresh()
   }
 
-  fun showInTimeline(show: Boolean) = collections.start(CollectionChange.ShowSpaceInTimeline(space, show))
+  /** Shown at once, and as it was when the server refuses. */
+  suspend fun choose(choice: SpaceChoice, on: Boolean): CollectionResult {
+    choosing.update { (asked, _) -> asked + (choice to on) to true }
+    val change = choice.preference?.let { CollectionChange.SetMemberPreference(space, it, on) } ?: CollectionChange.ShowSpaceInTimeline(space, on)
+    var isDone = false
+    try {
+      return collections.start(change).await().also { isDone = it.isSuccess }
+    } finally {
+      choosing.update { (asked, _) -> (if (isDone) asked else asked - choice) to false }
+    }
+  }
 
   fun edit(name: String, description: String, color: String?): Deferred<CollectionResult> =
     collections.start(CollectionChange.EditSpace(space, name.trim(), description.trim(), color))

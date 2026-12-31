@@ -32,6 +32,8 @@ data class SearchParams(
   val minRating: Int? = null,
   val type: SearchKind? = null,
   val isFavorite: Boolean? = null,
+  /** With [isFavorite]: also those members share with the viewer, in the one space where [spaceId] says so. */
+  val withSharedFavorites: Boolean? = null,
   val isInAlbum: Boolean? = null,
   val isNotInAlbum: Boolean? = null,
   val visibility: SearchVisibility? = null,
@@ -51,8 +53,9 @@ data class SearchParams(
   val query: String? = null,
   val queryAssetId: String? = null,
 ) {
-  /** Archived only: archive visibility. Shared spaces and partners only exist on the timeline, so they go. */
-  fun archivedOnly(): SearchParams = copy(visibility = SearchVisibility.Archive, withSharedSpaces = null, withPartners = null, libraryView = null)
+  /** Archived only: archive visibility. Shared spaces, the favorites shared in them and partners only exist on the timeline, so they go. */
+  fun archivedOnly(): SearchParams =
+    copy(visibility = SearchVisibility.Archive, withSharedSpaces = null, withSharedFavorites = null, withPartners = null, libraryView = null)
 
   /**
    * What a stock Immich server knows. The fork's parameters would be dropped there or widen nothing, so they never leave the app

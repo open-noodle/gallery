@@ -536,6 +536,16 @@ describe('viewer-scope RBAC oracle', () => {
             ) as { id: string[]; isFavorite: boolean[] };
             items.push(...bucket.id.map((id, index) => ({ id, isFavorite: bucket.isFavorite[index] })));
           }
+          // The Years and Months cards show photos of the same timeline, never another one's.
+          const highlights = await sut.getTimeBucketHighlights(auth, {
+            ...dto,
+            bucketSize: TimeBucketSize.Month,
+            timeBuckets: buckets.map(({ timeBucket }) => timeBucket),
+            limit: 100,
+          });
+          expect(highlights.flatMap(({ assets }) => assets.map(({ id }) => id)).toSorted()).toEqual(
+            items.map(({ id }) => id).toSorted(),
+          );
           return { count: buckets.reduce((sum, { count }) => sum + count, 0), items };
         },
         ({ count, items }) => ({ count, assets: assetList(items) }),

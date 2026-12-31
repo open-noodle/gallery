@@ -111,7 +111,8 @@ struct DeviceRowsTests {
       let changes: [(inout DevicePhoto) -> Void] = [
         { $0.name = "m" }, { $0.extension = ".mp4" }, { $0.type = .image }, { $0.playbackStyle = .image }, { $0.isShared = false },
         { $0.modifiedAt = nil }, { $0.durationMs = nil }, { $0.isFavorite = false }, { $0.latitude = nil }, { $0.longitude = 1 },
-        { $0.otherParts = [] },
+        { $0.otherParts = [] }, { $0.burst = BurstPlace(id: "b", role: .rest) }, { $0.burst = BurstPlace(id: "b", role: .cover) },
+        { $0.burst = BurstPlace(id: "c", role: .cover) }, { $0.burst = nil },
       ]
       for change in changes {
         change(&asset)

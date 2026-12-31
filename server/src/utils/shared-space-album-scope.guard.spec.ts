@@ -60,7 +60,7 @@ const EXTRA_FILES = ['src/utils/database.ts'];
 // encode the direct/library/album access path). Detected as bare identifiers so a
 // call, spread, or import all count.
 const SPACE_HELPER =
-  /\b(spaceAssetPathBranches|spaceAssetIdIn|spaceAssetReached|spaceAssetIdSource|spaceAlbumAssetExists|spaceAlbumAssetExistsSql|spaceContributedAssetExists|spaceDirectAssetExists|spaceLibraryAssetExists|accessibleSpaces|accessibleSpaceAlbums|accessibleLibraries|sharedWithViewer|ownedOrSharedWithViewer|albumConfinedToViewer|albumMembership|spaceLinkedAlbumIds)\b/;
+  /\b(spaceAssetPathBranches|spaceAssetIdIn|spaceAssetReached|spaceAssetIdSource|spaceAlbumAssetExists|spaceAlbumAssetExistsSql|linkedAlbumAssetExists|spaceContributedAssetExists|spaceDirectAssetExists|spaceLibraryAssetExists|accessibleSpaces|accessibleSpaceAlbums|accessibleLibraries|sharedWithViewer|ownedOrSharedWithViewer|albumConfinedToViewer|albumMembership|spaceLinkedAlbumIds)\b/;
 
 // The raw join tables. A reference to any of these is also a space read.
 const SPACE_TABLE = /\bshared_space_(asset|library|album)\b/;
@@ -113,6 +113,7 @@ const NON_DECL = new Set([
   // misattributing the enclosing membership/retention fn and defeating its VIS_ALLOWLIST entry.
   'spaceAlbumAssetExists',
   'spaceContributedAssetExists',
+  'linkedAlbumAssetExists',
   // Same reason: `inSharedAlbum(viewerId, 'asset.id'),` as the first element of `eb.or([...])` (viewer-albums.ts).
   'inSharedAlbum',
   // SQL keywords that appear as the first token in raw sql`` template literal lines
@@ -188,11 +189,6 @@ const ALBUM_ALLOWLIST: Record<string, string> = {
   // invisible to them. Pre-existing; membership/thumbnail lookups (see Scan 2).
   'shared-space.repository.ts::findSpaceForAssetAndUser':
     'GUARD-DISCOVERED album gap: union(direct,library) omits album arm (pre-existing, follow-up)',
-  // Thumbnail-face lookup: or(direct,library) omits the album arm, so an album-only
-  // linked asset can't supply a fallback thumbnail. Visibility-gated (line 1486), so
-  // no visibility leak — a pre-existing album-completeness gap, tracked separately.
-  'shared-space.repository.ts::getPersonalThumbnailForSpacePerson':
-    'GUARD-DISCOVERED album gap: or(direct,library) omits album arm (pre-existing, follow-up)',
   // Library-path EXIF restore write-infra (Slice 7 / L4): UPDATE asset_exif.updatedAt scoped to
   // space-linked libraries so restored library assets re-stream EXIF. Library-path-specific (the
   // album path has emitAlbumAssetVisibilityRestore); no album arm applies, no asset content served.
@@ -332,6 +328,9 @@ const VIS_ALLOWLIST: Record<string, string> = {
   // resolution, never asset rows.
   'shared-space.repository.ts::getMemberSpaceIdsLinkingAlbum':
     'membership resolution; returns spaceIds the user still belongs to, not asset data',
+  // The same lookup inside the "Unidentified people" filter: which spaces' names the viewer sees while browsing an
+  // album. The filter only narrows a query that already carries its surface's visibility gate.
+  'unidentified-people.ts::orLinksAnyAlbum': 'resolves spaceIds for name lookup; no asset data',
   // albums-6: departing-member album-link cleanup + correctness-4 reconcile targeting —
   // both operate on shared_space_album LINK rows (delete-by-ownership / id list), never
   // asset content.
@@ -344,6 +343,10 @@ const VIS_ALLOWLIST: Record<string, string> = {
   // returns spaceId/spaceName/linkedById/showInTimeline only, never asset rows.
   'shared-space.repository.ts::getAlbumSpaceLinks': 'returns space-album link metadata for the owner; no asset content',
 
+  // An id source for the people counts. Each query using it joins `asset` and gates it there;
+  // space-people-contributions.medium.spec.ts checks that locked and hidden photos stay out of every one.
+  'shared-space.repository.ts::peopleAssetIds': 'returns asset ids only; each caller gates the asset row it joins',
+
   // — Anti-join membership gates: read direct/library/album rows to check that an
   //   asset is NOT already reachable via another space path (removal / face cleanup).
   //   The read decides membership, it does not return asset content to a client.
@@ -351,6 +354,7 @@ const VIS_ALLOWLIST: Record<string, string> = {
     'anti-join membership check for removals; no asset data',
   'shared-space.repository.ts::getAlbumAssetIdsWithoutOtherSpacePath':
     'anti-join membership check for removals; no asset data',
+  'shared-space.repository.ts::removePersonFacesByLibrary': 'anti-join membership check for removals; no asset data',
 
   // — Remove-path direct-membership check (#751 / S5): reads shared_space_asset to find which of the
   //   selected assets are DIRECT space members, so stack-atomic removal only ever expands from — and

@@ -25,6 +25,7 @@
   import LinkAlbumToSpaceMenuOption from '#lib/gallery/LinkAlbumToSpaceMenuOption.svelte';
   import ArchiveAction from '#lib/gallery/actions/ArchiveAction.svelte';
   import FavoriteAction from '#lib/gallery/actions/FavoriteAction.svelte';
+  import FilteredEmptyState from '#lib/gallery/filtered-timeline/FilteredEmptyState.svelte';
   import FilteredTimeline from '#lib/gallery/filtered-timeline/FilteredTimeline.svelte';
   import { createAlbumPickerFilters, createAlbumTimeline } from '#lib/gallery/filtered-timeline/album-timeline.ts';
   import AlbumStackBulkActions from '#lib/gallery/stack/AlbumStackBulkActions.svelte';
@@ -358,16 +359,8 @@
       surface
       {picker}
       picking={viewMode === AlbumPageViewMode.SELECT_ASSETS}
+      emptyInTimeline
       searchResults={{ isShared }}
-      filteredEmpty={{
-        message:
-          viewMode === AlbumPageViewMode.SELECT_ASSETS
-            ? $t('space_album_no_photos_to_add_match_filters')
-            : $t('space_album_no_photos_match_filters'),
-        clearLabel: $t('space_album_clear_all_filters'),
-      }}
-      isFilteredEmpty={filtered.isLoadedEmpty &&
-        (viewMode === AlbumPageViewMode.SELECT_ASSETS ? picker.activeCount : filtered.activeFilterCount) > 0}
     >
       <Timeline
         enableRouting={viewMode === AlbumPageViewMode.SELECT_ASSETS ? false : true}
@@ -460,6 +453,18 @@
             </section>
           {/if}
         {/if}
+
+        {#snippet empty()}
+          <!-- Here, not in FilteredTimeline, so the album's title and description stay above it. -->
+          {#if viewMode !== AlbumPageViewMode.SELECT_ASSETS && filtered.isLoadedEmpty && filtered.activeFilterCount > 0}
+            <FilteredEmptyState
+              message={$t('space_album_no_photos_match_filters')}
+              description={$t('filtered_empty_clear_hint')}
+              clearLabel={$t('timeline_empty_clear_filters')}
+              onClear={filtered.onClearAll}
+            />
+          {/if}
+        {/snippet}
       </Timeline>
 
       {#snippet overlay()}

@@ -44,6 +44,7 @@ import de.opennoodle.gallery.core.api.AppSettings
 import de.opennoodle.gallery.core.api.LogLevel
 import de.opennoodle.gallery.core.api.PeopleQuery
 import de.opennoodle.gallery.core.api.PersonRef
+import de.opennoodle.gallery.core.api.TimelineScope
 import de.opennoodle.gallery.core.backup.NetworkKind
 import de.opennoodle.gallery.core.backup.NotificationAccess
 import de.opennoodle.gallery.core.media.mediaPermissions
@@ -67,6 +68,7 @@ import de.opennoodle.gallery.feature.connect.ConnectModel
 import de.opennoodle.gallery.feature.connect.ConnectScreen
 import de.opennoodle.gallery.feature.connect.Question
 import de.opennoodle.gallery.feature.connect.Step
+import de.opennoodle.gallery.feature.locked.LockedGuard
 import de.opennoodle.gallery.feature.locked.LockedScreen
 import de.opennoodle.gallery.feature.locked.PlainLockedGrid
 import de.opennoodle.gallery.feature.memories.LocalMemoryStage
@@ -232,14 +234,16 @@ private fun SignedIn(
       Registry.tabs({ core }, page), Registry.search({ core }, search),
       over = { host ->
         MemoryPlayer(stage, covered = isAccountOpen) { host.covers = covering.memory(it) }
-        // Above a memory, whose photos it may show.
-        ViewerOverlay(viewer, { host.covers = covering.viewer(it) }, details = { PhotoDetails(it, details) })
-        // Add's picker and the locked folder's question, over the viewer.
-        ViewerAddsLayer(viewerAdds, core)
-        // Above the viewer, which stays open beneath it and shows the edited photo once it is saved.
-        EditorOverlay(editor, { host.covers = covering.editor(it) })
-        // Above the viewer it may be started from.
-        SlideshowOverlay(viewer, { host.covers = covering.show(it) })
+        LockedGuard(viewer.showsLocked, core.locked.folder::touched, isCovered = { core.locked.isCovered }) {
+          // Above a memory, whose photos it may show.
+          ViewerOverlay(viewer, { host.covers = covering.viewer(it) }, details = { PhotoDetails(it, details) })
+          // Add's picker and the locked folder's question, over the viewer.
+          ViewerAddsLayer(viewerAdds, core)
+          // Above the viewer, which stays open beneath it and shows the edited photo once it is saved.
+          EditorOverlay(editor, { host.covers = covering.editor(it) })
+          // Above the viewer it may be started from.
+          SlideshowOverlay(viewer, { host.covers = covering.show(it) })
+        }
       },
       page,
     )
@@ -400,7 +404,7 @@ private class AccountSheetModel(
 }
 
 internal val APP_VERSIONS =
-  AppVersions(checkNotNull(ServerVersion.parse(BuildConfig.GALLERY_VERSION)), checkNotNull(ServerVersion.parse(BuildConfig.IMMICH_VERSION)))
+  AppVersions(checkNotNull(ServerVersion.parse(BuildConfig.VERSION_NAME)), checkNotNull(ServerVersion.parse(BuildConfig.IMMICH_VERSION)))
 
 @Composable
 private fun Connect(main: MainState, connect: ConnectModel, model: MainViewModel, core: AppCore, activity: Activity) {
@@ -505,7 +509,7 @@ private fun PageContent(
       LibraryDestination(route, core, settings.readOnly, { to -> model.navigate { it.push(to) } }, leave)
     Route.LockedFolder -> {
       val locked = remember(core) { core.lockedPage() }
-      if (settings.readOnly) LaunchedEffect(id) { leave() } else LockedScreen(locked, remember(core) { PlainLockedGrid(core.lockedPictures, locked::check) }, leave)
+      if (settings.readOnly) LaunchedEffect(id) { leave() } else LockedScreen(locked, remember(core) { PlainLockedGrid(core.lockedPictures, locked::check) { core.viewer?.open(TimelineScope.Locked, it.ref.row) } }, leave, isCovered = { core.locked.isCovered })
     }
     Route.Collections -> if (settings.readOnly) LaunchedEffect(id) { leave() } else {
       val facts by core.facts.state.collectAsStateWithLifecycle()
@@ -524,7 +528,7 @@ private fun PageContent(
     // It opens over whatever there is, and is no page of its own.
     is Route.Asset -> AssetDestination(route, core, model, leave)
     is Route.Incoming, is Route.OpenedFile -> IncomingDestination(route, core, settings, leave)
-    is Route.Album, is Route.Space, is Route.SpaceMembers, is Route.SpaceAlbums, is Route.SpaceAlbum, is Route.AddPhotos ->
+    is Route.Album, is Route.Space, is Route.SpaceMembers, is Route.SpacePreferences, is Route.SpaceAlbums, is Route.SpaceAlbum, is Route.AddPhotos ->
       // Somebody else has the phone: Photos is all there is.
       if (settings.readOnly) LaunchedEffect(id) { leave() } else CollectionsDestination(route, id, core, model, activity, leave)
     // Destinations arrive with their slices.

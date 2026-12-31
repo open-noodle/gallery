@@ -2,7 +2,8 @@ name: Storage Migration Tests
 
 on:
   schedule:
-    - cron: '0 4 * * *'
+    # GitHub starts this repository's schedules six to ten hours late (December 2026), so this one runs at night.
+    - cron: '33 18 * * *'
   workflow_dispatch: {}
 
 permissions: {}

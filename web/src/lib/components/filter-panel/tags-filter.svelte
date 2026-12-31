@@ -38,17 +38,6 @@
     }
   });
 
-  // Clear search when tags list changes (e.g. temporal filter refetch)
-  let previousTagsLength = 0;
-  $effect(() => {
-    const currentLength = tags.length;
-    if (previousTagsLength > 0 && currentLength !== previousTagsLength) {
-      searchQuery = '';
-      extraPages = 0;
-    }
-    previousTagsLength = currentLength;
-  });
-
   // Orphaned tags: selected but not in current results
   let orphanedTags = $derived(
     selectedIds

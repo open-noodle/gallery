@@ -808,6 +808,58 @@ describe(JobRepository.name, () => {
     );
   });
 
+  it('delays a space face match that asks for it, so one job reads several quick face edits (#1227)', async () => {
+    const { sut, queue } = setup();
+    setHandlers(sut, [JobName.SharedSpaceFaceMatch]);
+    const data = { spaceId: 'space-1', assetId: 'asset-1', delay: 5000 };
+
+    await sut.queueAll([{ name: JobName.SharedSpaceFaceMatch, data }]);
+
+    expect(queue.add).toHaveBeenCalledWith(JobName.SharedSpaceFaceMatch, data, {
+      jobId: 'shared-space-face-match/space-1/asset-1',
+      delay: 5000,
+      removeOnComplete: true,
+    });
+  });
+
+  // BullMQ ignores an add whose id exists, whatever the job's state. A match that waits reads the edit when it starts; one
+  // that runs has read the faces already.
+  it.each([
+    ['waiting', 'shared-space-face-match/space-1/asset-1'],
+    ['delayed', 'shared-space-face-match/space-1/asset-1'],
+    ['active', 'shared-space-face-match/space-1/asset-1/next'],
+  ])('queues a space face match again when the one of the same photo is %s (#1227)', async (state, jobId) => {
+    const { sut, queue } = setup();
+    setHandlers(sut, [JobName.SharedSpaceFaceMatch]);
+    queue.getJob.mockImplementation((id: string) =>
+      Promise.resolve(
+        id === 'shared-space-face-match/space-1/asset-1' ? { getState: () => Promise.resolve(state) } : undefined,
+      ),
+    );
+
+    await sut.queue({ name: JobName.SharedSpaceFaceMatch, data: { spaceId: 'space-1', assetId: 'asset-1' } });
+
+    expect(queue.add).toHaveBeenCalledExactlyOnceWith(
+      JobName.SharedSpaceFaceMatch,
+      { spaceId: 'space-1', assetId: 'asset-1' },
+      expect.objectContaining({ jobId, removeOnComplete: true }),
+    );
+  });
+
+  it('removes a failed second space face match before queueing it again (#1227)', async () => {
+    const { sut, queue } = setup();
+    setHandlers(sut, [JobName.SharedSpaceFaceMatch]);
+    const failed = { getState: () => Promise.resolve('failed'), remove: vi.fn().mockResolvedValue(void 0) };
+    queue.getJob.mockImplementation((id: string) =>
+      Promise.resolve(id.endsWith('/next') ? failed : { getState: () => Promise.resolve('active') }),
+    );
+
+    await sut.queue({ name: JobName.SharedSpaceFaceMatch, data: { spaceId: 'space-1', assetId: 'asset-1' } });
+
+    expect(failed.remove).toHaveBeenCalledOnce();
+    expect(queue.add).toHaveBeenCalledOnce();
+  });
+
   it('uses stable visible-failure job ids for shared-space face pipeline jobs', async () => {
     const { sut, queue } = setup();
     setHandlers(sut, [

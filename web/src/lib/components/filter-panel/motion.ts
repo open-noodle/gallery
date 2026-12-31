@@ -23,3 +23,18 @@ Svelte `slide` config for section expand/collapse. Collapses to an instant
 export function slideMotion(reducedMotion: boolean): SlideMotion {
   return reducedMotion ? { duration: 0 } : { duration: SECTION_DURATION_MS, easing: quintOut };
 }
+
+/** Svelte `scale` config for the temporal picker's incoming grid: below 1 grows into place, above 1 settles back. */
+export function gridMotion(reducedMotion: boolean, start: number) {
+  return { ...slideMotion(reducedMotion), start, opacity: 0 };
+}
+
+/** Action: keeps `node` at its first child's height, so a CSS height transition can ease a change of content. */
+export function followHeight(node: HTMLElement) {
+  const content = node.firstElementChild as HTMLElement;
+  const observer = new ResizeObserver(() => {
+    node.style.height = `${content.offsetHeight}px`;
+  });
+  observer.observe(content);
+  return { destroy: () => observer.disconnect() };
+}

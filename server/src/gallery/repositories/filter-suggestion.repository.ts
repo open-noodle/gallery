@@ -1,20 +1,29 @@
 import { Injectable } from '@nestjs/common';
-import { sql, type Kysely, type SelectQueryBuilder, type SqlBool } from 'kysely';
+import {
+  sql,
+  type Expression,
+  type ExpressionBuilder,
+  type Kysely,
+  type SelectQueryBuilder,
+  type SqlBool,
+} from 'kysely';
 import { InjectKysely } from 'nestjs-kysely';
 import { DummyValue, GenerateSql } from 'src/decorators.js';
 import { AssetAspectClass, AssetType, AssetVisibility } from 'src/enum.js';
 import { ASPECT_CLASSES } from 'src/gallery/utils/aspect-class-sql.js';
-import { hasAnyTagOrChild } from 'src/gallery/utils/database.js';
+import { WithoutParallelWorkers, hasAnyTagOrChild } from 'src/gallery/utils/database.js';
 import { personIdentityId, personIsPet } from 'src/gallery/utils/person-sidecar.js';
+import { favoriteFilterFor, sharedFavoriteExistsFor, sharesFavoritesWith } from 'src/gallery/utils/shared-favorites.js';
 import { inViewerAlbum } from 'src/gallery/utils/viewer-albums.js';
 import { DB } from 'src/schema/index.js';
-import { aspectClassCondition, withAssetFilter } from 'src/utils/asset-filter.js';
+import { aspectClassCondition, isNarrowed, readsWholeScope, withAssetFilter } from 'src/utils/asset-filter.js';
 import { anyUuid, asUuid, hasPeople } from 'src/utils/database.js';
 import { favoriteExistsFor } from 'src/utils/favorite.js';
 import { without } from 'src/utils/filter-suggestions.js';
 import { hasSpacePeople } from 'src/utils/people-filter.js';
 import {
   albumMembership,
+  spaceAssetIdIn,
   spaceAssetPathBranches,
   spaceAssetReached,
   spaceContributedAssetExists,
@@ -82,8 +91,11 @@ interface FilterSuggestionFilterOptions {
   tagIds?: string[];
   rating?: number;
   aspectClasses?: AssetAspectClass[];
+  hasUnidentifiedPeople?: boolean;
   mediaType?: AssetType;
   isFavorite?: boolean;
+  /** With isFavorite: also hearts shared through a space (gallery/utils/shared-favorites.ts). */
+  withSharedFavorites?: boolean;
   isNotInAlbum?: boolean;
   isInAlbum?: boolean;
 }
@@ -120,9 +132,11 @@ export interface FilterSuggestionsResult {
   mediaTypes: string[];
   hasUnnamedPeople: boolean;
   hasFavorites: boolean;
+  hasSharedFavorites?: boolean;
   hasAssetsInAlbum: boolean;
   hasAssetsNotInAlbum: boolean;
   aspectClasses?: AssetAspectClass[];
+  hasUnidentifiedPeople?: boolean;
 }
 
 type IdentityPersonRow = {
@@ -329,6 +343,7 @@ async function getFilteredIdentityPeopleRows(
 export class FilterSuggestionRepository {
   constructor(@InjectKysely() private db: Kysely<DB>) {}
 
+  @WithoutParallelWorkers
   async getCountries(userIds: string[], options: FilterSuggestionsOptions = {}): Promise<string[]> {
     // #858: mirror getFilterSuggestions' own getFilteredCountries — `city` is excluded alongside
     // `country`, because a selected city implies its country and would collapse this list to one row.
@@ -350,6 +365,7 @@ export class FilterSuggestionRepository {
   }
 
   @GenerateSql({ params: [[DummyValue.UUID], DummyValue.STRING] })
+  @WithoutParallelWorkers
   async getStates(userIds: string[], options: GetStatesOptions): Promise<string[]> {
     // `country` stays applied (it is the drill-down parent); `city` is excluded for the same reason
     // as in getCountries. `state` is now a FilterSuggestionFilterOptions key, so it has to be
@@ -369,6 +385,7 @@ export class FilterSuggestionRepository {
   }
 
   @GenerateSql({ params: [[DummyValue.UUID], DummyValue.STRING, DummyValue.STRING] })
+  @WithoutParallelWorkers
   async getCities(userIds: string[], options: GetCitiesOptions): Promise<string[]> {
     // `state` stays applied (it is the drill-down parent, like `country`) — but now from inside
     // buildFilteredAssetIds, which replaces the old outer $if clause. Same shape, same behaviour.
@@ -387,6 +404,7 @@ export class FilterSuggestionRepository {
   }
 
   @GenerateSql({ params: [[DummyValue.UUID], DummyValue.STRING, DummyValue.STRING] })
+  @WithoutParallelWorkers
   async getCameraMakes(userIds: string[], options: GetCameraMakesOptions): Promise<string[]> {
     // `lensModel` stays applied — moved inside buildFilteredAssetIds, replacing the outer $if.
     // A lens is an independent filter here: unlike the location group, `handleCameraChange` does
@@ -406,6 +424,7 @@ export class FilterSuggestionRepository {
   }
 
   @GenerateSql({ params: [[DummyValue.UUID], DummyValue.STRING, DummyValue.STRING] })
+  @WithoutParallelWorkers
   async getCameraModels(userIds: string[], options: GetCameraModelsOptions): Promise<string[]> {
     // #858: every other active filter must narrow the model list, exactly like getCities. Only the
     // model itself is excluded — a selected model must not collapse its own list to one row.
@@ -425,6 +444,7 @@ export class FilterSuggestionRepository {
   }
 
   @GenerateSql({ params: [[DummyValue.UUID], DummyValue.STRING] })
+  @WithoutParallelWorkers
   async getCameraLensModels(userIds: string[], options: GetCameraLensModelsOptions): Promise<string[]> {
     // `lensModel` is now a member of `FilterSuggestionFilterOptions`, so it has to be excluded here
     // or a selected lens would collapse its own list to one row. `make` and `model` stay applied,
@@ -444,6 +464,7 @@ export class FilterSuggestionRepository {
   }
 
   @GenerateSql({ params: [[DummyValue.UUID]] })
+  @WithoutParallelWorkers
   async getAccessibleTags(
     userIds: string[],
     options?: AccessibleTagScopeOptions,
@@ -465,14 +486,7 @@ export class FilterSuggestionRepository {
       .$if(!!options?.spaceId && !options?.timelineSpaceIds, (qb) =>
         qb.where((eb) =>
           eb.and([
-            eb.or(
-              spaceAssetPathBranches(eb, {
-                correlateAssetId: 'asset.id',
-                correlateLibraryId: 'asset.libraryId',
-                scope: { spaceId: options!.spaceId! },
-                albumTimelineGate: 'space-tab',
-              }),
-            ),
+            spaceAssetIdIn(eb, { scope: { spaceId: options!.spaceId! }, albumTimelineGate: 'space-tab' }),
             // M3: caller's own assets bypass space-visibility gate; others must be Archive/Timeline.
             eb.or([eb('asset.ownerId', '=', anyUuid(userIds)), spaceVisibilityGate(eb)]),
           ]),
@@ -484,14 +498,7 @@ export class FilterSuggestionRepository {
             eb('asset.ownerId', '=', anyUuid(userIds)),
             eb.and([
               eb('asset.visibility', '=', AssetVisibility.Timeline),
-              eb.or(
-                spaceAssetPathBranches(eb, {
-                  correlateAssetId: 'asset.id',
-                  correlateLibraryId: 'asset.libraryId',
-                  scope: { spaceIds: options!.timelineSpaceIds! },
-                  albumTimelineGate: 'space-tab',
-                }),
-              ),
+              spaceAssetIdIn(eb, { scope: { spaceIds: options!.timelineSpaceIds! }, albumTimelineGate: 'space-tab' }),
             ]),
           ]),
         ),
@@ -523,6 +530,7 @@ export class FilterSuggestionRepository {
       '  and (\n    exists (\n      select\n        1 as "exists"\n      from\n        "album_asset"',
       '  and not (\n    exists (\n      select\n        1 as "exists"\n      from\n        "album_asset"',
       'as "landscape"',
+      'as "hasUnidentifiedPeople"',
     ],
   })
   async getFilterSuggestions(userIds: string[], options: FilterSuggestionsOptions): Promise<FilterSuggestionsResult> {
@@ -534,8 +542,10 @@ export class FilterSuggestionRepository {
       ratings,
       mediaTypes,
       hasFavorites,
+      hasSharedFavorites,
       albumMembership,
       aspectClasses,
+      hasUnidentifiedPeople,
     ] = await Promise.all([
       // `state` joins `country` / `city` in the location group's self-exclusion: it implies its
       // country, so leaving it applied would collapse the country selector to a single row:
@@ -548,9 +558,11 @@ export class FilterSuggestionRepository {
       this.getFilteredPeople(userIds, without(options, 'personIds', 'identityIds')),
       this.getFilteredRatings(userIds, without(options, 'rating')),
       this.getFilteredMediaTypes(userIds, without(options, 'mediaType')),
-      this.getFilteredHasFavorites(userIds, without(options, 'isFavorite')),
+      this.getFilteredHasFavorites(userIds, without(options, 'isFavorite', 'withSharedFavorites')),
+      this.getFilteredHasSharedFavorites(userIds, without(options, 'isFavorite', 'withSharedFavorites')),
       this.getFilteredAlbumMembership(userIds, without(options, 'isInAlbum', 'isNotInAlbum')),
       this.getFilteredAspectClasses(userIds, without(options, 'aspectClasses')),
+      this.getFilteredHasUnidentifiedPeople(userIds, without(options, 'hasUnidentifiedPeople')),
     ]);
 
     return {
@@ -562,8 +574,10 @@ export class FilterSuggestionRepository {
       mediaTypes,
       hasUnnamedPeople: peopleResult.hasUnnamedPeople,
       hasFavorites,
+      hasSharedFavorites,
       ...albumMembership,
       aspectClasses,
+      hasUnidentifiedPeople,
     };
   }
 
@@ -572,11 +586,10 @@ export class FilterSuggestionRepository {
     userIds: string[],
     options?: ExifSuggestionScopeOptions & FilterSuggestionFilterOptions,
     stopsEarly = false,
+    albumFilter?: { viewerId: string; inAlbum: boolean },
   ) {
-    // Chosen people or the caller's favorites leave a few assets to test, and a list that stops at its first match
-    // tests few too; any other list reads most of its scope.
-    const wholeScope =
-      !stopsEarly && !options?.personIds?.length && !options?.identityIds?.length && options?.isFavorite !== true;
+    // A list that stops at its first match tests few assets.
+    const wholeScope = !stopsEarly && readsWholeScope(options ?? {});
     return (
       qb
         // Album scope. An asset feeds the album's filter facets only when it (a) belongs
@@ -671,11 +684,17 @@ export class FilterSuggestionRepository {
         .$if(!!options?.spaceId && !options?.timelineSpaceIds && !options?.albumId, (qb) =>
           qb.where((eb) =>
             eb.and([
-              spaceAssetReached(
-                eb,
-                { scope: { spaceId: options!.spaceId! }, albumTimelineGate: 'space-tab' },
-                wholeScope,
-              ),
+              albumFilter
+                ? spaceAssetIdIn(eb, {
+                    scope: { spaceId: options!.spaceId! },
+                    albumTimelineGate: 'space-tab',
+                    albumFilter,
+                  })
+                : spaceAssetReached(
+                    eb,
+                    { scope: { spaceId: options!.spaceId! }, albumTimelineGate: 'space-tab' },
+                    wholeScope,
+                  ),
               // M3: the caller's own assets bypass the space-visibility gate (own-M3);
               // every other member's asset must be Archive or Timeline.
               eb.or([eb('asset.ownerId', '=', anyUuid(userIds)), spaceVisibilityGate(eb)]),
@@ -709,8 +728,17 @@ export class FilterSuggestionRepository {
   "Not locked" is a literal, not a parameter: a cached plan cannot see a parameter's value, may expect the condition to
   leave one asset, and then compares every asset on the server with every other row it joins.
   */
-  private buildFilteredAssetIds(userIds: string[], options: FilterSuggestionsOptions, stopsEarly = false) {
+  private buildFilteredAssetIds(userIds: string[], filters: FilterSuggestionsOptions, stopsEarly = false) {
+    // userIds[0] is the caller, see isFavorite below.
+    const options = { ...filters, authUserId: userIds[0] };
     const visibility = options.visibility;
+    const wholeScope = !stopsEarly && readsWholeScope(options);
+    const inOneSpace = !!options.spaceId && !options.timelineSpaceIds && !options.albumId;
+    // Both at once match nothing, which the two conditions below give.
+    const albumFilter =
+      wholeScope && inOneSpace && !!options.isInAlbum !== !!options.isNotInAlbum
+        ? { viewerId: userIds[0], inAlbum: !!options.isInAlbum }
+        : undefined;
 
     return (
       this.applySuggestionScope(
@@ -726,13 +754,16 @@ export class FilterSuggestionRepository {
         userIds,
         options,
         stopsEarly,
+        albumFilter,
       )
         .$if(!!options.forceEmptyResult, (qb) => qb.where(sql<SqlBool>`false`))
-        .$if(!!options.isNotInAlbum && !options.albumId, (qb) =>
+        .$if(!!options.isNotInAlbum && !options.albumId && !albumFilter, (qb) =>
           // #1162: albums the caller (userIds[0], see isFavorite below) can see, not any album.
-          qb.where((eb) => eb.not(inViewerAlbum(eb, userIds[0]))),
+          qb.where((eb) => eb.not(inViewerAlbum(eb, userIds[0], wholeScope))),
         )
-        .$if(!!options.isInAlbum && !options.albumId, (qb) => qb.where((eb) => inViewerAlbum(eb, userIds[0])))
+        .$if(!!options.isInAlbum && !options.albumId && !albumFilter, (qb) =>
+          qb.where((eb) => inViewerAlbum(eb, userIds[0], wholeScope)),
+        )
         .$call((qb) => withAssetFilter(qb, options))
         .$if(options.ownerId !== undefined, (qb) => qb.where('asset.ownerId', '=', asUuid(options.ownerId!)))
         .$if(!!options.personIds?.length && !!options.spaceId, (qb) => hasSpacePeople(qb, options.personIds!))
@@ -763,12 +794,13 @@ export class FilterSuggestionRepository {
             // caller here (every call path resolves userIds via SearchService.getUserIdsToSearch,
             // which always returns `[auth.user.id, ...partnerIds]`; unlike searchAssetBuilder's
             // options.userIds, this is never left unset or reordered on a space/album path).
-            options.isFavorite ? favoriteExistsFor(eb, userIds[0]) : eb.not(favoriteExistsFor(eb, userIds[0])),
+            favoriteFilterFor(eb, userIds[0], options),
           ),
         )
     );
   }
 
+  @WithoutParallelWorkers
   private async getFilteredCountries(userIds: string[], options: FilterSuggestionsOptions): Promise<string[]> {
     const filteredIds = this.buildFilteredAssetIds(userIds, options);
     const res = await this.db
@@ -783,6 +815,7 @@ export class FilterSuggestionRepository {
     return res.map((row) => row.country!);
   }
 
+  @WithoutParallelWorkers
   private async getFilteredCameraMakes(userIds: string[], options: FilterSuggestionsOptions): Promise<string[]> {
     const filteredIds = this.buildFilteredAssetIds(userIds, options);
     const res = await this.db
@@ -797,6 +830,7 @@ export class FilterSuggestionRepository {
     return res.map((row) => row.make!);
   }
 
+  @WithoutParallelWorkers
   private async getFilteredTags(
     userIds: string[],
     options: FilterSuggestionsOptions,
@@ -804,20 +838,23 @@ export class FilterSuggestionRepository {
     const filteredIds = this.buildFilteredAssetIds(userIds, options);
     // Every level above a tag on a listed photo, so a parent can be picked (#891): the levels of a tag always belong
     // to its owner, and each one's name is already in the tag's value. The levels are looked up for the distinct tags,
-    // not once per tagged photo, which halves the added cost when a whole library is in scope.
+    // not once per tagged photo, which halves the added cost when a whole library is in scope. They are joined, not
+    // tested with IN: Postgres can plan an IN as one read of the whole library per tag.
     return this.db
       .selectFrom('tag')
       .select(['tag.id', 'tag.value'])
       .distinct()
       .innerJoin('tag_closure', 'tag_closure.id_ancestor', 'tag.id')
-      .where('tag_closure.id_descendant', 'in', (eb) =>
-        eb.selectFrom('tag_asset').select('tag_asset.tagId').where('tag_asset.assetId', 'in', filteredIds),
+      .innerJoin(
+        (eb) => eb.selectFrom('tag_asset').select('tagId').distinct().where('assetId', 'in', filteredIds).as('used'),
+        (join) => join.onRef('used.tagId', '=', 'tag_closure.id_descendant'),
       )
       .orderBy('tag.value')
       .orderBy('tag.id')
       .execute();
   }
 
+  @WithoutParallelWorkers
   private async getFilteredPeople(
     userIds: string[],
     options: FilterSuggestionsOptions,
@@ -914,6 +951,7 @@ export class FilterSuggestionRepository {
       .orderBy('person.name');
   }
 
+  @WithoutParallelWorkers
   private async getFilteredRatings(userIds: string[], options: FilterSuggestionsOptions): Promise<number[]> {
     const filteredIds = this.buildFilteredAssetIds(userIds, options);
     const res = await this.db
@@ -932,6 +970,7 @@ export class FilterSuggestionRepository {
   One probe per class. The class condition goes inside the filtered-id query, so each probe stops at its first match
   and can use asset_aspectClass_idx; `asset where id in (<filtered ids>)` can force the whole subquery first.
   */
+  @WithoutParallelWorkers
   private async getFilteredAspectClasses(
     userIds: string[],
     options: FilterSuggestionsOptions,
@@ -947,6 +986,20 @@ export class FilterSuggestionRepository {
     );
   }
 
+  /** One probe, driven by the unnamed people, so it stays cheap when every face has a name. */
+  @WithoutParallelWorkers
+  private async getFilteredHasUnidentifiedPeople(
+    userIds: string[],
+    options: FilterSuggestionsOptions,
+  ): Promise<boolean> {
+    const filteredIds = this.buildFilteredAssetIds(userIds, { ...options, hasUnidentifiedPeople: true });
+    const row = await this.db
+      .selectNoFrom((eb) => eb.exists(filteredIds).as('hasUnidentifiedPeople'))
+      .executeTakeFirst();
+    return !!row?.hasUnidentifiedPeople;
+  }
+
+  @WithoutParallelWorkers
   private async getFilteredMediaTypes(userIds: string[], options: FilterSuggestionsOptions): Promise<string[]> {
     const filteredIds = this.buildFilteredAssetIds(userIds, options);
     const res = await this.db
@@ -963,7 +1016,32 @@ export class FilterSuggestionRepository {
   #910: presence probes for the Favourites / Albums sections. `limit 1` rather than an aggregate so
   Postgres stops at the first matching row — the answer is "does one exist", not "how many".
   */
-  private async getFilteredHasFavorites(userIds: string[], options: FilterSuggestionsOptions): Promise<boolean> {
+  @WithoutParallelWorkers
+  private getFilteredHasFavorites(userIds: string[], options: FilterSuggestionsOptions): Promise<boolean> {
+    // #763: per-caller overlay, not `asset.isFavorite`, which is the owner's. `userIds[0]` is the
+    // caller on this path — same reasoning as `buildFilteredAssetIds`'s isFavorite branch.
+    return this.hasFavoriteScopedMatch(userIds, options, (eb) => favoriteExistsFor(eb, userIds[0]));
+  }
+
+  /** Shared favorites: whether the "Shared favorites" chip has anything to show. Nobody sharing: no asset scan. */
+  @WithoutParallelWorkers
+  private async getFilteredHasSharedFavorites(userIds: string[], options: FilterSuggestionsOptions): Promise<boolean> {
+    const scope = { spaceId: options.spaceId };
+    const row = await this.db
+      .selectNoFrom((eb) => sharesFavoritesWith(eb, userIds[0], scope).as('shares'))
+      .executeTakeFirst();
+    return (
+      !!row?.shares &&
+      this.hasFavoriteScopedMatch(userIds, options, (eb) => sharedFavoriteExistsFor(eb, userIds[0], scope))
+    );
+  }
+
+  /** Whether one filtered asset matches `predicate`, over the favourites probe's scope (see `favoriteSpaceIds`). */
+  private async hasFavoriteScopedMatch(
+    userIds: string[],
+    options: FilterSuggestionsOptions,
+    predicate: (eb: ExpressionBuilder<DB, 'asset'>) => Expression<SqlBool>,
+  ): Promise<boolean> {
     const row = await this.db
       .selectFrom('asset')
       .select('asset.id')
@@ -978,14 +1056,13 @@ export class FilterSuggestionRepository {
           timelineSpaceIds: options.favoriteSpaceIds ?? options.timelineSpaceIds,
         }),
       )
-      // #763: per-caller overlay, not `asset.isFavorite`, which is the owner's. `userIds[0]` is the
-      // caller on this path — same reasoning as `buildFilteredAssetIds`'s isFavorite branch.
-      .where((eb) => favoriteExistsFor(eb, userIds[0]))
+      .where(predicate)
       .limit(1)
       .executeTakeFirst();
     return !!row;
   }
 
+  @WithoutParallelWorkers
   private async getFilteredAlbumMembership(
     userIds: string[],
     options: FilterSuggestionsOptions,
@@ -1002,7 +1079,7 @@ export class FilterSuggestionRepository {
     const probe = (filed: boolean) =>
       scoped()
         .where((eb) => {
-          const inAlbum = inViewerAlbum(eb, userIds[0]);
+          const inAlbum = inViewerAlbum(eb, userIds[0], readsWholeScope(options) && !isNarrowed(options));
           return filed ? inAlbum : eb.not(inAlbum);
         })
         .limit(1)

@@ -57,6 +57,8 @@ data class ServerMember(
   val avatarColor: String? = null,
   val contributions: Int? = null,
   val lastActiveAt: Long? = null,
+  /** By [MemberPreference.wire]; one the server did not say is not here, and an older server does not have it. */
+  val preferences: Map<String, Boolean> = emptyMap(),
 ) {
   val spaceRole: SpaceRole? get() = SpaceRole.of(role)
 }

@@ -33,6 +33,31 @@ Back up your database first. Then check the database image in your `docker-compo
 The [v6.0.0 release notes](https://github.com/open-noodle/gallery/releases/tag/v6.0.0) list the other changes, including
 what a reverse proxy now has to forward.
 
+## FUTO Backups is no longer included
+
+Gallery v5.11.0 to v6.0.1 contained FUTO Backups, an online backup service run by FUTO. Releases after v6.0.1 do not.
+If you never set it up, there is nothing to do. If you did, your scheduled FUTO backups **stop when you upgrade**, so
+before you upgrade:
+
+1. Save your recovery key. Without it nobody can open your existing backups. Gallery v6 has no page that shows it: sign
+   in as an administrator and open `/api/futo-backups/onboarding/recovery-key` on your Gallery address, for example
+   `https://gallery.example.com/api/futo-backups/onboarding/recovery-key`.
+2. Set up another backup of your files and database, as described in [Backup and restore](/administration/backup-and-restore).
+   To keep using FUTO Backups, run FUTO's own [standalone container](https://docs.futo.cloud/getting-started/standalone)
+   beside Gallery.
+
+To stop using FUTO Backups, manage or cancel your subscription at [backups.futo.cloud](https://backups.futo.cloud). FUTO
+deletes your backups within 90 days of the subscription ending, so have another backup working first.
+
+If you have already upgraded, the key is still in the database:
+
+```sql
+SELECT "value"->>'key' FROM "futo_backups_config" WHERE "key" = 'encryption-key';
+```
+
+Upgrading does not delete anything: the backups in your FUTO account, the `futo_backups_*` database tables and the
+`backups/yucca` folder all stay.
+
 [watchtower]: https://containrrr.dev/watchtower/
 [breaking]: https://github.com/open-noodle/gallery/releases?q=label%3Abreaking&expanded=true
 [releases]: https://github.com/open-noodle/gallery/releases
@@ -60,6 +85,8 @@ Three older Gallery migrations do not move their data back, so going back to a r
 - `1778000000000-MoveClassificationToConfig`: the classification categories. Undoing it recreates the old classification tables empty and removes the categories from the settings.
 - `1777000000000-AdminScopedClassification`: the owner and tag of each classification category, which come back empty.
 - `1775100000000-DropSpacePersonThumbnailPath`: the thumbnail of each space person, whose path comes back empty.
+
+If you moved [external libraries to S3](/features/storage-migration#external-libraries), run a migration back to disk before going back to v6.0.1 or earlier. Library scans in those releases move external photos on S3 to the trash.
 
 1. Back up your database.
 2. Stop the stack with `docker compose down`, and keep the current image in your compose file for now.

@@ -20,7 +20,7 @@ import XCTest
     func space(with asset: RemoteId, for user: RemoteId) async throws -> RemoteId? { nil }
   }
 
-  private final class Asked: PhotoFactsServer, RecognizedTexts, @unchecked Sendable {
+  final class Asked: PhotoFactsServer, RecognizedTexts, @unchecked Sendable {
     var albums: [RemoteId] = []
     var texts: [RemoteId] = []
     var descriptions: [String] = []
@@ -75,7 +75,7 @@ import XCTest
     let details = DetailsModel(Rows())
     details.show(row)
     window.rootViewController = UIHostingController(rootView: DetailsView(
-      model: details, text: DetailsText(strings), more: sections, side: false, close: {}
+      model: details, text: DetailsText(strings), more: sections, close: {}
     ).environment(\.strings, strings))
     func field(_ view: UIView) -> UITextView? { view as? UITextView ?? view.subviews.lazy.compactMap(field).first }
     await until("the field is there") { field(window) != nil }
@@ -108,13 +108,14 @@ import XCTest
     let details = DetailsModel(Rows())
     details.show(ViewerRow(ref: AssetRef(row: RowKey(low: 4), remote: photo)!, createdAt: 0))
     window.rootViewController = UIHostingController(rootView: DetailsView(
-      model: details, text: DetailsText(strings), more: sections, side: false, close: {}
+      model: details, text: DetailsText(strings), more: sections, close: {}
     ).environment(\.strings, strings))
     await until("asked for the text") { asked.texts == [photo] }
     await until("asked for the albums") { asked.albums == [photo] }
     await until("asked for the spaces") { spacesAsked == [photo] }
     await until("read for this photo") {
-      edits.shownText.map(\.text) == ["Exit"] && edits.shownAlbums.map(\.name) == ["Summer"] && edits.shownSpaces.map(\.name) == ["Family"]
+      let shown = edits.shown[photo]
+      return shown?.text.map(\.text) == ["Exit"] && shown?.albums.map(\.name) == ["Summer"] && shown?.spaces.map(\.name) == ["Family"]
     }
   }
 }

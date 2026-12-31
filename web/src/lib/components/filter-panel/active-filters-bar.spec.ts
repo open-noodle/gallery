@@ -74,6 +74,21 @@ describe('ActiveFiltersBar add-all-to-collection button', () => {
     await expect.element(screen.getByTestId('add-all-to-collection')).toBeInTheDocument();
   });
 
+  it('keeps the button when the page shows the count itself', async () => {
+    const screen = await render(ActiveFiltersBar, {
+      props: {
+        filters: activeFilters(),
+        onRemoveFilter: vi.fn(),
+        onClearAll: vi.fn(),
+        resultCount: 42,
+        showCount: false,
+        onAddAllToCollection: vi.fn(),
+      },
+    });
+    await expect.element(screen.getByTestId('add-all-to-collection')).toBeInTheDocument();
+    await expect.element(screen.getByTestId('result-count')).not.toBeInTheDocument();
+  });
+
   it('does not render when there are no results', async () => {
     const screen = await render(ActiveFiltersBar, {
       props: {

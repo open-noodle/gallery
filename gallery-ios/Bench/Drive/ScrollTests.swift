@@ -288,9 +288,7 @@ final class ScrollTypingTests: ScrollCase {
     XCTAssertTrue(searching)
     let field = app.descendants(matching: .any).matching(identifier: "search-field").firstMatch
     field.tap()
-    let at = app.descendants(matching: .any).matching(identifier: "search-prefix-@").firstMatch
-    XCTAssertTrue(at.waitToExist(timeout: 5))
-    at.tap()
+    field.typeText("@")
     let panel = app.descendants(matching: .any).matching(identifier: "search-typing").firstMatch
     XCTAssertTrue(panel.waitToExist(timeout: 5), "the panel lists everyone")
     // Typing is on: the keyboard is up, drawn or not. With four simulators busy at once it came up after the first look.

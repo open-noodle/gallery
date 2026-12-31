@@ -54,4 +54,9 @@ const List<FeatureHighlight> galleryFeatureMessageHighlights = [
   // seam this file exists for is unchanged: the BATCH and the VERSION stay fork-owned here.
   FeatureHighlight.personPicture,
   FeatureHighlight.personSearch,
+  FeatureHighlight.placeSearch,
+  FeatureHighlight.backupPictures,
+  FeatureHighlight.largeDuplicates,
+  // Not on iOS: these are fixes of the Android app.
+  FeatureHighlight.androidFixes,
 ];

@@ -3,6 +3,7 @@ import { reactivePageMock as mockPage } from '#lib/gallery/__mocks__/reactive-pa
 import { addAssetsToAlbumWithOutcome } from '#lib/gallery/album/album-add.ts';
 import { authManager } from '#lib/managers/auth-manager.svelte.ts';
 import { getAlbumAssetsActions } from '#lib/services/album.service.ts';
+import { getTimelineManagerTimeBuckets } from '#lib/utils/timeline-zoom-navigation.ts';
 import { factory } from '#test/unit/factories.ts';
 import {
   AlbumUserRole,
@@ -15,14 +16,19 @@ import {
   type SharedSpaceMemberResponseDto,
   type SharedSpaceResponseDto,
 } from '@immich/sdk';
-import type { Component } from 'svelte';
+import { flushSync, type Component } from 'svelte';
 import { init, register, waitLocale } from 'svelte-i18n';
 import { expect } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import { page, userEvent } from 'vitest/browser';
 import { goto } from '$app/navigation';
 import SpaceAlbumDetailPage from './+page.svelte';
-import { mockTimelineState, resetMockTimelineState, setMockTimelineEmpty } from './mock-timeline-state';
+import {
+  mockTimelineState,
+  mountedTimelines,
+  resetMockTimelineState,
+  setMockTimelineEmpty,
+} from './mock-timeline-state';
 
 vi.mock('#lib/components/layouts/UserPageLayout.svelte', async () => {
   const { default: MockComponent } = await import('#lib/components/spaces/mock-user-page-layout.test-wrapper.svelte');
@@ -412,6 +418,51 @@ describe('Space album detail page', () => {
       .toHaveAttribute('data-space', JSON.stringify({ id: 'space-1', canWrite: true }));
   });
 
+  // #996: the viewer shows comments and likes when the timeline hands it a shared album. The server lets only the
+  // people added to the album comment (ActivityAccess.checkCreateAccess); a Space member who is not one of them gets the
+  // album with its owner as the only user (getAlbumResponseOverlay), whatever `shared` says.
+  describe('comments and likes in the photo viewer (#996)', () => {
+    const albumUser = (id: string, role: AlbumUserRole) => ({ user: factory.user({ id }), role });
+    const owner = albumUser('album-owner', AlbumUserRole.Owner);
+
+    it.each([
+      {
+        viewer: 'the album owner',
+        albumUsers: [
+          albumUser('current-user-id', AlbumUserRole.Owner),
+          albumUser('someone-else', AlbumUserRole.Viewer),
+        ],
+        shown: true,
+      },
+      {
+        viewer: 'an album editor',
+        albumUsers: [owner, albumUser('current-user-id', AlbumUserRole.Editor)],
+        shown: true,
+      },
+      {
+        viewer: 'an album viewer',
+        albumUsers: [owner, albumUser('current-user-id', AlbumUserRole.Viewer)],
+        shown: true,
+      },
+      { viewer: 'a Space member who is not in the album', albumUsers: [owner], shown: false },
+      // The same answer as on the album's own page, which offers no comments until the album has a second user.
+      {
+        viewer: 'the owner of an album nobody was added to',
+        albumUsers: [albumUser('current-user-id', AlbumUserRole.Owner)],
+        shown: false,
+      },
+    ])('$viewer: $shown', async ({ albumUsers, shown }) => {
+      await renderPage({
+        members: [makeMember(SharedSpaceRole.Viewer)],
+        album: makeAlbum({ shared: true, albumUsers }),
+      });
+
+      const timeline = page.getByTestId('space-album-timeline');
+      await expect.element(timeline).toHaveAttribute('data-is-shared', String(shown));
+      await expect.element(timeline).toHaveAttribute('data-album', shown ? 'album-1' : '');
+    });
+  });
+
   it('browse timeline carries the space capability as read-only for a viewer', async () => {
     await renderPage({ members: [makeMember(SharedSpaceRole.Viewer)] });
     await expect
@@ -583,6 +634,25 @@ describe('Space album detail page', () => {
   // not pull in another member's photo even though the space timeline's "+" can push
   // the very same photo into the very same album (#764 contribution). The Space tab
   // closes that asymmetry by sourcing the picker from the space pool.
+  it('keeps the picker’s temporal buckets while its timeline reloads', async () => {
+    const june = { timeBucket: '2024-06-01', count: 3 };
+    vi.mocked(getTimelineManagerTimeBuckets).mockImplementation(
+      (source) => (source as { timelineBuckets?: (typeof june)[] } | undefined)?.timelineBuckets ?? [],
+    );
+    mockTimelineState.timelineBuckets = [june];
+    await renderPage();
+    await userEvent.click(page.getByTestId('add-photos-button'));
+    const panel = page.getByTestId('filter-panel');
+    await expect.element(panel).toHaveAttribute('data-time-buckets', june.timeBucket);
+
+    const manager = mountedTimelines.at(-1)!;
+    manager.isInitialized = false;
+    manager.timelineBuckets = [];
+    flushSync();
+
+    await expect.element(panel).toHaveAttribute('data-time-buckets', june.timeBucket);
+  });
+
   describe('picker source toggle', () => {
     const openPicker = async () => {
       await userEvent.click(page.getByTestId('add-photos-button'));
@@ -862,15 +932,23 @@ describe('Space album detail page', () => {
     expect(bar).toHaveAttribute('data-has-add-all', 'true');
   });
 
-  it('browse: when filtered to empty, the filtered-empty block replaces the timeline; clear restores it', async () => {
+  it('browse: when filtered to empty, the shared empty state shows under the album title in the mounted timeline; clear restores it', async () => {
     setMockTimelineEmpty();
     await renderPage();
     await userEvent.click(page.getByTestId('filter-panel-add-person'));
-    await expect.element(page.getByTestId('browse-filtered-empty')).toBeInTheDocument();
-    await expect.element(page.getByTestId('space-album-timeline')).not.toBeInTheDocument();
-    await userEvent.click(page.getByTestId('browse-clear-filters'));
-    await expect.element(page.getByTestId('browse-filtered-empty')).not.toBeInTheDocument();
-    await expect.element(page.getByTestId('space-album-timeline')).toBeInTheDocument();
+    await expect.element(page.getByTestId('empty-state-message')).toMatchTextContent('No photos match your filters');
+    await expect
+      .element(page.getByTestId('empty-state-message'))
+      .toMatchTextContent('Clear the filters to see your photos again.');
+    // Not hidden, not unmounted (unmounting resets the timeline's manager and the page would mount it again,
+    // forever): the album's title and description stay above the message.
+    const timeline = page.getByTestId('space-album-timeline');
+    await expect.element(timeline).toBeInTheDocument();
+    expect(timeline.element().closest('.hidden')).toBeNull();
+    expect(timeline.element().contains(page.getByTestId('empty-state-message').element())).toBe(true);
+    await expect.element(timeline.getByTestId('album-details')).toBeInTheDocument();
+    await userEvent.click(page.getByTestId('empty-state-clear'));
+    await expect.element(page.getByTestId('empty-state-message')).not.toBeInTheDocument();
   });
 
   it('browse: the FilterPanel is hidden when the album is genuinely empty (no assets, no filters)', async () => {
@@ -920,16 +998,16 @@ describe('Space album detail page', () => {
     await expect.element(page.getByTestId('active-filters-bar')).toBeInTheDocument();
   });
 
-  it('add mode: filtered-empty replaces the picker timeline; clear restores it', async () => {
+  it('add mode: the shared empty state shows over a hidden picker timeline; clear restores it', async () => {
     setMockTimelineEmpty();
     await renderPage({ members: [makeMember(SharedSpaceRole.Editor)], album: makeAlbum({ id: 'album-1' }) });
     await userEvent.click(page.getByTestId('add-photos-button'));
     await userEvent.click(page.getByTestId('filter-panel-add-person'));
-    await expect.element(page.getByTestId('picker-filtered-empty')).toBeInTheDocument();
-    await expect.element(page.getByTestId('space-album-timeline')).not.toBeInTheDocument();
-    await userEvent.click(page.getByTestId('picker-clear-filters'));
-    await expect.element(page.getByTestId('picker-filtered-empty')).not.toBeInTheDocument();
-    await expect.element(page.getByTestId('space-album-timeline')).toBeInTheDocument();
+    await expect.element(page.getByTestId('empty-state-message')).toMatchTextContent('No photos match your filters');
+    expect(page.getByTestId('space-album-timeline').element().closest('.hidden')).not.toBeNull();
+    await userEvent.click(page.getByTestId('empty-state-clear'));
+    await expect.element(page.getByTestId('empty-state-message')).not.toBeInTheDocument();
+    expect(page.getByTestId('space-album-timeline').element().closest('.hidden')).toBeNull();
   });
 
   it('picker filters are reset after a successful add (returns to browse with no active filters)', async () => {
@@ -1471,7 +1549,7 @@ describe('Space album detail page', () => {
 
       await renderPage();
 
-      await userEvent.click(page.getByTestId('browse-clear-filters'));
+      await userEvent.click(page.getByTestId('empty-state-clear'));
 
       await vi.waitFor(() => {
         const [target] = vi.mocked(goto).mock.calls.at(-1) as [string];

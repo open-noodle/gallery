@@ -55,6 +55,15 @@ class MotionTest {
   }
 
   @Test
+  fun `a movement is over once what is left of it can't be seen`() {
+    val spec = MotionPolicy.Full.movement(Spring.Photo, visible = 1f) as SpringSpec<Float>
+    assertEquals(Spring.Photo.damping to Spring.Photo.stiffness, spec.dampingRatio to spec.stiffness)
+    assertEquals(1f, spec.visibilityThreshold)
+    assertEquals("the system's own, if nothing is said", null, (MotionPolicy.Full.movement<Float>(Spring.Photo) as SpringSpec<Float>).visibilityThreshold)
+    assertTrue(MotionPolicy.Reduced.movement(Spring.Photo, visible = 1f) is SnapSpec<Float>)
+  }
+
+  @Test
   fun `the mark swirls for 1100 ms eased in and out, and with less motion it fades for 160 ms`() {
     val full = MotionPolicy.Full.swirl<Float>() as TweenSpec<Float>
     assertEquals(1100, full.durationMillis)

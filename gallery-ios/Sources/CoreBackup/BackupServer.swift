@@ -69,8 +69,9 @@ struct BackupServer: Sendable {
     }
   }
 
-  func stack(_ top: RemoteId, on below: RemoteId) async throws {
-    _ = try await call("POST", ["stacks"], ["assetIds": ["\(top)", "\(below)"]])
+  /// The first is the cover. A stack whose cover is among them comes along whole.
+  func stack(_ assets: [RemoteId]) async throws {
+    _ = try await call("POST", ["stacks"], ["assetIds": assets.map(\.description)])
   }
 
   /// Into an album. The server answers for each photo (added, there already, not allowed); whatever it says, there is nothing

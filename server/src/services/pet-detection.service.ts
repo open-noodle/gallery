@@ -30,6 +30,7 @@ export class PetDetectionService extends BaseService {
       mediaRepository: this.mediaRepository,
       personRepository: this.personRepository,
       petFaceRepository: this.petFaceRepository,
+      sharedSpaceRepository: this.sharedSpaceRepository,
       videoFaceRepository: this.videoFaceRepository,
       backendMedia: this.backendMedia,
       logger: this.logger,

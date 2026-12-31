@@ -1,5 +1,5 @@
 import { StorageFolder } from 'src/enum.js';
-import { isInStorageFolder, toS3Key } from 'src/gallery/utils/s3-key.js';
+import { isInStorageFolder, storageFolderOfKey, toS3Key } from 'src/gallery/utils/s3-key.js';
 
 describe('toS3Key', () => {
   it('should keep a key as it is', () => {
@@ -58,5 +58,22 @@ describe('isInStorageFolder', () => {
     { label: 'the folder itself', path: '/data/encoded-video', expected: false },
   ])('should be $expected for $label', ({ path, expected }) => {
     expect(isInStorageFolder(path, StorageFolder.EncodedVideo, '/data')).toBe(expected);
+  });
+});
+
+describe('storageFolderOfKey', () => {
+  it.each(Object.values(StorageFolder))('should name %s for a key under it', (folder) => {
+    expect(storageFolderOfKey(`${folder}/admin/IMG_1.jpg`)).toBe(folder);
+  });
+
+  it.each([
+    { label: 'a key of an external library', key: 'mnt/photos/IMG_1.jpg' },
+    { label: 'a folder that only starts like library', key: 'library2/a.jpg' },
+    { label: 'a folder that only starts like upload', key: 'uploads/a.jpg' },
+    { label: 'the bare folder name', key: 'library' },
+    { label: 'another case', key: 'Library/a.jpg' },
+    { label: 'the folder name deeper in the key', key: 'mnt/library/a.jpg' },
+  ])('should name none for $label', ({ key }) => {
+    expect(storageFolderOfKey(key)).toBeUndefined();
   });
 });

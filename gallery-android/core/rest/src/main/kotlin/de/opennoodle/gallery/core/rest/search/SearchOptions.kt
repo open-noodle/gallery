@@ -18,6 +18,8 @@ data class SearchAvailability(
   val hasFavorites: Boolean,
   val hasAssetsInAlbum: Boolean,
   val hasAssetsNotInAlbum: Boolean,
+  /** Whether a favourite another member shares with a space matches; false from a server that does not say. */
+  val hasSharedFavorites: Boolean = false,
 )
 
 /**

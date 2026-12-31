@@ -200,10 +200,10 @@ function getScrolledElementSelector(element: Element) {
     return `[data-gallery-asset-id="${assetId}"]`;
   }
 
-  const bucketYear = element.dataset.galleryBucketYear;
-  const bucketMonth = element.dataset.galleryBucketMonth;
+  const bucketYear = element.dataset.periodYear;
+  const bucketMonth = element.dataset.periodMonth;
   if (bucketYear && bucketMonth) {
-    return `[data-gallery-bucket-year="${bucketYear}"][data-gallery-bucket-month="${bucketMonth}"]`;
+    return `[data-period-year="${bucketYear}"][data-period-month="${bucketMonth}"]`;
   }
 
   return undefined;
@@ -252,7 +252,7 @@ function assetsWithOffscreenAugustTarget() {
 
 describe('GalleryViewer grouping', () => {
   beforeAll(async () => {
-    // Load the real en bundle so the TimelineBucketCard accessible names
+    // Load the real en bundle so the card's accessible names
     // (`$t('timeline_overview_card_semantics', { values: { period, countLabel, action } })`)
     // resolve to English text ("2015, 2 photos, show months") instead of the raw key.
     // The grouping tests target individual cards by their period + photo-count label, so
@@ -326,12 +326,12 @@ describe('GalleryViewer grouping', () => {
       expect(page.getByTestId('active-filters-bar').query()).not.toBeInTheDocument();
       expect(page.getByTestId('timeline-grouping-month').element()).toHaveAttribute('aria-pressed', 'true');
       expect(page.getByTestId('timeline-bucket-card').elements()).toHaveLength(3);
-      expect(page.getByRole('button', { name: /Jan 2016, 1 photo/i }).element()).toBeInTheDocument();
-      expect(page.getByRole('button', { name: /Aug 2015, 1 photo/i }).element()).toBeInTheDocument();
-      expect(page.getByRole('button', { name: /Jan 2015, 1 photo/i }).element()).toBeInTheDocument();
+      expect(page.getByRole('button', { name: /January 2016, 1 photo/i }).element()).toBeInTheDocument();
+      expect(page.getByRole('button', { name: /August 2015, 1 photo/i }).element()).toBeInTheDocument();
+      expect(page.getByRole('button', { name: /January 2015, 1 photo/i }).element()).toBeInTheDocument();
     });
 
-    await userEvent.click(page.getByRole('button', { name: /Aug 2015, 1 photo/i }).element());
+    await userEvent.click(page.getByRole('button', { name: /August 2015, 1 photo/i }).element());
 
     await vi.waitFor(() => {
       expect(page.getByTestId('active-filters-bar').query()).not.toBeInTheDocument();
@@ -358,15 +358,15 @@ describe('GalleryViewer grouping', () => {
       await frameQueue.flush();
 
       await vi.waitFor(() => {
-        expect(scrollTracker.scrolledElement).toHaveAttribute('data-gallery-bucket-year', '2015');
-        expect(scrollTracker.scrolledElement).toHaveAttribute('data-gallery-bucket-month', '8');
+        expect(scrollTracker.scrolledElement).toHaveAttribute('data-period-year', '2015');
+        expect(scrollTracker.scrolledElement).toHaveAttribute('data-period-month', '8');
         expect(page.getByTestId('timeline-grouping-month').element()).toHaveAttribute('aria-pressed', 'true');
       });
 
       frameQueue.requestAnimationFrame.mockClear();
       scrollTracker.reset();
 
-      await userEvent.click(page.getByRole('button', { name: /Aug 2015, 1 photo/i }).element());
+      await userEvent.click(page.getByRole('button', { name: /August 2015, 1 photo/i }).element());
 
       await vi.waitFor(() => expect(frameQueue.requestAnimationFrame).toHaveBeenCalled());
       await frameQueue.flush();
@@ -432,7 +432,7 @@ describe('GalleryViewer grouping', () => {
       frameQueue.requestAnimationFrame.mockClear();
       scrollTracker.reset();
 
-      await userEvent.click(page.getByRole('button', { name: /Aug 2015, 1 photo/i }).element());
+      await userEvent.click(page.getByRole('button', { name: /August 2015, 1 photo/i }).element());
 
       await vi.waitFor(() => expect(frameQueue.requestAnimationFrame).toHaveBeenCalled());
       await frameQueue.flush();
@@ -482,7 +482,7 @@ describe('GalleryViewer grouping', () => {
         expect(page.getByTestId('active-filters-bar').query()).not.toBeInTheDocument();
         expect(page.getByTestId('timeline-grouping-month').element()).toHaveAttribute('aria-pressed', 'true');
         expect(page.getByTestId('timeline-bucket-card').elements()).toHaveLength(1);
-        expect(page.getByRole('button', { name: /Jan 2016, 1 photo/i }).element()).toBeInTheDocument();
+        expect(page.getByRole('button', { name: /January 2016, 1 photo/i }).element()).toBeInTheDocument();
       });
       expect(scrollTracker.scrolledElement).toBeUndefined();
     } finally {
@@ -523,7 +523,7 @@ describe('GalleryViewer grouping', () => {
 
     await userEvent.click(page.getByTestId('timeline-grouping-year').element());
     await userEvent.click(page.getByRole('button', { name: /2015, 2 photos/i }).element());
-    await userEvent.click(page.getByRole('button', { name: /Aug 2015, 1 photo/i }).element());
+    await userEvent.click(page.getByRole('button', { name: /August 2015, 1 photo/i }).element());
 
     await vi.waitFor(() => {
       expect(page.getByTestId('active-filters-bar').query()).not.toBeInTheDocument();

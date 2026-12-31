@@ -33,6 +33,12 @@ class Moments(private val strings: Strings, private val is24Hour: Boolean) {
 
   fun dayAndTime(at: Long): String = format("dMMMyyyy $time", at)
 
+  /** "Nov 3, 2026". */
+  fun shortDay(at: Long): String = format("dMMMyyyy", at)
+
+  /** "November 2026". */
+  fun month(at: Long): String = format("yyyyMMMM", at)
+
   /** "Tuesday" within the last days, else the date. */
   fun weekday(at: Long, now: Long): String = if (now - at < 6 * DAY) format("EEEE", at) else day(at, now)
 
@@ -89,6 +95,12 @@ fun Strings.sentence(said: Said, moments: Moments, now: Long): String = when (sa
   Case.Some -> count(S.backup_say_some, said.count)
   Case.Kept -> count(S.backup_say_kept, said.count)
   Case.Done -> count(S.backup_say_done, said.count)
+}
+
+/** How far back the backup is. */
+fun Strings.reach(reach: Reach, moments: Moments): String = when (reach) {
+  is Reach.Working -> get(S.backup_reach_now, "month" to moments.month(reach.at))
+  is Reach.Next -> get(S.backup_reach_next, "month" to moments.month(reach.at))
 }
 
 /** One line of why. Null where the sentence says it all. */

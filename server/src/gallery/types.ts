@@ -51,7 +51,7 @@ export interface ISpacePersonSuggestionScanJob extends IBaseJob {
   id: string;
 }
 
-export interface ISharedSpaceFaceMatchJob extends IBaseJob {
+export interface ISharedSpaceFaceMatchJob extends IDelayedJob {
   spaceId: string;
   assetId: string;
   source?: 'identity-backfill';
@@ -118,6 +118,8 @@ export interface IStorageMigrationJob {
   batchId: string;
   direction: 'toS3' | 'toDisk';
   deleteSource: boolean;
+  /** absent on a job queued by an older build, which then leaves external libraries on disk */
+  includeExternalLibraries?: boolean;
 }
 
 export interface IStorageMigrationQueueAllJob {
@@ -135,6 +137,8 @@ export interface IStorageMigrationQueueAllJob {
   };
   concurrency: number;
   batchId: string;
+  /** absent on a job queued by an older build, which then leaves external libraries on disk */
+  includeExternalLibraries?: boolean;
 }
 
 export interface JobTypeCounts {

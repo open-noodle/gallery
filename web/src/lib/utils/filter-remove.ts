@@ -53,7 +53,7 @@ export function handleRemoveFilter(filters: FilterState, type: string, id?: stri
     }
     case 'favorites':
     case 'isFavorite': {
-      return { ...filters, isFavorite: undefined };
+      return { ...filters, isFavorite: undefined, sharedFavorites: undefined };
     }
     case 'albums': {
       return { ...filters, isNotInAlbum: undefined, isInAlbum: undefined };
@@ -67,6 +67,9 @@ export function handleRemoveFilter(filters: FilterState, type: string, id?: stri
     case 'aspect': {
       // One chip per class: the id names the class, and no id clears the whole section.
       return { ...filters, aspectClasses: id ? (filters.aspectClasses ?? []).filter((c) => c !== id) : [] };
+    }
+    case 'unidentifiedPeople': {
+      return { ...filters, hasUnidentifiedPeople: undefined };
     }
     case 'timeline': {
       return clearTimelineTemporalFilter(filters);

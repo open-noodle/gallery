@@ -33,6 +33,9 @@ import de.opennoodle.gallery.core.model.DeviceKey
 /** Monday, 1 December 2025, 16:00 in UTC. */
 internal const val NOW = 1_764_604_800_000L
 
+/** Saturday, 15 November 2025, 12:00 in UTC: November everywhere. */
+internal const val NOVEMBER = 1_763_208_000_000L
+
 internal fun album(
   name: String, count: Int, selection: AlbumSelection = AlbumSelection.None, bytes: Long = count * 4_000_000L, camera: Boolean = name == "Camera", mounted: Boolean = true,
 ) = DeviceAlbum(
@@ -58,7 +61,7 @@ internal fun totals(
 }
 
 internal fun uploading(n: Int) = List(n) { i ->
-  UploadingFile(Source.Device(DeviceKey("external_primary", "v1", 100L + i)), "IMG_$i.jpg", 1_000_000L * (i + 1), 4_000_000, UploadKind.Automatic)
+  UploadingFile(Source.Device(DeviceKey("external_primary", "v1", 100L + i)), "IMG_$i.jpg", 1_000_000L * (i + 1), 4_000_000, UploadKind.Automatic, createdAt = NOVEMBER - i * DAY)
 }
 
 internal fun situation(
@@ -82,8 +85,10 @@ internal fun situation(
   link: ServerLink? = ServerLink("https://photos.example.org", ServerState.Reachable),
   missing: Set<String> = emptySet(),
   phase: IndexPhase = if (indexed) IndexPhase.UpToDate else IndexPhase.Scanning("external_primary", 100),
+  newestLeft: Long? = null,
+  newestLeftWaits: Boolean = false,
 ) = Situation(
-  BackupStatus(reason, photos, videos, totals, onlyPicked, uploading(uploading), checkedAt, held, enabled, running, leftForNow, NOW - 28 * DAY), albums,
+  BackupStatus(reason, photos, videos, totals, onlyPicked, uploading(uploading), checkedAt, held, enabled, running, leftForNow, NOW - 28 * DAY, newestLeft, newestLeftWaits), albums,
   IndexStatus(DeviceAccess(if (onlyPicked) MediaAccess.Partial else MediaAccess.Full, true), phase, if (indexed) NOW else null, 0, missing),
   HashStatus(if (hashingStuck) HashPhase.UpToDate else HashPhase.Running, HashCounts.None.copy(waiting = if (hashingStuck) 0 else totals?.hashing ?: 0)),
   link, SyncStatus(completedAt = checkedAt), background, NOW,
@@ -116,7 +121,7 @@ internal val States: Map<String, Pair<Situation, SystemFacts>> = buildMap {
   state("offline", situation(null, GlobalReason.Offline, link = away.copy(offline = true)))
   blocked("offline-waiting", GlobalReason.Offline, link = away.copy(offline = true))
   state("offline-done", situation(totals(), GlobalReason.Offline, link = away.copy(offline = true), checkedAt = NOW - 5 * 3_600_000))
-  state("server-away", situation(waiting, GlobalReason.ServerUnreachable, link = away, checkedAt = NOW - 6 * DAY))
+  state("server-away", situation(waiting, GlobalReason.ServerUnreachable, link = away, checkedAt = NOW - 6 * DAY, newestLeft = NOVEMBER))
   blocked("wrong-server", GlobalReason.NotThisServer, link = ServerLink("https://photos.example.org", notThisServer = true))
   blocked("cannot-read", GlobalReason.CannotReadServer, null)
   blocked("checking", GlobalReason.Checking, null)
@@ -125,12 +130,12 @@ internal val States: Map<String, Pair<Situation, SystemFacts>> = buildMap {
   blocked("server-trouble", GlobalReason.ServerTrouble)
   blocked("quota", GlobalReason.QuotaFull)
   blocked("unmetered", GlobalReason.NoUnmeteredNetwork)
-  state("videos-unmetered", situation(totals(12_468, ready = 12), videos = GlobalReason.NoUnmeteredNetwork, leftForNow = true))
+  state("videos-unmetered", situation(totals(12_468, ready = 12), videos = GlobalReason.NoUnmeteredNetwork, leftForNow = true, newestLeft = NOVEMBER, newestLeftWaits = true))
   blocked("battery", GlobalReason.BatteryLow)
   blocked("charger", GlobalReason.NotCharging)
   state("paused", situation(waiting, GlobalReason.Paused, background = Background(pausedUntil = NOW + 3_600_000)))
   state("stale", situation(waiting, GlobalReason.NoUnmeteredNetwork, goodAt = NOW - 9 * DAY), SystemFacts(bucket = StandbyBucket.Rare))
-  state("uploading", situation(waiting.copy(keptAsDuplicate = 12, notSupported = 4, inServerTrash = 2, total = waiting.total + 14), uploading = 3))
+  state("uploading", situation(waiting.copy(keptAsDuplicate = 12, notSupported = 4, inServerTrash = 2, total = waiting.total + 14), uploading = 3, newestLeft = NOVEMBER))
   state("preparing", situation(totals(12_000, hashing = 480)))
   state("queued", situation(waiting))
   state("unread", situation(totals(12_477, hashing = 3), hashingStuck = true))

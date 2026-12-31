@@ -28,6 +28,10 @@ public struct DatabaseBackupFacts: BackupFacts {
     }
   }
 
+  public func left(_ session: Session, after: BackupCursor?, limit: Int) async throws -> BackupWork {
+    try await db.read { try $0.backupWork(session, after: after, limit: limit, hashedOnly: false) }
+  }
+
   public func counts(
     _ session: Session, sha1s: [Data], keys: [DeviceKey]
   ) async throws -> (counts: BackupCounts, bySha1: [WaitingCounts], byKey: [Bool])? {
@@ -64,13 +68,26 @@ public struct DatabaseBackupFacts: BackupFacts {
   public func copies(_ session: Session, _ sha1s: [Data]) async throws -> [SyncedCopy] {
     try await db.read { sql in
       guard try sql.isComplete(session) else { return sha1s.map { _ in SyncedCopy(copy: .none, id: nil, video: nil) } }
-      return try sha1s.map { sha1 in
-        let rows = try sql.query(copyStatement, session.account.userId, sha1) { row in
-          SyncedCopy(
-            copy: row.bool(1) ? .trashed : row.bool(2) ? .locked : .untrashed, id: row.id(0), video: row.idOrNil(3)
-          )
-        }
-        return rows.first ?? SyncedCopy(copy: .none, id: nil, video: nil)
+      return try sha1s.map { try copy(sql, session, $0) }
+    }
+  }
+
+  private func copy(_ sql: Sql, _ session: Session, _ sha1: Data) throws -> SyncedCopy {
+    try sql.single(copyStatement, session.account.userId, sha1) { row in
+      SyncedCopy(copy: row.bool(1) ? .trashed : row.bool(2) ? .locked : .untrashed, id: row.id(0), video: row.idOrNil(3))
+    } ?? SyncedCopy(copy: .none, id: nil, video: nil)
+  }
+
+  public func burst(_ session: Session, of key: DeviceKey) async throws -> [BurstFrame]? {
+    try await db.read { sql in
+      guard try sql.isComplete(session),
+            let burst = try sql.single("SELECT burst_id FROM device_asset WHERE id = ?1", key.localIdentifier, row: { $0.textOrNil(0) })
+      else { return nil }
+      guard let burst else { return [] }
+      return try sql.query(burstStatement, burst) { ($0.text(0), $0.bool(1), $0.blobOrNil(2)) }.map { id, isCover, sha1 in
+        let copy = try sha1.map { try copy(sql, session, $0) } ?? SyncedCopy(copy: .none, id: nil, video: nil)
+        let stackCover = try copy.id.flatMap { try sql.single(stackCoverStatement, $0) { $0.id(0) } }
+        return BurstFrame(device: DeviceKey(id), isCover: isCover, sha1: sha1, copy: copy, stackCover: stackCover)
       }
     }
   }
@@ -173,6 +190,13 @@ let copyStatement = """
   FROM remote_asset r WHERE r.checksum = ?2 AND \(mine)
   ORDER BY r.deleted_at IS NOT NULL, r.visibility = 'locked', r.live_photo_video_id IS NULL, r.id LIMIT 1
   """
+
+let burstStatement = """
+  SELECT id, burst_role = \(BurstPlace.Role.cover.rawValue), checksum FROM device_asset WHERE burst_id = ?1
+  ORDER BY burst_role <> \(BurstPlace.Role.cover.rawValue), created_at, id
+  """
+
+let stackCoverStatement = "SELECT s.primary_asset_id FROM remote_asset r JOIN stack s ON s.id = r.stack_id WHERE r.id = ?1"
 
 private let cloudStatement = """
   SELECT \(backupItemOf("NULL"))
