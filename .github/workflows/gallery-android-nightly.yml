@@ -9,7 +9,8 @@ on:
         default: '1500'
         type: string
   schedule:
-    - cron: '17 2 * * *'
+    # GitHub starts this repository's schedules six to ten hours late (December 2026), so this one runs at night.
+    - cron: '17 18 * * *'
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
