@@ -1,0 +1,138 @@
+import contextlib
+import io
+import json
+import pathlib
+import sys
+import tempfile
+import unittest
+from unittest import mock
+
+sys.path.insert(0, str(pathlib.Path(__file__).parents[1] / 'realbench'))
+
+import samples  # noqa: F401 (puts tools/ on the path)
+import bench
+import builds
+import run
+from test_bench import AWAKE, UNLOCKED
+
+PASSED = 'INSTRUMENTATION_STATUS_CODE: 0\n\nOK (1 test)\n'
+
+
+def benchmark_json(name):
+    return json.dumps({'benchmarks': [{'name': name, 'metrics': {'timeMs': {'runs': [3.0, 1.0, 2.0]}}, 'sampledMetrics': {
+        'frameOverrunMs': {'runs': [[-5.0, 10.0], [-4.0, -3.0], [-2.0, -1.0]]}}}]})
+
+
+class FakeDevice:
+    """Answers like adb, and remembers what it was asked."""
+
+    def __init__(self, sha='built', **answers):
+        self.sha, self.answers, self.calls = sha, answers, []
+
+    def shell(self, *args):
+        text = ' '.join(args)
+        self.calls.append(f'shell {text}')
+        for key, value in {
+            'dumpsys power': AWAKE, 'dumpsys thermalservice': 'Thermal Status: 0\n', 'low_power': '0',
+            'sha256sum': f'{self.sha}  /data/app/x/base.apk', 'pm path': 'package:/data/app/x/base.apk', 'am instrument': PASSED,
+            'first-sync.json': '{"syncMs": 40000, "peakPssMb": 300}', 'getprop': 'x', **self.answers,
+        }.items():
+            if key in text:
+                return value
+        if 'dumpsys deviceidle' in text:
+            return UNLOCKED
+        if 'benchmarkData.json' in text:
+            return benchmark_json('it')
+        return ''
+
+    def install(self, apk):
+        self.calls.append(f'install {apk}')
+
+    def adb(self, *args):
+        self.calls.append(' '.join(args))
+        return ''
+
+
+class RunTest(unittest.TestCase):
+    BUILD = builds.Build('v1', 'c0ffee', pathlib.Path('/builds/c0ffee.apk'), 'built')
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.out = pathlib.Path(folder.name) / '1-v1.json'
+        for patch in (mock.patch.object(run.library, 'count', lambda: run.library.PHOTOS), mock.patch.object(run.library, 'ping', lambda: self.up)):
+            patch.start()
+            self.addCleanup(patch.stop)
+        self.up = True
+
+    def measure(self, device):
+        with contextlib.redirect_stdout(io.StringIO()):
+            run.measure(device, self.BUILD, self.out, traces=None, sleep=lambda s: None)
+        return json.loads(self.out.read_text())
+
+    def test_every_journey_is_kept_with_what_was_measured(self):
+        result = self.measure(FakeDevice())
+        self.assertEqual('c0ffee', result['commit'])
+        self.assertEqual(run.library.SEED, result['seed'])
+        self.assertEqual({'firstSync', *run.JOURNEYS}, set(result['journeys']))
+        self.assertEqual(40000, result['journeys']['firstSync']['syncMs'][0])
+
+    def test_the_store_app_is_never_named(self):
+        device = FakeDevice()
+        self.measure(device)
+        for call in device.calls:
+            self.assertNotRegex(call, r'de\.opennoodle\.gallery(?!\.(preview|bench))')
+        self.assertTrue(any('de.opennoodle.gallery.preview' in call for call in device.calls))
+
+    def refused(self, device, why):
+        with self.assertRaisesRegex(bench.Unusable, why):
+            self.measure(device)
+        self.assertFalse(self.out.exists())
+
+    def test_another_apk_on_the_device_stops_the_run(self):
+        device = FakeDevice(sha='another')
+        self.refused(device, 'not the build')
+        self.assertFalse([c for c in device.calls if 'am instrument' in c])
+
+    def test_a_server_that_went_away_is_no_result(self):
+        self.up = False
+        self.refused(FakeDevice(), 'server')
+
+    def test_a_library_that_is_not_whole_is_refused(self):
+        with mock.patch.object(run.library, 'count', lambda: 199_999):
+            self.refused(FakeDevice(), '199999')
+
+    def test_a_locked_screen_is_refused(self):
+        self.refused(FakeDevice(**{'dumpsys deviceidle': 'mScreenOn=true\nmScreenLocked=true'}), 'locked')
+
+    def test_a_journey_that_failed_is_no_result(self):
+        self.refused(FakeDevice(**{'am instrument': 'java.lang.AssertionError: no viewer\nFAILURES!!!\nTests run: 1,  Failures: 1'}), 'no viewer')
+
+    def test_a_journey_that_was_skipped_is_no_result(self):
+        self.refused(FakeDevice(**{'am instrument': 'INSTRUMENTATION_STATUS_CODE: -4\n\nOK (1 test)\n'}), 'skipped')
+
+
+    def test_a_trial_takes_one_pass_and_says_so_in_its_result(self):
+        device = FakeDevice()
+        with contextlib.redirect_stdout(io.StringIO()):
+            run.measure(device, self.BUILD, self.out, traces=None, trial=True, sleep=lambda s: None)
+        self.assertTrue(json.loads(self.out.read_text())['trial'])
+        self.assertTrue(all('iterations 1' in call for call in device.calls if 'am instrument' in call))
+        self.assertNotIn('iterations', ' '.join(self.calls_of_a_full_run()))
+
+    def calls_of_a_full_run(self):
+        device = FakeDevice()
+        self.measure(device)
+        return device.calls
+
+
+class SummaryTest(unittest.TestCase):
+    def test_frames_are_counted_for_each_pass(self):
+        kept = run.summary(json.loads(benchmark_json('it')))
+        self.assertEqual([3.0, 1.0, 2.0], kept['timeMs'])
+        self.assertEqual([50.0, 0.0, 0.0], kept['lateFramesPercent'])
+        self.assertEqual([10.0, -3.0, -1.0], kept['frameOverrunMs:max'])
+
+
+if __name__ == '__main__':
+    unittest.main()

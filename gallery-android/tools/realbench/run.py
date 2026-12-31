@@ -1,0 +1,149 @@
+#!/usr/bin/env python3
+"""Measures builds of the real app over a large library, one after the other on one device.
+
+  run.py SERIAL REF [REF...] [--traces FOLDER] [--trial]
+
+A REF is a tag or a commit, measured in the order given. Name one twice, first and last: the difference between its two measurements
+is the noise that report.py holds the others to. Results go to bench/real-results/DATE/MODEL/N-REF.json.
+
+It replaces the app `de.opennoodle.gallery.preview` on the device and everything in it, and never touches the store app. Plug the
+device in, unlock it and leave it alone; about ten minutes a build. A run that is disturbed ends with an error and leaves no result.
+"""
+import argparse
+import datetime
+import json
+import os
+import pathlib
+import re
+import statistics
+import subprocess
+import sys
+import tempfile
+import time
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
+
+import bench
+import builds
+import library
+
+APP = 'de.opennoodle.gallery.preview'
+DRIVER = 'de.opennoodle.gallery.bench'
+TEST = f'{DRIVER}.RealAppBenchmark'
+OUT = f'/sdcard/Android/media/{DRIVER}/realbench'
+RESULTS = builds.ANDROID / 'bench' / 'real-results'
+JOURNEYS = ['coldStart', 'timelineFling', 'timelineScrub', 'photoAndDetails', 'searchFilter', 'searchName']
+JOURNEY_LIMIT_S = 1200
+TRIAL = ['-e', 'iterations', '1', '-e', 'androidx.benchmark.suppressErrors', 'EMULATOR']
+
+
+class Device(bench.Device):
+    def adb(self, *args):
+        return self._adb(*args)
+
+    def shell(self, *args):
+        return self._adb('shell', *args, check=False, timeout=JOURNEY_LIMIT_S)
+
+
+def percentile(values, part):
+    ordered = sorted(values)
+    return ordered[min(len(ordered) - 1, round(part * (len(ordered) - 1)))]
+
+
+def summary(data):
+    """One number a pass for every metric. Of the frames: what they took, how late they were (above zero), and how many were."""
+    [measured] = data['benchmarks']
+    kept = {name: metric['runs'] for name, metric in measured['metrics'].items()}
+    for name, metric in measured.get('sampledMetrics', {}).items():
+        for label, value in (('p50', lambda v: percentile(v, .5)), ('p99', lambda v: percentile(v, .99)), ('max', max)):
+            kept[f'{name}:{label}'] = [round(value(frames), 2) for frames in metric['runs']]
+        if name == 'frameOverrunMs':
+            kept['lateFramesPercent'] = [round(100 * statistics.mean(late > 0 for late in frames), 2) for frames in metric['runs']]
+    return kept
+
+
+def installed_hash(device):
+    path = device.shell('pm', 'path', APP).strip().removeprefix('package:')
+    return device.shell('sha256sum', path).split()[0] if path else None
+
+
+def journey(device, name, trial=False):
+    """Runs one test of the driver in a folder of its own, and returns nothing unless it ran and passed."""
+    device.shell('rm', '-rf', OUT)
+    device.shell('mkdir', '-p', OUT)
+    said = device.shell(
+        'am', 'instrument', '-w', '-r', '-e', 'realbench', str(library.PORT), '-e', 'additionalTestOutputDir', OUT,
+        '-e', 'class', f'{TEST}#{name}', *(TRIAL if trial else []), f'{DRIVER}/androidx.test.runner.AndroidJUnitRunner')
+    if 'STATUS_CODE: -4' in said or 'STATUS_CODE: -3' in said:
+        raise bench.Unusable(f'{name} was skipped')
+    if not re.search(r'^OK \(1 test\)', said, re.M):
+        why = next((line for line in said.splitlines() if re.search(r'(Error|Exception)\b', line)), said.strip()[-500:])
+        raise bench.Unusable(f'{name}: {why[:1500]}')
+    if not library.ping():
+        raise bench.Unusable(f'the server was gone after {name}')
+
+
+def measure(device, build, out, traces, trial=False, sleep=time.sleep, now=time.monotonic):
+    bench.require_usable(device)
+    if (photos := library.count()) != library.PHOTOS:
+        raise bench.Unusable(f'the library has {photos} photos')
+    device.adb('reverse', f'tcp:{library.PORT}', f'tcp:{library.PORT}')
+    device.install(build.apk)
+    if installed_hash(device) != build.sha256:
+        raise bench.Unusable(f'the app on the device is not the build of {build.ref}')
+
+    result = {
+        'ref': build.ref, 'commit': build.commit, 'sha256': build.sha256, 'image': library.IMAGE, 'photos': library.PHOTOS,
+        'seed': library.SEED, 'device': bench.device_info(device), 'conditions': [bench.conditions(device, 'start')], 'journeys': {}}
+    if trial:
+        result['trial'] = True
+    del result['device']['compile']  # the driver compiles it with its baseline profile, not for speed
+    for name in ['firstSync', *JOURNEYS]:
+        bench.cool(device, sleep, now)
+        bench.require_usable(device)
+        print(f'{build.ref} {name}', flush=True)
+        journey(device, name, trial)
+        if name == 'firstSync':
+            first = json.loads(device.shell('cat', f'{OUT}/first-sync.json'))
+            result['journeys'][name] = {metric: [value] for metric, value in first.items()}
+        else:
+            result['journeys'][name] = summary(json.loads(device.shell('cat', f'{OUT}/{DRIVER}-benchmarkData.json')))
+            if traces:
+                device.adb('pull', OUT, str(traces / f'{out.stem}-{name}'))
+        result['conditions'].append(bench.conditions(device, name))
+    # The driver may not have measured another app than the one that was installed.
+    if installed_hash(device) != build.sha256:
+        raise bench.Unusable('the app was replaced during the run')
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(result, indent=1) + '\n')
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument('serial')
+    parser.add_argument('refs', nargs='+', metavar='REF')
+    parser.add_argument('--traces', type=pathlib.Path, help='keep the Perfetto traces here (large)')
+    parser.add_argument('--trial', action='store_true', help='one pass of each, on an emulator too: whether it works, not how fast it is')
+    args = parser.parse_args()
+    device = Device(args.serial)
+    try:
+        bench.require_usable(device)
+        # All that needs this computer's processor comes before the first measurement.
+        made = [builds.app(ref) for ref in args.refs]
+        device.adb('install', '-r', '-t', str(builds.driver()))
+        kept = pathlib.Path(tempfile.mkdtemp(prefix='realbench-')) if args.trial else RESULTS
+        folder = kept / datetime.date.today().isoformat() / bench.slug(device.shell('getprop', 'ro.product.model').strip())
+        if args.traces:
+            args.traces.mkdir(parents=True, exist_ok=True)
+        for build in made:
+            # The same server for each: as it was made, with nothing of the build before.
+            library.up()
+            measure(device, build, folder / f'{len(list(folder.glob("*.json"))) + 1}-{build.ref[:11]}.json', args.traces, args.trial)
+        device.shell('pm', 'clear', APP)
+        print(f'report.py {os.path.relpath(folder)}')
+    except (bench.Unusable, subprocess.SubprocessError) as problem:
+        sys.exit(f'not a result: {problem}')
+
+
+if __name__ == '__main__':
+    main()
