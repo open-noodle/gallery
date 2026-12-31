@@ -25,7 +25,7 @@ import uuid
 SEED = 20261231
 PHOTOS = 200_000
 TEMPLATES = 300
-PORT = 25111
+PORT = 28811  # far from the ones other sets of testserver.sh take
 IMAGE = 'ghcr.io/open-noodle/gallery-server:v6.0.1'
 EMAIL, PASSWORD = 'alice@test.local', 'password'
 CACHE = pathlib.Path.home() / '.cache' / 'gallery-realbench'

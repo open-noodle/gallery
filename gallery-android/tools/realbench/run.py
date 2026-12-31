@@ -11,6 +11,7 @@ device in, unlock it and leave it alone; about ten minutes a build. A run that i
 """
 import argparse
 import datetime
+import hashlib
 import json
 import pathlib
 import re
@@ -61,9 +62,15 @@ def summary(data):
     return kept
 
 
-def installed_hash(device):
-    path = device.shell('pm', 'path', APP).strip().removeprefix('package:')
+def installed_hash(device, package=APP):
+    path = device.shell('pm', 'path', package).strip().removeprefix('package:')
     return device.shell('sha256sum', path).split()[0] if path else None
+
+
+def install(device, package, apk, sha256):
+    """Only what is not there: some devices ask their owner every time."""
+    if installed_hash(device, package) != sha256:
+        device.adb('install', '-r', '-t', str(apk))
 
 
 def journey(device, name, trial=False):
@@ -71,7 +78,8 @@ def journey(device, name, trial=False):
     device.shell('rm', '-rf', OUT)
     device.shell('mkdir', '-p', OUT)
     said = device.shell(
-        'am', 'instrument', '-w', '-r', '-e', 'realbench', str(library.PORT), '-e', 'additionalTestOutputDir', OUT,
+        # Shaders stay, as they do for a user: dropping them takes a message that Xiaomi's Android does not deliver.
+        'am', 'instrument', '-w', '-r', '-e', 'androidx.benchmark.dropShaders.enable', 'false', '-e', 'realbench', str(library.PORT), '-e', 'additionalTestOutputDir', OUT,
         '-e', 'class', f'{TEST}#{name}', *(TRIAL if trial else []), f'{DRIVER}/androidx.test.runner.AndroidJUnitRunner')
     if 'STATUS_CODE: -4' in said or 'STATUS_CODE: -3' in said:
         raise bench.Unusable(f'{name} was skipped')
@@ -82,12 +90,24 @@ def journey(device, name, trial=False):
         raise bench.Unusable(f'the server was gone after {name}')
 
 
+def compile_with_profile(device):
+    """As an installed app is after its first night: compiled by the profile it ships with. Macrobenchmark would ask a stopped app to
+    unpack the profile, which Xiaomi's Android does not deliver; after the first sync the app is running."""
+    device.shell('am', 'broadcast', '-a', 'androidx.profileinstaller.action.INSTALL_PROFILE', f'{APP}/androidx.profileinstaller.ProfileInstallReceiver')
+    device.shell('sleep', '1')
+    device.shell('cmd', 'package', 'compile', '-f', '-m', 'speed-profile', APP)
+    _, _, about = device.shell('dumpsys', 'package', 'dexopt').partition(f'[{APP}]')
+    status = re.search(r'\[status=([\w-]+)\]', about)
+    if not status or status[1] != 'speed-profile':
+        raise bench.Unusable(f'the app is not compiled with its profile: {status and status[1]}')
+
+
 def measure(device, build, out, traces, trial=False, sleep=time.sleep, now=time.monotonic):
     bench.require_usable(device)
     if (photos := library.count()) != library.PHOTOS:
         raise bench.Unusable(f'the library has {photos} photos')
     device.adb('reverse', f'tcp:{library.PORT}', f'tcp:{library.PORT}')
-    device.install(build.apk)
+    install(device, APP, build.apk, build.sha256)
     if installed_hash(device) != build.sha256:
         raise bench.Unusable(f'the app on the device is not the build of {build.ref}')
 
@@ -96,7 +116,7 @@ def measure(device, build, out, traces, trial=False, sleep=time.sleep, now=time.
         'seed': library.SEED, 'device': bench.device_info(device), 'conditions': [bench.conditions(device, 'start')], 'journeys': {}}
     if trial:
         result['trial'] = True
-    del result['device']['compile']  # the driver compiles it with its baseline profile, not for speed
+    del result['device']['compile']  # not for speed here, but by its profile: compile_with_profile
     for name in ['firstSync', *JOURNEYS]:
         bench.cool(device, sleep, now)
         bench.require_usable(device)
@@ -105,6 +125,7 @@ def measure(device, build, out, traces, trial=False, sleep=time.sleep, now=time.
         if name == 'firstSync':
             first = json.loads(device.shell('cat', f'{OUT}/first-sync.json'))
             result['journeys'][name] = {metric: [value] for metric, value in first.items()}
+            compile_with_profile(device)
         else:
             result['journeys'][name] = summary(json.loads(device.shell('cat', f'{OUT}/{DRIVER}-benchmarkData.json')))
             if traces:
@@ -129,7 +150,8 @@ def main():
         bench.require_usable(device)
         # All that needs this computer's processor comes before the first measurement.
         made = [builds.app(ref) for ref in args.refs]
-        device.adb('install', '-r', '-t', str(builds.driver()))
+        driver = builds.driver()
+        install(device, DRIVER, driver, hashlib.sha256(driver.read_bytes()).hexdigest())
         kept = pathlib.Path(tempfile.mkdtemp(prefix='realbench-')) if args.trial else RESULTS
         folder = kept / datetime.date.today().isoformat() / bench.slug(device.shell('getprop', 'ro.product.model').strip())
         if args.traces:

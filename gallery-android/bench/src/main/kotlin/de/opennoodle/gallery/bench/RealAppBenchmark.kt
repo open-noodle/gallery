@@ -1,8 +1,8 @@
 package de.opennoodle.gallery.bench
 
 import android.os.Trace
-import androidx.benchmark.macro.BaselineProfileMode
 import androidx.benchmark.macro.CompilationMode
+import androidx.benchmark.macro.ExperimentalMacrobenchmarkApi
 import androidx.benchmark.macro.ExperimentalMetricApi
 import androidx.benchmark.macro.FrameTimingMetric
 import androidx.benchmark.macro.MemoryUsageMetric
@@ -29,7 +29,7 @@ import org.junit.runner.RunWith
  * The app that ships over 200,000 photos on a real server: `tools/realbench/run.py`, which starts the server and installs the build.
  * [firstSync] signs in; the others go on from there, and each says what it reached.
  */
-@OptIn(ExperimentalMetricApi::class)
+@OptIn(ExperimentalMetricApi::class, ExperimentalMacrobenchmarkApi::class)
 @RunWith(AndroidJUnit4::class)
 class RealAppBenchmark {
   @get:Rule val rule = MacrobenchmarkRule()
@@ -143,8 +143,11 @@ class RealAppBenchmark {
       compilationMode = COMPILED,
       iterations = iterations(5),
       setupBlock = {
-        // Compiling it stopped it.
-        if (!started) startActivityAndWait()
+        // Each journey starts in a process of its own.
+        if (!started) {
+          killProcess()
+          startActivityAndWait()
+        }
         started = true
         app.toTop()
       },
@@ -152,8 +155,8 @@ class RealAppBenchmark {
   }
 
   private companion object {
-    /** What most people have right after an install or an update. */
-    val COMPILED = CompilationMode.Partial(BaselineProfileMode.Require)
+    /** `run.py` compiled it by its profile and checked that. */
+    val COMPILED = CompilationMode.Ignore()
     const val SECTION = "realbench:results"
 
     /** Every tenth photo is a favorite; 300 pictures share the names. */

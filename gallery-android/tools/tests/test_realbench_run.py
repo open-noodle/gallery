@@ -35,6 +35,7 @@ class FakeDevice:
         for key, value in {
             'dumpsys power': AWAKE, 'dumpsys thermalservice': 'Thermal Status: 0\n', 'low_power': '0',
             'sha256sum': f'{self.sha}  /data/app/x/base.apk', 'pm path': 'package:/data/app/x/base.apk', 'am instrument': PASSED,
+            'dumpsys package dexopt': f'  [{run.APP}]\n    path: x\n      arm64: [status=speed-profile] [reason=cmdline]\n',
             'first-sync.json': '{"syncMs": 40000, "peakPssMb": 300}', 'getprop': 'x', **self.answers,
         }.items():
             if key in text:
@@ -101,6 +102,15 @@ class RunTest(unittest.TestCase):
     def test_a_library_that_is_not_whole_is_refused(self):
         with mock.patch.object(run.library, 'count', lambda: 199_999):
             self.refused(FakeDevice(), '199999')
+
+    def test_what_is_installed_already_is_not_installed_again(self):
+        device = FakeDevice()
+        self.measure(device)
+        self.assertFalse([call for call in device.calls if call.startswith('install')])
+
+    def test_an_app_without_its_profile_is_not_measured(self):
+        other = f'  [another]\n      arm64: [status=speed-profile]\n  [{run.APP}]\n    path: x\n      arm64: [status=verify]\n'
+        self.refused(FakeDevice(**{'dumpsys package dexopt': other}), 'verify')
 
     def test_a_locked_screen_is_refused(self):
         self.refused(FakeDevice(**{'dumpsys deviceidle': 'mScreenOn=true\nmScreenLocked=true'}), 'locked')
