@@ -8,7 +8,7 @@ import type { Component } from 'svelte';
 import { expect } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import { page, userEvent } from 'vitest/browser';
-import PersonDetailPage from './+page.svelte';
+import PersonPage from './PersonPage.svelte';
 
 const { afterNavigateMock, featureFlagsMock, gotoMock, invalidateAllMock, mockAssetMultiSelectManager, mockPage } =
   vi.hoisted(() => {
@@ -83,7 +83,7 @@ vi.mock('#lib/components/OnEvents.svelte', async () => {
 
 vi.mock('#lib/components/timeline/Timeline.svelte', async () => {
   const { default: MockComponent } =
-    await import('./../../../../spaces/[spaceId]/people/[personId]/[[photos=photos]]/[[assetId=id]]/mock-space-person-timeline.test-wrapper.svelte');
+    await import('../../../routes/(user)/spaces/[spaceId]/people/[personId]/[[photos=photos]]/[[assetId=id]]/mock-space-person-timeline.test-wrapper.svelte');
   return { default: MockComponent };
 });
 
@@ -127,8 +127,8 @@ const renderPage = async () => {
   authManager.setUser(factory.user({ id: 'current-user-id' }));
   authManager.setPreferences(factory.preferences());
   const props = { data: { person, statistics: { assets: 5, faces: 6 }, meta: { title: person.name } } };
-  return await render(TestWrapper as Component<{ component: typeof PersonDetailPage; componentProps: typeof props }>, {
-    component: PersonDetailPage,
+  return await render(TestWrapper as Component<{ component: typeof PersonPage; componentProps: typeof props }>, {
+    component: PersonPage,
     componentProps: props,
   });
 };
