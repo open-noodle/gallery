@@ -3886,6 +3886,7 @@ describe(SharedSpaceService.name, () => {
           profileImagePath: '/path/to/img',
           avatarColor: UserAvatarColor.Primary,
           invitedByName: null,
+          memberName: null,
         },
       ]);
 
@@ -3920,6 +3921,7 @@ describe(SharedSpaceService.name, () => {
           profileImagePath: null,
           avatarColor: UserAvatarColor.Primary,
           invitedByName: null,
+          memberName: null,
         },
       ]);
       mocks.sharedSpace.getAlbumNamesByIds.mockResolvedValue([{ id: 'album-1', albumName: 'USA Trip' }]);
@@ -3944,6 +3946,7 @@ describe(SharedSpaceService.name, () => {
           profileImagePath: null,
           avatarColor: UserAvatarColor.Primary,
           invitedByName: null,
+          memberName: null,
         },
       ]);
       mocks.sharedSpace.getAlbumNamesByIds.mockResolvedValue([]); // album no longer exists
@@ -3988,6 +3991,21 @@ describe(SharedSpaceService.name, () => {
 
       expect(result[0].data).not.toHaveProperty('invitedByName');
       expect(result[1].data).not.toHaveProperty('invitedByName');
+    });
+
+    it('copies memberName into data for member_remove and member_role_change only', async () => {
+      const auth = factory.auth();
+      mocks.sharedSpace.getMember.mockResolvedValue(makeMemberResult({ userId: auth.user.id }));
+      mocks.sharedSpace.getActivities.mockResolvedValue([
+        { ...inviterActivityRow(SharedSpaceActivityType.MemberRemove, null), memberName: 'Anna' },
+        { ...inviterActivityRow(SharedSpaceActivityType.MemberRoleChange, null), memberName: 'Anna' },
+        { ...inviterActivityRow(SharedSpaceActivityType.MemberRemove, null), memberName: null },
+        { ...inviterActivityRow(SharedSpaceActivityType.MemberLeave, null), memberName: 'Anna' },
+      ] as any);
+
+      const result = await sut.getActivities(auth, newUuid(), {});
+
+      expect(result.map(({ data }) => data.memberName)).toEqual(['Anna', 'Anna', undefined, undefined]);
     });
   });
 

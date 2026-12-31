@@ -43,10 +43,29 @@
     return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
   }
 
+  function getRole(role: unknown, $t: MessageFormatter): string {
+    switch (role) {
+      case 'owner': {
+        return $t('owner');
+      }
+      case 'editor': {
+        return $t('role_editor');
+      }
+      case 'viewer': {
+        return $t('role_viewer');
+      }
+      default: {
+        return $t('spaces_role_member');
+      }
+    }
+  }
+
   function getDescription(activity: SharedSpaceActivityResponseDto, $t: MessageFormatter): string {
     const data = activity.data as Record<string, unknown>;
     const name = activity.userName ?? $t('spaces_activity_someone');
     const count = Number(data.count ?? 0);
+    // Whom a removal or role change is about; null once that account is deleted.
+    const member = typeof data.memberName === 'string' ? data.memberName : null;
 
     switch (activity.type) {
       case 'asset_add': {
@@ -59,7 +78,7 @@
         return $t('spaces_activity_edited_photos', { values: { name, count } });
       }
       case 'member_join': {
-        const role = String(data.role ?? $t('spaces_role_member'));
+        const role = getRole(data.role, $t);
         // Present when the server resolved who added the member; absent for self-joins and deleted inviters.
         if (typeof data.invitedByName === 'string' && data.invitedByName) {
           return $t('spaces_activity_added_member_as', { values: { inviter: data.invitedByName, name, role } });
@@ -70,11 +89,11 @@
         return $t('spaces_activity_left_space', { values: { name } });
       }
       case 'member_remove': {
-        return $t('spaces_activity_was_removed', { values: { name } });
+        return $t('spaces_activity_removed_member', { values: { name, member } });
       }
       case 'member_role_change': {
-        return $t('spaces_activity_changed_role', {
-          values: { name, role: String(data.newRole ?? $t('spaces_role_member')) },
+        return $t('spaces_activity_changed_member_role', {
+          values: { name, member, role: getRole(data.newRole, $t) },
         });
       }
       case 'cover_change': {
