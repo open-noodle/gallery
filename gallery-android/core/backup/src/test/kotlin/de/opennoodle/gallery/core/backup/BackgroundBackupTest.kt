@@ -4,9 +4,17 @@ import de.opennoodle.gallery.core.api.BackupCursor
 import de.opennoodle.gallery.core.api.BackupFacts
 import de.opennoodle.gallery.core.device.Phone
 import de.opennoodle.gallery.core.model.Session
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.plus
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeout
 import mockwebserver3.MockResponse
 import org.junit.Assert.assertEquals
@@ -17,6 +25,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import kotlin.coroutines.CoroutineContext
 
 /** What runs while no screen of the app is up, over an Android with its habits. */
 class BackgroundBackupTest : BackupTest() {
@@ -353,6 +362,14 @@ class BackgroundBackupTest : BackupTest() {
     assertEquals(RunKind.Service, runs().last().kind)
   }
 
+  /**
+   * Closing the app ends its work one by one, the oldest first. What was begun before this has ended for a while when the rest ends, as
+   * on a busy machine.
+   */
+  private fun App.endsSlowly() {
+    scope.launch(Dispatchers.Unconfined) { suspendCancellableCoroutine<Unit> { it.invokeOnCancellation { Thread.sleep(500) } } }
+  }
+
   /** Found on an emulator: Android 11 to 13 begin no service again whose process was killed. */
   @Test
   fun `before Android 14 a job takes over from a service whose process was killed`() {
@@ -360,6 +377,7 @@ class BackgroundBackupTest : BackupTest() {
     app {
       repeat(10) { phone.add("$it.jpg") }
       setUp(me)
+      endsSlowly()
       index()
       syncs()
       val some = CountDownLatch(3)
@@ -822,6 +840,53 @@ class BackgroundBackupTest : BackupTest() {
     until("off") { system.alarmAt == null }
     background.alarm()
     assertNull(told)
+  }
+
+  @Test
+  fun `the alarm tells of it too when it is what starts the app`() = app {
+    var told = 0
+    phone.add("a.jpg")
+    setUp(me)
+    index()
+    network(NetworkKind.None)
+    conditions.foreground.value = false
+    val notifier = object : BackupNotifier {
+      override fun onStale(since: Long, reason: GlobalReason?) {
+        told++
+      }
+    }
+    fun process(scope: CoroutineScope) = BackgroundBackup(scope, engine, sessions, device, sync, conditions, system, notifier, clock = { install.clock }).also { system.app = it }
+    process(scope).start()
+    until("armed") { journal.watch().armedAt != null }
+    install.clock += 73 * 3_600_000L
+    // Of what the start launches only the first goes on, so nothing has read yet what was chosen.
+    val slow = OnlyTheFirst()
+    try {
+      val started = process(scope + slow)
+      started.start()
+      started.alarm()
+      assertEquals(1, told)
+    } finally {
+      slow.open()
+    }
+  }
+
+  @OptIn(ExperimentalCoroutinesApi::class)
+  private class OnlyTheFirst : CoroutineDispatcher() {
+    private var first: Job? = null
+    private var held: MutableList<Pair<CoroutineContext, Runnable>>? = mutableListOf()
+
+    @Synchronized override fun dispatch(context: CoroutineContext, block: Runnable) {
+      val job = context[Job]
+      if (first == null) first = job
+      val waiting = held
+      if (waiting == null || generateSequence(job) { it.parent }.any { it === first }) Dispatchers.Default.dispatch(context, block) else waiting += context to block
+    }
+
+    @Synchronized fun open() {
+      held?.forEach { (context, block) -> Dispatchers.Default.dispatch(context, block) }
+      held = null
+    }
   }
 
   @Test

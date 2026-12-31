@@ -81,6 +81,7 @@ export const GallerySearchSuggestionExtension = {
     .describe('Filter by tag IDs'),
   rating: z.coerce.number().int().min(1).max(5).optional().describe('Filter by rating (1-5)'),
   isFavorite: stringToBool.optional().describe('Filter by favorites'),
+  withSharedFavorites: withSharedFavoritesQuery,
   isNotInAlbum: stringToBool.optional().describe('Filter assets not in any album'),
   isInAlbum: stringToBool.optional().describe('Filter assets in at least one album'),
   // Contributor filter, not an ownership scope: it narrows within whatever scope the request

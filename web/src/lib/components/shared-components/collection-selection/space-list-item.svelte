@@ -112,7 +112,7 @@
           <span>&middot;</span>
         {/if}
         {#if space.memberCount !== undefined}
-          <span>{space.memberCount} {$t('members')}</span>
+          <span>{$t('spaces_member_count', { values: { count: space.memberCount } })}</span>
         {/if}
       </span>
     </span>

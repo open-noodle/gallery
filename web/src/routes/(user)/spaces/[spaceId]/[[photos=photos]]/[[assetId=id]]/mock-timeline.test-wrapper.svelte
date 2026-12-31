@@ -36,7 +36,7 @@
     const spacePersonIds = Array.isArray(options.spacePersonIds) ? options.spacePersonIds : [];
     const assetCount = spacePersonIds.includes('empty-person') ? 0 : 2;
     const nextTimelineManager = {
-      months: [{ yearMonth: { year: 2026, month: 1 }, assetsCount: 2 }],
+      months: assetCount === 0 ? [] : [{ yearMonth: { year: 2026, month: 1 }, assetsCount: 2 }],
       assetCount,
       isInitialized: true,
       // Stub is always "settled" for the current options, so empty ⇔ assetCount === 0.

@@ -18687,6 +18687,15 @@
             }
           },
           {
+            "description": "With isFavorite=true: also the photos favorited by members who share their favorites with a space the caller belongs to (that space only, with spaceId)",
+            "in": "query",
+            "name": "withSharedFavorites",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
             "description": "Include suggestions from shared spaces the user is a member of",
             "in": "query",
             "name": "withSharedSpaces",

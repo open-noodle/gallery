@@ -52,7 +52,7 @@ test.describe('Spaces P3 — Activity Feed, Members Tab, New-Since-Last-Visit', 
       await page.goto(`/spaces/${space.id}/activity`);
 
       // An added member's join names who added them.
-      await expect(page.getByTestId('space-activity')).toContainText(`${admin.name} added User Two as viewer`);
+      await expect(page.getByTestId('space-activity')).toContainText(`${admin.name} added User Two as Viewer`);
     });
   });
 

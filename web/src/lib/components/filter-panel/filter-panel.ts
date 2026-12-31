@@ -1,5 +1,8 @@
+import { isSharedFavoritesFilter } from '#lib/gallery/shared-favorites.ts';
+import { filterPanelStartsClosed } from '#lib/gallery/stores/preferences.store.ts';
 import { AssetTypeEnum, type AssetAspectClass } from '@immich/sdk';
 import type { Translations } from 'svelte-i18n';
+import { get } from 'svelte/store';
 import { browser } from '$app/env';
 
 const COLLAPSED_KEY = 'gallery-filter-collapsed';
@@ -9,6 +12,9 @@ Load the persisted filter-panel collapsed preference. Shared by the panel itself
 filter button (external toggle), so a page can initialise its bound `collapsed` state to match.
 */
 export function loadFilterCollapsed(): boolean {
+  if (get(filterPanelStartsClosed)) {
+    return true;
+  }
   if (browser) {
     try {
       const raw = localStorage.getItem(COLLAPSED_KEY);
@@ -259,6 +265,7 @@ export type FilterContext = {
   tagIds?: string[];
   rating?: number;
   isFavorite?: boolean;
+  withSharedFavorites?: boolean;
   isNotInAlbum?: boolean;
   isInAlbum?: boolean;
   aspectClasses?: AssetAspectClass[];
@@ -362,6 +369,9 @@ export function buildFilterContext(
 
   if (includes('isFavorite') && state.isFavorite !== undefined) {
     context.isFavorite = state.isFavorite;
+    if (isSharedFavoritesFilter(state)) {
+      context.withSharedFavorites = true;
+    }
   }
 
   if (includes('isNotInAlbum') && state.isNotInAlbum === true) {

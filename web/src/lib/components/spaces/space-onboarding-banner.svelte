@@ -103,7 +103,7 @@
           class="rounded-full p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-600 dark:hover:bg-gray-700 dark:hover:text-gray-200"
           onclick={dismiss}
           data-testid="banner-dismiss"
-          aria-label="Dismiss"
+          aria-label={$t('open_in_app_banner_dismiss')}
         >
           <Icon icon={mdiClose} size="20" />
         </button>

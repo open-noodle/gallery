@@ -2,6 +2,7 @@
   import ImageThumbnail from '#lib/components/assets/thumbnail/ImageThumbnail.svelte';
   import LoadingSpinner from '#lib/components/shared-components/LoadingSpinner.svelte';
   import SpacePersonPicker from '#lib/gallery/asset-viewer/SpacePersonPicker.svelte';
+  import { createSpacePersonOnFace } from '#lib/gallery/asset-viewer/name-face.ts';
   import { type PickerCandidate } from '#lib/gallery/people/PersonPickerGrid.svelte';
   import { assetViewerManager } from '#lib/managers/asset-viewer-manager.svelte.ts';
   import { handleError } from '#lib/utils/handle-error.ts';
@@ -9,7 +10,6 @@
   import {
     AssetTypeEnum,
     attachSpacePersonFace,
-    createSpacePerson,
     deleteSpaceAssetFace,
     detachSpacePersonFace,
     getSpaceAssetFaces,
@@ -93,10 +93,7 @@
   const createAndAttach = async (face: SpaceAssetFaceResponseDto, name: string) => {
     isSavingNewPerson = true;
     try {
-      const person = await createSpacePerson({
-        id: spaceId,
-        sharedSpacePersonCreateDto: { name, assetFaceId: face.id },
-      });
+      const person = await createSpacePersonOnFace(spaceId, face.id, name);
       updateFaceRow(face.id, person.id, person.name);
       closePicker();
       onRefresh();

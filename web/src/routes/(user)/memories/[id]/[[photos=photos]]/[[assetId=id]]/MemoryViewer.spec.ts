@@ -5,6 +5,7 @@ import { memoryManager } from '#lib/managers/memory-manager.svelte.ts';
 import { queryClient } from '#lib/queries/client.ts';
 import { factory } from '#test/unit/factories.ts';
 import { AssetTypeEnum, MemoryType, type MemoryResponseDto } from '@immich/sdk';
+import { toastManager } from '@immich/ui';
 import type { Component } from 'svelte';
 import { expect } from 'vitest';
 import { render } from 'vitest-browser-svelte';
@@ -19,30 +20,33 @@ import MemoryViewer from './MemoryViewer.svelte';
 // mocked here: only its real lookup logic (keyed first by `page.params.id`, then narrowed to that
 // memory's own assets) can prove the scoping still holds. Mocking `current` by hand would just
 // assert whatever the test wrote into the mock.
-const { mockAssetMultiSelectManager, mockAssetViewerManager, mockAuthManager, mockGetAssetInfo } = vi.hoisted(() => ({
-  mockAssetMultiSelectManager: {
-    selectionActive: false,
-    assets: [],
-    clear: vi.fn(),
-    isAllFavorite: false,
-    isAllArchived: false,
-    isAllUserOwned: true,
-    selectAssets: vi.fn(),
-  },
-  mockAssetViewerManager: {
-    asset: undefined,
-    isViewing: false,
-    showAssetViewer: vi.fn(),
-  },
-  mockAuthManager: {
-    // false so the real memoryManager singleton's constructor does not auto-`initialize()`
-    // (which would call the real, unmocked `searchMemories`/`memoriesStatistics`).
-    authenticated: false,
-    params: {},
-    preferences: { memories: { duration: 5 }, tags: { enabled: true } },
-  },
-  mockGetAssetInfo: vi.fn(),
-}));
+const { mockAssetMultiSelectManager, mockAssetViewerManager, mockAuthManager, mockGetAssetInfo, updateMemory } =
+  vi.hoisted(() => ({
+    mockAssetMultiSelectManager: {
+      selectionActive: false,
+      assets: [],
+      clear: vi.fn(),
+      isAllFavorite: false,
+      isAllArchived: false,
+      isAllUserOwned: true,
+      selectAssets: vi.fn(),
+    },
+    mockAssetViewerManager: {
+      asset: undefined,
+      isViewing: false,
+      showAssetViewer: vi.fn(),
+    },
+    mockAuthManager: {
+      // false so the real memoryManager singleton's constructor does not auto-`initialize()`
+      // (which would call the real, unmocked `searchMemories`/`memoriesStatistics`).
+      authenticated: false,
+      params: {},
+      preferences: { memories: { duration: 5 }, tags: { enabled: true } },
+      user: { id: 'user-1' },
+    },
+    mockGetAssetInfo: vi.fn(),
+    updateMemory: vi.fn(),
+  }));
 
 // Must RESOLVE, not return undefined. The bail-out $effect below wraps its `goto` in
 // `handlePromiseError(...)`, which calls `.catch()` on the return value -- so a bare `vi.fn()`
@@ -143,6 +147,7 @@ vi.mock('@immich/sdk', async () => {
   return {
     ...actual,
     getAssetInfo: mockGetAssetInfo,
+    updateMemory,
   };
 });
 
@@ -269,6 +274,58 @@ describe('MemoryViewer view in timeline (#1047)', () => {
     await expect
       .element(page.getByLabelText('view_in_timeline'))
       .toHaveAttribute('href', '/spaces/space-1?at=memory-asset-1');
+  });
+});
+
+// #1193: a Space member or a partner sees memories they do not own. The server lets only the owner save or remove
+// one, so those buttons always failed for everybody else.
+describe('MemoryViewer buttons that change the memory (#1193)', () => {
+  beforeEach(() => {
+    setMemories([memory('memory-1', ['memory-asset-1'])]);
+    mockPage.reset('https://gallery.test/memories/memory-1?assetId=memory-asset-1', {
+      routeId: '/(user)/memories/[id]/[[photos=photos]]/[[assetId=id]]',
+      params: { id: 'memory-1' },
+    });
+    mockGetAssetInfo.mockResolvedValue(getMemories()[0].assets[0]);
+
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        observe = vi.fn();
+        disconnect = vi.fn();
+      },
+    );
+  });
+
+  afterEach(() => {
+    mockAuthManager.user.id = 'user-1';
+  });
+
+  it('offers them to the owner, and says that the memory was saved', async () => {
+    updateMemory.mockImplementation(({ memoryUpdateDto }) =>
+      Promise.resolve({ ...getMemories()[0], ...memoryUpdateDto }),
+    );
+    const toast = vi.spyOn(toastManager, 'primary');
+    await renderViewer();
+
+    // The next element is the menu with "Remove memory" and "Remove photo from this memory".
+    await expect.element(page.getByLabelText('favorite', { exact: true })).toBeVisible();
+    await page.getByLabelText('favorite', { exact: true }).click();
+
+    await vi.waitFor(() => expect(toast).toHaveBeenCalledWith('memory_saved'));
+    expect(updateMemory).toHaveBeenCalledWith({ id: 'memory-1', memoryUpdateDto: { isSaved: true } });
+  });
+
+  it('hides them from everybody else, and keeps the way to the timeline', async () => {
+    mockAuthManager.user.id = 'space-member';
+    await renderViewer();
+
+    await expect.element(page.getByLabelText('view_in_timeline')).toBeVisible();
+    // Neither seen, nor reached with the keyboard or a screen reader. The menu is in the same group.
+    const heart = page.getByLabelText('favorite', { exact: true });
+    await expect.element(heart).not.toBeVisible();
+    expect(heart.element().parentElement!.querySelector('[data-testid="noop-component"]')).not.toBeNull();
+    await expect.element(page.getByRole('button', { name: 'favorite', exact: true })).not.toBeInTheDocument();
   });
 });
 

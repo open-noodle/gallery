@@ -4,6 +4,7 @@
   import { showAddSpaceMembersModal } from '#lib/gallery/spaces/add-space-members.ts';
   import { formatTimeAgo } from '#lib/gallery/utils/time-ago.ts';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
+  import { lang } from '#lib/stores/preferences.store.ts';
   import { getAssetMediaUrl } from '#lib/utils.ts';
   import { handleError } from '#lib/utils/handle-error.ts';
   import {
@@ -121,9 +122,9 @@
               />
             {/if}
             <div class="text-xs text-gray-500">
-              <span>{member.contributionCount} {$t('photos')}</span>
+              <span>{$t('space_album_photo_count', { values: { count: member.contributionCount } })}</span>
               {#if member.lastActiveAt}
-                <span class="mx-0.5">·</span><span>{formatTimeAgo(member.lastActiveAt)}</span>
+                <span class="mx-0.5">·</span><span>{formatTimeAgo(member.lastActiveAt, $lang)}</span>
               {/if}
             </div>
           </div>

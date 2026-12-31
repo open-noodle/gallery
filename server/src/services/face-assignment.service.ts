@@ -78,6 +78,8 @@ export class FaceAssignmentService {
 
     const { personGroupId, from, strength } = input;
     let faceIds = input.faceIds;
+    // Before the faces move: a merge locks identities first and faces after, and the other order deadlocks with it (#1691).
+    const identity = await this.deps.faceIdentityRepository.ensurePersonIdentity(personGroupId, trx);
     if (from === undefined) {
       await this.deps.personRepository.reassignFaces({ faceIds, newPersonGroupId: personGroupId }, trx);
     } else if (from !== personGroupId || input.movableOnly) {
@@ -89,7 +91,6 @@ export class FaceAssignmentService {
       }
     }
 
-    const identity = await this.deps.faceIdentityRepository.ensurePersonIdentity(personGroupId, trx);
     // `requirePersonId` re-checks placement inside this transaction, so only a face actually on the person is
     // re-linked, drained and cleared (H5). It is the only guard for the in-place case.
     faceIds = await this.deps.faceIdentityRepository.replaceFaceIdentities(
@@ -107,11 +108,13 @@ export class FaceAssignmentService {
 
   // The people of a space are a projection: until its face matching reads the photo again, the space keeps showing
   // the person the face was on before (#1227). One job per space and photo, however many faces moved. The faces are
-  // already saved by now, so a failure to queue is logged and does not fail the request.
-  async queueSpaceFaceMatches(assetFaceIds: string[]): Promise<void> {
+  // already saved by now, so a failure to queue is logged and does not fail the request. `editedIn` is the space an editor
+  // made the change in: it already shows it, and a match there could only take it back.
+  async queueSpaceFaceMatches(assetFaceIds: string[], { editedIn }: { editedIn?: string } = {}): Promise<void> {
     try {
       const targets = await this.deps.sharedSpaceRepository.getFaceMatchTargets(assetFaceIds);
-      for (const batch of chunk(targets, JOBS_ASSET_PAGINATION_SIZE)) {
+      const others = targets.filter(({ spaceId }) => spaceId !== editedIn);
+      for (const batch of chunk(others, JOBS_ASSET_PAGINATION_SIZE)) {
         await this.deps.jobRepository.queueAll(
           batch.map(({ spaceId, assetId }) => ({
             name: JobName.SharedSpaceFaceMatch as const,

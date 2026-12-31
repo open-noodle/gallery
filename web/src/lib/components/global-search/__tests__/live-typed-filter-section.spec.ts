@@ -132,13 +132,13 @@ describe('LiveTypedFilterSection', () => {
     const { rerender } = await render(LiveTypedFilterSectionHost, {
       props: { status: { status: 'loading', key: 'tag' }, onSelect: vi.fn() },
     });
-    await expect.element(page.getByText(/loading tag matches/i)).toBeInTheDocument();
+    await expect.element(page.getByText(/loading matches/i)).toBeInTheDocument();
 
     await rerender({ status: { status: 'empty', key: 'tag' }, onSelect: vi.fn() });
-    await expect.element(page.getByText(/no matching tags/i)).toBeInTheDocument();
+    await expect.element(page.getByText(/no matches/i)).toBeInTheDocument();
 
     await rerender({ status: { status: 'error', key: 'tag', message: 'network down' }, onSelect: vi.fn() });
-    await expect.element(page.getByText(/couldn't load tag matches/i)).toBeInTheDocument();
+    await expect.element(page.getByText(/couldn't load matches/i)).toBeInTheDocument();
   });
 
   it('renders secondary labels and timeout state copy', async () => {
@@ -167,6 +167,6 @@ describe('LiveTypedFilterSection', () => {
 
     await rerender({ status: { status: 'timeout', key: 'city' }, onSelect: vi.fn() });
 
-    await expect.element(page.getByText(/city matches timed out/i)).toBeInTheDocument();
+    await expect.element(page.getByText(/loading matches took too long/i)).toBeInTheDocument();
   });
 });

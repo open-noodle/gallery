@@ -1,3 +1,4 @@
+import { filterPanelStartsClosed } from '#lib/gallery/stores/preferences.store.ts';
 import { createRawSnippet, tick } from 'svelte';
 import { init, register, waitLocale } from 'svelte-i18n';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -278,6 +279,16 @@ describe('FilterPanel', () => {
       });
       await expect.element(page.getByTestId('collapsed-icon-strip')).toBeInTheDocument();
       await expect.element(page.getByTestId('discovery-panel')).not.toBeInTheDocument();
+    });
+
+    it('should start collapsed when the "always closed" setting is on, whatever was left open', async () => {
+      localStorage.setItem(COLLAPSED_KEY, JSON.stringify(false));
+      filterPanelStartsClosed.set(true);
+      await render(FilterPanel, {
+        props: { config: { sections: ['rating'], providers: {} }, timeBuckets: [] },
+      });
+      await expect.element(page.getByTestId('collapsed-icon-strip')).toBeInTheDocument();
+      filterPanelStartsClosed.set(false);
     });
 
     it('should persist collapsed state to localStorage when user collapses', async () => {

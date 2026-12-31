@@ -14,7 +14,7 @@ area you touch, and `AGENTS.md` at the repository root (its "Native apps" sectio
   tablet and landscape, survives process death, and passes the offline check. A new screen follows the existing ones'
   visual language (`ui:design`). Motion uses `ui:motion` only.
 - The owner approves the *feel* of a screen on a device; say which approvals are pending, never claim them.
-- Settings ship with the feature that uses them. Strings: overlay `i18n/gallery/` en plus the nine locales, reuse keys, run
+- Settings ship with the feature that uses them. Strings: overlay `i18n/gallery/` en plus the ten locales, reuse keys, run
   `node i18n/gallery/merge.mjs --check` and prettier.
 - Keep the parity ledger in step: `node gallery-android/parity/ledger.mjs check` (`parity/README.md`).
 - Device deletion sits behind `DeviceDeletionSwitch` (on). Every deletion goes through Android's own question, a copy said to be on
@@ -29,8 +29,8 @@ area you touch, and `AGENTS.md` at the repository root (its "Native apps" sectio
   `node --test gallery-android/parity/ledger.test.mjs`, and `python3 -m unittest discover -s tests` in `tools/` when touched. Add
   modules and edges in `ModuleGraph.kt` only as its rules allow: a feature never sees another, and only `app` sees implementations.
 - Release builds run R8: check that what you ship survives it (resources by name, reflection, Compose).
-- Benchmarks: a change to drawing, images, the database, motion or background work adds scenes and commits results
-  (`bench/README.md`); the phone binds, the tablet only warns on small slowdowns.
+- Benchmarks: a change to drawing, images, the database, motion or background work adds scenes and, when the devices are at
+  hand, commits results (`bench/README.md`). CI does not ask for them. The phone binds, the tablet only warns on small slowdowns.
 
 ## Devices and shared machines
 

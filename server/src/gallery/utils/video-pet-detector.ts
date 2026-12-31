@@ -10,6 +10,7 @@ import type { VideoFaceRepository } from 'src/gallery/repositories/video-face.re
 import type { BackendMediaServer } from 'src/gallery/utils/backend-media-server.js';
 import { isPetRecognitionEnabled, isRecognizablePetSpecies } from 'src/gallery/utils/misc.js';
 import { coverPersonIfMissing, speciesPersonFor } from 'src/gallery/utils/pet-buckets.js';
+import { recountSpacePeopleAfter } from 'src/gallery/utils/space-person-recount.js';
 import { videoFaceFrameFolder } from 'src/gallery/utils/video-face-detector.js';
 import {
   parseEmbedding,
@@ -36,6 +37,7 @@ import type { JobRepository } from 'src/repositories/job.repository.js';
 import type { LoggingRepository } from 'src/repositories/logging.repository.js';
 import type { MediaRepository } from 'src/repositories/media.repository.js';
 import type { PersonRepository } from 'src/repositories/person.repository.js';
+import type { SharedSpaceRepository } from 'src/repositories/shared-space.repository.js';
 import type { JobItem } from 'src/types.js';
 
 type VideoPetDetectorDependencies = {
@@ -46,6 +48,7 @@ type VideoPetDetectorDependencies = {
   mediaRepository: MediaRepository;
   personRepository: PersonRepository;
   petFaceRepository: PetFaceRepository;
+  sharedSpaceRepository: SharedSpaceRepository;
   videoFaceRepository: VideoFaceRepository;
   backendMedia: BackendMediaServer;
   logger: LoggingRepository;
@@ -360,7 +363,9 @@ export class VideoPetDetector {
     );
     changes.deleteIds = removed.map((face) => face.id);
 
-    await this.deps.petFaceRepository.applyVideoPets(changes);
+    await recountSpacePeopleAfter(this.deps, changes.deleteIds, () =>
+      this.deps.petFaceRepository.applyVideoPets(changes),
+    );
     if (changes.deleteIds.length > 0) {
       await this.deps.faceIdentityRepository.unlinkFaces(changes.deleteIds);
     }

@@ -105,7 +105,7 @@ test.describe('memory viewer', () => {
     await app.memory.favoriteButton.click();
 
     await expect(app.memory.unfavoriteButton).toBeVisible();
-    await expect(app.toast('added_to_favorites')).toBeVisible();
+    await expect(app.toast('memory_saved')).toBeVisible();
     expect(api.updateMemory).toHaveBeenCalledWith({ params: { id: memory.id }, body: { isSaved: true } });
   });
 

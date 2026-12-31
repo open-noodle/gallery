@@ -1509,6 +1509,25 @@ describe(SharedSpaceRepository.name, () => {
       expect(activity.invitedByName).toBe('Anna Inviter');
     });
 
+    it('should resolve the member a removal or role change is about', async () => {
+      const { ctx, sut } = setup();
+      const { user: owner } = await ctx.newUser({ name: 'Olga Owner' });
+      const { user: member } = await ctx.newUser({ name: 'Anna Member' });
+      const { space } = await ctx.newSharedSpace({ createdById: owner.id });
+      await ctx.newSharedSpaceMember({ spaceId: space.id, userId: owner.id, role: 'owner' });
+
+      const log = (type: string, data: Record<string, unknown>) =>
+        sut.logActivity({ spaceId: space.id, userId: owner.id, type, data });
+      await log('member_role_change', { targetUserId: member.id, oldRole: 'viewer', newRole: 'editor' });
+      await log('member_remove', { removedUserId: member.id });
+      await log('member_remove', { removedUserId: 'not-a-uuid' });
+
+      const activities = await sut.getActivities(space.id);
+
+      expect(activities.map(({ name }) => name)).toEqual(['Olga Owner', 'Olga Owner', 'Olga Owner']);
+      expect(activities.map(({ memberName }) => memberName)).toEqual([null, 'Anna Member', 'Anna Member']);
+    });
+
     it('should return a null inviter name without invitedById or for an unknown id', async () => {
       const { ctx, sut } = setup();
       const { user } = await ctx.newUser();
