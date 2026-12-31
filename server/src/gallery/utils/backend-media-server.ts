@@ -67,6 +67,19 @@ const sendsHeaderCredential = () => {
   return bearer || CREDENTIAL_HEADERS.some((header) => headers[header]);
 };
 
+/** The number of bytes read from a local file up to its end, or undefined when that fails. */
+const readSize = async (path: string): Promise<number | undefined> => {
+  let size = 0;
+  try {
+    for await (const chunk of createReadStream(path)) {
+      size += chunk.length;
+    }
+  } catch {
+    return undefined;
+  }
+  return size;
+};
+
 type FaceThumbnailBounds = {
   x1: number;
   y1: number;
@@ -371,10 +384,13 @@ export class BackendMediaServer {
   logged, not thrown, and the asset stays where its row says. That is normally the server's disk, until an admin runs a
   storage migration to S3. It is elsewhere if another writer moved the file first, or in the bucket if a save that
   reported an error had in fact committed.
+
+  It is thrown only when it leaves the asset with a local file that cannot be read. The good copy is then the client's,
+  which a client may delete once the upload succeeds, so the caller has to remove the asset and fail the upload.
   */
   async moveUploadToBackend(
     asset: { id: string; ownerId: string },
-    file: Pick<UploadFile, 'originalPath'>,
+    file: Pick<UploadFile, 'originalPath' | 'size'>,
     sidecarFile?: Pick<UploadFile, 'originalPath'>,
   ): Promise<boolean> {
     const writeBackend = await this.getRemoteWriteBackend();
@@ -386,8 +402,47 @@ export class BackendMediaServer {
       await this.sendUpload(writeBackend, asset, file, sidecarFile);
     } catch (error: Error | any) {
       this.deps.logger.error(`Failed to move upload ${asset.id} to the storage backend: ${error}`, error?.stack);
+      if (await this.isUploadUnreadable(asset.id, file, sidecarFile)) {
+        throw error;
+      }
     }
     return true;
+  }
+
+  /**
+  Whether a row of the asset names a local file of this upload that cannot be read to its end. Both are read again in
+  full, because a path on a bad disk can still answer a stat. The original must also have the size it was received with.
+  The sidecar need not: an edit of the asset's metadata meanwhile writes into this very file.
+  */
+  private async isUploadUnreadable(
+    assetId: string,
+    file: Pick<UploadFile, 'originalPath' | 'size'>,
+    sidecarFile?: Pick<UploadFile, 'originalPath'>,
+  ) {
+    const unreadable: string[] = [];
+    if ((await readSize(file.originalPath)) !== file.size) {
+      unreadable.push(file.originalPath);
+    }
+    if (sidecarFile && (await readSize(sidecarFile.originalPath)) === undefined) {
+      unreadable.push(sidecarFile.originalPath);
+    }
+    if (unreadable.length === 0) {
+      return false;
+    }
+
+    // no row names it when another writer moved the file, or when the asset was deleted meanwhile
+    const named = await this.getNamedPaths(assetId);
+    const lost = unreadable.filter((path) => named.has(path));
+    if (lost.length > 0) {
+      this.deps.logger.error(`Failing upload ${assetId}: ${lost.join(', ')} cannot be read from the server's disk`);
+    }
+    return lost.length > 0;
+  }
+
+  /** What the asset's original and sidecar rows name now, local paths or keys. Empty when the asset is gone. */
+  private async getNamedPaths(assetId: string): Promise<Set<string | undefined>> {
+    const current = await this.deps.assetRepository.getById(assetId, { files: true });
+    return new Set(current ? [current.originalPath, getAssetFiles(current.files ?? []).sidecarFile?.path] : []);
   }
 
   /**
@@ -474,7 +529,7 @@ export class BackendMediaServer {
     key: string,
     sent: string[],
   ) {
-    const { assetRepository, logger } = this.deps;
+    const { logger } = this.deps;
     if (toS3Key(localPath, StorageCore.getMediaLocation()) === key) {
       logger.warn(`Keeping ${sent.join(', ')} of upload ${assetId}: a storage migration to S3 adopts it from there`);
       return;
@@ -482,8 +537,7 @@ export class BackendMediaServer {
 
     let named: Set<string | undefined>;
     try {
-      const current = await assetRepository.getById(assetId, { files: true });
-      named = new Set(current ? [current.originalPath, getAssetFiles(current.files ?? []).sidecarFile?.path] : []);
+      named = await this.getNamedPaths(assetId);
     } catch (error: Error | any) {
       logger.error(`Keeping ${sent.join(', ')} of upload ${assetId}: its rows could not be read: ${error}`);
       return;
@@ -504,24 +558,30 @@ export class BackendMediaServer {
 
   /**
   Resumable uploads (immich-34070) finish on disk in the upload folder, as multipart uploads do, but after the asset
-  row exists. Move them to the write backend the same way. A sidecar sits next to the file as `<path>.xmp`. The objects
-  a failed move sent stay in the bucket. The original's object is at the key a storage migration to S3 computes for the
-  local file, so that migration adopts it. The sidecar's key (`<id>.xmp`) is not the key that migration computes for the
-  local `<path>.xmp` (`<id><ext>.xmp`), so a kept sidecar object is found only by the sidecar check's
-  `<dir>/<name>.xmp` candidate, beside the original's key.
+  row exists. Move them to the write backend the same way. A sidecar sits next to the file as `<path>.xmp`. A failed
+  move is only logged, because the client has finished the upload. The objects it sent stay in the bucket. The
+  original's object is at the key a storage migration to S3 computes for the local file, so that migration adopts it.
+  The sidecar's key (`<id>.xmp`) is not the key that migration computes for the local `<path>.xmp` (`<id><ext>.xmp`), so
+  a kept sidecar object is found only by the sidecar check's `<dir>/<name>.xmp` candidate, beside the original's key.
   */
   async moveResumableUploadToBackend(asset: { id: string; ownerId: string }, path: string) {
-    if (!(await this.getRemoteWriteBackend())) {
+    const writeBackend = await this.getRemoteWriteBackend();
+    if (!writeBackend) {
       return;
     }
 
     const sidecarPath = `${path}.xmp`;
     const hasSidecar = await this.deps.storageRepository.checkFileExists(sidecarPath);
-    await this.moveUploadToBackend(
-      asset,
-      { originalPath: path },
-      hasSidecar ? { originalPath: sidecarPath } : undefined,
-    );
+    try {
+      await this.sendUpload(
+        writeBackend,
+        asset,
+        { originalPath: path },
+        hasSidecar ? { originalPath: sidecarPath } : undefined,
+      );
+    } catch (error: Error | any) {
+      this.deps.logger.error(`Failed to move upload ${asset.id} to the storage backend: ${error}`, error?.stack);
+    }
   }
 
   /**

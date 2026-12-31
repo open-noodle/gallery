@@ -99,7 +99,7 @@ describe(BackendMediaServer.name, () => {
     const asset = { id: 'asset-1', ownerId: 'user-1' };
 
     it('does nothing when the write backend is disk', async () => {
-      const move = vi.spyOn(sut, 'moveUploadToBackend');
+      const move = vi.spyOn(sut as any, 'sendUpload');
 
       await sut.moveResumableUploadToBackend(asset, '/upload/asset-1.jpg');
 
@@ -108,14 +108,16 @@ describe(BackendMediaServer.name, () => {
     });
 
     it('moves the file and its sidecar when the write backend is remote', async () => {
-      vi.spyOn(StorageService, 'getWriteBackend').mockReturnValue({ put: vi.fn() } as any);
+      const backend = { put: vi.fn() };
+      vi.spyOn(StorageService, 'getWriteBackend').mockReturnValue(backend as any);
       mocks.storage.checkFileExists.mockResolvedValue(true);
-      const move = vi.spyOn(sut, 'moveUploadToBackend').mockResolvedValue(true);
+      const move = vi.spyOn(sut as any, 'sendUpload').mockResolvedValue(void 0);
 
       await sut.moveResumableUploadToBackend(asset, '/upload/asset-1.jpg');
 
       expect(mocks.storage.checkFileExists).toHaveBeenCalledWith('/upload/asset-1.jpg.xmp');
       expect(move).toHaveBeenCalledWith(
+        backend,
         asset,
         { originalPath: '/upload/asset-1.jpg' },
         { originalPath: '/upload/asset-1.jpg.xmp' },
@@ -123,13 +125,14 @@ describe(BackendMediaServer.name, () => {
     });
 
     it('moves the file alone when there is no sidecar', async () => {
-      vi.spyOn(StorageService, 'getWriteBackend').mockReturnValue({ put: vi.fn() } as any);
+      const backend = { put: vi.fn() };
+      vi.spyOn(StorageService, 'getWriteBackend').mockReturnValue(backend as any);
       mocks.storage.checkFileExists.mockResolvedValue(false);
-      const move = vi.spyOn(sut, 'moveUploadToBackend').mockResolvedValue(true);
+      const move = vi.spyOn(sut as any, 'sendUpload').mockResolvedValue(void 0);
 
       await sut.moveResumableUploadToBackend(asset, '/upload/asset-1.jpg');
 
-      expect(move).toHaveBeenCalledWith(asset, { originalPath: '/upload/asset-1.jpg' }, undefined);
+      expect(move).toHaveBeenCalledWith(backend, asset, { originalPath: '/upload/asset-1.jpg' }, undefined);
     });
   });
 
@@ -302,7 +305,11 @@ describe(BackendMediaServer.name, () => {
     };
 
     const moveMultipart = () =>
-      sut.moveUploadToBackend(asset, { originalPath: localOriginal }, { originalPath: localSidecar });
+      sut.moveUploadToBackend(
+        asset,
+        { originalPath: localOriginal, size: 'original bytes'.length },
+        { originalPath: localSidecar },
+      );
 
     describe('through the resumable caller', () => {
       it('saves both keys, unlinks both local files and queues no FileDelete', async () => {
@@ -362,6 +369,17 @@ describe(BackendMediaServer.name, () => {
           expectRowsResolve({ withSidecar: true });
         },
       );
+
+      // its client has finished, so there is no upload left to fail
+      it('logs a file it cannot read', async () => {
+        await setUp({ kind: 'resumable', withSidecar: false });
+        await rm(localOriginal);
+
+        await expect(sut.moveResumableUploadToBackend(asset, localOriginal)).resolves.toBeUndefined();
+
+        expectFailureLogged('ENOENT');
+        expect(row.originalPath).toBe(localOriginal);
+      });
 
       it('keeps the objects and the local files when another writer moved the asset first', async () => {
         await setUp({
@@ -490,6 +508,56 @@ describe(BackendMediaServer.name, () => {
         expect(bucket.keys().toArray()).toEqual([originalKey]);
         expect(deleted.size).toBe(0);
         expectRowsResolve({ withSidecar: true });
+      });
+
+      // The client still has a good copy then, and deletes it when the upload is answered "created".
+      describe('when a local file cannot be read either', () => {
+        const damages = {
+          'the original is gone': () => rm(localOriginal),
+          'the original is cut short': () => writeFile(localOriginal, 'original'),
+          // what a bad disk does: the path answers a stat, and reading it fails
+          'reading the original fails': async () => {
+            await rm(localOriginal);
+            await mkdir(localOriginal);
+          },
+          'the sidecar is gone': () => rm(localSidecar),
+        };
+
+        it.each(Object.entries(damages))('fails the upload: %s', async (_, damage) => {
+          await setUp({ kind: 'multipart', withSidecar: true, fault: 'originalPut' });
+          await damage();
+
+          await expect(moveMultipart()).rejects.toThrow();
+
+          expect(row).toEqual({ originalPath: localOriginal, sidecarPath: localSidecar });
+          expect(bucket.size).toBe(0);
+        });
+
+        // the asset is visible while its file is on the way, and an edit of its metadata writes into this very file
+        it('keeps the asset when an edit has rewritten the sidecar', async () => {
+          await setUp({ kind: 'multipart', withSidecar: true, fault: 'originalPut' });
+          await writeFile(localSidecar, '<xmp>rating: 5</xmp>');
+
+          await expect(moveMultipart()).resolves.toBe(true);
+        });
+
+        it('keeps the asset when another writer has moved the file', async () => {
+          await setUp({ kind: 'multipart', withSidecar: true });
+          mocks.galleryAsset.saveUploadMove.mockImplementation(async () => {
+            await rm(localOriginal);
+            row.originalPath = '/elsewhere/2024/IMG_1.jpg';
+            return false;
+          });
+
+          await expect(moveMultipart()).resolves.toBe(true);
+        });
+
+        it('leaves an asset that was deleted meanwhile deleted', async () => {
+          await setUp({ kind: 'multipart', withSidecar: true, fault: 'originalPut', reads: 'assetGone' });
+          await rm(localOriginal);
+
+          await expect(moveMultipart()).resolves.toBe(true);
+        });
       });
 
       it('deletes nothing when the save has an unknown outcome', async () => {

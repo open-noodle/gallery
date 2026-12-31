@@ -1,3 +1,4 @@
+import type { Readable } from 'node:stream';
 import { DiskStorageBackend } from 'src/backends/disk-storage.backend.js';
 import { AssetMediaStatus } from 'src/dtos/asset-media-response.dto.js';
 import { AssetMediaCreateDto } from 'src/dtos/asset-media.dto.js';
@@ -22,13 +23,14 @@ const assetEntity = Object.freeze({ id: 'id_1', ownerId: authStub.user1.user.id 
   isFavorite: boolean;
 };
 
+// /dev/null reads as an empty file
 const newFile = () => ({
   uuid: 'random-uuid',
   originalPath: '/dev/null',
   mimeType: 'image/heic',
   checksum: Buffer.from('file hash', 'utf8'),
   originalName: 'asset_1.HEIC',
-  size: 42,
+  size: 0,
 });
 
 const newSidecarFile = () => ({
@@ -157,6 +159,21 @@ describe('AssetMediaService.uploadAsset on an S3 write backend', () => {
       expect(mocks.asset.remove).not.toHaveBeenCalled();
       expect(queuedForDeletion()).toEqual([]);
     });
+  });
+
+  it('fails the upload and removes the asset when the server cannot read the file it received', async () => {
+    const file = { ...newFile(), originalPath: 'fake_path/unreadable.heic' };
+    // the real one reads the file while it sends it
+    s3Backend.put = vi.fn(async (_key: string, stream: Readable) => {
+      await stream.toArray();
+    });
+    mocks.asset.getById.mockResolvedValue({ ...assetEntity, originalPath: file.originalPath, files: [] } as any);
+
+    await expect(sut.uploadAsset(authStub.user1, createDto, file)).rejects.toThrow('ENOENT');
+
+    expect(mocks.asset.remove).toHaveBeenCalledWith({ id: assetEntity.id });
+    expect(queuedForDeletion()).toEqual([file.originalPath, undefined]);
+    expect(mocks.job.queue).not.toHaveBeenCalledWith(expect.objectContaining({ name: JobName.AssetExtractMetadata }));
   });
 
   it('removes the asset and its files when a step before the move fails, as on disk', async () => {
