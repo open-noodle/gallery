@@ -28,7 +28,7 @@ mobile/test/gallery/native_fixtures/     the Dart exporters (they are tests)
 
 ```bash
 cd mobile
-flutter test test/gallery/native_fixtures/                        # checks every committed file; fails with a hint on drift
+flutter test test/gallery/native_fixtures/                        # checks every committed file; fails with a hint on drift, also on those kept by hand (sync/README.md)
 NATIVE_FIXTURES_RECORD=1 flutter test test/gallery/native_fixtures/   # rewrites them; review the git diff
 ```
 

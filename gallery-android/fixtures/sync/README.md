@@ -95,7 +95,7 @@ Every field of every payload (`sync_payloads.dart`) has its own value: its own d
 | `request_types_gallery_declared` | 1 | request-types | A Gallery server declaring every type: declarations beat version checks, V2 and fork types included. |
 | `request_types_gallery_rc_lying_version` | 1 | request-types | An RC image reporting the bare upstream version but declaring its types: the declaration wins. |
 | `request_types_gallery_undeclared` | 1 | request-types | A Gallery 5.12 server with no syncRequestTypes field: the version rules apply, legacy fork types only. |
-| `request_types_stock_3_4_2` | 1 | request-types | A stock Immich 3.4.2 server declaring nothing: only stock request types, V1 variants. |
+| `request_types_stock_3_4_2` | 1 | request-types | A stock Immich 3.4.2 server declaring nothing: only stock request types, in the versions Immich has had since 3.3.0. |
 | `request_types_stock_declared_empty` | 1 | request-types | A server that declares an empty syncRequestTypes: nothing fork-only is requested (absent is not empty). |
 | `reset_stream_incomplete` | 3 | native-differs | A reset whose resync stops before SyncCompleteV1. Flutter has emptied the tables; the native app keeps stale rows visible. |
 | `reset_then_resync` | 2 | - | The server asks for a reset; the resync returns less. After SyncCompleteV1 the tables hold only the resync. |

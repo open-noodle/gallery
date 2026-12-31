@@ -6750,6 +6750,37 @@
                 "back",
                 "open"
               ],
+              "server": "none"
+            },
+            "text": "bike"
+          },
+          "expected": {
+            "effect": "fileName bike"
+          }
+        },
+        {
+          "fn": "returnEffect",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "names"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "albums"
+              },
+              "total": 1234,
+              "actions": {
+                "dataset": "actions"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open"
+              ],
               "smartSearch": false
             },
             "text": "KYOTO"

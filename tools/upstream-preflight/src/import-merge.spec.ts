@@ -222,9 +222,14 @@ describe('mergeImports', () => {
       file("import { A } from 'a';", '// why C', "import { C } from 'a';"),
     ],
     [
-      'an import removed here and turned into a value there',
+      'an import removed here and turned into a type there',
       file("import { B } from 'b';"),
       file("import { type A } from 'a';"),
+    ],
+    [
+      'an import for its effect that Immich adds, whose place counts',
+      file("import { A, Fork } from 'a';"),
+      file("import 'first.css';", "import { A } from 'a';"),
     ],
     [
       'an import with attributes',

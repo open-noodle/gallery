@@ -621,12 +621,12 @@ class AppCore(
       )
     }
 
-  /** Who is signed in, for what is said about others' photos. */
   internal val editRights = EditRights(scope, { (sessions.state.value as? SessionState.Active)?.session?.account.takeIf { connection.link.value?.isAvailable == true } }) { photo ->
     val session = (sessions.state.value as? SessionState.Active)?.session ?: throw AppException(AppError.Unauthorized)
     EditServer(connection.transport(session)).mayEdit(photo)
   }
 
+  /** Who is signed in, for what is said about others' photos. */
   fun viewer(): RemoteId? = (sessions.state.value as? SessionState.Active)?.session?.account?.userId
 
   /** Shares, downloads and uploads that a selection asks for. */

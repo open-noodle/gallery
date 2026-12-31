@@ -323,6 +323,8 @@ function mergeBindings(
     }
     const present = (our ?? their)!;
     if (!was) {
+      // Loaded for its effect, so its place counts, and what is added here goes to the end.
+      if (!our && present.form === 'side-effect') return null;
       merged.set(key, present);
     } else if (was.type !== present.type) {
       return null; // one side removed it, the other changed how it is imported
@@ -358,7 +360,7 @@ function renderBlock(
 
   const indent = /^\s*/.exec(ours.statements[0].text)![0];
   const added: string[] = [];
-  for (const { bindings, lead } of [...theirs.statements, ...ours.statements]) {
+  for (const { bindings, lead } of theirs.statements) {
     const fresh = bindings
       .map((binding) => pending.get(keyOf(binding)))
       .filter((binding) => binding !== undefined);

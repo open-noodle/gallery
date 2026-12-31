@@ -29,7 +29,7 @@ tools/build.sh [GalleryPreview ...]               # generates the project and bu
 
 Without a Mac, `swift test --manifest-cache none --no-parallel` alone, in a `swift:6.4.4` container, builds and tests `CoreModel`,
 `CoreAPI`, the shared cases, the module graph and the source rules (`Package.swift`, `#if os(Linux)`). It needs nothing generated,
-and CI runs it on every pull request ("Rules on Linux"). Code in those two modules has to build there: Foundation is
+and CI runs it on every pull request that touches the app or the shared cases ("Rules on Linux"). Code in those two modules has to build there: Foundation is
 another one, without CFBoolean for example (`isJSONFlag`).
 
 - Always pass `--manifest-cache none`: SwiftPM caches the manifest, so a new `Tests/<X>Tests` folder is otherwise not seen

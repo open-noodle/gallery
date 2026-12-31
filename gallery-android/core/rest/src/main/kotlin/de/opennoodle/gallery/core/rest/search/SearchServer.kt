@@ -72,12 +72,8 @@ interface SearchServer {
 class LiveSearchServer(private val transport: HttpTransport) : SearchServer {
   override suspend fun capabilities(): SearchCapabilities {
     val version = read(listOf("server", "version"), ServerVersion.serializer()) ?: return SearchCapabilities.Stock
-    // What cannot be read is unknown: then nothing of Gallery's is asked.
-    val answer = try {
-      read(listOf("server", "features"), JsonObject.serializer())
-    } catch (_: AppException) {
-      null
-    }
+    // A failed call is a failure and asked again. What came and cannot be read is unknown: then nothing of Gallery's is asked.
+    val answer = read(listOf("server", "features"), JsonObject.serializer())
     val features = answer?.let {
       try {
         ApiCaller.json.decodeFromJsonElement(ServerFeatures.serializer(), it)

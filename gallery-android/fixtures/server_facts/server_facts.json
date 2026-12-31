@@ -7,6 +7,7 @@
     "immich 3.4.2": {"version": "3.4.2", "featureLevel": 2, "features": {"trash": true, "map": true, "smartSearch": false}},
     "immich 4.0.1": {"version": "4.0.1", "featureLevel": 5, "features": {"trash": true, "map": true, "smartSearch": true}},
     "immich 5.0.1": {"version": "5.0.1", "featureLevel": 5, "features": {"trash": true, "map": true, "smartSearch": true}},
+    "immich 6.0.1": {"version": "6.0.1", "featureLevel": 5, "features": {"trash": true, "map": true, "smartSearch": true}},
     "gallery 5.0.1": {"version": "5.0.1", "features": {"trash": true, "map": true, "smartSearch": false, "peopleStatistics": false}},
     "gallery 5.1.1": {"version": "5.1.1", "features": {"trash": true, "map": true, "smartSearch": false, "peopleStatistics": false}},
     "gallery 5.2.0": {"version": "5.2.0", "features": {"trash": true, "map": true, "smartSearch": false, "peopleStatistics": false}},
@@ -65,6 +66,25 @@
     },
     "gallery 5.9.0-rc.0": {
       "version": "5.9.0-rc.0",
+      "features": {
+        "trash": true,
+        "map": true,
+        "smartSearch": false,
+        "peopleStatistics": false,
+        "syncRequestTypes": [
+          "AlbumsV1", "AlbumsV2", "AlbumUsersV1", "AlbumToAssetsV1", "AlbumAssetsV1", "AlbumAssetsV2", "AlbumAssetExifsV1", "AssetsV1", "AssetsV2",
+          "AssetExifsV1", "AssetEditsV1", "AssetMetadataV1", "AssetOcrV1", "AssetFavoritesV1", "AuthUsersV1", "AuthUsersV2", "MemoriesV1",
+          "MemoriesV2", "MemoryToAssetsV1", "MemoryToAssetsV2", "PartnersV1", "PartnerAssetsV1", "PartnerAssetsV2", "PartnerAssetExifsV1",
+          "PartnerStacksV1", "StacksV1", "UsersV1", "PeopleV1", "AssetFacesV1", "AssetFacesV2", "AssetFacesV3", "UserMetadataV1", "SharedSpacesV1",
+          "SharedSpaceMembersV1", "SharedSpaceAssetsV1", "SharedSpaceAssetExifsV1", "SharedSpaceToAssetsV1", "LibrariesV1", "LibraryAssetsV1",
+          "LibraryAssetExifsV1", "SharedSpaceLibrariesV1", "SharedSpaceAlbumsV1", "SharedSpaceAlbumLinksV1", "SharedSpaceAlbumFoldersV1",
+          "SharedSpaceAlbumToAssetsV1", "SharedSpaceAlbumAssetsV1", "SharedSpaceAlbumAssetExifsV1", "SharedSpaceAlbumHiddensV1"
+        ],
+        "localTakenRange": true
+      }
+    },
+    "gallery 5.9.0-rc.1": {
+      "version": "5.9.0-rc.1",
       "features": {
         "trash": true,
         "map": true,
@@ -249,6 +269,34 @@
         {
           "fn": "requestTypes",
           "input": {"server": {"dataset": "immich 5.0.1"}},
+          "expected": {
+            "types": [
+              "AuthUsersV2", "UsersV1", "AssetsV2", "AssetExifsV1", "AssetEditsV1", "AssetMetadataV1", "PartnersV1", "PartnerAssetsV2",
+              "PartnerAssetExifsV1", "AlbumsV3", "AlbumUsersV1", "AlbumAssetsV2", "AlbumAssetExifsV1", "AlbumToAssetsV1", "MemoriesV2",
+              "MemoryToAssetsV2", "StacksV1", "PartnerStacksV1", "UserMetadataV1", "PeopleV1", "AssetFacesV3", "AssetOcrV1", "PendingResetV1"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "immich 6.0.1",
+      "note": "No such release yet. Its number is above every release that brought Gallery's editor tools, and it has none of them.",
+      "steps": [
+        {"fn": "kind", "input": {"server": {"dataset": "immich 6.0.1"}}, "expected": {"kind": "stock"}},
+        {
+          "fn": "capabilities",
+          "input": {"server": {"dataset": "immich 6.0.1"}},
+          "expected": {"loaded": true, "has": ["memories", "trash", "map", "smartSearch", "albumEditors", "lockedFolder", "assetEdits", "albumPinning"]}
+        },
+        {
+          "fn": "editor",
+          "input": {"server": {"dataset": "immich 6.0.1"}},
+          "expected": {"transform": true, "adjust": false, "trim": false, "othersPhotos": false}
+        },
+        {
+          "fn": "requestTypes",
+          "input": {"server": {"dataset": "immich 6.0.1"}},
           "expected": {
             "types": [
               "AuthUsersV2", "UsersV1", "AssetsV2", "AssetExifsV1", "AssetEditsV1", "AssetMetadataV1", "PartnersV1", "PartnerAssetsV2",
@@ -481,6 +529,43 @@
         {
           "fn": "requestTypes",
           "input": {"server": {"dataset": "gallery 5.9.0-rc.0"}},
+          "expected": {
+            "types": [
+              "AuthUsersV2", "UsersV1", "AssetsV2", "AssetExifsV1", "AssetEditsV1", "AssetMetadataV1", "PartnersV1", "PartnerAssetsV2",
+              "PartnerAssetExifsV1", "AlbumsV2", "AlbumUsersV1", "AlbumAssetsV2", "AlbumAssetExifsV1", "AlbumToAssetsV1", "MemoriesV2",
+              "MemoryToAssetsV2", "StacksV1", "PartnerStacksV1", "UserMetadataV1", "PeopleV1", "AssetFacesV3", "AssetOcrV1", "SharedSpacesV1",
+              "SharedSpaceMembersV1", "SharedSpaceAssetsV1", "SharedSpaceAssetExifsV1", "SharedSpaceToAssetsV1", "LibrariesV1", "LibraryAssetsV1",
+              "LibraryAssetExifsV1", "SharedSpaceLibrariesV1", "SharedSpaceAlbumsV1", "SharedSpaceAlbumLinksV1", "SharedSpaceAlbumToAssetsV1",
+              "SharedSpaceAlbumAssetsV1", "SharedSpaceAlbumAssetExifsV1", "SharedSpaceAlbumHiddensV1", "SharedSpaceAlbumFoldersV1", "AssetFavoritesV1"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery 5.9.0-rc.1",
+      "note": "The first with colors.",
+      "steps": [
+        {"fn": "kind", "input": {"server": {"dataset": "gallery 5.9.0-rc.1"}}, "expected": {"kind": "gallery"}},
+        {
+          "fn": "capabilities",
+          "input": {"server": {"dataset": "gallery 5.9.0-rc.1"}},
+          "expected": {
+            "loaded": true,
+            "has": [
+              "memories", "trash", "map", "declaredSyncTypes", "viewerFavorites", "albumEditors", "lockedFolder", "sharedSpaces", "spaceAlbums",
+              "spaceAlbumFolders", "spaceAlbumHiding", "spaceLinks", "assetEdits"
+            ]
+          }
+        },
+        {
+          "fn": "editor",
+          "input": {"server": {"dataset": "gallery 5.9.0-rc.1"}},
+          "expected": {"transform": true, "adjust": true, "trim": true, "othersPhotos": true}
+        },
+        {
+          "fn": "requestTypes",
+          "input": {"server": {"dataset": "gallery 5.9.0-rc.1"}},
           "expected": {
             "types": [
               "AuthUsersV2", "UsersV1", "AssetsV2", "AssetExifsV1", "AssetEditsV1", "AssetMetadataV1", "PartnersV1", "PartnerAssetsV2",

@@ -71,7 +71,7 @@ data class ServerFeatures(
   val searchFavoritesAcrossSpaces: Boolean? = null,
   val spatialScene: Boolean? = null,
   val dataSaverVideo: Boolean? = null,
-  /** Of Gallery's alone, from 5.0 on, on or off. */
+  /** Of Gallery's alone, from 4.56.0 on, on or off. */
   val peopleStatistics: Boolean? = null,
 )
 
