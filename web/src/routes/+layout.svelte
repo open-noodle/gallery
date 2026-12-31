@@ -3,6 +3,7 @@
   import OnEvents from '#lib/components/OnEvents.svelte';
   import GlobalSearch from '#lib/components/global-search/global-search.svelte';
   import OpenInAppBanner from '#lib/components/shared-components/open-in-app-banner.svelte';
+  import DemoAppPopup from '#lib/gallery/demo/DemoAppPopup.svelte';
   import { setupMotion } from '#lib/gallery/motion/index.ts';
   import { nextSearchMode } from '#lib/gallery/search/full-path-search.ts';
   import { documentShortcuts } from '#lib/gallery/utils/document-shortcuts.ts';
@@ -278,6 +279,7 @@
 <QueryClientProvider client={queryClient}>
   <TooltipProvider>
     <OpenInAppBanner />
+    <DemoAppPopup />
     {#if page.data.error}
       <ErrorLayout error={page.data.error}></ErrorLayout>
     {:else}
