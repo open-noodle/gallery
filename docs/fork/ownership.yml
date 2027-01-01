@@ -227,6 +227,7 @@ features:
       - server/src/gallery/repositories/storage-usage.repository*.ts
       - web/src/routes/admin/storage-migration/**
       - web/src/lib/gallery/storage-migration/**
+      - web/src/lib/gallery/queries/storage-migration.query.ts
       - server/src/gallery/dtos/env.dto.ts
       - server/src/gallery/dtos/queue.dto.ts
       - web/src/lib/utils/google-takeout-*.ts

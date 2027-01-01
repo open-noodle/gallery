@@ -1,7 +1,12 @@
 import { getFilteredAlbumMapMarkersQuery } from '#lib/gallery/album/album-map.query.ts';
 import { getSpaceAssetFacesQuery } from '#lib/gallery/queries/face.query.ts';
+import {
+  getStorageMigrationEstimateQuery,
+  getStorageMigrationStatusQuery,
+} from '#lib/gallery/queries/storage-migration.query.ts';
 import { getAllSpacesQuery, getSpaceAlbumsQuery, getSpaceMapMarkersQuery } from '#lib/gallery/spaces/space.query.ts';
 import { getAlbumStackStripIdsQuery } from '#lib/gallery/stack/album-stack-strip.ts';
+import { StorageMigrationDirection } from '@immich/sdk';
 
 /**
 Upstream's resource events refetch every query on the branch of a changed API path (resource-manager.svelte.ts), so a
@@ -20,6 +25,11 @@ const queries: Record<string, { query: { queryKey: readonly unknown[] }; follows
   },
   getSpaceAssetFacesQuery: { query: getSpaceAssetFacesQuery(id, 'asset-id'), follows: '/faces' },
   getAlbumStackStripIdsQuery: { query: getAlbumStackStripIdsQuery(id, 'album-id'), follows: `/stacks/${id}` },
+  getStorageMigrationEstimateQuery: {
+    query: getStorageMigrationEstimateQuery({ direction: StorageMigrationDirection.ToS3 }),
+    follows: '/storage-migration/estimate',
+  },
+  getStorageMigrationStatusQuery: { query: getStorageMigrationStatusQuery(), follows: '/storage-migration/status' },
 };
 
 const queryModules = import.meta.glob<Record<string, unknown>>(['./**/*.query.ts', './stack/album-stack-strip.ts'], {
