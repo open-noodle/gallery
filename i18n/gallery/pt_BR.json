@@ -2063,7 +2063,7 @@
   "setting_image_viewer_original_subtitle_ios": "Carrega o original de cada foto em resolução máxima. Desative para usar menos dados e menos armazenamento neste dispositivo.",
   "setting_nav_bar": "Barra de navegação",
   "setting_nav_bar_fixed": "Biblioteca e Pesquisar ficam sempre na barra de navegação. Se Coleções não estiver nela, você abre essa página pela sua foto de perfil. Arraste uma página pela alça para movê-la.",
-  "setting_nav_bar_fixed_ios": "Fotos e Pesquisar ficam sempre na barra de navegação. Se Biblioteca não estiver nela, você abre essa página pela sua foto de perfil. Arraste uma página até a barra acima para adicioná-la, ao longo da barra para movê-la ou até a lista abaixo para removê-la.",
+  "setting_nav_bar_fixed_ios": "Biblioteca e Pesquisar ficam sempre na barra de navegação. Se Coleções não estiver nela, você abre essa página pela sua foto de perfil. Arraste uma página até a barra acima para adicioná-la, ao longo da barra para movê-la ou até a lista abaixo para removê-la.",
   "setting_nav_bar_full": "A barra de navegação comporta até {count} páginas, incluindo Pesquisar.",
   "setting_nav_bar_in": "Na barra de navegação",
   "setting_nav_bar_more": "Mais páginas",
