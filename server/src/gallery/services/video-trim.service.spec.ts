@@ -275,6 +275,31 @@ describe(VideoTrimService.name, () => {
     });
   });
 
+  it('deletes the edited thumbnails when the trim is undone', async () => {
+    // Nothing else does: the thumbnail job this one queues keeps a video's edited files.
+    const asset = AssetFactory.from({ type: AssetType.Video })
+      .exif()
+      .files([
+        { type: AssetFileType.Preview, isEdited: false, path: '/data/preview.jpeg' },
+        { type: AssetFileType.FullSize, isEdited: true, path: '/data/fullsize_edited.jpeg' },
+        { type: AssetFileType.Preview, isEdited: true, path: '/data/preview_edited.jpeg' },
+        { type: AssetFileType.Thumbnail, isEdited: true, path: '/data/thumbnail_edited.webp' },
+      ])
+      .build();
+    mocks.assetJob.getForGenerateThumbnailJob.mockResolvedValue(getForGenerateThumbnail(asset));
+
+    await sut.handleVideoTrimGenerate({ id: asset.id });
+
+    const edited = asset.files.filter((file) => file.isEdited);
+    expect(mocks.asset.deleteFiles).toHaveBeenCalledExactlyOnceWith(
+      edited.map(({ id }) => expect.objectContaining({ id })),
+    );
+    expect(mocks.job.queue).toHaveBeenCalledWith({
+      name: JobName.FileDelete,
+      data: { files: edited.map(({ path }) => path) },
+    });
+  });
+
   it('undoes cleanly when there is no edited encoded video', async () => {
     // No edited files at all — unlike U1, this isolates the assertion to the
     // getEditedEncodedVideo guard: an unrelated edited Preview row would also
