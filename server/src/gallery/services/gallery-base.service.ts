@@ -6,12 +6,14 @@ import type { IAssetEditJob } from 'src/gallery/types.js';
 import { assetEditJobData, sendAssetEditReady } from 'src/gallery/utils/asset-edit-ready.js';
 import type { AssetUpdateRepositories } from 'src/gallery/utils/asset-update-hooks.js';
 import { BackendMediaServer } from 'src/gallery/utils/backend-media-server.js';
+import { deleteEditedFiles } from 'src/gallery/utils/edited-files.js';
 import { PersonViewerReads } from 'src/gallery/utils/person-viewer-reads.js';
 import { computePhysicalUsage } from 'src/gallery/utils/storage-usage.js';
 import { VideoFaceDetector } from 'src/gallery/utils/video-face-detector.js';
 import { findWorkFilesInUse } from 'src/gallery/utils/work-files.js';
 import type { AccessRepository } from 'src/repositories/access.repository.js';
 import type { AlbumRepository } from 'src/repositories/album.repository.js';
+import type { AssetFileRepository } from 'src/repositories/asset-file.repository.js';
 import type { AssetRepository } from 'src/repositories/asset.repository.js';
 import type { CryptoRepository } from 'src/repositories/crypto.repository.js';
 import type { DatabaseRepository } from 'src/repositories/database.repository.js';
@@ -38,6 +40,7 @@ export abstract class GalleryBaseService {
   protected abstract logger: LoggingRepository;
   protected abstract accessRepository: AccessRepository;
   protected abstract albumRepository: AlbumRepository;
+  protected abstract assetFileRepository: AssetFileRepository;
   protected abstract assetRepository: AssetRepository;
   protected abstract cryptoRepository: CryptoRepository;
   protected abstract databaseRepository: DatabaseRepository;
@@ -188,6 +191,12 @@ export abstract class GalleryBaseService {
       findWorkFilesInUse(paths, (path) => this.storageRepository.stat(path)),
     ]);
     return [...depthMaps, ...videoFaceFrames, ...workFiles.map((path) => ({ path }))];
+  }
+
+  /** Called by MediaService.syncFiles, see src/gallery/utils/edited-files.ts. */
+  protected deleteEditedFiles(files: Parameters<typeof deleteEditedFiles>[1]) {
+    const { assetFileRepository, assetRepository, backendMedia, logger } = this;
+    return deleteEditedFiles({ assetFileRepository, assetRepository, backendMedia, logger }, files);
   }
 
   /** Fork: what this viewer may see on a surface — see src/utils/viewer-scope.ts. */

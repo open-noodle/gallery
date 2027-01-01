@@ -108,6 +108,12 @@ apply to Immich unchanged and can be offered upstream; Immich has not been conta
   timeline function that five queries use; restoring Immich's inline chain would repeat each rule.
 - **Older search fields:** `search.repository.ts` keeps the flat search endpoints' fork fields next to the V3 hooks,
   because released Gallery apps send them.
+- **Pictures of a photo's removed edit** are deleted by the job that removes the edit: `MediaService.syncFiles` calls
+  `deleteEditedFiles` (`server/src/gallery/utils/edited-files.ts`) before Immich's own deletion, which leaves files to a
+  `FileDelete` job. Every edit of a photo writes its pictures to the same paths, so a `FileDelete` job that runs after
+  the next edit deletes that edit's pictures, and the photo stays broken. The rows go first, so that a crash or a
+  database error cannot leave a row without its file. If the photo has a new edit by then, its rows and files stay,
+  because the job of that edit replaces them.
 - **Generated files** (OpenAPI spec, SDK, SQL docs) still conflict and are regenerated, not merged.
 - **Mobile timeline builders:** upstream's private builders in `timeline.repository.dart` take an optional
   `extraJoins` (the remote and place buckets, the `joinLocal` remote asset list) and `extraWhere` (the album, place and
