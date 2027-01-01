@@ -545,7 +545,7 @@
   "albums_empty_hint": "Jelölj ki fotókat az idővonalon, és add őket egy új albumhoz.",
   "albums_empty_title": "Még nincs album",
   "all_albums_and_spaces": "Mind",
-  "android_fixes_body": "A zárolt mappában lévő fotók és videók egy koppintásra megnyílnak. A keresési találatoknál látszik a videók hossza, és egyetlen üres fotó már nem állítja le a biztonsági mentést.",
+  "android_fixes_body": "A zárolt mappában lévő fotók és videók egy koppintásra megnyílnak. A keresési találatoknál látszik a videók hossza, és egyetlen üres fotó már nem állítja le a biztonsági mentést. A „Hozzáadás albumhoz vagy térhez” lista teljes magasságban nyílik meg.",
   "android_fixes_title": "Javítások az androidos alkalmazásban",
   "apply_changes": "Módosítások alkalmazása",
   "asset_count": "Elemek száma",
