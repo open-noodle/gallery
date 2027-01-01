@@ -20,6 +20,7 @@ final class ConnectModelTests {
       var refreshed: FoundServer?
       var last: String?
       var waits = false
+      var localNetwork = [CheckedContinuation<Bool, Never>]()
       var cancelled = false
     }
 
@@ -57,6 +58,14 @@ final class ConnectModelTests {
       try await wait()
       return state.withLock { $0.found }
     }
+
+    func localNetworkOpened(_ text: String) async -> Bool {
+      call("until allowed \(text)")
+      return await withCheckedContinuation { later in state.withLock { $0.localNetwork.append(later) } }
+    }
+
+    /// The user answered for the local network, or nobody waits any more.
+    func allowed(_ yes: Bool) { state.withLock { defer { $0.localNetwork = [] }; return $0.localNetwork }.forEach { $0.resume(returning: yes) } }
 
     func refresh(_ server: FoundServer) async throws -> FoundServer {
       call("refresh")
@@ -167,6 +176,40 @@ final class ConnectModelTests {
     model.find()
     await settle(model)
     #expect(model.problem == .find(.invalidAddress) && fake.calls.isEmpty)
+  }
+
+  /// Given a server the app may not reach on the local network, when the user allows it, then it is looked for again without a
+  /// tap. Not once they typed another address, or while the answer stays no.
+  @Test func theSearchGoesOnWhenTheLocalNetworkIsAllowed() async {
+    fake.set { $0.found = .failed(.localNetwork) }
+    let model = model()
+    model.address = "nas.test"
+    model.find()
+    await settle(model)
+    #expect(model.problem == .find(.localNetwork) && model.step == .address)
+    #expect(fake.calls == ["find nas.test", "until allowed nas.test"])
+    fake.set { $0.found = .found(self.http) }
+    fake.allowed(true)
+    for _ in 1...200 where model.step == .address { try? await Task.sleep(for: .milliseconds(2)) }
+    #expect(model.problem == nil && model.step != .address)
+  }
+
+  @Test func theSearchDoesNotGoOnForAnAddressThatIsNotThereAnyMore() async {
+    fake.set { $0.found = .failed(.localNetwork) }
+    let model = model()
+    model.address = "nas.test"
+    model.find()
+    await settle(model)
+    model.address = "other.test"
+    fake.allowed(true)
+    await settle(model)
+    #expect(model.problem == nil && fake.calls == ["find nas.test", "until allowed nas.test"])
+    model.find()
+    await settle(model)
+    fake.allowed(false)
+    await settle(model)
+    #expect(model.problem == .find(.localNetwork), "the message stays while the answer is no")
+    #expect(fake.calls.filter { $0.hasPrefix("find") } == ["find nas.test", "find other.test"])
   }
 
   @Test func eachWayOfNotFindingAServerIsSaid() async {

@@ -14,6 +14,8 @@ final class FakeTimers: Timers {
 
   private let state = Mutex<(now: Double, next: Int, due: [Due])>((0, 0, []))
   var now: Double { state.withLock { $0.now } }
+  /// How many were started and have neither run nor been stopped.
+  var running: Int { state.withLock { $0.due.count } }
 
   func after(_ seconds: Double, _ action: @escaping @Sendable () -> Void) -> @Sendable () -> Void {
     let id = state.withLock { state in

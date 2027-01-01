@@ -135,6 +135,9 @@ public protocol SignIn: Sendable {
   func exposesSecrets(_ text: String) -> Bool
   func find(_ text: String) async throws -> FindResult
 
+  /// Waits, after `find` said the local network is not allowed, until the user allows it. False when that will not be known.
+  func localNetworkOpened(_ text: String) async -> Bool
+
   /// Reads again what could not be read.
   func refresh(_ server: FoundServer) async throws -> FoundServer
   func findDemo() async throws -> FindResult
@@ -163,6 +166,7 @@ public protocol SignIn: Sendable {
 
 extension SignIn {
   public var place: String { "" }
+  public func localNetworkOpened(_: String) async -> Bool { false }
 }
 
 public enum SignInAddress {
