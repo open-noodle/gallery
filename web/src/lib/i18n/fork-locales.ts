@@ -1,5 +1,5 @@
 /**
-The eleven locales the fork maintains by hand. Every fork-added or fork-edited string must exist — and stay
+The twelve locales the fork maintains by hand. Every fork-added or fork-edited string must exist — and stay
 correct — in all of them; the remaining ~80 locale files belong to translators and must never be
 hand-edited (see placeholders.spec.ts, which is scoped to this list for exactly that reason).
 
@@ -10,6 +10,7 @@ export const FORK_LOCALES: readonly string[] = [
   'de',
   'es',
   'fr',
+  'hu',
   'it',
   'nl',
   'pl',

@@ -65,7 +65,7 @@ class StringsTest {
     assertEquals(shipped.size, shipped.toSet().size)
     val overlay = Regex("\"([^\"]+)\": \"").findAll(File(System.getProperty("gallery.overlay")!!, "en.json").readText()).count()
     assertTrue(overlay > 500)
-    for (tag in listOf("de", "fr", "it", "nl", "pl", "es", "pt", "pt-BR", "ru", "zh-Hans", "zh-Hant")) {
+    for (tag in listOf("de", "fr", "it", "nl", "pl", "es", "pt", "pt-BR", "ru", "hu", "zh-Hans", "zh-Hant")) {
       assertTrue(tag, AppLocale(tag) in shipped)
       val catalog = StringCatalog(folder.resolve("$tag.bin").readBytes())
       val translated = (0 until S.COUNT).count { catalog[StringKey(it)] != null }
