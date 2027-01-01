@@ -64,6 +64,8 @@ struct StringsTests {
     #expect(Set([1, 3, 5].map { photos("ru", $0).split(separator: " ").last }).count == 3)
     #expect(photos("ru", 21).hasSuffix(String(photos("ru", 1).split(separator: " ").last ?? "?")))
     #expect(photos("ru", 111).hasSuffix(String(photos("ru", 5).split(separator: " ").last ?? "?")))
+    // A text only the Gallery overlay has. After a number the noun stays singular.
+    #expect([1, 5].map { strings("hu")(S.backup_say_wifi, ["count": .number($0)]) } == ["1 fotó Wi-Fi-re vár", "5 fotó Wi-Fi-re vár"])
   }
 
   @Test func categories() {
