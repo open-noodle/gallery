@@ -2,18 +2,13 @@ import { createZodDto } from '@immich/nestjs-standard-schema/zod';
 import z from 'zod';
 import { AssetTypeSchema, LibraryViewSchema, TimeBucketSize, TimeBucketSizeSchema } from 'src/enum.js';
 import { aspectClassesQuery } from 'src/gallery/dtos/aspect-class.dto.js';
+import { ScopedPersonTokenSchema } from 'src/gallery/dtos/scoped-person-token.js';
 import { withSharedFavoritesQuery } from 'src/gallery/dtos/shared-favorites.dto.js';
 import { hasUnidentifiedPeopleQuery } from 'src/gallery/dtos/unidentified-people.dto.js';
 import { boundedTextFilter, stringToBool } from 'src/validation.js';
 
 // Fork timeline query fields and the fork-only cover response, merged into src/dtos/time-bucket.dto.ts with one spread
 // and one re-export. Leaf module: it imports nothing from src/dtos/time-bucket.dto.ts.
-
-const UUID_PATTERN = '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}';
-const ScopedPersonTokenSchema = z
-  .string()
-  .regex(new RegExp(`^(?:${UUID_PATTERN}|person:${UUID_PATTERN}|space-person:${UUID_PATTERN})$`))
-  .describe('Legacy person ID or scoped identity filter token');
 
 /** TimeBucketQueryBaseSchema */
 export const GalleryTimeBucketQueryExtension = {
@@ -36,7 +31,7 @@ export const GalleryTimeBucketQueryExtension = {
   personIds: z
     .preprocess((v) => (v === undefined ? undefined : Array.isArray(v) ? v : [v]), z.array(ScopedPersonTokenSchema))
     .optional()
-    .describe('Filter assets containing any of these persons (multi-select)'),
+    .describe('Filter assets containing all selected people'),
   isPersonPage: stringToBool
     .optional()
     .describe(
@@ -45,7 +40,7 @@ export const GalleryTimeBucketQueryExtension = {
   spacePersonIds: z
     .preprocess((v) => (v === undefined ? undefined : Array.isArray(v) ? v : [v]), z.array(z.uuidv4()))
     .optional()
-    .describe('Filter assets containing any of these shared space persons (multi-select)'),
+    .describe('Filter assets containing all selected shared space people'),
   tagIds: z
     .preprocess((v) => (v === undefined ? undefined : Array.isArray(v) ? v : [v]), z.array(z.uuidv4()))
     .optional()

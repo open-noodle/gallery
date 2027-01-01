@@ -12,6 +12,7 @@
   import { PEOPLE_PAGE_SIZE, QueryParameter, SessionStorageKey } from '#lib/constants.ts';
   import Dropdown from '#lib/elements/Dropdown.svelte';
   import { unidentifiedPeoplePhotosHref } from '#lib/gallery/filter-panel/unidentified-people.ts';
+  import PeopleCollections from '#lib/gallery/people/PeopleCollections.svelte';
   import { isSpaceEditor, updatePersonName } from '#lib/gallery/people/person.service.ts';
   import { searchPeopleWithSharedSpaces } from '#lib/gallery/people/space-person-name-merge.ts';
   import { getAllSpacesQuery } from '#lib/gallery/spaces/space.query.ts';
@@ -564,6 +565,10 @@
       </div>
     {/if}
   {/snippet}
+
+  {#if !searchName && peopleFilterBy !== PeopleFilterBy.Pets}
+    <PeopleCollections people={visiblePeople} />
+  {/if}
 
   {#if countVisiblePeople > 0 && (!searchName || searchedPeopleLocal.length > 0)}
     <PeopleManagementGrid
