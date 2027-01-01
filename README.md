@@ -28,8 +28,14 @@
   <a href="https://demo.opennoodle.de">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="design/gallery-screenshot.webp">
-      <img src="design/gallery-screenshot-light.webp" width="100%" alt="The Noodle Gallery photo timeline in the browser, with trip and birthday memories across the top, next to the same library in the iPhone app">
+      <img src="design/gallery-screenshot-light.webp" width="100%" alt="The Noodle Gallery photo timeline in the browser, with trip and birthday memories across the top, next to the same library in the native iOS and Android apps">
     </picture>
+  </a>
+</p>
+
+<p align="center">
+  <a href="https://opennoodle.de/media/video/noodle-gallery-en.mp4">
+    <img src="design/readme/video.webp" width="70%" alt="Watch the Noodle Gallery video (1 minute 32 seconds)">
   </a>
 </p>
 
