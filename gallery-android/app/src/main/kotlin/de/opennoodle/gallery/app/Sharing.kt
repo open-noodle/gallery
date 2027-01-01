@@ -85,11 +85,15 @@ class AppSharingPictures(
 ) : SharingPictures {
   private val people = LruCache<Pair<RemoteId, Long>, ImageBitmap>(PEOPLE)
 
-  override suspend fun photo(asset: RemoteId, side: Int): ImageBitmap? = try {
+  override suspend fun photo(asset: RemoteId, side: Int): ImageBitmap? = load(asset, side, ImagePurpose.Cell)
+
+  suspend fun cover(asset: RemoteId, side: Int): ImageBitmap? = load(asset, side, ImagePurpose.Whole)
+
+  private suspend fun load(asset: RemoteId, side: Int, purpose: ImagePurpose): ImageBitmap? = try {
     if (isLocked(asset)) return null
     // Named by its id alone: it may not be among the photos that were synced.
     val photo = ImageSubject.Photo(AssetRef(RowKey(asset.high, asset.low), asset), version = 0)
-    loader.load(ImageRequest(photo, ImagePurpose.Cell, side)).picture.asImageBitmap()
+    loader.load(ImageRequest(photo, purpose, side)).picture.asImageBitmap()
   } catch (_: ImageError) {
     null
   }

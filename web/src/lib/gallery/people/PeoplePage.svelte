@@ -12,7 +12,9 @@
   import { PEOPLE_PAGE_SIZE, QueryParameter, SessionStorageKey } from '#lib/constants.ts';
   import Dropdown from '#lib/elements/Dropdown.svelte';
   import { unidentifiedPeoplePhotosHref } from '#lib/gallery/filter-panel/unidentified-people.ts';
+  import PeopleCollectionModal from '#lib/gallery/people/PeopleCollectionModal.svelte';
   import PeopleCollections from '#lib/gallery/people/PeopleCollections.svelte';
+  import { maxCollections } from '#lib/gallery/people/people-collections.ts';
   import { isSpaceEditor, updatePersonName } from '#lib/gallery/people/person.service.ts';
   import { searchPeopleWithSharedSpaces } from '#lib/gallery/people/space-person-name-merge.ts';
   import { getAllSpacesQuery } from '#lib/gallery/spaces/space.query.ts';
@@ -46,7 +48,7 @@
     type PeopleStatisticsResponseDto,
     type PersonResponseDto,
   } from '@immich/sdk';
-  import { Icon, modalManager, toastManager } from '@immich/ui';
+  import { Icon, IconButton, modalManager, toastManager } from '@immich/ui';
   import {
     mdiAccountGroupOutline,
     mdiAccountMultipleCheckOutline,
@@ -56,6 +58,7 @@
     mdiDotsVertical,
     mdiEyeOutline,
     mdiPaw,
+    mdiPlus,
     mdiSortAlphabeticalAscending,
     mdiSortNumericDescending,
   } from '@mdi/js';
@@ -343,6 +346,8 @@
   // alone takes the filter dropdown down with them, stranding the user on the empty view with no
   // control to get back to All.
   let hasPeopleControls = $derived(people.length > 0 || peopleFilterBy !== PeopleFilterBy.All);
+  const collections = $derived(authManager.preferences.people.collections);
+  const showGroups = $derived(!searchName && peopleFilterBy !== PeopleFilterBy.Pets);
 
   // The filter and the order are both applied by the server before it pages (#1417), so changing
   // either starts the list over from page 1.
@@ -525,7 +530,7 @@
 
   {#snippet buttons()}
     {#if hasPeopleControls}
-      <div class="flex items-center justify-center gap-2">
+      <div class="flex items-center justify-center gap-0.5 sm:gap-2">
         <div class="hidden sm:block">
           <div class="h-10 w-40 xl:w-80">
             <SearchPeople
@@ -554,6 +559,16 @@
           onSelect={(sortBy) => handlePromiseError(handleSortChange(sortBy))}
           render={(sortBy) => ({ title: peopleSortByNames[sortBy], icon: peopleSortIcons[sortBy] })}
         />
+        {#if showGroups && collections && collections.length < maxCollections}
+          <IconButton
+            icon={mdiPlus}
+            shape="round"
+            variant="ghost"
+            aria-label={$t('people_collection_create')}
+            title={$t('people_collection_create')}
+            onclick={() => modalManager.show(PeopleCollectionModal, {})}
+          />
+        {/if}
         <ButtonContextMenu icon={mdiDotsVertical} title={$t('menu')} align="top-right" direction="left" size="medium">
           <MenuOption
             href={unidentifiedPeoplePhotosHref()}
@@ -566,8 +581,11 @@
     {/if}
   {/snippet}
 
-  {#if !searchName && peopleFilterBy !== PeopleFilterBy.Pets}
-    <PeopleCollections people={visiblePeople} />
+  {#if showGroups && collections?.length}
+    <PeopleCollections people={visiblePeople} {collections} />
+    {#if countVisiblePeople > 0}
+      <h2 class="mx-2.5 mt-5 mb-1 text-xl font-semibold">{$t('people')}</h2>
+    {/if}
   {/if}
 
   {#if countVisiblePeople > 0 && (!searchName || searchedPeopleLocal.length > 0)}

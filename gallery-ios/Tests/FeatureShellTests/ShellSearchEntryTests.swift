@@ -68,6 +68,16 @@ struct ShellSearchEntryTests {
     #expect(told.dropped.map(\.names) == [["Anna"]])
   }
 
+  @Test func openingAGroupKeepsEveryFilterEvenBeforeProfilesLoad() {
+    let m = model()
+    m.select(.library)
+    m.open(.people())
+    let ids = ["person:\(Self.anna)", "space-person:\(RemoteId(high: 4, low: 2))", "\(RemoteId(high: 4, low: 3))"]
+    m.searchLibrary(.collection(PeopleCollection(name: "Family", personIds: ids), people: []))
+    #expect(m.place == .photos && m.search?.scope == .photos())
+    #expect(m.search?.state.filters.people.map(\.filterId) == ids)
+  }
+
   /// Given read-only mode, then nothing is searched and the refusal is said.
   @Test func readOnlySearchesNothing() {
     var refused = 0

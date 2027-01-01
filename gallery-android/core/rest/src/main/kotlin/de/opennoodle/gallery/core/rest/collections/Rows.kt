@@ -5,6 +5,8 @@ import de.opennoodle.gallery.core.api.ServerManagement
 import de.opennoodle.gallery.core.api.MemberPreference
 import de.opennoodle.gallery.core.api.ServerMember
 import de.opennoodle.gallery.core.api.ServerPerson
+import de.opennoodle.gallery.core.api.PersonRef
+import de.opennoodle.gallery.core.api.personToken
 import de.opennoodle.gallery.core.api.ServerSpace
 import de.opennoodle.gallery.core.api.ServerUser
 import de.opennoodle.gallery.core.api.SpaceActivity
@@ -62,11 +64,13 @@ internal fun activity(json: JsonObject): SpaceActivity? {
 internal fun person(json: JsonObject, space: RemoteId?): ServerPerson? {
   if (json.bool("isHidden") == true) return null
   val profile = json["primaryProfile"] as? JsonObject
+  val profileSpace = space ?: if (profile?.text("type") == "space-person") profile.id("spaceId") else null
   return ServerPerson(
     json.id("id") ?: return null,
-    space ?: if (profile?.text("type") == "space-person") profile.id("spaceId") else null,
+    profileSpace,
     ServerText.line(json.text("alias")?.takeIf { it.isNotBlank() } ?: json.text("name")), json.int("assetCount") ?: json.int("numberOfAssets"), json.time("birthDate"), json.time("updatedAt"),
     json.text("type") == "pet", json.bool("isFavorite") ?: false,
+    json.text("filterId")?.let(::personToken) ?: profile?.id("id")?.let { PersonRef(it, profileSpace).filterId },
   )
 }
 

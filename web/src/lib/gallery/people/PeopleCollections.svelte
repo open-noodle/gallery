@@ -1,23 +1,16 @@
 <script lang="ts">
-  import PeopleCollectionModal from '#lib/gallery/people/PeopleCollectionModal.svelte';
-  import {
-    collectionHref,
-    collectionKey,
-    createCollectionMutation,
-    maxCollections,
-  } from '#lib/gallery/people/people-collections.ts';
-  import { authManager } from '#lib/managers/auth-manager.svelte.ts';
-  import { getGlobalPersonThumbnailUrl } from '#lib/utils/global-person-route.ts';
+  import PeopleCollectionCover from '#lib/gallery/people/PeopleCollectionCover.svelte';
+  import { collectionHref, collectionKey, createCollectionMutation } from '#lib/gallery/people/people-collections.ts';
   import { getPhotosPersonFilterId } from '#lib/utils/photos-filter-options.ts';
   import type { PeopleCollection, PersonResponseDto } from '@immich/sdk';
   import { Icon, modalManager } from '@immich/ui';
-  import { mdiAccountMultipleOutline, mdiClose, mdiPlus } from '@mdi/js';
+  import { mdiChevronDown, mdiChevronRight, mdiClose } from '@mdi/js';
   import { t } from 'svelte-i18n';
 
-  const { people }: { people: PersonResponseDto[] } = $props();
-  const collections = $derived(authManager.preferences.people.collections);
+  const { people, collections }: { people: PersonResponseDto[]; collections: PeopleCollection[] } = $props();
   const byId = $derived(new Map(people.map((person) => [getPhotosPersonFilterId(person), person])));
   const update = createCollectionMutation();
+  let expanded = $state(false);
 
   const remove = async (collection: PeopleCollection): Promise<void> => {
     const confirmed = await modalManager.showDialog({
@@ -25,71 +18,63 @@
       prompt: $t('people_collection_remove_prompt', { values: { name: collection.name } }),
       confirmText: $t('delete'),
     });
-    if (confirmed && collections) {
+    if (confirmed) {
       const key = collectionKey(collection.personIds);
       update.save(collections.filter((item) => collectionKey(item.personIds) !== key));
     }
   };
 </script>
 
-{#if collections && (people.length > 0 || collections.length > 0)}
-  <section class="mx-2 mb-4" aria-label={$t('people_collections')}>
-    <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
-      <h2 class="font-medium">{$t('people_collections')}</h2>
-      {#if collections.length < maxCollections}
+<section class="mx-2.5 mt-2" aria-label={$t('people_collections')}>
+  <h2 class="mb-3 text-xl font-semibold">
+    {#if collections.length > 1}
+      <button
+        type="button"
+        class="flex items-center gap-1 rounded-lg hover:text-primary"
+        aria-expanded={expanded}
+        title={expanded ? $t('collapse') : $t('expand')}
+        onclick={() => (expanded = !expanded)}
+      >
+        {$t('people_collections')}
+        <Icon icon={expanded ? mdiChevronDown : mdiChevronRight} size="22" class="text-muted rtl:-scale-x-100" />
+      </button>
+    {:else}
+      {$t('people_collections')}
+    {/if}
+  </h2>
+  <div
+    class={[
+      'grid gap-4',
+      expanded && collections.length > 1
+        ? 'grid-cols-[repeat(auto-fill,minmax(min(100%,18rem),1fr))]'
+        : 'snap-x immich-scrollbar auto-cols-[min(100%,22rem)] grid-flow-col overflow-x-auto pb-1',
+    ]}
+  >
+    {#each collections as collection (collectionKey(collection.personIds))}
+      <div class="group relative min-w-0 snap-start">
+        <a
+          class="relative block aspect-4/3 overflow-hidden rounded-3xl bg-subtle outline-offset-[-3px]"
+          href={collectionHref(collection.personIds)}
+          title={collection.name}
+        >
+          <PeopleCollectionCover personIds={collection.personIds} {byId} />
+          <span
+            class="absolute inset-x-0 bottom-0 bg-linear-to-t from-black/75 to-transparent px-4 pt-12 pb-4 text-lg font-semibold text-white"
+          >
+            <span class="line-clamp-2 wrap-anywhere">{collection.name}</span>
+          </span>
+        </a>
         <button
           type="button"
-          class="flex items-center gap-1 rounded-full bg-primary/10 px-3 py-2 text-sm font-medium text-primary hover:bg-primary/20"
+          class="absolute inset-e-2 top-2 rounded-full bg-black/45 p-2 text-white backdrop-blur-sm transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 hover:bg-black/70 pointer-fine:opacity-0"
+          title={$t('people_collection_remove')}
+          aria-label={$t('people_collection_remove')}
           disabled={update.pending}
-          onclick={() => modalManager.show(PeopleCollectionModal, {})}
+          onclick={() => remove(collection)}
         >
-          <Icon icon={mdiPlus} size="18" />
-          {$t('people_collection_create')}
+          <Icon icon={mdiClose} size="20" />
         </button>
-      {/if}
-    </div>
-    {#if collections.length > 0}
-      <div class="mt-2 flex immich-scrollbar gap-3 overflow-x-auto py-1">
-        {#each collections as collection (collectionKey(collection.personIds))}
-          <div class="flex max-w-full shrink-0 items-center rounded-2xl border border-subtle px-2">
-            <a
-              class="flex min-w-0 items-center gap-3 rounded-xl p-2 hover:bg-subtle"
-              href={collectionHref(collection.personIds)}
-            >
-              <span class="flex shrink-0 -space-x-2">
-                {#each collection.personIds.slice(0, 3) as id (id)}
-                  {const person = $derived(byId.get(id))}
-                  {#if person}
-                    <img
-                      class="size-9 rounded-full object-cover ring-2 ring-white dark:ring-black"
-                      alt=""
-                      loading="lazy"
-                      src={getGlobalPersonThumbnailUrl(person)}
-                    />
-                  {:else}
-                    <span
-                      class="grid size-9 place-items-center rounded-full bg-subtle text-muted ring-2 ring-white dark:ring-black"
-                    >
-                      <Icon icon={mdiAccountMultipleOutline} size="20" />
-                    </span>
-                  {/if}
-                {/each}
-              </span>
-              <span class="max-w-56 truncate text-sm font-medium" title={collection.name}>{collection.name}</span>
-            </a>
-            <button
-              type="button"
-              class="shrink-0 rounded-full p-2 text-muted hover:bg-subtle"
-              title={$t('people_collection_remove')}
-              aria-label={$t('people_collection_remove')}
-              disabled={update.pending}
-              onclick={() => remove(collection)}
-            >
-              <Icon icon={mdiClose} size="16" />
-            </button>
-          </div>
-        {/each}
       </div>
-    {/if}
-  </section>
-{/if}
+    {/each}
+  </div>
+</section>

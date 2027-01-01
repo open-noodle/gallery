@@ -378,6 +378,10 @@ public final class ShellModel {
     if !(paths[.photos] ?? []).isEmpty { paths[.photos] = [] }
     var now = SearchSession(place: ShellPlace.photos.rawValue, depth: 0, scope: scope, anchor: anchor)
     now.state = start.state
+    if start.isPeopleCollection {
+      search = now
+      return
+    }
     let moved = start.state.filters.moved(
       from: start.from, to: scope, isQuery: start.state.isQueryMode, spaces: searchSpaces(), keepsFixed: true)
     now.state.filters = moved.kept

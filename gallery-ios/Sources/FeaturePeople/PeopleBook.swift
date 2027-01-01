@@ -14,6 +14,7 @@ import UITimeline
   public let own: (any OwnPeople)?
   public let faces: any FacePictures
   public let strings: Strings
+  public var collections: PeopleCollections?
   /// The lists as the server gave them last, kept on the device for this account. Nil keeps nothing.
   public var kept: (any KeptPeople)?
   public var user: () -> RemoteId? = { nil }
@@ -41,6 +42,7 @@ import UITimeline
 /// What other slices do from people. Without one, its control is not shown.
 @MainActor public struct PeopleHooks {
   public var open: ((PersonRef) -> Void)?
+  public var search: ((SearchStart) -> Void)?
   public init() {}
 }
 
@@ -88,6 +90,10 @@ import UITimeline
   }
 
   var hasSpaces: Bool { services.capabilities().contains(.sharedSpaces) }
+
+  var collectionPeople: [Person] {
+    peopleList(space: nil, query: PeopleQuery(), server: list(nil, .all), everybody: nil, own: nil, edits: edits).people
+  }
 
   func list(_ space: RemoteId?, _ filter: PeopleFilter) -> ServerSaid<[Person]> { said[ListKey(space: space, filter: filter)] ?? ServerSaid() }
 

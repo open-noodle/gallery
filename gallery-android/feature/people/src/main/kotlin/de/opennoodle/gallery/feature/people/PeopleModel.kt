@@ -113,6 +113,8 @@ class PeopleModel(
 ) {
   val edits = PeopleEdits(collections)
 
+  val everybody: Flow<PeopleList> by lazy { collections.people.list(PeopleQuery()) }
+
   private val query: Flow<PeopleQuery> = combine(settings.state, context) { chosen, context ->
     if (fixed != null) return@combine fixed
     // What was chosen on another server must not reach one that has no pets.

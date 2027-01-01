@@ -17,4 +17,5 @@ tasks.test {
   systemProperty("gallery.fixtures", layout.settingsDirectory.dir("fixtures").asFile.path)
   inputs.dir(layout.settingsDirectory.dir("fixtures/actions"))
   inputs.dir(layout.settingsDirectory.dir("fixtures/album_sort")).withPropertyName("albumSort")
+  inputs.dir(layout.settingsDirectory.dir("fixtures/people_collections")).withPropertyName("peopleCollections")
 }

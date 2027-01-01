@@ -18,6 +18,7 @@ import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -31,7 +32,11 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
+import com.github.takahirom.roborazzi.captureRoboImage
 import de.opennoodle.gallery.core.api.PeopleFilter
+import de.opennoodle.gallery.core.api.PeopleGroup
+import de.opennoodle.gallery.core.api.PeopleGroups
 import de.opennoodle.gallery.core.api.PeopleList
 import de.opennoodle.gallery.core.api.PeopleOrigin
 import de.opennoodle.gallery.core.api.PeopleQuery
@@ -40,8 +45,12 @@ import de.opennoodle.gallery.core.api.Person
 import de.opennoodle.gallery.core.api.PersonRef
 import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.core.model.Capabilities
+import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.core.model.SpaceRole
 import de.opennoodle.gallery.core.model.collections.CardDensity
+import de.opennoodle.gallery.core.rest.search.SearchScope
+import de.opennoodle.gallery.core.rest.search.SearchSpaces
+import de.opennoodle.gallery.core.rest.search.SearchStart
 import de.opennoodle.gallery.ui.design.shell.LocalPageDock
 import de.opennoodle.gallery.ui.design.shell.PageDock
 import kotlinx.coroutines.CompletableDeferred
@@ -113,6 +122,80 @@ class PeopleScreenTest {
   private val mine = person("mine", " ")
 
   private val rex = person("rex", "", pet = true)
+
+  private class Groups(var saved: List<PeopleGroup>?) : PeopleGroups {
+    val changes = mutableListOf<List<PeopleGroup>>()
+
+    override suspend fun read(): List<PeopleGroup>? = saved
+
+    override suspend fun replace(groups: List<PeopleGroup>): List<PeopleGroup> {
+      changes += groups
+      saved = groups
+      return groups
+    }
+
+    override suspend fun cover(group: PeopleGroup): RemoteId = id("family-photo")
+  }
+
+  private fun showGroups(api: Groups, open: (SearchStart) -> Unit = {}) {
+    val groups = PeopleGroupsModel(api, { photo, side -> faces.load(FaceKey(PersonRef(photo), 7, side)) }, open)
+    state = peopleState(people(ann, ben, person("Carla"), person("Daniel")), spaces = listOf(space("space", SpaceRole.Editor)))
+    compose.setContent { Window { PeopleScreen(state, faces, actions, false, groups = groups) } }
+    compose.waitForIdle()
+  }
+
+  @Test
+  fun `a server without groups shows people without a create action`() {
+    showGroups(Groups(null))
+    compose.onNodeWithTag("person:${ann.ref.id}").assertIsDisplayed()
+    compose.onAllNodesWithTag("people-group-add").assertCountEquals(0)
+    compose.onAllNodesWithText("Groups").assertCountEquals(0)
+  }
+
+  @OptIn(ExperimentalRoborazziApi::class)
+  @Test
+  fun `creating a group and tapping its card searches for both profiles`() {
+    val api = Groups(emptyList())
+    val searches = ArrayList<SearchStart>()
+    showGroups(api) { searches += it }
+    compose.onAllNodesWithText("Groups").assertCountEquals(0)
+    compose.onNodeWithTag("people-group-add").assertIsDisplayed().performClick()
+    for (member in listOf(ann, ben)) compose.onNodeWithTag("people-group-pick:${member.ref.id}").performClick()
+    compose.onNodeWithTag("people-group-name").performTextReplacement("Family")
+    compose.onNodeWithTag("people-group-create").performClick()
+    compose.waitForIdle()
+    val ids = listOf("person:${ann.ref.id}", "space-person:${ben.ref.id}")
+    assertEquals(listOf(PeopleGroup("Family", ids)), api.saved)
+    compose.onNodeWithText("Groups").assertIsDisplayed()
+    val card = compose.onNodeWithText("Family").assertIsDisplayed()
+    if (java.lang.Boolean.getBoolean("roborazzi.test.record")) {
+      compose.onNodeWithTag("window").captureRoboImage("build/people-collections.png")
+    }
+    card.performClick()
+    compose.waitForIdle()
+    val search = searches.single().into(SearchScope.Photos(), SearchSpaces(setOf(id("space").toString())))
+    assertEquals(ids, search?.kept?.people?.map { it.filterId })
+  }
+
+  @Test
+  fun `cancel keeps a group and confirm removes only that group`() {
+    val family = PeopleGroup("Family", listOf("person:${ann.ref.id}", "space-person:${ben.ref.id}"))
+    val friends = PeopleGroup("Friends", listOf("person:${ann.ref.id}", "person:${id("Carla")}"))
+    val api = Groups(listOf(family, friends))
+    showGroups(api)
+    val card = compose.onNodeWithText(family.name)
+    card.assertIsDisplayed().performTouchInput { longClick() }
+    compose.onNodeWithTag("other").performClick()
+    card.assertIsDisplayed()
+    assertTrue(api.changes.isEmpty())
+
+    card.performTouchInput { longClick() }
+    compose.onNodeWithTag("confirm").performClick()
+    card.assertDoesNotExist()
+    compose.onNodeWithText(friends.name).assertIsDisplayed()
+    compose.onNodeWithTag("person:${ann.ref.id}").assertIsDisplayed()
+    assertEquals(listOf(listOf(friends)), api.changes)
+  }
 
   private fun show(list: PeopleList = people(ann, ben, unnamed, mine), role: SpaceRole? = SpaceRole.Editor, online: Boolean = true, ofSpace: Boolean = false, query: PeopleQuery = PeopleQuery()) {
     state = peopleState(list, query, online, spaces = listOf(space("space", role)), only = if (ofSpace) id("space") else null)

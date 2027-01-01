@@ -108,6 +108,7 @@ test('removes only the collection after confirmation and leaves the people visib
   await settle();
   expect(api.updateMyPreferences).toHaveBeenCalledWith({ body: { people: { collections: [] } } });
   await expect.element(page.getByRole('link', { name: pair.name })).not.toBeInTheDocument();
+  await expect.element(page.getByText('people_collections', { exact: true })).not.toBeInTheDocument();
   await expect.element(page.getByRole('button', { name: 'people_collection_create' })).toBeVisible();
   await expect.element(page.getByRole('link', { name: 'Alice' })).toBeVisible();
   await expect.element(page.getByRole('link', { name: 'Bob' })).toBeVisible();
@@ -116,6 +117,7 @@ test('removes only the collection after confirmation and leaves the people visib
 test('hides collection creation when the server omits the collections field', async ({ mock }) => {
   await showPeople(mock);
   await expect.element(page.getByRole('link', { name: 'Alice' })).toBeVisible();
+  await expect.element(page.getByText('people_collections', { exact: true })).not.toBeInTheDocument();
   await expect.element(page.getByRole('button', { name: 'people_collection_create' })).not.toBeInTheDocument();
 });
 

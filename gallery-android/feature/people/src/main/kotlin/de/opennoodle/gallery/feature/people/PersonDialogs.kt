@@ -68,7 +68,7 @@ internal val PersonRefSaver = Saver<PersonRef?, String>(
 )
 
 /** One thing that is saved: busy while it is, and what came of it when it was not. */
-private class Saving(private val onDone: () -> Unit, private val haptics: Haptics) {
+internal class Saving(private val onDone: () -> Unit, private val haptics: Haptics) {
   var isBusy by mutableStateOf(false)
     private set
   var error by mutableStateOf<AppError?>(null)
@@ -85,7 +85,7 @@ private class Saving(private val onDone: () -> Unit, private val haptics: Haptic
 }
 
 @Composable
-private fun rememberSaving(onDone: () -> Unit): Saving {
+internal fun rememberSaving(onDone: () -> Unit): Saving {
   val haptics = LocalHaptics.current
   return remember(haptics) { Saving(onDone, haptics) }
 }

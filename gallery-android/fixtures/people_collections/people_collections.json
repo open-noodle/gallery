@@ -1,0 +1,258 @@
+{
+  "format": 1,
+  "suite": "people_collections",
+  "notes": "Existing groups are lists of profile IDs. existingCount seeds additional distinct groups for the capacity limit.",
+  "cases": [
+    {
+      "id": "[fixture-only] Only a server that returns collections supports creating a group",
+      "steps": [
+        {
+          "fn": "canCreatePeopleCollection",
+          "input": {
+            "name": "Family",
+            "personIds": ["person:aaaa1111-1111-4111-8111-111111111111", "space-person:bbbb2222-2222-4222-8222-222222222222"],
+            "existing": null
+          },
+          "expected": { "allowed": false }
+        },
+        {
+          "fn": "canCreatePeopleCollection",
+          "input": {
+            "name": "Family",
+            "personIds": ["person:aaaa1111-1111-4111-8111-111111111111", "space-person:bbbb2222-2222-4222-8222-222222222222"],
+            "existing": []
+          },
+          "expected": { "allowed": true }
+        }
+      ]
+    },
+    {
+      "id": "[fixture-only] A group has two to twenty people",
+      "steps": [
+        {
+          "fn": "canCreatePeopleCollection",
+          "input": {
+            "name": "Family",
+            "personIds": [],
+            "existing": []
+          },
+          "expected": { "allowed": false }
+        },
+        {
+          "fn": "canCreatePeopleCollection",
+          "input": {
+            "name": "Family",
+            "personIds": ["aaaa1111-1111-4111-8111-111111111111"],
+            "existing": []
+          },
+          "expected": { "allowed": false }
+        },
+        {
+          "fn": "canCreatePeopleCollection",
+          "input": {
+            "name": "Family",
+            "personIds": [
+              "eeee0000-0000-4000-8000-000000000001",
+              "eeee0000-0000-4000-8000-000000000002",
+              "eeee0000-0000-4000-8000-000000000003",
+              "eeee0000-0000-4000-8000-000000000004",
+              "eeee0000-0000-4000-8000-000000000005",
+              "eeee0000-0000-4000-8000-000000000006",
+              "eeee0000-0000-4000-8000-000000000007",
+              "eeee0000-0000-4000-8000-000000000008",
+              "eeee0000-0000-4000-8000-000000000009",
+              "eeee0000-0000-4000-8000-000000000010",
+              "eeee0000-0000-4000-8000-000000000011",
+              "eeee0000-0000-4000-8000-000000000012",
+              "eeee0000-0000-4000-8000-000000000013",
+              "eeee0000-0000-4000-8000-000000000014",
+              "eeee0000-0000-4000-8000-000000000015",
+              "eeee0000-0000-4000-8000-000000000016",
+              "eeee0000-0000-4000-8000-000000000017",
+              "eeee0000-0000-4000-8000-000000000018",
+              "eeee0000-0000-4000-8000-000000000019",
+              "eeee0000-0000-4000-8000-000000000020"
+            ],
+            "existing": []
+          },
+          "expected": { "allowed": true }
+        },
+        {
+          "fn": "canCreatePeopleCollection",
+          "input": {
+            "name": "Family",
+            "personIds": [
+              "eeee0000-0000-4000-8000-000000000001",
+              "eeee0000-0000-4000-8000-000000000002",
+              "eeee0000-0000-4000-8000-000000000003",
+              "eeee0000-0000-4000-8000-000000000004",
+              "eeee0000-0000-4000-8000-000000000005",
+              "eeee0000-0000-4000-8000-000000000006",
+              "eeee0000-0000-4000-8000-000000000007",
+              "eeee0000-0000-4000-8000-000000000008",
+              "eeee0000-0000-4000-8000-000000000009",
+              "eeee0000-0000-4000-8000-000000000010",
+              "eeee0000-0000-4000-8000-000000000011",
+              "eeee0000-0000-4000-8000-000000000012",
+              "eeee0000-0000-4000-8000-000000000013",
+              "eeee0000-0000-4000-8000-000000000014",
+              "eeee0000-0000-4000-8000-000000000015",
+              "eeee0000-0000-4000-8000-000000000016",
+              "eeee0000-0000-4000-8000-000000000017",
+              "eeee0000-0000-4000-8000-000000000018",
+              "eeee0000-0000-4000-8000-000000000019",
+              "eeee0000-0000-4000-8000-000000000020",
+              "eeee0000-0000-4000-8000-000000000021"
+            ],
+            "existing": []
+          },
+          "expected": { "allowed": false }
+        }
+      ]
+    },
+    {
+      "id": "[fixture-only] Repeated profiles count once even with a prefix or a different UUID case",
+      "steps": [
+        {
+          "fn": "canCreatePeopleCollection",
+          "input": {
+            "name": "Family",
+            "personIds": ["person:aaaa1111-1111-4111-8111-111111111111", "person:aaaa1111-1111-4111-8111-111111111111"],
+            "existing": []
+          },
+          "expected": { "allowed": false }
+        },
+        {
+          "fn": "canCreatePeopleCollection",
+          "input": {
+            "name": "Family",
+            "personIds": ["aaaa1111-1111-4111-8111-111111111111", "person:aaaa1111-1111-4111-8111-111111111111"],
+            "existing": []
+          },
+          "expected": { "allowed": false }
+        },
+        {
+          "fn": "canCreatePeopleCollection",
+          "input": {
+            "name": "Family",
+            "personIds": ["person:aaaa1111-1111-4111-8111-111111111111", "person:AAAA1111-1111-4111-8111-111111111111", "space-person:bbbb2222-2222-4222-8222-222222222222"],
+            "existing": []
+          },
+          "expected": { "allowed": false }
+        },
+        {
+          "fn": "canCreatePeopleCollection",
+          "input": {
+            "name": "Family",
+            "personIds": ["space-person:bbbb2222-2222-4222-8222-222222222222", "space-person:BBBB2222-2222-4222-8222-222222222222"],
+            "existing": []
+          },
+          "expected": { "allowed": false }
+        }
+      ]
+    },
+    {
+      "id": "[fixture-only] Personal and space profiles with the same UUID are distinct",
+      "steps": [
+        {
+          "fn": "canCreatePeopleCollection",
+          "input": {
+            "name": "Family",
+            "personIds": ["person:aaaa1111-1111-4111-8111-111111111111", "space-person:aaaa1111-1111-4111-8111-111111111111"],
+            "existing": []
+          },
+          "expected": { "allowed": true }
+        }
+      ]
+    },
+    {
+      "id": "[fixture-only] A renamed or reordered group of the same profiles is a duplicate",
+      "steps": [
+        {
+          "fn": "canCreatePeopleCollection",
+          "input": {
+            "name": "Friends",
+            "personIds": ["space-person:BBBB2222-2222-4222-8222-222222222222", "aaaa1111-1111-4111-8111-111111111111"],
+            "existing": [["person:aaaa1111-1111-4111-8111-111111111111", "space-person:bbbb2222-2222-4222-8222-222222222222"]]
+          },
+          "expected": { "allowed": false }
+        },
+        {
+          "fn": "canCreatePeopleCollection",
+          "input": {
+            "name": "Family",
+            "personIds": ["person:aaaa1111-1111-4111-8111-111111111111", "space-person:bbbb2222-2222-4222-8222-222222222222", "cccc3333-3333-4333-8333-333333333333"],
+            "existing": [["person:aaaa1111-1111-4111-8111-111111111111", "space-person:bbbb2222-2222-4222-8222-222222222222"]]
+          },
+          "expected": { "allowed": true }
+        }
+      ]
+    },
+    {
+      "id": "[fixture-only] Names are trimmed and limited to 100 UTF-16 code units",
+      "steps": [
+        {
+          "fn": "canCreatePeopleCollection",
+          "input": {
+            "name": " \t\n ",
+            "personIds": ["person:aaaa1111-1111-4111-8111-111111111111", "space-person:bbbb2222-2222-4222-8222-222222222222"],
+            "existing": []
+          },
+          "expected": { "allowed": false }
+        },
+        {
+          "fn": "canCreatePeopleCollection",
+          "input": {
+            "name": "  F  ",
+            "personIds": ["person:aaaa1111-1111-4111-8111-111111111111", "space-person:bbbb2222-2222-4222-8222-222222222222"],
+            "existing": []
+          },
+          "expected": { "allowed": true }
+        },
+        {
+          "fn": "canCreatePeopleCollection",
+          "input": {
+            "name": "  AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA𐐀  ",
+            "personIds": ["person:aaaa1111-1111-4111-8111-111111111111", "space-person:bbbb2222-2222-4222-8222-222222222222"],
+            "existing": []
+          },
+          "expected": { "allowed": true }
+        },
+        {
+          "fn": "canCreatePeopleCollection",
+          "input": {
+            "name": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA𐐀",
+            "personIds": ["person:aaaa1111-1111-4111-8111-111111111111", "space-person:bbbb2222-2222-4222-8222-222222222222"],
+            "existing": []
+          },
+          "expected": { "allowed": false }
+        }
+      ]
+    },
+    {
+      "id": "[fixture-only] The hundredth group is the last one allowed",
+      "steps": [
+        {
+          "fn": "canCreatePeopleCollection",
+          "input": {
+            "name": "Family",
+            "personIds": ["person:aaaa1111-1111-4111-8111-111111111111", "space-person:bbbb2222-2222-4222-8222-222222222222"],
+            "existing": [],
+            "existingCount": 99
+          },
+          "expected": { "allowed": true }
+        },
+        {
+          "fn": "canCreatePeopleCollection",
+          "input": {
+            "name": "Family",
+            "personIds": ["person:aaaa1111-1111-4111-8111-111111111111", "space-person:bbbb2222-2222-4222-8222-222222222222"],
+            "existing": [],
+            "existingCount": 100
+          },
+          "expected": { "allowed": false }
+        }
+      ]
+    }
+  ]
+}

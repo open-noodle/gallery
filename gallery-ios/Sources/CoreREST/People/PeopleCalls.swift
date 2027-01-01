@@ -13,7 +13,7 @@ public struct PeopleCalls: PeopleServer {
   static let spacePage = 100
   /// The web's picker reads as many.
   static let facePage = 50
-  private let caller: ApiCaller
+  let caller: ApiCaller
 
   public init(_ caller: ApiCaller) { self.caller = caller }
 
@@ -214,9 +214,10 @@ struct WirePerson: Decodable {
   var type: String?
   var spacePersonId: String?
   var primaryProfile: WireProfile?
+  var filterId: String?
 
   enum CodingKeys: CodingKey {
-    case id, name, birthDate, updatedAt, numberOfAssets, isFavorite, isHidden, type, spacePersonId, primaryProfile
+    case id, name, birthDate, updatedAt, numberOfAssets, isFavorite, isHidden, type, spacePersonId, primaryProfile, filterId
   }
 
   /// Only the id must be there; whatever else is wrong is left out.
@@ -232,6 +233,7 @@ struct WirePerson: Decodable {
     type = try? c.decodeIfPresent(String.self, forKey: .type)
     spacePersonId = try? c.decodeIfPresent(String.self, forKey: .spacePersonId)
     primaryProfile = try? c.decodeIfPresent(WireProfile.self, forKey: .primaryProfile)
+    filterId = try c.decodeIfPresent(Tolerant<String>.self, forKey: .filterId)?.value
   }
 
   /// A space's profile where the server names one, so that edits and the picture go to the space (`_toPerson`).
@@ -245,9 +247,16 @@ struct WirePerson: Decodable {
   }
 
   func person(as ref: PersonRef) -> Person? {
-    Person(
+    let token = filterId.flatMap { $0.isEmpty ? nil : $0 } ?? primaryProfile?.id.flatMap { id -> String? in
+      switch primaryProfile?.type {
+      case "space-person": "space-person:" + id
+      case "user-person": "person:" + id
+      default: nil
+      }
+    }
+    return Person(
       ref, name: name ?? "", birthDate: birthDate.flatMap(BirthDay.init(wire:)), updatedAt: updatedAt, photos: numberOfAssets,
-      isFavorite: isFavorite ?? false, isPet: type == "pet")
+      isFavorite: isFavorite ?? false, isPet: type == "pet", filterId: token)
   }
 }
 

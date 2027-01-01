@@ -1,8 +1,25 @@
 # Saved people collections
 
-The web People page lets the viewer save a group and reopen it in Photos. For example, a collection
+The People page on the web, iOS and Android lets the viewer save a group and reopen it in Photos. For example, a collection
 of Alice and Bob includes a photo with Alice, Bob and Carol. A photo of Alice alone does not qualify.
 This is independent of the time-limited People Together memory and never merges profiles.
+
+## Groups on the People page
+
+The plus button in the page toolbar opens a picker. The first saved group adds a row above the
+individual profiles. Each group has a landscape cover and a name overlaid at the bottom. A tap opens
+Photos with every member selected. On mobile a long press offers removal with confirmation. On the
+web the remove button is available on touch, hover and keyboard focus.
+
+Each visible card requests one recent match through `POST /search/metadata` with all the saved
+person filters, timeline visibility and shared spaces enabled. The web also applies the active
+library view. The cover uses the normal asset thumbnail endpoint. A missing match or failed cover
+load leaves the group accessible, with profile pictures or a group icon. There is no stored cover
+that might outlive sharing access.
+
+The native apps keep the server's filter token for each selected person. When a list is incomplete
+or a profile has disappeared, opening a group still sends its full filter. Removing a missing
+participant from a search could show unrelated photos.
 
 ## What persists
 
@@ -33,7 +50,10 @@ at different times within it.
 
 ## Compatibility
 
-The response field is optional. New web clients hide collection controls when older Gallery or stock
+The response field is optional. New web, iOS and Android clients hide collection controls when older Gallery or stock
 Immich servers omit it. Older Gallery and stock Immich clients ignore the additional preference, and their
 partial updates on Gallery preserve it. There are no new sync entity types, database objects or migrations.
 A server predating the preference can discard it on a later settings write after a downgrade.
+
+The retired Flutter app has no new People UI. The release card and image in its existing feature
+message catalog feed Android's What's New assets and parity checks.

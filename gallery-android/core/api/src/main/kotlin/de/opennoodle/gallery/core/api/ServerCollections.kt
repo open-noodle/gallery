@@ -88,10 +88,12 @@ data class ServerPerson(
   val updatedAt: Long? = null,
   val isPet: Boolean = false,
   val isFavorite: Boolean = false,
+  val filterId: String? = null,
 ) {
-  fun toPerson() = Person(
-    PersonRef(id, space), name, birthDate?.let { LocalDate.ofEpochDay(Math.floorDiv(it, DAY)) }, updatedAt, photos, isFavorite, isPet,
-  )
+  fun toPerson(): Person {
+    val ref = PersonRef(id, space)
+    return Person(ref, name, birthDate?.let { LocalDate.ofEpochDay(Math.floorDiv(it, DAY)) }, updatedAt, photos, isFavorite, isPet, filterId ?: ref.filterId)
+  }
 }
 
 private const val DAY = 86_400_000L

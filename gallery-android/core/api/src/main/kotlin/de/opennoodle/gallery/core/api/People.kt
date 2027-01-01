@@ -31,6 +31,7 @@ data class Person(
   val photos: Int? = null,
   val isFavorite: Boolean = false,
   val isPet: Boolean = false,
+  val filterId: String = ref.filterId,
 ) {
   /** Spaces are no name. */
   val hasName: Boolean get() = name.isNotBlank()

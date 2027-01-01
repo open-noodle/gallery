@@ -194,6 +194,8 @@ Tested from this layout down to `v5.8.0-rc.1` on a seeded database and back up a
 
 ### Native apps (iOS and Android)
 
+For every user-facing web or server feature, UX change or fix, check the equivalent flows on iOS and Android before coding. Implement the applicable changes in both native apps in the same PR, including shared strings and compatibility with older servers. Run focused tests on each platform and report the results separately in the PR. For UI changes, verify the affected screens as well. If a change does not apply to a platform or a check is blocked, explain why and identify any unverified behavior.
+
 `gallery-ios/` (Swift and SwiftUI: a Swift package plus an XcodeGen `project.yml`) and `gallery-android/` (Kotlin and Compose, Gradle) are the fork's own apps. They replaced the Flutter app in the stores with v6.0.0 and ship through `gallery-release-native-mobile.yml`.
 
 - **A mobile change goes into both apps, in the same PR.** A feature, fix or behaviour change made in one native app is made in the other too: the same behaviour, the same strings and the same server calls, each in its platform's idiom. A change that only one platform can have (a platform API, a platform-only bug) says why in the PR description. Reviewing a native PR includes checking that the other app got the same change.
