@@ -37,6 +37,7 @@ import de.opennoodle.gallery.core.api.CollectionsPort
 import de.opennoodle.gallery.core.api.HidePreview
 import de.opennoodle.gallery.core.api.IndexSnapshot
 import de.opennoodle.gallery.core.api.MutationResult
+import de.opennoodle.gallery.core.api.NamesakeScope
 import de.opennoodle.gallery.core.api.Partners
 import de.opennoodle.gallery.core.api.PendingUpload
 import de.opennoodle.gallery.core.api.PeopleCollection
@@ -163,6 +164,12 @@ class FakePeople : PeopleCollection {
   override fun photos(ref: PersonRef): Flow<PersonPhotos> {
     photosOf = ref
     return shown
+  }
+
+  val among = ArrayList<NamesakeScope>()
+  override suspend fun namesake(ref: PersonRef, name: String, scope: NamesakeScope): Person? {
+    among += scope
+    return null
   }
 
   override suspend fun on(asset: RemoteId, owner: RemoteId?) = emptyList<Person>()

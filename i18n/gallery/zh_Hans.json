@@ -1933,6 +1933,8 @@
   "rotate_right": "向右旋转",
   "rotated_count": "已旋转 {count, plural, one {# 个资源} other {# 个资源}}",
   "rotated_count_failed": "{count, plural, one {# 个无法旋转} other {# 个无法旋转}}",
+  "same_person_body": "当您为某人输入另一个人物已有的姓名时，应用现在会询问他们是否是同一个人，如果选择“是”，就会将他们合并。",
+  "same_person_title": "两个人物合为一人",
   "search_action_offline": "离线。此操作需要您的服务器。",
   "search_add_all_ask": "{count, plural, one {添加 # 个结果？} other {添加全部 # 个结果？}}",
   "search_add_all_to_album": "{count, plural, one {将 # 项添加到相册…} other {将全部 # 项添加到相册…}}",

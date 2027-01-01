@@ -132,6 +132,17 @@ data class Navigation(
     return copy(pages = pages + Page(nextPage, route), nextPage = nextPage + 1, search = if (ends) null else search)
   }
 
+  /**
+   * What [old] was about is [new] now: every page of it becomes that one, so that no way back leads to what is gone. One that then
+   * lies on itself is one page. A search that was on such a page ends.
+   */
+  fun replace(old: Route, new: Route): Navigation {
+    fun List<Page>.has() = any { it.route == old }
+    if (!pages.has() && search?.trail?.any { it.pages.has() } != true) return this
+    val now = pages.map { if (it.route == old) it.copy(route = new) else it }.let { all -> all.filterIndexed { i, page -> i == 0 || page.route != new || all[i - 1].route != new } }
+    return copy(pages = now, search = search?.takeUnless { pages.take(it.depth).has() || it.trail.any { stop -> stop.pages.has() } }).followList()
+  }
+
   /** The page with [id] and what lies above it. Nothing when it has already gone. The search goes with its page. */
   fun leave(id: Int): Navigation = pages.indexOfFirst { it.id == id }.let {
     if (it < 0) this else copy(pages = pages.take(it), search = search?.takeIf { at -> at.depth <= it }).followList()

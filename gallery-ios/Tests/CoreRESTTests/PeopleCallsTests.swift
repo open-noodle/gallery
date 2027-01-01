@@ -174,6 +174,72 @@ struct PeopleCallsTests {
     #expect(body == (rename ? #"{"name":"New"}"# : #"{"birthDate":"1990-04-21"}"#))
   }
 
+  private static func body(_ r: ApiRequest) -> String { r.body.flatMap { String(data: $0, encoding: .utf8) } ?? "" }
+
+  @Test func whoHasTheNameIsAskedAmongThoseTheWebAsks() async throws {
+    let me = PersonRef(RemoteId(Self.a)!), space = RemoteId(Self.s)!
+    let spaced = #"{"id":"\#(Self.b)","name":"zoë","primaryProfile":{"id":"\#(Self.b)","spaceId":"\#(Self.s)","type":"space-person"}}"#
+    let own = #"{"id":"\#(Self.s)","name":"Zoe","isHidden":true}"#
+    let server = Server { r in
+      r.path.first == "search"
+        ? #"[{"id":"\#(Self.a)","name":"Zoe"},{"id":"\#(Self.b)","name":"Zoe Lind"},\#(spaced),\#(own)]"#
+        : #"[{"id":"\#(Self.a)","name":"Zoe"},{"id":"\#(Self.b)","name":"Zoe","alias":"Auntie"}]"#
+    }
+    let calls = PeopleCalls(ApiCaller(server))
+    // Never the one being named, nor one whose name only begins so.
+    #expect(try await calls.namesake(of: me, named: "Zoe", in: .everybody)?.ref == PersonRef(RemoteId(Self.b)!, space: space))
+    // The details of one's own photo merge own people only.
+    #expect(try await calls.namesake(of: me, named: "Zoe", in: .own)?.ref == PersonRef(space))
+    let inSpace = try await calls.namesake(of: PersonRef(me.id, space: space), named: "ZOE", in: .space(space))
+    #expect(inSpace?.ref == PersonRef(RemoteId(Self.b)!, space: space) && inSpace?.name == "Zoe", "the name others see, no nickname")
+    #expect(try await calls.namesake(of: PersonRef(me.id, space: space), named: "Auntie", in: .space(space)) == nil)
+    let sent = server.requests
+    #expect(sent[0].path == ["search", "person"] && Self.value(sent[0], "name") == ["Zoe"])
+    #expect(Self.value(sent[0], "withSharedSpaces") == ["true"] && Self.value(sent[0], "withHidden") == ["true"])
+    #expect(Self.value(sent[1], "withHidden") == nil)
+    #expect(sent[2].path == ["shared-spaces", Self.s, "people"] && Self.value(sent[2], "named") == ["true"])
+  }
+
+  /// The one who has the name is in the path or the target, and so the one who stays.
+  @Test func aMergeGoesWhereBothAre() async throws {
+    let server = Server { r in r.path.first == "people" && r.path.last == "merge" ? #"[{"id":"\#(Self.a)","success":true}]"# : "" }
+    let calls = PeopleCalls(ApiCaller(server))
+    let a = RemoteId(Self.a)!, b = RemoteId(Self.b)!, s = RemoteId(Self.s)!
+    #expect(try await calls.merge(PersonRef(a), into: PersonRef(b), confirmed: false) == .merged)
+    #expect(try await calls.merge(PersonRef(a, space: s), into: PersonRef(b, space: s), confirmed: true) == .merged)
+    #expect(try await calls.merge(PersonRef(a, space: s), into: PersonRef(b), confirmed: false) == .merged)
+    let sent = server.requests
+    #expect(sent.map(\.method) == ["POST", "POST", "POST"])
+    #expect(sent[0].path == ["people", Self.b, "merge"] && Self.body(sent[0]) == #"{"ids":["\#(Self.a)"]}"#)
+    #expect(sent[1].path == ["shared-spaces", Self.s, "people", Self.b, "merge"])
+    #expect(Self.body(sent[1]) == #"{"confirmCrossOwner":true,"ids":["\#(Self.a)"]}"#)
+    #expect(sent[2].path == ["people", "same-person"])
+    #expect(
+      Self.body(sent[2])
+        == #"{"sources":[{"id":"\#(Self.a)","spaceId":"\#(Self.s)","type":"space-person"}],"target":{"id":"\#(Self.b)","type":"person"}}"#)
+  }
+
+  final class Refusing: HTTPTransport {
+    let error: AppError
+    init(_ error: AppError) { self.error = error }
+    func execute(_ request: ApiRequest) async throws -> Data { throw error }
+  }
+
+  @Test func whyNothingWasMergedIsReadFromTheServersCode() async throws {
+    let a = PersonRef(RemoteId(Self.a)!), b = PersonRef(RemoteId(Self.b)!)
+    let said: [(String, MergeAnswer)] = [
+      ("cross_owner_merge_confirmation_required", .needsConfirmation), ("cross_owner_merge_blocked", .refused(.acrossOwners)),
+      ("merge_not_accessible", .refused(.notAccessible)), ("merge_conflict", .refused(.conflict)),
+    ]
+    for (code, answer) in said {
+      #expect(try await PeopleCalls(ApiCaller(Refusing(.validation(code)))).merge(a, into: b, confirmed: false) == answer, "\(code)")
+    }
+    await #expect(throws: AppError.self) { try await PeopleCalls(ApiCaller(Refusing(.forbidden))).merge(a, into: b, confirmed: false) }
+    // The viewer's own people: the server says so in an answer.
+    let not = Server { _ in #"[{"id":"\#(Self.a)","success":false,"error":"no_permission"}]"# }
+    #expect(try await PeopleCalls(ApiCaller(not)).merge(a, into: b, confirmed: false) == .refused(.other))
+  }
+
   /// In a space the viewer's own nickname for somebody is the name they see, as the list built from the space people
   /// streams has it. A blank one is none.
   @Test func inASpaceTheViewersNicknameIsTheNameTheySee() async throws {

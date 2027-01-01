@@ -4,6 +4,8 @@ import de.opennoodle.gallery.core.api.AlbumOrder
 import de.opennoodle.gallery.core.api.HidePreview
 import de.opennoodle.gallery.core.api.MemberPermission
 import de.opennoodle.gallery.core.api.MemberPreference
+import de.opennoodle.gallery.core.api.MergeRefusal
+import de.opennoodle.gallery.core.api.NamesakeScope
 import de.opennoodle.gallery.core.api.Person
 import de.opennoodle.gallery.core.api.PersonFace
 import de.opennoodle.gallery.core.api.PersonFaces
@@ -17,6 +19,7 @@ import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.core.model.AppException
 import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.core.model.ServerText
+import de.opennoodle.gallery.core.model.isSameName
 import de.opennoodle.gallery.core.model.SpaceRole
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
@@ -27,6 +30,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import java.time.Instant
 import java.time.LocalDate
+import kotlinx.serialization.json.booleanOrNull
 
 /** What changes albums, spaces and people on the server. Read by hand, like a sync: the answers of older servers have fewer fields. */
 internal class CollectionServer(private val transport: HttpTransport) {
@@ -263,6 +267,54 @@ internal class CollectionServer(private val transport: HttpTransport) {
   suspend fun setPicture(person: PersonRef, face: RemoteId): Long? =
     (json("PUT", pathOf(person) + "representative-face", "assetFaceId" to JsonPrimitive("$face")) as? JsonObject)?.let { Payload(it).timeOrNull("updatedAt") }
 
+  /** Somebody else with that name, by the name others see: the viewer's own nickname is not what a merge would leave. */
+  suspend fun namesakeOf(ref: PersonRef, name: String, scope: NamesakeScope): Person? {
+    val inSpace = (scope as? NamesakeScope.Space)?.space
+    val answer = if (inSpace != null) json("GET", SPACES + listOf("$inSpace", "people"), query = listOf("name" to name, "named" to true, "limit" to NAMESAKES))
+    else json("GET", listOf("search", "person"), query = listOf("name" to name, "withSharedSpaces" to true, "withHidden" to true))
+    val found = answer as? JsonArray ?: throw AppException(AppError.Unreachable)
+    return found.filterIsInstance<JsonObject>().firstNotNullOfOrNull { one ->
+      val person = Payload(one)
+      val id = person.idOrNull("id")?.takeIf { it != ref.id } ?: return@firstNotNullOfOrNull null
+      val called = ServerText.line(person.text("name"))
+      if (!isSameName(called, name)) return@firstNotNullOfOrNull null
+      val profile = (one["primaryProfile"] as? JsonObject)?.let(::Payload)?.takeIf { it.text("type") == "space-person" }
+      Person(PersonRef(id, inSpace ?: profile?.idOrNull("spaceId")), called, updatedAt = person.timeOrNull("updatedAt"), isPet = person.text("type") == "pet")
+    }
+  }
+
+  /** [into] stays. Null when it was done. */
+  suspend fun mergePerson(person: PersonRef, into: PersonRef, isConfirmed: Boolean): MergeRefusal? {
+    val confirmed = "confirmCrossOwner" to JsonPrimitive(true).takeIf { isConfirmed }
+    try {
+      // The web's endpoint for people who are not all of one place.
+      if (person.space != into.space) call("POST", listOf("people", "same-person"), "target" to scoped(into), "sources" to JsonArray(listOf(scoped(person))), confirmed)
+      else if (into.space != null) call("POST", pathOf(into) + "merge", "ids" to ids(listOf(person.id)), confirmed)
+      else {
+        // A merge that was not done is an answer here, no error.
+        val answer = json("POST", pathOf(into) + "merge", "ids" to ids(listOf(person.id)), confirmed) as? JsonArray ?: throw AppException(AppError.Unreachable)
+        if (answer.any { it is JsonObject && (it["success"] as? JsonPrimitive)?.booleanOrNull == false }) return MergeRefusal.Other
+      }
+      return null
+    } catch (e: AppException) {
+      return when ((e.error as? AppError.Validation)?.message) {
+        "cross_owner_merge_confirmation_required" -> MergeRefusal.NeedsConfirmation
+        "cross_owner_merge_blocked" -> MergeRefusal.AcrossOwners
+        "merge_not_accessible" -> MergeRefusal.NotAccessible
+        "merge_conflict" -> MergeRefusal.Conflict
+        else -> throw e
+      }
+    }
+  }
+
+  private fun scoped(person: PersonRef) = JsonObject(
+    buildMap {
+      put("type", JsonPrimitive(if (person.space == null) "person" else "space-person"))
+      put("id", JsonPrimitive("${person.id}"))
+      person.space?.let { put("spaceId", JsonPrimitive("$it")) }
+    },
+  )
+
   private fun pathOf(person: PersonRef) = (person.space?.let { SPACES + "$it" }.orEmpty()) + listOf("people", "${person.id}")
 
   // Tags
@@ -306,6 +358,9 @@ internal class CollectionServer(private val transport: HttpTransport) {
 
     /** The web's picker reads as many at a time. */
     private const val FACES = 50
+
+    /** As the web asks for those who have a name already. */
+    private const val NAMESAKES = 20
     private fun folders(space: RemoteId) = SPACES + listOf("$space", "album-folders")
 
     fun wire(order: AlbumOrder) = if (order == AlbumOrder.OldestFirst) "asc" else "desc"

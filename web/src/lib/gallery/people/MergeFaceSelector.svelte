@@ -1,5 +1,6 @@
 <script lang="ts">
   import PeopleMergeSelector from '#lib/components/people/people-merge-selector.svelte';
+  import { rememberMerge } from '#lib/gallery/people/merged-people.ts';
   import { Route } from '#lib/route.ts';
   import {
     createCrossOwnerMergeHandlers,
@@ -99,6 +100,7 @@
       return;
     }
 
+    rememberMerge(sourcePeople, targetPerson);
     const mergedPerson = await getPerson({ id: targetPerson.id });
     toastManager.primary($t('merged_people_count', { values: { count: mergedCount } }));
     return mergedPerson;

@@ -15,6 +15,8 @@ import Testing
       var write: AppError?
       var person: Result<Person, AppError> = .failure(.gone)
       var faceOn: RemoteId?
+      var namesake: Result<Person?, AppError> = .success(nil)
+      var merge: Result<MergeAnswer, AppError> = .success(.merged)
       var calls: [String] = []
     }
     let state = Mutex(State())
@@ -57,6 +59,18 @@ import Testing
         s.calls.append("picture \(ref.write) \(face)")
         if let e = s.write { throw e }
         return Person(ref, name: "Ann", updatedAt: "2026-02-02T00:00:00.000Z")
+      }
+    }
+    func namesake(of ref: PersonRef, named name: String, in scope: NamesakeScope) async throws -> Person? {
+      try state.withLock { s in
+        s.calls.append("namesake \(name) \(scope)")
+        return try s.namesake.get()
+      }
+    }
+    func merge(_ ref: PersonRef, into other: PersonRef, confirmed: Bool) async throws -> MergeAnswer {
+      try state.withLock { s in
+        s.calls.append("merge \(ref.write) into \(other.write) \(confirmed)")
+        return try s.merge.get()
       }
     }
     var calls: [String] { state.withLock { $0.calls } }
@@ -323,5 +337,61 @@ import Testing
     await settle { model.people.first?.name == "Theirs" }
     #expect(server.calls == ["on false"])
     #expect(model.access(model.people[0]) == .hidden, "read-only on another's photo")
+  }
+
+  // MARK: a name somebody has already
+
+  static let mira = Person(PersonRef(RemoteId(high: 6, low: 6)), name: "Mira", photos: 9)
+
+  /// Whoever had the name stays; who was named is in no list any more, also not in one that was asked for before.
+  @Test func whoWasMergedIsGoneFromEveryListAndTheOtherStays() async throws {
+    let server = Server()
+    server.state.withLock { $0.everybody = .success([Self.ann, Self.mira]); $0.person = .success(Self.mira) }
+    let book = book(server, own: [Self.ann, Self.mira]), model = PeopleModel(book)
+    model.appear()
+    await settle { model.list.origin == .server }
+    let strip = PhotoPeopleModel(book)
+    strip.show(RemoteId(high: 7, low: 7), owner: Self.user)
+    await settle { !strip.present.isEmpty }
+    #expect(strip.present.map(\.name) == ["Ann", "Mira"])
+    #expect(try await book.merge(Self.ann, into: Self.mira, confirmed: false).get() == .merged)
+    #expect(model.list.people.map(\.ref) == [Self.mira.ref])
+    await settle { !book.list(nil, .all).isRefreshing }
+    #expect(model.list.people.map(\.ref) == [Self.mira.ref], "the server's list was from before")
+    #expect(strip.present.map(\.ref) == [Self.mira.ref], "synced still as it was, and shown once")
+    #expect(book.best(Self.ann.ref) == nil && book.survivor(Self.ann.ref) == Self.mira.ref)
+  }
+
+  @Test func nothingChangesHereWhereTheServerDidNotMerge() async {
+    let server = Server()
+    server.state.withLock { $0.everybody = .success([Self.ann, Self.mira]) }
+    let book = book(server), model = PeopleModel(book)
+    model.appear()
+    await settle { model.list.origin == .server }
+    for answer in [Result<MergeAnswer, AppError>.success(.needsConfirmation), .success(.refused(.acrossOwners)), .failure(.unreachable)] {
+      server.state.withLock { $0.merge = answer }
+      _ = await book.merge(Self.ann, into: Self.mira, confirmed: false)
+      #expect(model.list.people.count == 2 && book.survivor(Self.ann.ref) == Self.ann.ref, "\(answer)")
+    }
+    #expect(!server.calls.contains { $0.hasPrefix("rename") })
+  }
+
+  /// As on the web: a look-up that fails must not lose the name.
+  @Test func withoutAnAnswerNobodyHasTheName() async {
+    let server = Server(), flags = Flags(), book = book(server, flags: flags)
+    server.state.withLock { $0.namesake = .success(Self.mira) }
+    #expect(await book.namesake(of: Self.ann, named: "Mira", in: .everybody)?.ref == Self.mira.ref)
+    #expect(await book.namesake(of: Self.ann, named: "", in: .everybody) == nil, "no name is nobody's")
+    server.state.withLock { $0.namesake = .failure(.unreachable) }
+    #expect(await book.namesake(of: Self.ann, named: "Mira", in: .everybody) == nil)
+    flags.offline = true
+    let asked = server.calls.count
+    #expect(await book.namesake(of: Self.ann, named: "Mira", in: .everybody) == nil && server.calls.count == asked)
+  }
+
+  @Test func aNameIsLookedForWhereThePageIs() {
+    let book = book(Server()), space = RemoteId(high: 3, low: 3)
+    #expect(PeopleModel(book).namesakes == .everybody && PeopleModel(book, space: space).namesakes == .space(space))
+    #expect(PersonModel(book, Self.spaced.ref).namesakes == .everybody)
   }
 }

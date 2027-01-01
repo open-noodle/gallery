@@ -59,6 +59,8 @@ vi.mock('$app/navigation', async () => ({
   refreshAll: invalidateAllMock,
 }));
 
+vi.mock('$app/state', () => ({ page: mockPage }));
+
 vi.mock('$app/stores', () => ({
   page: {
     subscribe: (run: (value: typeof mockPage) => void) => {
@@ -368,6 +370,21 @@ describe('Person detail page', () => {
       },
     });
     expect(sdkMock.getPerson).toHaveBeenCalledWith({ id: 'person-1' });
+    expect(JSON.parse(sessionStorage.getItem('gallery-merged-people')!)).toMatchObject({
+      'space-person-candidate': 'person-1',
+    });
+  });
+
+  it('leaves the page with the arrow after it was opened on a photo', async () => {
+    mockPage.params = { personId: 'person-1', assetId: 'asset-1' } as typeof mockPage.params;
+    try {
+      await renderPage();
+      await userEvent.click(page.getByRole('button', { name: 'Close', exact: true }));
+    } finally {
+      mockPage.params = { personId: 'person-1' };
+    }
+
+    expect(gotoMock).toHaveBeenCalledExactlyOnceWith(new URL('/explore', location.href).href);
   });
 
   it('routes swapped space candidates to their space-person detail page', async () => {

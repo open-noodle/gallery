@@ -1,3 +1,4 @@
+import { rememberMerge } from '#lib/gallery/people/merged-people.ts';
 import { searchOwnedPickerPeople } from '#lib/gallery/people/owned-picker-people.ts';
 import {
   confirmAndMergeSpacePerson,
@@ -195,6 +196,7 @@ export const namePerson = async (
     if (!committed) {
       return;
     }
+    rememberMerge([person], namesake);
     toastManager.primary(get(t)('merge_people_successfully'));
     return namesake.id;
   }

@@ -6,8 +6,10 @@ import de.opennoodle.gallery.core.api.AssetDetails
 import de.opennoodle.gallery.core.api.CollectionAccess
 import de.opennoodle.gallery.core.api.CollectionChange
 import de.opennoodle.gallery.core.api.CollectionContext
+import de.opennoodle.gallery.core.api.CollectionResult
 import de.opennoodle.gallery.core.api.CollectionsPort
 import de.opennoodle.gallery.core.api.IndexSnapshot
+import de.opennoodle.gallery.core.api.NamesakeScope
 import de.opennoodle.gallery.core.api.PeopleFilter
 import de.opennoodle.gallery.core.api.PeopleList
 import de.opennoodle.gallery.core.api.PeopleOrigin
@@ -83,7 +85,12 @@ class PeopleState(
 }
 
 /** Changes of people, whichever screen asks. They go on when it is left. */
-class PeopleEdits(private val collections: CollectionsPort) {
+class PeopleEdits(private val collections: CollectionsPort, private val among: NamesakeScope = NamesakeScope.Everybody) {
+  /** Whom the name already belongs to, among those of the page. */
+  suspend fun namesake(person: PersonRef, name: String): Person? = collections.people.namesake(person, name, among)
+  suspend fun merge(person: PersonRef, into: PersonRef, isConfirmed: Boolean): CollectionResult =
+    collections.start(CollectionChange.MergePerson(person, into, isConfirmed)).await()
+
   /** Null when the server did it. */
   suspend fun name(person: PersonRef, name: String): AppError? = collections.start(CollectionChange.EditPerson(person, name = name)).await().error
   suspend fun faces(person: PersonRef, page: Int): PersonFaces = collections.people.faces(person, page)
@@ -111,7 +118,7 @@ class PeopleModel(
   val space: RemoteId? = null,
   private val fixed: PeopleQuery? = null,
 ) {
-  val edits = PeopleEdits(collections)
+  val edits = PeopleEdits(collections, space?.let(NamesakeScope::Space) ?: NamesakeScope.Everybody)
 
   private val query: Flow<PeopleQuery> = combine(settings.state, context) { chosen, context ->
     if (fixed != null) return@combine fixed
@@ -189,8 +196,10 @@ class PersonModel(
   private val timelines: TimelinePort,
   context: Flow<CollectionContext>,
   val ref: PersonRef,
+  /** Among whom a typed name is looked for: the space's people where the page was opened in the space, as on the web. */
+  namesakes: NamesakeScope = NamesakeScope.Everybody,
 ) {
-  val edits = PeopleEdits(collections)
+  val edits = PeopleEdits(collections, namesakes)
   private val source = MutableStateFlow<TimelineSource?>(null)
   private val details = collections.people.person(ref).shareIn(scope, SharingStarted.WhileSubscribed(), replay = 1)
 

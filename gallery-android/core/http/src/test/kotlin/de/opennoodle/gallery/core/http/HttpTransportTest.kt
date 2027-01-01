@@ -102,6 +102,9 @@ class HttpTransportTest {
     for ((code, body, expected) in listOf(
       Triple(401, "", AppError.Unauthorized),
       Triple(403, "{}", AppError.Forbidden),
+      Triple(403, """{"message":"No","code":"another"}""", AppError.Forbidden),
+      Triple(403, """{"message":"No","code":"cross_owner_merge_blocked"}""", AppError.Validation("cross_owner_merge_blocked")),
+      Triple(409, """{"message":"Sure?","code":"cross_owner_merge_confirmation_required"}""", AppError.Validation("cross_owner_merge_confirmation_required")),
       Triple(404, """{"message":"Not found or no album.read access"}""", AppError.Gone),
       Triple(404, """{"message":"Cannot GET /api/x"}""", AppError.Unsupported),
       Triple(410, "", AppError.Gone),

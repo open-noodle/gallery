@@ -45,7 +45,7 @@ import UITimeline
     let isOver = space != nil && server.error.map(PeopleBook.isOver) == true
     return peopleList(
       space: space, query: asked, server: server, everybody: asked.filter == .all ? nil : book.list(space, .all),
-      own: isOver ? nil : own, edits: book.edits)
+      own: isOver ? nil : own?.filter { book.merges[$0.ref] == nil }, edits: book.edits)
   }
 
   /// Typed in the list's search, which the shell's field drives.
@@ -126,6 +126,9 @@ import UITimeline
     }
   }
 
+  /// Among whom a typed name is looked for.
+  var namesakes: NamesakeScope { space.map { .space($0) } ?? .everybody }
+
   func access(_ edit: FactEdit, _ person: Person) -> EditAccess {
     editAccess(edit, facts(person, book, roles))
   }
@@ -145,9 +148,13 @@ import UITimeline
   private(set) var isLoading = false
   private(set) var roles: [RemoteId: SpaceRole] = [:]
 
-  public init(_ book: PeopleBook, _ ref: PersonRef) {
+  /// Among whom a typed name is looked for: the space's people where the page was opened in the space.
+  let namesakes: NamesakeScope
+
+  public init(_ book: PeopleBook, _ ref: PersonRef, namesakes: NamesakeScope = .everybody) {
     self.book = book
     self.ref = ref
+    self.namesakes = namesakes
   }
 
   public var person: Person? { book.best(ref) }
@@ -259,4 +266,15 @@ import UITimeline
   }
 
   func shown(_ person: Person) -> Person { book.edited(person.ref).map { $0.on(person) } ?? person }
+
+  /// Who is on it now: whoever was merged since it was read is the one who stayed, once.
+  var present: [Person] {
+    var refs = Set<PersonRef>()
+    return people.compactMap { person in
+      let ref = book.survivor(person.ref)
+      guard refs.insert(ref).inserted else { return nil }
+      if ref == person.ref { return shown(person) }
+      return book.best(ref)
+    }
+  }
 }

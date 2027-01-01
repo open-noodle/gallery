@@ -209,7 +209,11 @@ enum Registry {
   /// A person's page. One of the viewer's own people: their photos from the faces synced with them. A space's person has no
   /// faces here, so the page lists no photos; its search asks the server for them.
   private static func person(_ main: MainModel, _ f: Features, _ ref: PersonRef) -> AnyView {
-    AnyView(Kept { PersonModel(f.people, ref) } content: { model in
+    // Opened within its space, a name is looked for there, as on the web.
+    let isInSpace = ref.space.map { space in
+      main.nav.paths[main.nav.place]?.contains { $0 == .space(space) || $0 == .people(space: space) } == true
+    } ?? false
+    return AnyView(Kept { PersonModel(f.people, ref, namesakes: isInSpace ? .space(ref.space!) : .everybody) } content: { model in
       PersonPage(model) {
         let opening = ViewerOpening(ActionPlace(.person))
         if let space = ref.space {
@@ -222,7 +226,9 @@ enum Registry {
           list(main, nil, opening: opening) { _ in PersonTimeline(person: ref.id) }
         }
       }
-    })
+    }
+    // The page of whoever stayed after a merge takes this one's place, with a model of its own.
+    .id(ref))
   }
 
   /// A list with no page of its own, as a grid whose photos open in the viewer as the list's (`opening`: the trash's with

@@ -220,6 +220,9 @@ struct CredentialsTests {
   @Test(arguments: [
     (401, "", "unauthorized"), (403, "{}", "forbidden"), (404, #"{"message":"Not found or no album.read access"}"#, "gone"),
     (404, #"{"message":"Cannot GET /api/x"}"#, "unsupported"), (410, "", "gone"), (400, #"{"message":"Quota has been exceeded!"}"#, "quota"),
+    (403, #"{"message":"No","code":"cross_owner_merge_blocked"}"#, "validation(cross_owner_merge_blocked)"),
+    (409, #"{"message":"Sure?","code":"cross_owner_merge_confirmation_required"}"#, "validation(cross_owner_merge_confirmation_required)"),
+    (403, #"{"message":"No","code":"another"}"#, "forbidden"),
     (507, "", "quota"), (400, #"{"message":["a must be a UUID","b is missing"]}"#, "validation(a must be a UUID\nb is missing)"),
     (413, "<html>too large</html>", "validation(-)"), (502, "<html>", "unreachable"), (500, "{}", "unreachable"),
   ])

@@ -1927,6 +1927,8 @@
   "rotate_right": "向右旋轉",
   "rotated_count": "已旋轉 {count, plural, one {# 個項目} other {# 個項目}}",
   "rotated_count_failed": "{count, plural, one {# 個無法旋轉} other {# 個無法旋轉}}",
+  "same_person_body": "當您為某人輸入另一個人物已有的姓名時，應用程式現在會詢問他們是否為同一個人，如果選擇「是」，就會將他們合併。",
+  "same_person_title": "兩個人物合為一人",
   "search_action_offline": "離線。此操作需要您的伺服器。",
   "search_add_all_ask": "{count, plural, one {加入 # 個結果？} other {加入全部 # 個結果？}}",
   "search_add_all_to_album": "{count, plural, one {將 # 項加入相簿…} other {將全部 # 項加入相簿…}}",

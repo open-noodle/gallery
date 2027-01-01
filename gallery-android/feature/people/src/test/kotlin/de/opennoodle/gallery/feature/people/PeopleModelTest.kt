@@ -4,6 +4,7 @@ import de.opennoodle.gallery.core.api.AppSettings
 import de.opennoodle.gallery.core.api.CollectionAccess
 import de.opennoodle.gallery.core.api.CollectionChange
 import de.opennoodle.gallery.core.api.DisabledReason
+import de.opennoodle.gallery.core.api.NamesakeScope
 import de.opennoodle.gallery.core.api.PeopleFilter
 import de.opennoodle.gallery.core.api.PeopleOrigin
 import de.opennoodle.gallery.core.api.PeopleQuery
@@ -271,5 +272,15 @@ class PeopleModelTest {
     assertEquals(CollectionAccess.Allowed, model.state.value.access(PersonOperation.View))
     collections.people.details.value = PersonDetails(error = AppError.Gone)
     assertEquals("nobody to edit", CollectionAccess.Hidden, model.state.value.access(PersonOperation.EditName))
+  }
+
+  @Test
+  fun `a name is looked for where the page is, and a merge goes to the port`() = test {
+    model().edits.namesake(id("Ann").let(::PersonRef), "Mira")
+    model("space").edits.namesake(PersonRef(id("Ann"), id("space")), "Mira")
+    PersonModel(backgroundScope, collections, FakeTimelines(), contexts, PersonRef(id("Ann"), id("space"))).edits.namesake(PersonRef(id("Ann")), "Mira")
+    assertEquals(listOf(NamesakeScope.Everybody, NamesakeScope.Space(id("space")), NamesakeScope.Everybody), collections.people.among)
+    model().edits.merge(PersonRef(id("Ann")), PersonRef(id("Mira")), isConfirmed = true)
+    assertEquals(CollectionChange.MergePerson(PersonRef(id("Ann")), PersonRef(id("Mira")), true), collections.changes.single())
   }
 }

@@ -121,7 +121,8 @@ test('escape on the person details goes back', async ({ page, data, app }) => {
   await expect(page).toHaveURL(Route.people());
 });
 
-test('going back from an asset opened by url stays on the person', async ({ page, data, app }) => {
+// Gallery: the arrow leaves the person. Upstream's leads to the page it is on, so it does nothing.
+test('going back from an asset opened by url leaves the person on the second step', async ({ page, data, app }) => {
   const alice = factory.person({ name: 'Alice' });
   const asset = factory.personAsset(alice);
   data.addAssets(asset).addPeople(alice);
@@ -132,7 +133,7 @@ test('going back from an asset opened by url stays on the person', async ({ page
 
   await app.person.backButton.click();
 
-  await expect(page).toHaveURL(Route.viewPerson(alice));
+  await expect(page).toHaveURL(Route.explore());
 });
 
 // Gallery: the person page has no featured-photo picker; the photo's own menu sets it.

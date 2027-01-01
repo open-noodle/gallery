@@ -168,6 +168,23 @@ class NavigationTest {
   }
 
   @Test
+  fun `a page of what is gone becomes that of what stayed, wherever it is`() {
+    val (gone, stays) = Route.Person(RemoteId(1, 1)) to Route.Person(RemoteId(1, 2))
+    val pages = Navigation().push(Route.People).push(gone).push(Route.Space(id)).push(gone)
+    val now = pages.replace(gone, stays)
+    assertEquals(listOf(Route.People, stays, Route.Space(id), stays), now.routes())
+    assertEquals("the same visits", pages.pages.map { it.id }, now.pages.map { it.id })
+    assertEquals("not once more over itself", listOf<Route>(Route.People, stays), Navigation().push(Route.People).push(stays).push(gone).replace(gone, stays).routes())
+    assertEquals(now, now.replace(gone, stays))
+    // A search of the page that is gone ends; one that lies under it goes on.
+    val on = Navigation().push(Route.People).push(gone)
+    val search = SearchAt(on.tab, 2, on.topPage, "{}")
+    assertEquals(null, on.search(search, free).replace(gone, stays).search)
+    val under = search.copy(depth = 1, page = on.pages[0].id)
+    assertEquals(under, on.search(under, free).replace(gone, stays).search)
+  }
+
+  @Test
   fun `a page leaves only while it is there`() {
     val two = Navigation().push(Route.Settings).push(Route.Logs)
     val (settings, logs) = two.pages

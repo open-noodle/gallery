@@ -8,7 +8,7 @@ import type { PageLoad } from './$types';
 export const load = (async ({ params, url }) => {
   await authenticate(url);
 
-  const person = await getPersonOrUnavailable(params.personId);
+  const person = await getPersonOrUnavailable(params.personId, url);
   const spaceRoute = spacePersonRouteFor(person, url, params.assetId);
   if (spaceRoute) {
     redirect(307, spaceRoute);

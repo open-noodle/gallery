@@ -1920,6 +1920,8 @@
   "rotate_right": "Rotate right",
   "rotated_count": "Rotated {count, plural, one {# asset} other {# assets}}",
   "rotated_count_failed": "{count, plural, one {# could not be rotated} other {# could not be rotated}}",
+  "same_person_body": "When you give somebody a name another person already has, the app now asks whether they are the same person, and merges them if you say yes.",
+  "same_person_title": "One person instead of two",
   "search_action_offline": "Offline. This needs your server.",
   "search_add_all_ask": "{count, plural, one {Add # result?} other {Add all # results?}}",
   "search_add_all_to_album": "{count, plural, one {Add # to an album…} other {Add all # to an album…}}",

@@ -36,6 +36,24 @@ public enum PersonWrite: Hashable, Sendable {
   case space(RemoteId, RemoteId)
 }
 
+/// Two names the web takes for one person's: without case, accents and spaces around them (`normalizeSearchString`).
+public func isSameName(_ a: String, _ b: String) -> Bool {
+  func plain(_ name: String) -> [Unicode.Scalar] {
+    name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased().decomposedStringWithCanonicalMapping.unicodeScalars
+      .filter { !(0x300...0x36F).contains($0.value) }
+  }
+  return plain(a) == plain(b)
+}
+
+/// Among whom somebody with the typed name is looked for, as on the web.
+public enum NamesakeScope: Hashable, Sendable {
+  /// Everybody the viewer sees: the People page and what it leads to.
+  case everybody
+  /// The viewer's own people: the photo details of their own photos.
+  case own
+  case space(RemoteId)
+}
+
 /// A day without a clock, as the server keeps birthdays.
 public struct BirthDay: Hashable, Sendable, Comparable, Codable {
   public let year: Int

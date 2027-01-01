@@ -1,0 +1,140 @@
+{
+  "cases": [
+    {
+      "id": "[fixture-only] a name is the same whatever its case, accents and spaces around it",
+      "steps": [
+        {
+          "expected": {
+            "same": true
+          },
+          "fn": "isSameName",
+          "input": {
+            "a": "Mira",
+            "b": "Mira"
+          }
+        },
+        {
+          "expected": {
+            "same": true
+          },
+          "fn": "isSameName",
+          "input": {
+            "a": "mira",
+            "b": "MIRA"
+          }
+        },
+        {
+          "expected": {
+            "same": true
+          },
+          "fn": "isSameName",
+          "input": {
+            "a": "  Mira ",
+            "b": "Mira"
+          }
+        },
+        {
+          "expected": {
+            "same": true
+          },
+          "fn": "isSameName",
+          "input": {
+            "a": "Zoe",
+            "b": "Zoë"
+          }
+        },
+        {
+          "expected": {
+            "same": true
+          },
+          "fn": "isSameName",
+          "input": {
+            "a": "José",
+            "b": "José"
+          }
+        },
+        {
+          "expected": {
+            "same": true
+          },
+          "fn": "isSameName",
+          "input": {
+            "a": "ÅSA",
+            "b": "asa"
+          }
+        },
+        {
+          "expected": {
+            "same": true
+          },
+          "fn": "isSameName",
+          "input": {
+            "a": "Анна",
+            "b": "анна"
+          }
+        }
+      ],
+      "tags": []
+    },
+    {
+      "id": "[fixture-only] another name is another name",
+      "steps": [
+        {
+          "expected": {
+            "same": false
+          },
+          "fn": "isSameName",
+          "input": {
+            "a": "Mira",
+            "b": "Mir"
+          }
+        },
+        {
+          "expected": {
+            "same": false
+          },
+          "fn": "isSameName",
+          "input": {
+            "a": "Mira",
+            "b": "Mira B"
+          }
+        },
+        {
+          "expected": {
+            "same": false
+          },
+          "fn": "isSameName",
+          "input": {
+            "a": "Anna Lee",
+            "b": "AnnaLee"
+          }
+        },
+        {
+          "expected": {
+            "same": false
+          },
+          "fn": "isSameName",
+          "input": {
+            "a": "Søren",
+            "b": "Soren"
+          }
+        },
+        {
+          "expected": {
+            "same": false
+          },
+          "fn": "isSameName",
+          "input": {
+            "a": "Ada",
+            "b": ""
+          }
+        }
+      ],
+      "tags": []
+    }
+  ],
+  "format": 1,
+  "notes": "Whether a name that was typed is one somebody has already, so that both apps ask whether they are the same person where the web does.",
+  "source": "web/src/lib/utils/string-utils.ts (normalizeSearchString)",
+  "suite": "person_names"
+}

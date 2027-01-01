@@ -14,6 +14,7 @@ gallery-android/fixtures/
   backup/flutter_queries.json            the SQL of BackupRepository as it reaches SQLite, with its tables
   actions/appendix-b.json                the action matrix
   details_page/details_page.json         where the viewer's page of a picture and its details stops, from the Flutter app's numbers (below)
+  person_names/person_names.json         whether two names are one person's, as the web compares them (string-utils.ts)
   search_layout/search_layout.json       search's widget layout and catalogue, from the iOS build's tests (below)
   search_fuzzy/search_fuzzy.json         fuzzy matching and list search, from the iOS build's tests (below)
   search_typing/search_typing.json       the typing panel's list, Return and the widgets' suggestions, from the iOS build's tests

@@ -1915,6 +1915,8 @@
   "rotate_right": "Girar a la derecha",
   "rotated_count": "{count, plural, one {# recurso girado} other {# recursos girados}}",
   "rotated_count_failed": "{count, plural, one {# no se pudo girar} other {# no se pudieron girar}}",
+  "same_person_body": "Cuando le pones a alguien un nombre que ya tiene otra persona, la aplicación ahora pregunta si son la misma persona y las combina si respondes que sí.",
+  "same_person_title": "Una persona en lugar de dos",
   "search_action_offline": "Sin conexión. Se necesita tu servidor.",
   "search_add_all_ask": "{count, plural, one {¿Añadir # resultado?} other {¿Añadir los # resultados?}}",
   "search_add_all_to_album": "{count, plural, one {Añadir # a un álbum…} other {Añadir las # a un álbum…}}",

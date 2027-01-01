@@ -75,6 +75,8 @@ fun PersonPage(model: PersonModel, faces: FacePictures, grid: PersonGrid, onBack
     remember(model, onBack) {
       object : PersonActions {
         override suspend fun name(person: PersonRef, name: String) = model.edits.name(person, name)
+        override suspend fun namesake(person: PersonRef, name: String) = model.edits.namesake(person, name)
+        override suspend fun merge(person: PersonRef, into: PersonRef, isConfirmed: Boolean) = model.edits.merge(person, into, isConfirmed)
         override suspend fun birthday(person: PersonRef, day: LocalDate) = model.edits.birthday(person, day)
         override suspend fun faces(person: PersonRef, page: Int) = model.edits.faces(person, page)
         override suspend fun picture(person: PersonRef, face: RemoteId) = model.edits.picture(person, face, faces)
@@ -88,9 +90,7 @@ fun PersonPage(model: PersonModel, faces: FacePictures, grid: PersonGrid, onBack
   )
 }
 
-interface PersonActions {
-  /** Null when it was done. */
-  suspend fun name(person: PersonRef, name: String): AppError?
+interface PersonActions : PersonNaming {
   suspend fun birthday(person: PersonRef, day: LocalDate): AppError?
 
   /** Their faces, a page at a time from 1, and one of them made their picture. */
@@ -137,7 +137,7 @@ fun PersonScreen(
       nameOf(person), person.birthDate != null, access == CollectionAccess.Allowed, { open = Open.Name }, { open = Open.Birthday }, { open = Open.Nothing },
       onPicture = if (state.access(PersonOperation.EditPicture) == CollectionAccess.Hidden) null else ({ open = Open.Picture }),
     )
-    Open.Name -> NameDialog(person.name, { actions.name(person.ref, it) }) { open = Open.Nothing }
+    Open.Name -> NameDialog(person, faces, actions, state.rules.isOnline) { open = Open.Nothing }
     Open.Birthday -> BirthdayDialog(person.birthDate, { actions.birthday(person.ref, it) }, { open = Open.Nothing }, today)
     Open.Picture -> PictureSheet(person.ref, faces, actions) { open = Open.Nothing }
   }

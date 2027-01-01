@@ -35,7 +35,7 @@ public struct PeoplePage: View {
       .task { model.appear() }
       .task(id: model.looksForPets) { model.lookForPets() }
       .sheet(item: $naming) { person in
-        NameSheet(person: person, book: model.book) { naming = nil }
+        NameSheet(person: person, book: model.book, namesakes: model.namesakes) { naming = nil }
       }
   }
 
@@ -229,7 +229,7 @@ public struct PersonPage<Photos: View>: View {
     .sheet(item: $open) { which in
       if let person = model.person {
         switch which {
-        case .name: NameSheet(person: person, book: model.book) { open = nil }
+        case .name: NameSheet(person: person, book: model.book, namesakes: model.namesakes) { open = nil }
         case .birthday: BirthdaySheet(person: person, book: model.book) { open = nil }
         case .picture: PictureSheet(person: person, book: model.book) { open = nil }
         }
@@ -293,44 +293,112 @@ public struct PersonPage<Photos: View>: View {
 
 // MARK: forms
 
-/// An empty name takes it away. Stays open, with the reason, when the server refuses; closes when it agreed.
+/// An empty name takes it away. Stays open, with the reason, when the server refuses; closes when it agreed. A name somebody
+/// has already asks first whether they are the same person.
 struct NameSheet: View {
   let person: Person
   let book: PeopleBook
+  let namesakes: NamesakeScope
   let close: () -> Void
   @State private var name = ""
   @State private var busy = false
   @State private var failure: String?
+  @State private var namesake: Person?
+  @State private var confirming = false
   @Environment(\.strings) private var strings
+  @ScaledMetric(relativeTo: .title) private var face: CGFloat = 96
 
   var body: some View {
     NavigationStack {
-      Form {
-        TextField(strings(S.name), text: $name).textContentType(.name).textInputAutocapitalization(.words)
-          .submitLabel(.done).onSubmit(save).disabled(busy)
-        if let failure { Notice(failure, .problem) }
-      }
-      .pageColor()
-      .navigationTitle(strings(person.hasName ? S.edit_name : S.add_a_name))
-      .inlineTitle()
-      .toolbar {
-        CancelButton(action: close)
-        ConfirmButton(strings(S.save), isBusy: busy, action: save)
-      }
+      Group { if let namesake { question(namesake) } else { form } }
+        .pageColor()
+        .inlineTitle()
     }
     .presentationDetents([.medium, .large])
     .onAppear { name = person.name }
   }
 
+  private var form: some View {
+    Form {
+      TextField(strings(S.name), text: $name).textContentType(.name).textInputAutocapitalization(.words)
+        .submitLabel(.done).onSubmit(save).disabled(busy)
+      if let failure { Notice(failure, .problem) }
+    }
+    .navigationTitle(strings(person.hasName ? S.edit_name : S.add_a_name))
+    .toolbar {
+      CancelButton(action: close)
+      ConfirmButton(strings(S.save), isBusy: busy, action: save)
+    }
+  }
+
   private func save() {
     let wanted = name.trimmingCharacters(in: .whitespacesAndNewlines)
     if wanted == person.name.trimmingCharacters(in: .whitespacesAndNewlines) { return close() }
+    run {
+      if let found = await book.namesake(of: person, named: wanted, in: namesakes) { namesake = found } else { await rename() }
+    }
+  }
+
+  private func rename() async {
+    let error = await book.rename(person, name.trimmingCharacters(in: .whitespacesAndNewlines))
+    if let error { failure = PeopleText(strings: strings).failure(error, S.errors_unable_to_save_name) } else { close() }
+  }
+
+  private func merge(into other: Person, confirmed: Bool = false) async {
+    switch await book.merge(person, into: other, confirmed: confirmed) {
+    case .success(.merged):
+      // The page below may be of who is gone.
+      close()
+      book.hooks.merged?(person.ref, other.ref)
+    case .success(.needsConfirmation): confirming = true
+    case let .success(.refused(why)): failure = PeopleText(strings: strings).refusal(why)
+    case let .failure(error): failure = PeopleText(strings: strings).failure(error, S.cannot_merge_people)
+    }
+  }
+
+  private func run(_ work: @escaping () async -> Void) {
+    guard !busy else { return }
     busy = true
     failure = nil
     Task {
-      let error = await book.rename(person, wanted)
+      await work()
       busy = false
-      if let error { failure = PeopleText(strings: strings).failure(error, S.errors_unable_to_save_name) } else { close() }
+    }
+  }
+
+  /// "No" and closing are different answers, as on the web: with "no" the name is somebody else's and is saved, closing saves
+  /// nothing.
+  private func question(_ other: Person) -> some View {
+    ScrollView {
+      VStack(spacing: 20) {
+        HStack(spacing: 20) {
+          FaceView(book.faces, person: person, side: face)
+          Image(systemName: "arrow.trianglehead.merge").rotationEffect(.degrees(90)).font(.title).foregroundStyle(.secondary).accessibilityHidden(true)
+          FaceView(book.faces, person: other, side: face)
+        }
+        .accessibilityHidden(true)
+        VStack(spacing: 6) {
+          Text(strings(S.are_these_the_same_person)).font(.title3.weight(.semibold)).accessibilityAddTraits(.isHeader)
+          Text(strings(S.they_will_be_merged_together)).font(.subheadline).foregroundStyle(.secondary)
+        }
+        .multilineTextAlignment(.center)
+        if let failure { Notice(failure, .problem) }
+        HStack(spacing: 12) {
+          Button(strings(S.no)) { run { await rename() } }.button(.secondary, wide: true).accessibilityIdentifier("same-person-no")
+          Button(strings(S.yes)) { run { await merge(into: other) } }.button(.main, wide: true).accessibilityIdentifier("same-person-yes")
+        }
+        .disabled(busy)
+      }
+      .padding()
+    }
+    .overlay { if busy { ProgressView() } }
+    .navigationTitle("\(strings(S.merge_people)) - \(other.name)")
+    .toolbar { CancelButton(action: close) }
+    .alert(strings(S.merge_people_across_owners), isPresented: $confirming) {
+      Button(strings(S.merge), role: .destructive) { run { await merge(into: other, confirmed: true) } }
+      Button(strings(S.cancel), role: .cancel) {}
+    } message: {
+      Text(strings(S.merge_people_across_owners_confirmation))
     }
   }
 }
@@ -577,7 +645,7 @@ public struct PhotoPeopleStrip: View {
         Section(strings(S.people)) {
           ScrollView(.horizontal, showsIndicators: false) {
             HStack(alignment: .top, spacing: 14) {
-              ForEach(model.people.map(model.shown)) { person in avatar(person, text) }
+              ForEach(model.present) { person in avatar(person, text) }
             }
             .padding(.vertical, 4)
           }
@@ -588,7 +656,9 @@ public struct PhotoPeopleStrip: View {
         Section { Text(strings(S.errors_failed_to_load_people)).foregroundStyle(.secondary) }
       }
     }
-    .sheet(item: $naming) { person in NameSheet(person: person, book: model.book) { naming = nil } }
+    .sheet(item: $naming) { person in
+      NameSheet(person: person, book: model.book, namesakes: person.ref.space.map { .space($0) } ?? .own) { naming = nil }
+    }
   }
 
   private func avatar(_ person: Person, _ text: PeopleText) -> some View {
@@ -596,7 +666,7 @@ public struct PhotoPeopleStrip: View {
     let age = takenOn.flatMap { day in person.birthDate.flatMap { ageAt($0, on: day) } }.map(text.age)
     return VStack(spacing: 4) {
       Button {
-        if person.ref == cameFrom { back() } else { model.book.hooks.open?(person.ref) }
+        if person.ref == cameFrom.map(model.book.survivor) { back() } else { model.book.hooks.open?(person.ref) }
       } label: {
         FaceView(model.book.faces, person: person, side: face)
       }

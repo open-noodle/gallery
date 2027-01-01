@@ -1920,6 +1920,8 @@
   "rotate_right": "Obróć w prawo",
   "rotated_count": "Obrócono {count, plural, one {# zasób} few {# zasoby} many {# zasobów} other {# zasobów}}",
   "rotated_count_failed": "{count, plural, one {Nie udało się obrócić # zasobu} few {Nie udało się obrócić # zasobów} many {Nie udało się obrócić # zasobów} other {Nie udało się obrócić # zasobów}}",
+  "same_person_body": "Gdy nadasz komuś imię, które ma już inna osoba, aplikacja zapyta teraz, czy to ta sama osoba, i połączy je, jeśli odpowiesz „tak”.",
+  "same_person_title": "Jedna osoba zamiast dwóch",
   "search_action_offline": "Offline. Do tego potrzebny jest serwer.",
   "search_add_all_ask": "{count, plural, one {Dodać # wynik?} few {Dodać wszystkie # wyniki?} many {Dodać wszystkie # wyników?} other {Dodać wszystkie # wyników?}}",
   "search_add_all_to_album": "{count, plural, one {Dodaj # do albumu…} few {Dodaj wszystkie # do albumu…} many {Dodaj wszystkie # do albumu…} other {Dodaj wszystkie # do albumu…}}",
