@@ -94,6 +94,7 @@
 </script>
 
 <div
+  id="space-cover-{space.id}"
   class="group relative w-full overflow-hidden rounded-xl"
   style="height: {effectiveHeight}px; transition: height 300ms ease;"
   data-testid="space-hero"
