@@ -135,6 +135,19 @@ struct DetailsTextTests {
     #expect(DetailsText.moment(row(0), facts { $0.takenAt = noon }).offset == 0)
   }
 
+  /// "Also on this device" only of a photo the server has too: one that was never backed up is only here.
+  @Test func whereAPhotoIs() {
+    func said(_ remote: Bool, _ device: Bool, _ cloud: Bool = false) -> String {
+      let (kept, here) = DetailsText.whereabouts(onServer: remote, onDevice: device, inCloud: cloud)
+      let s = StringCatalog.shared.strings(AppLocale("en"))
+      return "\(s(kept)) / \(s(here))"
+    }
+    #expect(said(false, true) == "Not backed up yet / Only on this device")
+    #expect(said(true, true) == "Backed up / Also on this device")
+    #expect(said(true, false) == "Backed up / Not on this device")
+    #expect(said(false, true, true) == "Not backed up yet / In iCloud")
+  }
+
   @Test func zonesAsCamerasWriteThem() {
     #expect(DetailsText.zone("UTC+8")?.secondsFromGMT() == 28800 && DetailsText.zone("utc+05:45")?.secondsFromGMT() == 20700)
     #expect(DetailsText.zone("UTC")?.secondsFromGMT() == 0 && DetailsText.zone("GMT-1")?.secondsFromGMT() == -3600)
