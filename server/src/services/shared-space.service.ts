@@ -81,6 +81,7 @@ import { SpaceMergeConflictPair } from 'src/repositories/face-identity.repositor
 import {
   SHARED_SPACE_ALBUM_FOLDER_MAX_DEPTH,
   visibleSpaceAssetVisibilities,
+  type SharedSpaceRepository,
   type SpaceFaceAssignment,
   type SpacePersonWithEmbedding,
 } from 'src/repositories/shared-space.repository.js';
@@ -997,8 +998,12 @@ export class SharedSpaceService extends BaseService {
   explicit add/remove is never silently dropped; the added siblings are the
   live stack members only.
   */
-  private async expandStackAssetIds(assetIds: string[], visibilities?: AssetVisibility[]): Promise<string[]> {
-    const stacked = await this.sharedSpaceRepository.getStackedAssetIds(assetIds, visibilities);
+  private async expandStackAssetIds(
+    assetIds: string[],
+    visibilities?: AssetVisibility[],
+    spaces: Pick<SharedSpaceRepository, 'getStackedAssetIds'> = this.sharedSpaceRepository,
+  ): Promise<string[]> {
+    const stacked = await spaces.getStackedAssetIds(assetIds, visibilities);
     return [...new Set([...assetIds, ...stacked])];
   }
 
@@ -1019,23 +1024,27 @@ export class SharedSpaceService extends BaseService {
     // (owner ∪ partner only, no album/space arm) closes the read→re-share→write escalation. Upstream's AssetShare now
     // also admits album members (immich-32609), so this checks the narrower pre-32609 rule explicitly.
     const assetIds = await requireSpaceShareAccess(this.accessRepository, auth, dto.assetIds, expandedAssetIds);
-    const inserted = await this.sharedSpaceRepository.addAssets(
-      assetIds.map((assetId) => ({ spaceId, assetId, addedById: auth.user.id })),
-    );
-
-    await this.sharedSpaceRepository.update(spaceId, { lastActivityAt: new Date() });
-
-    await this.sharedSpaceRepository.logActivity({
-      spaceId,
-      userId: auth.user.id,
-      type: SharedSpaceActivityType.AssetAdd,
-      data: { count: inserted.length, assetIds: dto.assetIds.slice(0, 4) },
+    const added = await this.sharedSpaceRepository.withAssetWrite(spaceId, auth.user.id, async (spaces) => {
+      const inserted = await spaces.addAssets(
+        assetIds.map((assetId) => ({ spaceId, assetId, addedById: auth.user.id })),
+      );
+      if (inserted.length === 0) {
+        return [];
+      }
+      const insertedIds = inserted.map((row) => row.assetId);
+      await spaces.update(spaceId, { lastActivityAt: new Date() });
+      await spaces.logActivity({
+        spaceId,
+        userId: auth.user.id,
+        type: SharedSpaceActivityType.AssetAdd,
+        data: { count: inserted.length, assetIds: insertedIds.slice(0, 4) },
+      });
+      const space = await spaces.getById(spaceId);
+      return space?.faceRecognitionEnabled ? insertedIds : [];
     });
-
-    const space = await this.sharedSpaceRepository.getById(spaceId);
-    if (space?.faceRecognitionEnabled) {
+    if (added.length > 0) {
       await this.jobRepository.queueAll(
-        assetIds.map((assetId) => ({
+        added.map((assetId) => ({
           name: JobName.SharedSpaceFaceMatch as const,
           data: { spaceId, assetId },
         })),
@@ -1643,43 +1652,49 @@ export class SharedSpaceService extends BaseService {
   async removeAssets(auth: AuthDto, spaceId: string, dto: SharedSpaceAssetRemoveDto): Promise<string[]> {
     await this.requireRole(auth, spaceId, SharedSpaceRole.Editor);
 
-    const space = await this.sharedSpaceRepository.getById(spaceId);
-    if (!space) {
-      throw new NotFoundException('Space not found');
-    }
-    // Only DIRECT space members can be removed here. Stack atomicity (#751) then expands from those
-    // direct selections — never from an album-projected asset, which would otherwise drag a
-    // directly-added stack sibling out of the space (S5). removeAssets deletes only shared_space_asset
-    // rows and returns exactly the ids it deleted, so any album-only sibling in the expanded set is a
-    // harmless no-op and never counted as removed.
-    const directAssetIds = await this.sharedSpaceRepository.getDirectAssetIds(spaceId, dto.assetIds);
-    const expandedAssetIds = await this.expandStackAssetIds(directAssetIds);
-    const removedAssetIds = await this.sharedSpaceRepository.removeAssets(spaceId, expandedAssetIds);
+    const removedAssetIds = await this.sharedSpaceRepository.withAssetWrite(spaceId, auth.user.id, async (spaces) => {
+      const space = await spaces.getById(spaceId);
+      if (!space) {
+        throw new NotFoundException('Space not found');
+      }
+      // Only DIRECT space members can be removed here. Stack atomicity (#751) then expands from those
+      // direct selections — never from an album-projected asset, which would otherwise drag a
+      // directly-added stack sibling out of the space (S5). removeAssets deletes only shared_space_asset
+      // rows and returns exactly the ids it deleted, so any album-only sibling in the expanded set is a
+      // harmless no-op and never counted as removed.
+      const directAssetIds = await spaces.getDirectAssetIds(spaceId, dto.assetIds);
+      const expandedAssetIds = await this.expandStackAssetIds(directAssetIds, undefined, spaces);
+      const removedAssetIds = await spaces.removeAssets(spaceId, expandedAssetIds);
 
-    // Nothing was actually a direct member (e.g. only album-projected assets were selected) — the
-    // removal is a true no-op, so we skip the activity log and thumbnail/face bookkeeping and report
-    // that zero assets were removed (the client must not claim success it did not achieve).
+      // Nothing was actually a direct member (e.g. only album-projected assets were selected) — the
+      // removal is a true no-op, so we skip the activity log and thumbnail/face bookkeeping and report
+      // that zero assets were removed (the client must not claim success it did not achieve).
+      if (removedAssetIds.length === 0) {
+        return [];
+      }
+
+      const lastAddedAt = await spaces.getLastAssetAddedAt(spaceId);
+      const updateData: { lastActivityAt: Date | null; thumbnailAssetId?: null } = {
+        lastActivityAt: lastAddedAt ?? null,
+      };
+
+      if (space?.thumbnailAssetId && removedAssetIds.includes(space.thumbnailAssetId)) {
+        updateData.thumbnailAssetId = null;
+      }
+
+      await spaces.update(spaceId, updateData);
+
+      await spaces.logActivity({
+        spaceId,
+        userId: auth.user.id,
+        type: SharedSpaceActivityType.AssetRemove,
+        data: { count: removedAssetIds.length },
+      });
+      return removedAssetIds;
+    });
     if (removedAssetIds.length === 0) {
       return [];
     }
-
-    const lastAddedAt = await this.sharedSpaceRepository.getLastAssetAddedAt(spaceId);
-    const updateData: { lastActivityAt: Date | null; thumbnailAssetId?: null } = {
-      lastActivityAt: lastAddedAt ?? null,
-    };
-
-    if (space?.thumbnailAssetId && removedAssetIds.includes(space.thumbnailAssetId)) {
-      updateData.thumbnailAssetId = null;
-    }
-
-    await this.sharedSpaceRepository.update(spaceId, updateData);
-
-    await this.sharedSpaceRepository.logActivity({
-      spaceId,
-      userId: auth.user.id,
-      type: SharedSpaceActivityType.AssetRemove,
-      data: { count: removedAssetIds.length },
-    });
 
     // Multi-path face retention: an asset removed as a DIRECT space asset may still
     // be in the space via a linked album or library — only sweep faces for assets

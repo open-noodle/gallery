@@ -21,6 +21,7 @@ import {
   getAdminAvailableMemoryTypeKeys,
 } from 'src/gallery/services/memory-rules/memory-type.metadata.js';
 import { isActiveDistanceThreshold } from 'src/gallery/utils/smart-search.js';
+import { isSpacePersonAutoAddEnabled } from 'src/gallery/utils/space-person-auto-add.js';
 import { spatialSceneServerFeatures } from 'src/gallery/utils/spatial-scene.js';
 import { UserStatsQueryResponse } from 'src/repositories/user.repository.js';
 import { Resource } from 'src/resource-paths.js';
@@ -161,6 +162,7 @@ export class ServerService extends BaseService {
       localTakenRange: true,
       searchOptions: true,
       searchFavoritesAcrossSpaces: true,
+      ...(isSpacePersonAutoAddEnabled() && { spacePersonAutoAdd: true }),
       ...spatialSceneServerFeatures(machineLearning),
       dataSaverVideo: ffmpeg.dataSaver.enabled,
       rawUpload: true,

@@ -4330,6 +4330,8 @@ export type ServerFeaturesDto = {
     smartSearch: boolean;
     /** Whether smart search has an active relevance cutoff (clip.maxDistance) */
     smartSearchHasCutoff: boolean;
+    /** Whether personal photo sharing rules are supported */
+    spacePersonAutoAdd?: boolean;
     /** Whether Spatial Scene is enabled, so single-asset reads may set spatialScene. Absent on older servers. */
     spatialScene?: boolean;
     /** Sync stream request types this server accepts. Absent on servers that predate capability signalling; clients fall back to version-based gating. */
@@ -4941,6 +4943,59 @@ export type SharedSpacePersonMergeDto = {
 export type SpaceRepresentativeFaceUpdateDto = {
     /** Asset face ID used as the space representative face */
     assetFaceId: string | null;
+};
+export type SpacePersonRuleRevisionDto = {
+    expectedRevision: string;
+};
+export type SpacePersonProfileDto = {
+    name: string;
+    personGroupId: string;
+};
+export type SpacePersonRuleDto = {
+    enabledAt: string | null;
+    /** Existing photos still awaiting eligibility checks. */
+    existingRemaining?: number;
+    mode: SpacePersonMode;
+    pendingCount: number;
+    profile: SpacePersonProfileDto | null;
+    revision: string | null;
+    state: SpacePersonState;
+    /** This server can include existing photos at activation. */
+    supportsIncludeExisting?: boolean;
+};
+export type SpacePersonRuleSetDto = {
+    expectedRevision: string | null;
+    /** Also share eligible existing photos once when activating automatic sharing. */
+    includeExisting?: boolean;
+    mode: SpacePersonMode;
+    personGroupId: string;
+    state: SpacePersonActiveState;
+};
+export type SpacePersonMatchDto = {
+    assetId: string;
+    faceId: string;
+    faceUpdateId: string;
+};
+export type SpacePersonDecisionDto = {
+    action: SpacePersonAction;
+    expectedRevision: string;
+    items: SpacePersonMatchDto[];
+    source: SpacePersonSource;
+};
+export type SpacePersonDecisionsDto = {
+    items: {
+        assetId: string;
+        result: SpacePersonResult;
+    }[];
+};
+export type SpacePersonMatchesDto = {
+    items: SpacePersonMatchDto[];
+    nextCursor: string | null;
+    revision: string;
+};
+export type SpacePersonProfilesDto = {
+    items: SpacePersonProfileDto[];
+    nextCursor: string | null;
 };
 export type StackCreateDto = {
     /** Asset IDs (first becomes primary, min 2) */
@@ -11824,6 +11879,123 @@ export function markSpaceViewed({ id }: {
     }));
 }
 /**
+ * Remove your person sharing rule without revoking published photos
+ */
+export function deleteSpacePersonRule({ spaceId, spacePersonRuleRevisionDto }: {
+    spaceId: string;
+    spacePersonRuleRevisionDto: SpacePersonRuleRevisionDto;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: SpacePersonRuleDto;
+    }>(`/shared-spaces/${encodeURIComponent(spaceId)}/person-auto-add`, oazapfts.json({
+        ...opts,
+        method: "DELETE",
+        body: spacePersonRuleRevisionDto
+    })));
+}
+/**
+ * Read your person sharing rule
+ */
+export function getSpacePersonRule({ spaceId }: {
+    spaceId: string;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: SpacePersonRuleDto;
+    }>(`/shared-spaces/${encodeURIComponent(spaceId)}/person-auto-add`, {
+        ...opts
+    }));
+}
+/**
+ * Activate your person sharing rule
+ */
+export function setSpacePersonRule({ spaceId, spacePersonRuleSetDto }: {
+    spaceId: string;
+    spacePersonRuleSetDto: SpacePersonRuleSetDto;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: SpacePersonRuleDto;
+    }>(`/shared-spaces/${encodeURIComponent(spaceId)}/person-auto-add`, oazapfts.json({
+        ...opts,
+        method: "PUT",
+        body: spacePersonRuleSetDto
+    })));
+}
+/**
+ * Approve or reject selected photos for this space
+ */
+export function decideSpacePersonMatches({ spaceId, spacePersonDecisionDto }: {
+    spaceId: string;
+    spacePersonDecisionDto: SpacePersonDecisionDto;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: SpacePersonDecisionsDto;
+    }>(`/shared-spaces/${encodeURIComponent(spaceId)}/person-auto-add/decisions`, oazapfts.json({
+        ...opts,
+        method: "POST",
+        body: spacePersonDecisionDto
+    })));
+}
+/**
+ * List private matches for review or explicit selection
+ */
+export function listSpacePersonMatches({ cursor, limit, source, spaceId }: {
+    cursor?: string;
+    limit?: number;
+    source: SpacePersonSource;
+    spaceId: string;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: SpacePersonMatchesDto;
+    }>(`/shared-spaces/${encodeURIComponent(spaceId)}/person-auto-add/matches${QS.query(QS.explode({
+        cursor,
+        limit,
+        source
+    }))}`, {
+        ...opts
+    }));
+}
+/**
+ * Pause your person sharing rule
+ */
+export function pauseSpacePersonRule({ spaceId, spacePersonRuleRevisionDto }: {
+    spaceId: string;
+    spacePersonRuleRevisionDto: SpacePersonRuleRevisionDto;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: SpacePersonRuleDto;
+    }>(`/shared-spaces/${encodeURIComponent(spaceId)}/person-auto-add/pause`, oazapfts.json({
+        ...opts,
+        method: "POST",
+        body: spacePersonRuleRevisionDto
+    })));
+}
+/**
+ * List your eligible personal profiles
+ */
+export function listSpacePersonProfiles({ cursor, limit, search, spaceId }: {
+    cursor?: string;
+    limit?: number;
+    search?: string;
+    spaceId: string;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: SpacePersonProfilesDto;
+    }>(`/shared-spaces/${encodeURIComponent(spaceId)}/person-auto-add/people${QS.query(QS.explode({
+        cursor,
+        limit,
+        search
+    }))}`, {
+        ...opts
+    }));
+}
+/**
  * Delete stacks
  */
 export function deleteStacks({ bulkIdsDto }: {
@@ -14006,6 +14178,7 @@ export enum JobName {
     IntegrityDeleteReports = "IntegrityDeleteReports",
     StorageBackendMigrationQueueAll = "StorageBackendMigrationQueueAll",
     StorageBackendMigrationSingle = "StorageBackendMigrationSingle",
+    SpacePersonDelivery = "SpacePersonDelivery",
     SharedSpaceFaceMatch = "SharedSpaceFaceMatch",
     SharedSpaceFaceMatchAll = "SharedSpaceFaceMatchAll",
     SharedSpaceFaceMatchPage = "SharedSpaceFaceMatchPage",
@@ -14079,6 +14252,36 @@ export enum SharedSpaceRole {
 export enum RepresentativeFaceSource {
     Auto = "auto",
     Manual = "manual"
+}
+export enum SpacePersonMode {
+    Review = "review",
+    Automatic = "automatic"
+}
+export enum SpacePersonState {
+    Off = "off",
+    Paused = "paused",
+    Active = "active",
+    NeedsSelection = "needsSelection"
+}
+export enum SpacePersonActiveState {
+    Active = "active"
+}
+export enum SpacePersonAction {
+    Approve = "approve",
+    Reject = "reject"
+}
+export enum SpacePersonSource {
+    Pending = "pending",
+    Preview = "preview"
+}
+export enum SpacePersonResult {
+    Published = "published",
+    Rejected = "rejected",
+    AlreadyProcessed = "alreadyProcessed",
+    Covered = "covered",
+    Stale = "stale",
+    Unavailable = "unavailable",
+    Conflict = "conflict"
 }
 export enum StorageMigrationDirection {
     ToS3 = "toS3",

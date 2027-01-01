@@ -1101,6 +1101,7 @@ export enum JobName {
   StorageBackendMigrationSingle = 'StorageBackendMigrationSingle',
 
   // Shared Space Face Recognition
+  SpacePersonDelivery = 'SpacePersonDelivery',
   SharedSpaceFaceMatch = 'SharedSpaceFaceMatch',
   SharedSpaceFaceMatchAll = 'SharedSpaceFaceMatchAll',
   SharedSpaceFaceMatchPage = 'SharedSpaceFaceMatchPage',

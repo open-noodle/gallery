@@ -25,10 +25,15 @@ const migrationNames = migrationFiles.map((f) => f.replace(/\.ts$/, ''));
 // (`[...sql.matchAll(/DROP TABLE IF EXISTS "([^"]+)" CASCADE/g)]`), so a fork table added
 // without a matching DROP line silently shrank the expected set instead of failing the test.
 const createdTables = new Set<string>();
+const archivedTables = new Set<string>();
 for (const file of migrationFiles) {
   const content = readFileSync(join(migrationsGalleryDir, file), 'utf8');
-  for (const m of content.matchAll(/CREATE TABLE(?: IF NOT EXISTS)? "?([a-z_]+)"?/g)) {
-    createdTables.add(m[1]);
+  for (const m of content.matchAll(/CREATE TABLE(?: IF NOT EXISTS)? (?:"?([a-z_0-9]+)"?\.)?"?([a-z_0-9]+)"?/g)) {
+    if (m[1] && m[1] !== 'public') {
+      archivedTables.add(`${m[1]}.${m[2]}`);
+    } else {
+      createdTables.add(m[2]);
+    }
   }
   for (const m of content.matchAll(/\.createTable\('([a-z_]+)'\)/g)) {
     createdTables.add(m[1]);
@@ -117,6 +122,14 @@ const collectForkPaths = (node: object, path: string[]) => {
 collectForkPaths(defaults, []);
 
 describe('revert-to-immich.sql', () => {
+  it('removes archived rules and decisions without cascading to unrelated objects', () => {
+    expect(archivedTables).toContain('gallery_person_auto_add_archive_v1.rules');
+    for (const table of archivedTables) {
+      expect(sql).toContain(`DROP TABLE IF EXISTS ${table};`);
+    }
+    expect(sql).toContain('DROP SCHEMA IF EXISTS gallery_person_auto_add_archive_v1;');
+  });
+
   it('drops every fork table with CASCADE', () => {
     const missing = forkTables.filter((t) => !sql.includes(`DROP TABLE IF EXISTS "${t}" CASCADE`));
     expect(missing).toEqual([]);

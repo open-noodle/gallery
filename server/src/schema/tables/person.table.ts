@@ -7,16 +7,25 @@ import {
   Index,
   Table,
   Timestamp,
+  TriggerFunction,
   UpdateDateColumn,
   type Generated,
 } from '@immich/sql-tools';
 import { UpdateIdColumn, UpdatedAtTrigger } from 'src/decorators.js';
 import { person_delete_audit, person_delete_shares } from 'src/schema/functions.js';
+import { space_person_profile_invalidated } from 'src/schema/gallery-functions.js';
 import { AssetFaceTable } from 'src/schema/tables/asset-face.table.js';
 import { PersonGroupTable } from 'src/schema/tables/person-group.table.js';
 import { UserTable } from 'src/schema/tables/user.table.js';
 
 @Table('person')
+@TriggerFunction({
+  name: 'space_person_profile_invalidated',
+  timing: 'after',
+  scope: 'row',
+  actions: ['update', 'delete'],
+  function: space_person_profile_invalidated,
+})
 @Index({
   name: 'idx_person_name_trigram',
   using: 'gin',

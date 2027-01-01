@@ -4,6 +4,7 @@
   import MenuOption from '#lib/components/shared-components/context-menu/MenuOption.svelte';
   import SpaceHero from '#lib/components/spaces/space-hero.svelte';
   import SpaceTabs from '#lib/components/spaces/space-tabs.svelte';
+  import PersonRuleOption from '#lib/gallery/spaces/person-auto-add/PersonRuleOption.svelte';
   import { invalidateSpaces } from '#lib/gallery/spaces/space.query.ts';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
   import { spaceUiManager } from '#lib/managers/space-ui-manager.svelte.ts';
@@ -178,6 +179,12 @@
       {#if !spaceUiManager.chromeHidden}
         <div class="flex items-center gap-1">
           {#if isEditor}
+            <PersonRuleOption
+              spaceId={space.id}
+              spaceName={space.name}
+              hiddenFromMyTimeline={currentMember?.showInTimeline === false}
+              canEdit={() => isEditor}
+            />
             <!-- Mockup: a labeled primary "＋ Add photos" button; text hides on narrow widths → icon only. -->
             <Button
               size="small"

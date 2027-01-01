@@ -6,6 +6,7 @@ import { AssetFace } from 'src/database.js';
 import { Chunked, ChunkedArray, DummyValue, GenerateSql } from 'src/decorators.js';
 import { PersonUserRole } from 'src/dtos/person.dto.js';
 import { AssetFileType, AssetVisibility, SourceType, UserMetadataKey } from 'src/enum.js';
+import { faceReassignment } from 'src/gallery/utils/face-reassignment.js';
 import {
   PersonSidecarFields,
   personIsListed,
@@ -178,19 +179,8 @@ export class PersonRepository {
   constructor(@InjectKysely() private db: Kysely<DB>) {}
 
   @GenerateSql({ params: [{ oldPersonGroupId: DummyValue.UUID, newPersonGroupId: DummyValue.UUID }] })
-  async reassignFaces(
-    { oldPersonGroupId, faceIds, ownerId, newPersonGroupId }: UpdateFacesData,
-    db: Kysely<DB> | Transaction<DB> = this.db,
-  ): Promise<number> {
-    const result = await db
-      .updateTable('asset_face')
-      .from('asset')
-      .whereRef('asset_face.assetId', '=', 'asset.id')
-      .set({ personGroupId: newPersonGroupId })
-      .$if(!!oldPersonGroupId, (qb) => qb.where('asset_face.personGroupId', '=', oldPersonGroupId!))
-      .$if(!!faceIds, (qb) => qb.where('asset_face.id', 'in', faceIds!))
-      .$if(!!ownerId, (qb) => qb.where('asset.ownerId', '=', ownerId!))
-      .executeTakeFirst();
+  async reassignFaces(data: UpdateFacesData, db: Kysely<DB> | Transaction<DB> = this.db): Promise<number> {
+    const result = await faceReassignment(db, data).executeTakeFirst();
 
     return Number(result.numUpdatedRows ?? 0);
   }
@@ -538,7 +528,13 @@ export class PersonRepository {
   getFaceForFacialRecognitionJob(id: string) {
     return this.db
       .selectFrom('asset_face')
-      .select(['asset_face.id', 'asset_face.assetId', 'asset_face.personGroupId', 'asset_face.sourceType'])
+      .select([
+        'asset_face.id',
+        'asset_face.assetId',
+        'asset_face.personGroupId',
+        'asset_face.sourceType',
+        'asset_face.updateId',
+      ])
       .select((eb) =>
         jsonObjectFrom(
           eb

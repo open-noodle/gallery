@@ -951,7 +951,9 @@ export class PersonService extends BaseService {
         }
 
         this.logger.debug(`Assigning face ${id} to person group ${personGroupId}`);
-        await this.personRepository.reassignFaces({ faceIds: [id], newPersonGroupId: personGroupId });
+        if (!(await this.faceIdentity.assignRecognizedFace({ id, updateId: face.updateId, ownerId, personGroupId }))) {
+          return JobStatus.Skipped;
+        }
         // #1317: only the owner's identity here; other accounts join through shared-space reconciliation.
         await this.faceIdentity.replaceFaceIdentity(personGroupId, id, 'owner-person');
       }

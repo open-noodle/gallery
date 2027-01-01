@@ -227,11 +227,17 @@
     }
   };
 
-  const onSpaceAddAssets = async ({ spaceId }: { assetIds: string[]; spaceId: string }) => {
+  const onSpaceAddAssets = async ({ spaceId, assetIds }: { assetIds: string[]; spaceId: string }) => {
     if (spaceId !== space.id) {
       return;
     }
     if (skipNextLocalSpaceAddEventForSpaceId === spaceId) {
+      return;
+    }
+    if (assetIds.length === 0) {
+      filtered.timelineReloadToken++;
+      await refreshSpace();
+      await invalidateAll();
       return;
     }
     await applySpaceAddSuccess();

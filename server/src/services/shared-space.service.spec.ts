@@ -3174,7 +3174,18 @@ describe(SharedSpaceService.name, () => {
 
       mocks.sharedSpace.getMember.mockResolvedValue(editorMember);
       mocks.access.asset.checkOwnerAccess.mockResolvedValue(new Set([assetId1]));
-      mocks.sharedSpace.addAssets.mockResolvedValue([]);
+      mocks.sharedSpace.addAssets.mockResolvedValue([
+        {
+          spaceId,
+          assetId: assetId1,
+          addedById: auth.user.id,
+          createId: newUuid(),
+          updateId: newUuid(),
+          createdAt: new Date(),
+          addedAt: new Date(),
+          updatedAt: new Date(),
+        },
+      ]);
       mocks.sharedSpace.getById.mockResolvedValue(space);
       mocks.sharedSpace.update.mockResolvedValue(space);
       mocks.sharedSpace.logActivity.mockResolvedValue(void 0);
@@ -3193,7 +3204,18 @@ describe(SharedSpaceService.name, () => {
 
       mocks.sharedSpace.getMember.mockResolvedValue(editorMember);
       mocks.access.asset.checkOwnerAccess.mockResolvedValue(new Set([assetId]));
-      mocks.sharedSpace.addAssets.mockResolvedValue([]);
+      mocks.sharedSpace.addAssets.mockResolvedValue([
+        {
+          spaceId,
+          assetId,
+          addedById: auth.user.id,
+          createId: newUuid(),
+          updateId: newUuid(),
+          createdAt: new Date(),
+          addedAt: new Date(),
+          updatedAt: new Date(),
+        },
+      ]);
       mocks.sharedSpace.getById.mockResolvedValue(space);
       mocks.sharedSpace.update.mockResolvedValue(space);
       mocks.sharedSpace.logActivity.mockResolvedValue(void 0);

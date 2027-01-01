@@ -186,6 +186,7 @@ export type GalleryJobItem =
   | { name: JobName.StorageBackendMigrationSingle; data: IStorageMigrationJob }
 
   // Shared Space Face Recognition
+  | { name: JobName.SpacePersonDelivery; data: IEntityJob }
   | { name: JobName.SharedSpaceFaceMatch; data: ISharedSpaceFaceMatchJob }
   | { name: JobName.SharedSpaceFaceMatchAll; data: ISharedSpaceFaceMatchAllJob }
   | { name: JobName.SharedSpaceFaceMatchPage; data: ISharedSpaceFaceMatchPageJob }

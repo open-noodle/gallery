@@ -17,6 +17,8 @@ import { PetFaceRepository } from 'src/gallery/repositories/pet-face.repository.
 import { QueueMaintenanceRepository } from 'src/gallery/repositories/queue-maintenance.repository.js';
 import { SmartFacetRepository } from 'src/gallery/repositories/smart-facet.repository.js';
 import { SpaceAlbumRepository } from 'src/gallery/repositories/space-album.repository.js';
+import { SpacePersonDeliveryRepository } from 'src/gallery/repositories/space-person-delivery.repository.js';
+import { SpacePersonRuleRepository } from 'src/gallery/repositories/space-person-rule.repository.js';
 import { SpatialSceneRepository } from 'src/gallery/repositories/spatial-scene.repository.js';
 import { StorageUsageRepository } from 'src/gallery/repositories/storage-usage.repository.js';
 import { VideoFaceRepository } from 'src/gallery/repositories/video-face.repository.js';
@@ -72,6 +74,8 @@ export type GalleryServiceOverrides = {
   dataSaverVideo: DataSaverVideoRepository;
   videoFace: VideoFaceRepository;
   personCover: PersonCoverRepository;
+  spacePersonDelivery: SpacePersonDeliveryRepository;
+  spacePersonRule: SpacePersonRuleRepository;
 };
 
 export const getGalleryMocks = (loggerMock: { setContext: () => void }) => {
@@ -108,8 +112,11 @@ export const getGalleryMocks = (loggerMock: { setContext: () => void }) => {
     dataSaverVideo: automock(DataSaverVideoRepository, { strict: false }),
     videoFace: automock(VideoFaceRepository, { strict: false }),
     personCover: automock(PersonCoverRepository, { strict: false }),
+    spacePersonDelivery: automock(SpacePersonDeliveryRepository, { strict: false }),
+    spacePersonRule: automock(SpacePersonRuleRepository, { strict: false }),
   };
 
+  mocks.sharedSpace.withAssetWrite.mockImplementation((_spaceId, _userId, write) => write(mocks.sharedSpace));
   mocks.galleryAsset.getOwnedManifestAssets.mockResolvedValue([]);
   mocks.galleryAsset.getExternalAssetIds.mockResolvedValue(new Set<string>());
   // Every space person read looks up the viewer's favorites.
@@ -174,5 +181,7 @@ export const newGalleryRepositories = (
     overrides.dataSaverVideo || (mocks.dataSaverVideo as As<DataSaverVideoRepository>),
     overrides.videoFace || (mocks.videoFace as As<VideoFaceRepository>),
     overrides.personCover || (mocks.personCover as As<PersonCoverRepository>),
+    overrides.spacePersonDelivery || (mocks.spacePersonDelivery as As<SpacePersonDeliveryRepository>),
+    overrides.spacePersonRule || (mocks.spacePersonRule as As<SpacePersonRuleRepository>),
   );
 };

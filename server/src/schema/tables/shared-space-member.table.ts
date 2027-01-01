@@ -6,6 +6,7 @@ import {
   ForeignKeyColumn,
   Table,
   Timestamp,
+  TriggerFunction,
   UpdateDateColumn,
   type Generated,
 } from '@immich/sql-tools';
@@ -19,10 +20,19 @@ import {
   shared_space_member_delete_audit,
   shared_space_member_delete_library_audit,
 } from 'src/schema/functions.js';
+import { space_person_role_revoked } from 'src/schema/gallery-functions.js';
 import { SharedSpaceTable } from 'src/schema/tables/shared-space.table.js';
 import { UserTable } from 'src/schema/tables/user.table.js';
 
 @Table('shared_space_member')
+@TriggerFunction({
+  name: 'space_person_role_revoked',
+  timing: 'after',
+  scope: 'row',
+  actions: ['update'],
+  function: space_person_role_revoked,
+  when: "OLD.role IS DISTINCT FROM NEW.role AND NEW.role NOT IN ('owner', 'editor', 'contributor')",
+})
 @UpdatedAtTrigger('shared_space_member_updatedAt')
 // Bumps the parent shared_space row's updateId so members joining a space cause
 // the space row to re-emit on next sync.
