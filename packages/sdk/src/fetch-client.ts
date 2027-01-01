@@ -4950,6 +4950,42 @@ export type StackUpdateDto = {
     /** Primary asset ID */
     primaryAssetId?: string;
 };
+export type StorageMigrationFileCountsDto = {
+    /** Number of encoded video files and of the Data Saver copies that move with them */
+    encodedVideos: number;
+    /** Number of full-size files */
+    fullsize: number;
+    /** Number of original files */
+    originals: number;
+    /** Number of person thumbnail files and of the video frames that move with them */
+    personThumbnails: number;
+    /** Number of preview files and of the depth maps that move with them */
+    previews: number;
+    /** Number of profile image files */
+    profileImages: number;
+    /** Number of sidecar files */
+    sidecars: number;
+    /** Number of thumbnail files */
+    thumbnails: number;
+    /** Number of files of all types */
+    total: number;
+};
+export type StorageMigrationEstimateResponseDto = {
+    /** Migration direction */
+    direction: StorageMigrationDirection;
+    /** Size of the originals in bytes, the other file types are not measured */
+    estimatedSizeBytes: number;
+    /** Files that can be moved in this direction */
+    fileCounts: StorageMigrationFileCountsDto;
+};
+export type StorageMigrationRollbackResponseDto = {
+    /** Number of files that were left as they are */
+    failed: number;
+    /** Number of files that are used from their old location again */
+    rolledBack: number;
+    /** Number of files the batch moved, 0 for an unknown batch ID */
+    total: number;
+};
 export type StorageMigrationFileTypesDto = {
     /** Include encoded video files */
     encodedVideos?: boolean;
@@ -4979,6 +5015,24 @@ export type StorageMigrationStartDto = {
     fileTypes: StorageMigrationFileTypesDto;
     /** Also move the originals and sidecars of external libraries to S3 */
     includeExternalLibraries?: boolean;
+};
+export type StorageMigrationStartResponseDto = {
+    /** Batch ID, which a rollback asks for */
+    batchId: string;
+};
+export type StorageMigrationStatusResponseDto = {
+    /** Number of active jobs */
+    active: number;
+    /** Number of completed jobs */
+    completed: number;
+    /** Number of delayed jobs */
+    delayed: number;
+    /** Number of failed jobs */
+    failed: number;
+    /** Whether a migration is in progress */
+    isActive: boolean;
+    /** Number of waiting jobs */
+    waiting: number;
 };
 export type SyncAckDeleteDto = {
     /** Sync entity types to delete acks for */
@@ -11924,7 +11978,10 @@ export function getEstimate({ direction, includeExternalLibraries }: {
     direction: StorageMigrationDirection;
     includeExternalLibraries?: boolean;
 }, opts?: Oazapfts.RequestOpts) {
-    return oazapfts.ok(oazapfts.fetchText(`/storage-migration/estimate${QS.query(QS.explode({
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: StorageMigrationEstimateResponseDto;
+    }>(`/storage-migration/estimate${QS.query(QS.explode({
         direction,
         includeExternalLibraries
     }))}`, {
@@ -11937,7 +11994,10 @@ export function getEstimate({ direction, includeExternalLibraries }: {
 export function rollback({ batchId }: {
     batchId: string;
 }, opts?: Oazapfts.RequestOpts) {
-    return oazapfts.ok(oazapfts.fetchText(`/storage-migration/rollback/${encodeURIComponent(batchId)}`, {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 201;
+        data: StorageMigrationRollbackResponseDto;
+    }>(`/storage-migration/rollback/${encodeURIComponent(batchId)}`, {
         ...opts,
         method: "POST"
     }));
@@ -11948,7 +12008,10 @@ export function rollback({ batchId }: {
 export function start({ storageMigrationStartDto }: {
     storageMigrationStartDto: StorageMigrationStartDto;
 }, opts?: Oazapfts.RequestOpts) {
-    return oazapfts.ok(oazapfts.fetchText("/storage-migration/start", oazapfts.json({
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 201;
+        data: StorageMigrationStartResponseDto;
+    }>("/storage-migration/start", oazapfts.json({
         ...opts,
         method: "POST",
         body: storageMigrationStartDto
@@ -11958,7 +12021,10 @@ export function start({ storageMigrationStartDto }: {
  * Get storage migration status
  */
 export function getStatus(opts?: Oazapfts.RequestOpts) {
-    return oazapfts.ok(oazapfts.fetchText("/storage-migration/status", {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: StorageMigrationStatusResponseDto;
+    }>("/storage-migration/status", {
         ...opts
     }));
 }
