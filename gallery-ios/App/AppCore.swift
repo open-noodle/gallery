@@ -199,7 +199,8 @@ final class AppCore: Sendable {
     }
     let identity = ClientIdentity(version: AppBase.version, deviceModel: AppBase.deviceModel)
     let wire = Wire(identity, log, certificates, base.network), other = wire.another()
-    let localNetwork = LocalNetwork(active: base.foreground.isActive)
+    let answered = DefaultsStore("localNetworkAnswered")
+    let localNetwork = LocalNetwork(front: base.foreground.front, answered: { answered.read() != nil }, remember: { answered.write("yes") })
     let connection = ServerConnection(
       sessions, wire, base.network, foreground: base.foreground.isUp, log: log, cookies: cookies, localNetwork: localNetwork,
       headers: { stored.headers(for: $0) }, onServer: { try? store.link($0, $1) }

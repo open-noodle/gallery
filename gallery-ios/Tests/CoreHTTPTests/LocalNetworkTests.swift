@@ -14,18 +14,26 @@ final class FakeLocalNetwork: Sendable {
     var watched = 0
   }
 
-  let active = LiveValue(true)
+  let foreground = Foreground()
+  /// What is remembered of it: whether the question was answered.
+  let answered: Shared<Bool>
   let timers = FakeTimers()
   private let state: Mutex<State>
 
-  init(_ sign: LocalNetworkSign? = nil) { state = Mutex(State(sign: sign)) }
+  init(_ sign: LocalNetworkSign? = nil, answered: Bool = false) {
+    state = Mutex(State(sign: sign))
+    self.answered = Shared(answered)
+    foreground.set(true, isActive: true)
+  }
+
+  func setActive(_ active: Bool) { foreground.set(true, isActive: active) }
 
   /// How many connections were begun, and how many are still held.
   var watched: Int { state.withLock { $0.watched } }
   var held: Int { state.withLock { $0.tell.count } }
 
   var it: LocalNetwork {
-    LocalNetwork(active: active, timers: timers) { [self] _, tell in
+    LocalNetwork(front: foreground.front, answered: { [answered] in answered.value }, remember: { [answered] in answered.value = true }, timers: timers) { [self] _, tell in
       let (number, sign) = state.withLock { state in
         state.watched += 1
         state.tell[state.watched] = tell
@@ -71,12 +79,12 @@ struct LocalNetworkTests {
     let fake = FakeLocalNetwork(.closed)
     let asking = await ask(fake)
     fake.timers.advance(0.5)
-    fake.active.set(false)
+    fake.setActive(false)
     await fake.settle()
     fake.timers.advance(600)
     await fake.settle()
     #expect(asking.came.value == nil, "the question is still on screen")
-    fake.active.set(true)
+    fake.setActive(true)
     await fake.settle()
     #expect(asking.came.value == nil, "the connection may need a moment")
     fake.say(.open)
@@ -88,12 +96,12 @@ struct LocalNetworkTests {
   @Test func allowMayReachTheConnectionBeforeTheApp() async {
     let fake = FakeLocalNetwork(.closed)
     let asking = await ask(fake)
-    fake.active.set(false)
+    fake.setActive(false)
     await fake.settle()
     fake.say(.open)
     await fake.settle()
     #expect(asking.came.value == nil, "nothing is sent before the app is in front")
-    fake.active.set(true)
+    fake.setActive(true)
     await fake.settle()
     #expect(asking.came.value == .allowed)
   }
@@ -101,10 +109,10 @@ struct LocalNetworkTests {
   @Test func dontAllowIsSaidSoonAfterIt() async {
     let fake = FakeLocalNetwork(.closed)
     let asking = await ask(fake)
-    fake.active.set(false)
+    fake.setActive(false)
     await fake.settle()
     fake.timers.advance(30)
-    fake.active.set(true)
+    fake.setActive(true)
     await fake.settle()
     fake.timers.advance(LocalNetwork.patience - 0.1)
     await fake.settle()
@@ -114,9 +122,47 @@ struct LocalNetworkTests {
     #expect(asking.came.value == .denied)
   }
 
+  /// As on an iPad with iOS 26: the app stays active while the question is on screen, and is not for a hundredth of a second once
+  /// it is answered.
+  @Test func aQuestionThatLeavesTheAppActiveIsWaitedForToo() async {
+    for allows in [false, true] {
+      let fake = FakeLocalNetwork(.closed)
+      let asking = await ask(fake)
+      for _ in 1...4 {
+        fake.timers.advance(5)
+        await fake.settle()
+      }
+      #expect(asking.came.value == nil, "the question is still on screen")
+      fake.setActive(false)
+      fake.setActive(true)
+      if allows { fake.say(.open) }
+      await fake.settle()
+      fake.timers.advance(LocalNetwork.patience)
+      await fake.settle()
+      #expect(asking.came.value == (allows ? .allowed : .denied))
+      #expect(fake.answered.value, "iOS asks once")
+    }
+  }
+
+  /// Nothing is known of an answer given to an earlier version of the app, and no question comes.
+  @Test func anAnswerNothingIsKnownOfIsNotWaitedForForever() async {
+    let fake = FakeLocalNetwork(.closed)
+    let asking = await ask(fake)
+    fake.timers.advance(LocalNetwork.patience)
+    await fake.settle()
+    #expect(asking.came.value == nil)
+    fake.timers.advance(LocalNetwork.longest)
+    await fake.settle()
+    #expect(asking.came.value == .denied)
+    let again = await ask(fake)
+    fake.timers.advance(LocalNetwork.patience)
+    await fake.settle()
+    #expect(again.came.value == .denied)
+  }
+
   /// No question comes for what was answered before.
   @Test func whatWasDeniedBeforeIsSaidWithinTwoSeconds() async {
-    let fake = FakeLocalNetwork(.closed)
+    let fake = FakeLocalNetwork(.closed, answered: true)
     let asking = await ask(fake)
     #expect(LocalNetwork.patience <= 2)
     fake.timers.advance(LocalNetwork.patience)
@@ -140,7 +186,7 @@ struct LocalNetworkTests {
     #expect(fake.it.mayExplain(.notConnectedToInternet, server))
     #expect(fake.it.mayExplain(.cannotFindHost, nas) && !fake.it.mayExplain(.cannotFindHost, server))
     for error in [URLError.Code.cannotConnectToHost, .networkConnectionLost, .timedOut, nil] { #expect(!fake.it.mayExplain(error, nas)) }
-    fake.active.set(false)
+    fake.setActive(false)
     #expect(fake.it.mayExplain(.timedOut, server), "it may have waited under the question")
   }
 
@@ -163,12 +209,12 @@ struct LocalNetworkTests {
     Task { opened.value = await fake.it.opened(server) }
     await fake.settle()
     fake.timers.advance(3600)
-    fake.active.set(false)
+    fake.setActive(false)
     await fake.settle()
     fake.say(.open)
     await fake.settle()
     #expect(!opened.value, "not before the app is in front again")
-    fake.active.set(true)
+    fake.setActive(true)
     await fake.settle()
     #expect(opened.value)
   }
@@ -207,21 +253,21 @@ struct LocalNetworkTests {
       found.value = try await Discovery(wire, localNetwork: fake.it, headers: { _ in [] }).resolve(ServerAddress(url: ServerURL(server.url("/"))!))
     }
     while fake.held == 0 { try await Task.sleep(for: .milliseconds(2)) }
-    fake.active.set(false)
+    fake.setActive(false)
     await fake.settle()
     fake.timers.advance(60)
     await fake.settle()
     #expect(found.value == nil, "no error while the user is asked")
     HeldBack.allowed.value = true
     fake.say(.open)
-    fake.active.set(true)
+    fake.setActive(true)
     try await search.value
     guard case let .found(endpoint) = found.value else { Issue.record("\(String(describing: found.value))"); return }
     #expect(endpoint.text == server.url("/api"))
 
     // And where the answer is no.
     HeldBack.allowed.value = false
-    let no = FakeLocalNetwork(.closed)
+    let no = FakeLocalNetwork(.closed, answered: true)
     let again = Task { try await Discovery(wire, localNetwork: no.it, headers: { _ in [] }).resolve(ServerAddress(url: ServerURL(server.url("/"))!)) }
     while no.timers.running == 0 { try await Task.sleep(for: .milliseconds(2)) }
     await no.settle()

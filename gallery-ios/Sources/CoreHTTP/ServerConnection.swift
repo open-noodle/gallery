@@ -655,15 +655,24 @@ public final class ServerConnection: ServerLinks, Sendable {
   }
 }
 
+/// Whether the app is active, which it mostly is not under something of the system's.
+public struct Front: Equatable, Sendable {
+  public internal(set) var isActive = false
+  /// How often it became active. It can stop being so for too short a time for a reader of a `LiveValue` to see.
+  public internal(set) var returns = 0
+}
+
 /// Whether a screen of the app is up.
 public final class Foreground: Sendable {
   public let isUp = LiveValue(false)
-  /// And nothing of the system's lies over it, such as a question for a permission.
-  public let isActive = LiveValue(false)
+  public let front = LiveValue(Front())
   public init() {}
   public func set(_ up: Bool, isActive active: Bool) {
     isUp.set(up)
-    isActive.set(active)
+    front.update {
+      if active, !$0.isActive { $0.returns += 1 }
+      $0.isActive = active
+    }
   }
 }
 

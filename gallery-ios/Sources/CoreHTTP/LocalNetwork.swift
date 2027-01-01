@@ -16,9 +16,9 @@ enum LocalNetworkSign: Sendable {
 /// Connects to a server and tells every change of the sign, until what it returns is called.
 typealias WatchLocalNetwork = @Sendable (_ server: ServerURL, _ tell: @escaping @Sendable (LocalNetworkSign) -> Void) -> @Sendable () -> Void
 
-/// Tells the question for the local network from the answer "Don't Allow". The one sign of the question is that the app is not
-/// active while it is on screen: as long as it is not, nothing is decided. In front again the connection is open if the user
-/// allowed it, and if it stays closed they did not. Where no question comes, as when it was answered before, that is `patience`.
+/// Tells the question for the local network from the answer "Don't Allow". iOS asks once, and never says that it is asking: some
+/// devices keep the app active under the question. What can be seen is the answer, as the app becomes active again then. So a
+/// closed connection is waited for until that, unless the question was answered before. Closed still, the answer was no.
 public struct LocalNetwork: Sendable {
   enum Answer: Equatable {
     /// It was closed, and is not any more: what failed may work now.
@@ -28,18 +28,32 @@ public struct LocalNetwork: Sendable {
     case unrelated
   }
 
-  /// In seconds: until the question is on screen, and after it until the system lets a connection through.
+  /// In seconds: after the question is answered, until the system lets a connection through.
   static let patience = 2.0
+  /// How long an answer is waited for, in seconds: it may have been given to a version of the app that did not remember it.
+  static let longest = 30.0
 
-  private let active: LiveValue<Bool>
+  private let front: LiveValue<Front>
+  private let answered: @Sendable () -> Bool
+  private let remember: @Sendable () -> Void
   private let timers: any Timers
   private let watch: WatchLocalNetwork
 
-  /// `active`: whether the app is active, which it is not under a question of the system's.
-  public init(active: LiveValue<Bool> = .fixed(true)) { self.init(active: active, timers: SystemTimers(), watch: watchLocalNetwork) }
+  /// `answered`: whether `remember` was called since the app was installed.
+  public init(front: LiveValue<Front>, answered: @escaping @Sendable () -> Bool, remember: @escaping @Sendable () -> Void) {
+    self.init(front: front, answered: answered, remember: remember, timers: SystemTimers(), watch: watchLocalNetwork)
+  }
 
-  init(active: LiveValue<Bool>, timers: any Timers, watch: @escaping WatchLocalNetwork) {
-    self.active = active
+  /// Where nobody is asked.
+  public init() { self.init(front: .fixed(Front(isActive: true)), answered: { true }, remember: {}) }
+
+  init(
+    front: LiveValue<Front>, answered: @escaping @Sendable () -> Bool, remember: @escaping @Sendable () -> Void, timers: any Timers,
+    watch: @escaping WatchLocalNetwork
+  ) {
+    self.front = front
+    self.answered = answered
+    self.remember = remember
     self.timers = timers
     self.watch = watch
   }
@@ -50,41 +64,54 @@ public struct LocalNetwork: Sendable {
     switch error {
     case .notConnectedToInternet: true
     case .cannotFindHost, .dnsLookupFailed: server.host.lowercased().hasSuffix(".local")
-    case .timedOut: !active.value
+    case .timedOut: !front.value.isActive
     default: false
     }
   }
 
-  private enum Event { case sign(LocalNetworkSign), active(Bool), late(Int) }
+  private enum Event { case sign(LocalNetworkSign), front(Front), late(Int) }
 
   /// Why `server` did not answer. Waits as long as the user is being asked.
   func answer(_ server: ServerURL) async -> Answer {
     await following(server) { events, tell in
-      var sign: LocalNetworkSign?, isActive = active.value
-      var asked = !isActive, turn = 0, stopTimer: (@Sendable () -> Void)?
+      var sign: LocalNetworkSign?, last = front.value
+      var asked = !last.isActive, wasClosed = false, isAnswered = answered(), turn = 0, stopTimer: (@Sendable () -> Void)?
       defer { stopTimer?() }
-      func wait() {
+      func wait(_ seconds: Double) {
         stopTimer?()
         turn += 1
         let now = turn
-        stopTimer = timers.after(Self.patience) { tell(.late(now)) }
+        stopTimer = timers.after(seconds) { tell(.late(now)) }
       }
-      if isActive { wait() }
+      if last.isActive { wait(Self.patience) }
       for await event in events {
         switch event {
         case let .sign(new):
-          if new == .closed { asked = true }
+          if new == .closed { (asked, wasClosed) = (true, true) }
           sign = new
-        case let .active(now):
-          if now, !isActive { wait() }
-          if !now {
+        case let .front(now):
+          if now.returns != last.returns { isAnswered = true }
+          if !now.isActive {
             asked = true
             turn += 1
+          } else if now != last {
+            wait(Self.patience)
           }
-          isActive = now
-        case let .late(of): if of == turn { return sign == .closed ? .denied : .unrelated }
+          last = now
+        case let .late(of):
+          guard of == turn else { continue }
+          guard sign == .closed else { return .unrelated }
+          if isAnswered {
+            remember()
+            return .denied
+          }
+          isAnswered = true
+          wait(Self.longest)
         }
-        if isActive, sign == .open { return asked ? .allowed : .unrelated }
+        if last.isActive, sign == .open {
+          if wasClosed { remember() }
+          return asked ? .allowed : .unrelated
+        }
       }
       return .unrelated
     }
@@ -94,13 +121,13 @@ public struct LocalNetwork: Sendable {
   /// caller is cancelled.
   func opened(_ server: ServerURL) async -> Bool {
     await following(server) { events, _ in
-      var wasClosed = false, sign: LocalNetworkSign?, isActive = active.value
+      var wasClosed = false, sign: LocalNetworkSign?, isActive = front.value.isActive
       for await event in events {
         switch event {
         case let .sign(new):
           if new == .closed { wasClosed = true }
           sign = new
-        case let .active(now): isActive = now
+        case let .front(now): isActive = now.isActive
         case .late: break
         }
         if isActive, wasClosed, sign == .open { return true }
@@ -113,7 +140,7 @@ public struct LocalNetwork: Sendable {
     let (events, out) = AsyncStream<Event>.makeStream()
     let tell = { @Sendable (event: Event) in _ = out.yield(event) }
     let stop = watch(server) { tell(.sign($0)) }
-    let looking = Task { [active] in for await now in active.values() { tell(.active(now)) } }
+    let looking = Task { [front] in for await now in front.values() { tell(.front(now)) } }
     defer {
       stop()
       looking.cancel()
