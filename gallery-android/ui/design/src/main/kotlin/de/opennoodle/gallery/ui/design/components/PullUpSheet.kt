@@ -92,6 +92,8 @@ fun PullUpSheet(
   state: PullUpSheetState = rememberPullUpSheetState(),
   subtitle: String? = null,
   tag: String = "pull-up-sheet",
+  /** It starts to close; [onClose] follows once it is gone. */
+  onLeave: () -> Unit = {},
   actions: @Composable RowScope.() -> Unit = {},
   pinned: (@Composable () -> Unit)? = null,
   content: @Composable ColumnScope.() -> Unit,
@@ -112,6 +114,7 @@ fun PullUpSheet(
     fun leave() {
       if (leaving) return
       leaving = true
+      onLeave()
       scope.launch {
         height.animateTo(0f, policy.movement(Spring.ChromeIn))
         close()

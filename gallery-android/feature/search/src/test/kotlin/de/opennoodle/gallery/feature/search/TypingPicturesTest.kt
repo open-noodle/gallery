@@ -27,12 +27,8 @@ import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.captureRoboImage
 import de.opennoodle.gallery.core.api.AppSettings
 import de.opennoodle.gallery.core.api.AppSettingsPort
-import de.opennoodle.gallery.core.rest.search.DateFilter
 import de.opennoodle.gallery.core.rest.search.PersonPick
 import de.opennoodle.gallery.core.rest.search.PlacePick
-import de.opennoodle.gallery.core.rest.search.Query
-import de.opennoodle.gallery.core.rest.search.SearchRecent
-import de.opennoodle.gallery.core.rest.search.SearchRecents
 import de.opennoodle.gallery.core.rest.search.SearchScope
 import de.opennoodle.gallery.core.rest.search.SearchScopeEntry
 import de.opennoodle.gallery.core.rest.search.SearchState
@@ -62,7 +58,7 @@ import java.time.LocalDate
 
 /**
  * The typing panel on a 360 × 800 phone (mockup `#t1`, `#type`, `#t2`, `#t4`), light and dark, and at 1.5 times
- * the text: before typing (recents, recently opened), "kyto" typed (top hit, filters, albums, photos that look like), and the field's
+ * the text: before typing (nothing listed), "kyto" typed (top hit, filters, albums, photos that look like), and the field's
  * tokens. The keyboard is not drawn: the panel stands on the field.
  */
 @RunWith(AndroidJUnit4::class)
@@ -95,16 +91,6 @@ class TypingPicturesTest {
     val typing = TypingModel(scope).apply {
       actions = TypingAction.standard
       lists = flowOf(entries)
-      restore(
-        SearchRecents(
-          listOf(
-            SearchRecent(query = Query.Text("dogs on the beach")),
-            SearchRecent(SearchState().filters.copy(people = listOf(anna), date = DateFilter.Year(2024))),
-            SearchRecent(SearchState().filters.copy(place = PlacePick("Japan", city = "Kyoto"), favoritesOnly = true)),
-          ),
-          opened = listOf(SearchScope.Album("al1"), SearchScope.Space("sp1")),
-        ),
-      )
     }
     compose.mainClock.autoAdvance = true
     compose.setContent {
@@ -124,8 +110,10 @@ class TypingPicturesTest {
     compose.waitUntil(10_000) { model.options.value.isSettled && model.answer.value != Answer.Searching }
     if (typed != null) {
       compose.onNodeWithTag("search-field").performClick()
-      if (typed.isNotEmpty()) compose.onNodeWithTag("search-field").performTextInput(typed)
-      compose.waitUntil(5_000) { compose.onAllNodes(hasTestTag("search-typing")).fetchSemanticsNodes().isNotEmpty() && typing.scopes.value.isNotEmpty() }
+      if (typed.isNotEmpty()) {
+        compose.onNodeWithTag("search-field").performTextInput(typed)
+        compose.waitUntil(5_000) { compose.onAllNodes(hasTestTag("search-typing")).fetchSemanticsNodes().isNotEmpty() && typing.scopes.value.isNotEmpty() }
+      }
     }
     compose.waitForIdle()
     val compare = RoborazziOptions.CompareOptions(changeThreshold = .003f, imageComparator = SimpleImageComparator(maxDistance = .1f, hShift = 1, vShift = 1))

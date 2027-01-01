@@ -2035,7 +2035,6 @@
   "search_open_palette": "開啟命令面板",
   "search_or_act_on": "搜尋或對 {count} 項操作",
   "search_partners": "搜尋親友",
-  "search_recently_opened": "最近開啟",
   "search_relevance_position": "第 {index} 張，共 {total} 張",
   "search_return_hint": "按 Return 鍵執行此項",
   "search_searching_here": "你正在這裡搜尋",

@@ -223,16 +223,13 @@ class SearchSessionsTest {
     val drawn = moving()
     gone.wire(typing)
     drawn.wire(typing)
-    val translate = typing.translate
 
     gone.unwire(typing)
     assertNotNull("the window drawn now keeps its moves", typing.back)
     assertNotNull(typing.moveScope)
-    assertSame(translate, typing.translate)
 
     drawn.unwire(typing)
     assertNull("nothing of a window that is gone", typing.back)
     assertNull(typing.moveScope)
-    assertNotSame(translate, typing.translate)
   }
 }

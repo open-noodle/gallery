@@ -13,8 +13,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.launch
 
-// Typing in the field: what is typed, the panel's list over what is already loaded, the
-// recent searches, and what a row does. The open search's filters belong to the session; a row changes them through `change`. Ported
+// Typing in the field: what is typed, the panel's list over what is already loaded,
+// and what a row does. The open search's filters belong to the session; a row changes them through `change`. Ported
 // from the iOS build's `FeatureSearch/TypingModel.swift`; the UI draws it, App wires its hooks.
 
 /** What an action on photos came to, in words: the toast says it; done, the selection clears and the picker closes. */
@@ -57,9 +57,6 @@ class TypingModel(private val work: CoroutineScope) {
   /** What is in the field, after its tokens. */
   val text: StateFlow<String> = _text.asStateFlow()
 
-  private val _recents = MutableStateFlow(SearchRecents())
-  val recents: StateFlow<SearchRecents> = _recents.asStateFlow()
-
   private val _panel = MutableStateFlow<TypingSubpanel?>(null)
 
   /** A picker or the new album's name stands in for the list. */
@@ -94,17 +91,8 @@ class TypingModel(private val work: CoroutineScope) {
   /** The reader's names of string keys and months, for matching. */
   var words: TypingWords = TypingWords.Plain
 
-  /** Writes the recents to the user's settings (`SearchSettings.withRecents`). */
-  var keep: (SearchRecents) -> Unit = {}
-
   /** The session's: what a row changes in the search. */
   var change: ((SearchState) -> SearchState) -> Unit = {}
-
-  /** The people of a recent, translated into the scope as a move would; by default kept as they are. */
-  var translate: (filters: Filters, into: SearchScope, isQuery: Boolean) -> FiltersMove = { filters, _, _ -> FiltersMove(filters) }
-
-  /** A recent's people this scope cannot take were dropped: App says so in a toast, as on a move. */
-  var dropped: (Filters, SearchScope) -> Unit = { _, _ -> }
 
   // The effects a row asks of App. Null: not wired yet, and the row is greyed.
 
@@ -144,7 +132,7 @@ class TypingModel(private val work: CoroutineScope) {
 
   private val _wanted = MutableStateFlow(false)
 
-  /** Typing is asked to open (the selection bar's Search): the field takes the focus once it shows, and says so with [opened]. */
+  /** Typing is asked to open (the dock's Search, the selection bar's): the field takes the focus once it shows, and says so with [opened]. */
   val wanted: StateFlow<Boolean> = _wanted.asStateFlow()
 
   private var following: Job? = null
@@ -167,33 +155,16 @@ class TypingModel(private val work: CoroutineScope) {
     following = null
   }
 
-  /** The recents kept for the user, read when they sign in. Recents recorded before they came are newer, and stand. */
-  fun restore(kept: SearchRecents) {
-    if (_recents.value == SearchRecents()) _recents.value = kept
-  }
-
   /**
-   * The session went from [was] to [now]: a search that ended or moved is a recent. The field empties when it ends or moves;
+   * The session went from [was] to [now]. The field empties when it ends or moves;
    * [back] is the page it moved on from.
    */
   fun follow(was: OpenSearch?, now: OpenSearch?, back: SearchScope? = null) {
     _wayBack.value = back.takeIf { now != null }
-    if (was != null) remember(_recents.value.follow(was.scope, was.state, now?.scope))
     if (now == null || (was != null && was.scope != now.scope)) {
       _text.value = ""
       _panel.value = null
     }
-  }
-
-  /** An album or a space was opened: "Recently opened". */
-  fun opened(scope: SearchScope) = remember(_recents.value.opened(scope))
-
-  fun clearRecents() = remember(_recents.value.clear(), always = true)
-
-  private fun remember(recents: SearchRecents, always: Boolean = false) {
-    if (!always && recents == _recents.value) return
-    _recents.value = recents
-    keep(recents)
   }
 
   /** The keyboard went: a picker gives way to the list for next time. */
@@ -212,7 +183,12 @@ class TypingModel(private val work: CoroutineScope) {
     _finished.tryEmit(Unit)
   }
 
-  /** Opens typing as soon as the field shows (the selection bar's Search). */
+  /** A finger scrolls the photos, or one of them opens: the keyboard makes way for them. What is typed and every filter stay. */
+  fun scrolled() {
+    if (_isOpen.value) finish()
+  }
+
+  /** Opens typing as soon as the field shows (the dock's Search, the selection bar's). */
   fun want() {
     _wanted.value = true
   }
@@ -244,7 +220,7 @@ class TypingModel(private val work: CoroutineScope) {
     val selection = if (runSelection != null) actions.map { it.id }.filter { it.startsWith(SELECTION_ACTION) } else emptyList()
     return TypingContext(
       scope = search.scope, words = words, state = search.state, server = server, options = options, scopes = _scopes.value,
-      recents = _recents.value, selected = selected, adds = if (selected > 0) adds() else AddsTo.None, panel = _panel.value, total = total,
+      selected = selected, adds = if (selected > 0) adds() else AddsTo.None, panel = _panel.value, total = total,
       isOffline = isOffline, isReadOnly = isReadOnly, fixed = fixed, actions = actions, runnable = runs.keys + hooks + selection,
       back = back, backName = backName,
     )
@@ -253,7 +229,7 @@ class TypingModel(private val work: CoroutineScope) {
   fun sections(context: TypingContext): List<TypingSection> = registry.sections(_text.value, context)
 
   /**
-   * A row was tapped. A filter, a recent or "Photos that look like" changes the search and empties the field; the keyboard stays for
+   * A row was tapped. A filter or "Photos that look like" changes the search and empties the field; the keyboard stays for
    * more. A picker opens on the photos [context] acts on; adding and creating run on them, and the job returned ends when the toast
    * has said how it went.
    */
@@ -263,18 +239,6 @@ class TypingModel(private val work: CoroutineScope) {
       is TypingEffect.AddFilter, is TypingEffect.LookLike, is TypingEffect.FileName -> {
         change { it.apply(effect, context.fixed) ?: it }
         _text.value = ""
-      }
-      is TypingEffect.Recall -> {
-        // A recent keeps no scope: its people are translated to this one, as a move would.
-        var lost = Filters()
-        change { state ->
-          val recalled = state.apply(effect, context.fixed) ?: state
-          val move = translate(recalled.filters, context.scope, recalled.isQueryMode)
-          lost = move.dropped
-          recalled.copy(filters = move.kept)
-        }
-        _text.value = ""
-        if (lost.people.isNotEmpty()) dropped(lost, context.scope)
       }
       is TypingEffect.Type -> _text.value = effect.text
       is TypingEffect.MoveScope -> moveScope?.invoke(effect.scope)

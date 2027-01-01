@@ -56,7 +56,7 @@ class SearchModel(
   parent: CoroutineScope,
   initial: SearchState,
   private val settings: AppSettingsPort,
-  /** The signed-in user, whose recent searches these are. */
+  /** The signed-in user. */
   private val user: String?,
   val online: StateFlow<Boolean>,
   today: () -> LocalDate = LocalDate::now,
@@ -149,7 +149,7 @@ class SearchModel(
   /** A picker's Clear. */
   fun clear(widget: SearchWidgetId) = core.update { it.clear(widget) }
 
-  /** A text query. Typing keeps it among the recent searches when the search ends or moves, never here. */
+  /** A text query. */
   fun submit(text: String) = core.update { it.submit(text.trim()) }
 
   fun prefs(change: (SearchSettings) -> SearchSettings) = settings.change { it.copy(search = change(it.search)) }

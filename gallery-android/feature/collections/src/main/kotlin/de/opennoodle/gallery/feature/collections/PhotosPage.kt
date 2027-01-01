@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -172,7 +173,8 @@ internal fun PhotosPage(
   val bottom: Dp = when {
     barShown -> system.calculateBottomPadding() + BAR
     inDock -> dock.room
-    else -> system.calculateBottomPadding()
+    // Without the keyboard: it goes as a finger throws the photos, and a grid whose room changes stops.
+    else -> WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
   }
   // While some are chosen the header says how many, and its button lets go of them. Over the cover it says nothing; past it, the
   // name and the time on screen.

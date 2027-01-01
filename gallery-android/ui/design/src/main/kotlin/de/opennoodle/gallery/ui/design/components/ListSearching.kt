@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.dp
 import de.opennoodle.gallery.ui.design.shell.GroupingControl
 import de.opennoodle.gallery.ui.design.shell.LocalPageDock
 import de.opennoodle.gallery.ui.design.shell.LocalTabRoot
+import de.opennoodle.gallery.ui.design.shell.PageDock
 import kotlinx.coroutines.flow.first
 
 // A list while its search is open (iOS `listSearching`): its last rows clear the field at the bottom, and
@@ -30,6 +31,17 @@ import kotlinx.coroutines.flow.first
 @Composable
 fun listSearchRoom(isOn: Boolean): Dp = if (isOn) LIST_ROOM + WindowInsets.ime.asPaddingValues().calculateBottomPadding() else 0.dp
 
+/** The dock under a page that stands over it for as long as the page is there, whatever it shows; null: there is none. */
+@Composable
+fun pageDock(): PageDock? {
+  val dock = LocalPageDock.current
+  DisposableEffect(dock) {
+    dock?.wanted = true
+    onDispose { dock?.wanted = false }
+  }
+  return dock?.takeIf { it.isShown }
+}
+
 /**
  * For a page that is a list with a search of its own: it stands over the dock, whose Search is the only way to that search on a phone
  * (iOS keeps its tab bar over every page). Called once, for as long as the page is there, whatever it shows. What the dock takes at the
@@ -37,15 +49,11 @@ fun listSearchRoom(isOn: Boolean): Dp = if (isOn) LIST_ROOM + WindowInsets.ime.a
  */
 @Composable
 fun dockedListRoom(isSearched: Boolean): Dp {
-  val dock = LocalPageDock.current
-  DisposableEffect(dock) {
-    dock?.wanted = true
-    onDispose { dock?.wanted = false }
-  }
+  val dock = pageDock()
   val system = WindowInsets.safeDrawing.asPaddingValues().calculateBottomPadding()
   return when {
     isSearched -> LIST_ROOM
-    dock?.isShown == true -> (dock.room - system).coerceAtLeast(0.dp)
+    dock != null -> (dock.room - system).coerceAtLeast(0.dp)
     else -> 0.dp
   }
 }

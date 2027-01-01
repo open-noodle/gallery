@@ -147,7 +147,11 @@ private class PickerContext(val model: SearchModel, val widget: SearchWidget, va
  * lists are the options loaded.
  */
 @Composable
-fun SearchPicker(model: SearchModel, widget: SearchWidgetId, onClose: () -> Unit, modifier: Modifier = Modifier) {
+fun SearchPicker(
+  model: SearchModel, widget: SearchWidgetId, onClose: () -> Unit, modifier: Modifier = Modifier,
+  /** It starts to close. */
+  onLeave: () -> Unit = {},
+) {
   val words = Words(LocalStrings.current)
   val state by model.state.collectAsStateWithLifecycle()
   val options by model.options.collectAsStateWithLifecycle()
@@ -165,6 +169,7 @@ fun SearchPicker(model: SearchModel, widget: SearchWidgetId, onClose: () -> Unit
   PullUpSheet(
     words.key(descriptor.name), onClose, modifier, sheet,
     subtitle = words.count(answer == Answer.Searching, total, model.scope, state, null, failed = answer == Answer.Failed), tag = "picker-${widget.wire}",
+    onLeave = onLeave,
     actions = {
       if (descriptor.isActive(state.filters)) {
         QuietButton(words.clear, "picker-clear") {

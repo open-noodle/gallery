@@ -41,7 +41,7 @@ class SearchSession(
   private val warmed: (SearchScope) -> Options? = { null },
   /** What the user asked changed: the navigation keeps it, for after the process ended. */
   private val save: (String) -> Unit = {},
-  /** Typing in the field, one for the account's searches: its text, and the recents it keeps when a search ends or moves. */
+  /** Typing in the field, one for the account's searches: its text goes when a search ends or moves. */
   val typing: TypingModel = TypingModel(work),
   /** Clearing a page's selection: App's, from the page's selection bar. */
   private val clearSelection: (page: Int) -> Unit = {},
@@ -104,7 +104,6 @@ class SearchSession(
       return typing.follow(was, OpenSearch(scope, state), back)
     }
     end()
-    // A search that ended or moved to another page is a recent; one that changed on its page is not.
     typing.follow(was, OpenSearch(scope, PageSearch.stateOf(at)), back)
     val job = SupervisorJob(work.coroutineContext[Job])
     val inside = CoroutineScope(work.coroutineContext + job)

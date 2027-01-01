@@ -114,6 +114,8 @@ import kotlinx.coroutines.launch
 @Composable
 fun FiltersPage(
   model: SearchModel, origin: Rect?, onClose: () -> Unit, onPicker: (SearchWidgetId) -> Unit, modifier: Modifier = Modifier, startsEditing: Boolean = false,
+  /** It starts to close. */
+  onLeave: () -> Unit = {},
 ) {
   val strings = LocalStrings.current
   val words = Words(strings)
@@ -195,7 +197,7 @@ fun FiltersPage(
   }
   EditFrames(gestures)
   OnBack(BackLayer.Editing, editing && !gestures.isBusy) { leave() }
-  Grown(origin, onClose, modifier.testTag("filters-page"), canClose = !editing, onEscape = { if (editing) leave() else it() }) { close ->
+  Grown(origin, onClose, modifier.testTag("filters-page"), canClose = !editing, onEscape = { if (editing) leave() else it() }, onLeave = onLeave) { close ->
     CompositionLocalProvider(LocalTabRoot provides null, LocalTitleSlot provides null) {
       LargePage(
         tr(S.filters), onBack = { if (editing) leave() else close() },
@@ -455,6 +457,7 @@ private fun Grown(
   canClose: Boolean = true,
   /** Escape: closes the page with what it is given, or leaves edit mode. */
   onEscape: (close: () -> Unit) -> Unit = { it() },
+  onLeave: () -> Unit = {},
   content: @Composable (close: () -> Unit) -> Unit,
 ) {
   val policy = LocalMotionPolicy.current
@@ -473,6 +476,7 @@ private fun Grown(
   fun close() {
     if (leaving) return
     leaving = true
+    onLeave()
     scope.launch {
       try {
         policy.fading { grown.animateTo(0f, policy.movement(Spring.Photo)) }

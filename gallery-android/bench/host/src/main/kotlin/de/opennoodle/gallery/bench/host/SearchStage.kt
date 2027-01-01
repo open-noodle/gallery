@@ -115,7 +115,7 @@ class SearchStage(private val activity: ComponentActivity, private val app: Benc
     )
   }
 
-  /** Opens a search, as the dock's Search does. */
+  /** Opens a search, as the dock's Search does, but without the keyboard, which has scenes of its own. */
   fun show() {
     app.navigation = app.startSearch(app.navigation, Policy())
   }
@@ -172,9 +172,9 @@ class SearchStage(private val activity: ComponentActivity, private val app: Benc
   fun scenes(to: ScenesBuilder) = with(to) {
     // The field as drawn: the search's own, or the plain one of the control.
     val field = { tagged(stage, "search-field") ?: tagged(stage, "plain-field") ?: Point(stage.width * .4f, stage.height - stage.resources.displayMetrics.density * 72) }
-    // What takes the keyboard away while typing: the button in the place of ✕. Without it nothing is typed and there is no keyboard
-    // to hide; a tap in its stead would land on the photos under typing's panel and open one, which every later scene then lies under.
-    val hideKeyboard = { tagged(stage, "search-hide-keyboard") }
+    // Takes the keyboard away as an action done from the field does: with nothing asked the button beside the field is ✕, which
+    // would end the search.
+    val hideKeyboard = { app.session?.typing?.finish() }
     // The Photos tab in the shell, as it stands before Search is tapped.
     step {
       app.reset()
@@ -198,7 +198,7 @@ class SearchStage(private val activity: ComponentActivity, private val app: Benc
       repeat(3) {
         tap(field())
         pause(900)
-        hideKeyboard()?.let { tap(it) }
+        hideKeyboard()
         pause(900)
       }
     }
@@ -220,7 +220,7 @@ class SearchStage(private val activity: ComponentActivity, private val app: Benc
       }
     }
     step {
-      hideKeyboard()?.let { tap(it) }
+      hideKeyboard()
       pause(900)
       hide()
       showPlainField()

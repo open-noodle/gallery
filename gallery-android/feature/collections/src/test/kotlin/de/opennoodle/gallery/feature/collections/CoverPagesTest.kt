@@ -362,6 +362,31 @@ class CoverPagesTest {
     compose.onNodeWithTag("grouping").assertIsDisplayed()
   }
 
+  /** The room of a grid that a finger threw stays what it was while the keyboard of a search goes: changed, the photos would stop. */
+  @Test
+  fun `the keyboard of a search takes no room from the photos, over the dock and without one`() {
+    val dock = PageDock().apply {
+      tabs = 120.dp
+      row = 56.dp
+    }
+    spacePage(dock = dock, searched = true)
+    for ((tabs, room) in listOf(120.dp to 176.dp, 0.dp to 0.dp)) {
+      compose.runOnIdle { dock.tabs = tabs }
+      for (height in listOf(330, 200, 0)) {
+        keyboard(height)
+        assertEquals("keyboard $height, dock $tabs", room, bottom)
+      }
+    }
+  }
+
+  private fun keyboard(height: Int) {
+    compose.runOnIdle {
+      val insets = android.view.WindowInsets.Builder().setInsets(android.view.WindowInsets.Type.ime(), android.graphics.Insets.of(0, 0, 0, height)).build()
+      compose.activity.window.decorView.dispatchApplyWindowInsets(insets)
+    }
+    compose.waitForIdle()
+  }
+
   @Test
   fun `a space without a cover shows its colour`() {
     spacePage(cover = null)

@@ -56,7 +56,6 @@ class TypingTest {
     assertTrue(top.isHere)
     assertNull(top.primary)
     assertFalse(TypingRegistry.standard.sections("/", here).first { it.id == "scopes" }.items.any { it.title == TypingText.verbatim("Summer 2024") })
-    assertEquals(SearchRecents(), SearchRecents().follow(SearchScope.Album("a", "Trip"), SearchState().favoritesOnly(true), SearchScope.Album("a")))
   }
 
   /** Go to and the results actions are data: every page Go to names, each opening its page, and the results actions on the total. */

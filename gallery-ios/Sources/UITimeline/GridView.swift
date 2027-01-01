@@ -74,6 +74,8 @@ public final class GridView: UIView, UIScrollViewDelegate, UIGestureRecognizerDe
   public var onRest: () -> Void = {}
   /// A finger moves the grid again: what was read for where it rested can stop.
   public var onMove: () -> Void = {}
+  /// A finger scrolls: a drag began, or it took the scrubber. Never told of a scroll the app makes.
+  var onDrag: () -> Void = {}
   /// The whole pictures read for a pinch where it rests; it stops when the grid moves, or it fills the photo library's queue
   /// ahead of the squares of the next screen.
   private var preloading: Task<Void, Never>?
@@ -284,7 +286,7 @@ public final class GridView: UIView, UIScrollViewDelegate, UIGestureRecognizerDe
   private var link: CADisplayLink?
   public func wake() { link?.isPaused = false }
   /// The grid draws what it shows whether or not the scrubber is held.
-  func scrubbing(_ on: Bool) {}
+  func scrubbing(_ on: Bool) { if on { onDrag() } }
 
   // MARK: levels
 
@@ -838,6 +840,8 @@ public final class GridView: UIView, UIScrollViewDelegate, UIGestureRecognizerDe
     preloading?.cancel()
     preloading = nil
     onMove()
+    // Two fingers zoom.
+    if !zooming, s.panGestureRecognizer.numberOfTouches < 2 { onDrag() }
   }
 
   public func scrollViewDidEndDragging(_ s: UIScrollView, willDecelerate: Bool) { if !willDecelerate { afterScroll() } }

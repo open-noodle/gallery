@@ -47,6 +47,7 @@ import de.opennoodle.gallery.ui.design.shell.PageDock
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
 import org.junit.Assert.assertEquals
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.getBoundsInRoot
@@ -200,6 +201,37 @@ class PersonScreenTest {
     searched = false
     compose.waitForIdle()
     assertEquals(before, compose.onNodeWithTag("person-header").getBoundsInRoot())
+  }
+
+  /**
+   * Given a search with the keyboard up over the photos, when a finger throws them and the keyboard goes, then the grid keeps the room
+   * it had, frame after frame: a grid whose room changes is laid out anew, and stops where it is.
+   */
+  @Test
+  fun `the keyboard of a search going leaves the photos the room they had, over the dock and without one`() {
+    val dock = PageDock()
+    val rooms = ArrayList<Dp>()
+    val told = PersonGrid { _, _, bottom, _, _ -> rooms += bottom }
+    state = state(ann)
+    compose.setContent { CompositionLocalProvider(LocalPageDock provides dock) { Window { PersonScreen(state, DrawnFaces(), told, actions, today = today) } } }
+    for ((tabs, room) in listOf(0.dp to 24.dp, 120.dp to 120.dp)) {
+      compose.runOnIdle { dock.tabs = tabs }
+      keyboard(330)
+      rooms.clear()
+      for (height in listOf(330, 200, 60, 0)) {
+        keyboard(height)
+        // Handed on again, or not at all.
+        compose.runOnIdle { assertEquals("keyboard $height, dock $tabs", emptyList<Dp>(), rooms.filter { it != room }) }
+      }
+    }
+  }
+
+  private fun keyboard(height: Int) {
+    compose.runOnIdle {
+      val insets = android.view.WindowInsets.Builder().setInsets(android.view.WindowInsets.Type.ime(), android.graphics.Insets.of(0, 0, 0, height)).build()
+      compose.activity.window.decorView.dispatchApplyWindowInsets(insets)
+    }
+    compose.waitForIdle()
   }
 
   @Test

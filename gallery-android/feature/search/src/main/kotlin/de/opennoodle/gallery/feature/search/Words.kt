@@ -174,7 +174,6 @@ internal class Words(private val s: Strings) {
   /** What a row or a section of the typing panel says. */
   fun typing(text: TypingText): String = when (text) {
     is TypingText.Plain -> typingText(text.text)
-    is TypingText.Joined -> text.texts.joinToString(" · ") { typingText(it) }
     is TypingText.Counted -> TYPING_KEYS[text.key]?.let { s.get(it, "count" to text.count) } ?: text.key
     is TypingText.LooksLike -> s.get(S.search_mode_smart_search, "query" to text.text)
     is TypingText.BackTo -> s.get(S.search_back_to, "name" to typingText(text.name))
@@ -296,8 +295,8 @@ internal val WIDGET_KEYS: Map<String, de.opennoodle.gallery.ui.design.strings.St
  */
 internal val TYPING_KEYS: Map<String, de.opennoodle.gallery.ui.design.strings.StringKey> by lazy {
   mapOf(
-    "selected_count" to S.selected_count, "search_more_actions" to S.search_more_actions, "recent" to S.recent,
-    "search_recently_opened" to S.search_recently_opened, "search_top_hit" to S.search_top_hit, "filters" to S.filters,
+    "selected_count" to S.selected_count, "search_more_actions" to S.search_more_actions,
+    "search_top_hit" to S.search_top_hit, "filters" to S.filters,
     "search_keeping_filters" to S.search_keeping_filters, "library" to S.library, "search_all_your_photos" to S.search_all_your_photos,
     "search_albums_and_spaces_title" to S.search_albums_and_spaces_title, "actions" to S.actions, "search_go_to" to S.search_go_to,
     "search_add_photos_to" to S.search_add_photos_to, "search_new_album" to S.search_new_album, "search_new_album_named" to S.search_new_album_named,

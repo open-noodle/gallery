@@ -24,6 +24,7 @@ final class KeyboardTests: XCTestCase {
     XCTAssertGreaterThan(q.frame.minY, app.frame.height / 2, "at the bottom of the screen")
     field.typeText("do")
     XCTAssertTrue(q.waitToExist(timeout: 5), "the keys stay after typing")
+    // "do" is typed: the round button hides the keyboard.
     app.descendants(matching: .any).matching(identifier: "search-hide-keyboard").firstMatch.tap()
     XCTAssertTrue(q.waitToGo(timeout: 5), "the keyboard went")
     field.tap()

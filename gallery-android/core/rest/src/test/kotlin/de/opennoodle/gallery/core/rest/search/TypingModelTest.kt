@@ -98,57 +98,22 @@ class TypingModelTest {
     assertEquals(1, asked)
   }
 
-  /**
-   * Given a recent with Anna and a space's Pia, when it is tapped in the Family space, then it is translated as a move would be: what
-   * the translation keeps is the search, and those it drops are said once.
-   */
+  /** Given a search that ends or moves, then the field empties; the same session changing on its page leaves what is typed. */
   @Test
-  fun `a recent is translated to the scope`() = runTest {
-    var state = SearchState()
+  fun `the field empties when the search ends or moves`() = runTest {
     val typing = model()
-    typing.change = { state = it(state) }
-    val said = mutableListOf<Pair<Filters, SearchScope>>()
-    typing.dropped = { f, s -> said += f to s }
-    // As App wires it (`SearchMoving`): the people translation of a move, with fixed filters kept, the Family space shown.
-    typing.translate = { filters, into, isQuery -> filters.moved(null, into, isQuery, SearchSpaces(setOf("family")), keepsFixed = true) }
-    val recent = SearchState()
-      .togglePerson(PersonPick("person:anna", "Anna", "anna", "user-person"))
-      .togglePerson(PersonPick("space-person:pia", "Pia", "pia", "space-person", "family"))
-      .minRating(3)
-    val family = OpenSearch(SearchScope.Space("family"), SearchState())
-    typing.type("an")
-    typing.perform(TypingEffect.Recall(SearchRecent.of(recent)), typing.context(family, Options(), null))
-    assertEquals(listOf("pia"), state.filters.people.map { it.filterId })
-    assertEquals(3, state.filters.minRating)
-    assertEquals(listOf("Anna"), said.single().first.people.map { it.name })
-    assertEquals(SearchScope.Space("family"), said.single().second)
-    assertEquals("", typing.text.value)
-  }
-
-  /** Given a search that ends, then it is kept once; the same session changing on its page keeps nothing, and the field empties. */
-  @Test
-  fun `recents are kept when the search ends`() = runTest {
-    val typing = model()
-    val kept = mutableListOf<SearchRecents>()
-    typing.keep = { kept += it }
     val dogs = OpenSearch(SearchScope.Photos(), SearchState().submit("dogs"))
     typing.follow(null, dogs)
+    typing.type("ca")
     val changed = dogs.copy(state = dogs.state.favoritesOnly(true))
     typing.follow(dogs, changed)
-    assertTrue(kept.isEmpty())
-    typing.type("ca")
-    typing.follow(changed, null)
-    assertEquals(1, kept.size)
-    assertEquals(SearchRecent.of(changed.state), kept[0].searches.first())
+    assertEquals("ca", typing.text.value)
+    val moved = changed.copy(scope = SearchScope.Album("a"))
+    typing.follow(changed, moved)
     assertEquals("", typing.text.value)
-    typing.opened(SearchScope.Album("a"))
-    assertEquals(listOf<SearchScope>(SearchScope.Album("a")), kept.last().opened)
-    typing.clearRecents()
-    assertTrue(kept.last().searches.isEmpty())
-    assertTrue(typing.recents.value.searches.isEmpty())
-    // Recents read later do not replace those recorded meanwhile.
-    typing.restore(SearchRecents().record(SearchState().submit("old")))
-    assertEquals(listOf<SearchScope>(SearchScope.Album("a")), typing.recents.value.opened)
+    typing.type("ca")
+    typing.follow(moved, null)
+    assertEquals("", typing.text.value)
   }
 
   /**

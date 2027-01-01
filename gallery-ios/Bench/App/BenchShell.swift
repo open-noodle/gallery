@@ -58,6 +58,7 @@ struct BenchShell: View {
         let search = SearchSessionModel(SearchFeature(ports))
         search.change = { [model] change in model.changeSearch(change) }
         search.close = { [model] in model.endSearch() }
+        model.searchStarted = { [weak search] in search?.isTyping = true }
         search.name = { if case .person = $0 { "Anna" } else { nil } }
         // `-searchLayout '{"v":1,…}'` is a stored layout of the Filters page;
         // `-searchQuick people,when,favorites` only arranges the quick filters of the first-run layout.
@@ -66,9 +67,7 @@ struct BenchShell: View {
         search.storeLayout = { BenchSearchLayout.keep($0) }
         // The people updated last, as People's list says.
         search.recentPeople = { [4, 2, 7, 0, 5].map { "\(Facts.personId($0))" } }
-        // Typing, as the app wires it: the albums and spaces of their own lists, their covers, the albums and spaces
-        // opened. `-searchRecents` keeps the recents from one launch
-        // to the next, as the account's cache would.
+        // Typing, as the app wires it: the albums and spaces of their own lists, their covers.
         search.thumbs = t.model.thumbs
         search.typing.actions = TypingAction.standard
         let albumList = made.feature.list, spaceList = madeSpaces.feature.list
@@ -104,23 +103,10 @@ struct BenchShell: View {
           return SearchSpaces(timeline: Set(spaceList.all.filter(\.showsInTimeline).map { "\($0.id)" }))
         }
         model.searchSpaces = shown
-        search.typing.spaces = shown
         let say = { [shell, strings = t.model.strings] (dropped: SearchFilters, into: SearchScope) in
           if let text = SearchWords.dropped(dropped, into: into, strings) { shell.say(text) }
         }
         model.searchMoved = say
-        search.typing.dropped = say
-        model.opened = { [weak typing = search.typing] route in
-          switch route {
-          case let .album(id): typing?.opened(.album(id))
-          case let .space(id): typing?.opened(.space(id))
-          default: break
-          }
-        }
-        if UserDefaults.standard.bool(forKey: "searchRecents") {
-          search.typing.restore(SearchRecents.read(UserDefaults.standard.string(forKey: "benchSearchRecents")))
-          search.typing.keep = { UserDefaults.standard.set($0.text, forKey: "benchSearchRecents") }
-        }
         model.searchable = { [model, stage, t] place, route in
           switch PageSearch(route, view: .both, user: BenchSpaceLibrary.me) {
           case let .scope(scope):
@@ -295,7 +281,11 @@ struct BenchShell: View {
     let viewing = acting?.viewing, model = model, remembering = remembering
     reach.openViewer = { key, rect in viewing?.show(key, rect) }
     reach.viewer = { viewing?.open }
-    reach.startSearch = { model.startSearch() }
+    // Without the keyboard, which the app opens with it: the scenes measure what they measured before, and typing on its own.
+    reach.startSearch = {
+      model.startSearch()
+      searching.isTyping = false
+    }
     reach.endSearch = { model.endSearch() }
     reach.changeSearch = { change in model.changeSearch { change(&$0.state) } }
     reach.typing = { searching.isTyping = $0 }
