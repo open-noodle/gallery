@@ -183,10 +183,11 @@ export class StorageMigrationService extends BaseService {
       assetFileTypes.push(AssetFileType.Sidecar);
     }
 
-    if (assetFileTypes.length > 0) {
+    // one type after the other: the image files of one asset wait for each other in `handleMigration`
+    for (const type of assetFileTypes) {
       for await (const row of this.storageMigrationRepository.streamAssetFiles(
         direction,
-        assetFileTypes,
+        [type],
         includeExternalLibraries,
       )) {
         await enqueue({
@@ -305,6 +306,9 @@ export class StorageMigrationService extends BaseService {
       job;
 
     try {
+      // A thumbnail, preview or full-size image waits for the jobs that make it (see `lockImageFile`).
+      const isImage = entityType === 'assetFile' && fileType !== AssetFileType.Sidecar;
+      await using _imageLock = isImage ? await this.lockImageFile(entityId) : undefined;
       // An original waits for the asset's lock, which a resumable upload holds while it moves the file to S3 at the key
       // computed here and then deletes the local file, the target a migration to disk computes. Other files take none.
       const isOriginal = entityType === 'asset' && fileType === 'original';
@@ -508,6 +512,20 @@ export class StorageMigrationService extends BaseService {
       return s3Backend;
     }
     return StorageService.getDiskBackend();
+  }
+
+  /**
+  Keeps the jobs that make an asset's image files from running while one of those files is moved. They write the files
+  in place and save the rows last, so the copy could be half a file, and a row could name the file that the move has
+  deleted.
+  */
+  private async lockImageFile(fileId: string) {
+    // where uploads stay on disk, those jobs take no lock
+    if (!(await this.backendMedia.getRemoteWriteBackend())) {
+      return;
+    }
+    const file = await this.assetFileRepository.get(fileId);
+    return file && this.backendMedia.lockImageFiles(file.assetId);
   }
 
   /**

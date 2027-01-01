@@ -451,6 +451,21 @@ export class GalleryAssetRepository {
     return new Set(rows.map((row) => row.id));
   }
 
+  /** Uploads created in this period whose metadata was never extracted, the first job of an upload. */
+  // No @GenerateSql: undecorated repository methods are not documented; several already are.
+  streamUnprocessedUploads({ after, before }: { after: Date; before: Date }) {
+    return this.db
+      .selectFrom('asset')
+      .leftJoin('asset_job_status', 'asset_job_status.assetId', 'asset.id')
+      .select('asset.id')
+      .where('asset_job_status.metadataExtractedAt', 'is', null)
+      .where('asset.createdAt', '>=', after)
+      .where('asset.createdAt', '<', before)
+      .where('asset.libraryId', 'is', null)
+      .where('asset.deletedAt', 'is', null)
+      .stream();
+  }
+
   /**
   The upload move's save, in one transaction: points the asset's `originalPath` at `asset.to` while it is still
   `asset.from`, then, with a sidecar, the asset's sidecar row (not an edited one) at `sidecar.to` while it is still

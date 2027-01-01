@@ -6,13 +6,14 @@ import { createReadStream } from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
+import type { Readable } from 'node:stream';
 import { DiskStorageBackend, isDiskPath } from 'src/backends/disk-storage.backend.js';
 import { FACE_THUMBNAIL_SIZE, THUMBNAIL_DECODING_TIER } from 'src/constants.js';
 import { StorageCore, ThumbnailPathEntity } from 'src/cores/storage.core.js';
 import { AssetFace, AssetFile } from 'src/database.js';
 import { SystemConfig } from 'src/dtos/config.dto.js';
 import { AssetEditAction, type CropParameters } from 'src/dtos/editing.dto.js';
-import { AssetFileType, AssetType, CacheControl, ImageFormat, ImmichHeader, StorageFolder } from 'src/enum.js';
+import { AssetFileType, AssetType, CacheControl, ImageFormat, ImmichHeader, JobName, StorageFolder } from 'src/enum.js';
 import type { GalleryAssetRepository } from 'src/gallery/repositories/gallery-asset.repository.js';
 import type { VideoFaceRepository } from 'src/gallery/repositories/video-face.repository.js';
 import { toS3Key } from 'src/gallery/utils/s3-key.js';
@@ -72,10 +73,10 @@ const sendsHeaderCredential = () => {
 };
 
 /** The number of bytes read from a local file up to its end, or undefined when that fails. */
-const readSize = async (path: string): Promise<number | undefined> => {
+const readSize = async (file: Readable): Promise<number | undefined> => {
   let size = 0;
   try {
-    for await (const chunk of createReadStream(path)) {
+    for await (const chunk of file) {
       size += chunk.length;
     }
   } catch {
@@ -316,7 +317,7 @@ export class BackendMediaServer {
   }
 
   /** The configured write backend when it is not the disk: a locally written file then has to be uploaded to it. */
-  private async getRemoteWriteBackend(): Promise<StorageBackend | undefined> {
+  async getRemoteWriteBackend(): Promise<StorageBackend | undefined> {
     // lazy import to avoid circular dependency (StorageService extends BaseService)
     const { StorageService } = await import('../../services/storage.service.js');
     const writeBackend = StorageService.getWriteBackend();
@@ -357,7 +358,8 @@ export class BackendMediaServer {
 
   `readPath` is the path the job read from the file's row, if it has one. When that is an S3 key, the refusal fails the
   job as before: the object is still good, and a row moved to the disk would leave it in the way of a later migration.
-  It also fails the job when `save`, for a caller that saves the path here, returns that it did not.
+  It also fails the job when `save`, for a caller that saves the path here, returns that it did not, and when the file
+  cannot be read to its end. That can be what `error` is about, and "Missing" skips a file that has a row.
   */
   private async keepOnDisk(
     error: unknown,
@@ -366,11 +368,38 @@ export class BackendMediaServer {
     save: () => Promise<boolean> = () => Promise.resolve(true),
   ): Promise<void> {
     const isInBucket = !!readPath && !isDiskPath(readPath);
-    // another job that makes the same file may have uploaded and unlinked it already: then there is nothing to keep
-    if (isInBucket || !(await this.deps.storageRepository.checkFileExists(localPath)) || !(await save())) {
+    // Read in full, because a path on a bad disk can still answer a stat. Another job that makes the same file may also
+    // have uploaded and unlinked it already: then there is nothing to keep.
+    const isReadable = async () =>
+      (await readSize(this.deps.storageRepository.createPlainReadStream(localPath))) !== undefined;
+    if (isInBucket || !(await isReadable()) || !(await save())) {
       throw error;
     }
     this.deps.logger.error(`Failed to move ${localPath} to the storage backend, so it stays on disk: ${error}`);
+  }
+
+  /**
+  Deletes files that no row names any more. Where uploads go to S3, those on disk go at once: a queued deletion could
+  run after the next job has kept a file at the same path (see `keepOnDisk`), and delete that one.
+  */
+  async deleteFiles(paths: string[]): Promise<void> {
+    const { jobRepository, logger, storageRepository } = this.deps;
+    const isKeptOnDisk = !!(await this.getRemoteWriteBackend());
+    const queued: string[] = [];
+    for (const path of paths) {
+      if (!isKeptOnDisk || !isDiskPath(path)) {
+        queued.push(path);
+        continue;
+      }
+      try {
+        await storageRepository.unlink(path);
+      } catch (error: any) {
+        logger.warn('Unable to remove file', error);
+      }
+    }
+    if (queued.length > 0) {
+      await jobRepository.queue({ name: JobName.FileDelete, data: { files: queued } });
+    }
   }
 
   /**
@@ -433,9 +462,10 @@ export class BackendMediaServer {
   }
 
   /**
-  Lets one job at a time make the image files of an asset, where they go to S3. Two would write them at the same local
-  paths: one keeps a file the bucket refused, and the other deletes it after its own upload. Take it before reading the
-  asset's files. It is not the lock of the asset itself, which an upload or a move of the original can hold for long.
+  Lets one job at a time make the image files of an asset or move them, where they go to S3. Two would write them at the
+  same local paths: one keeps a file the bucket refused, and the other deletes it after its own upload, as a storage
+  migration does after its copy. Take it before reading the asset's files. It is not the lock of the asset itself, which
+  an upload or a move of the original can hold for long.
   */
   async lockImageFiles(assetId: string): Promise<AsyncDisposable | undefined> {
     return (await this.getRemoteWriteBackend()) ? this.deps.lockRepository.lock(`image-files:${assetId}`) : undefined;
@@ -461,7 +491,7 @@ export class BackendMediaServer {
       });
       const current = asset.files.find(({ type, isEdited }) => type === file.type && isEdited === file.isEdited);
       // A local file its row still names stays until the row is saved, because the job can fail before that. `syncFiles`
-      // then queues its deletion, as for every path it replaces.
+      // then deletes it, as every file it replaces.
       const unlink = current?.path !== file.path;
       try {
         file.path = await this.persistFile(file.path, relativeKey, mimeTypes.lookup(file.path), { unlink });
@@ -494,7 +524,8 @@ export class BackendMediaServer {
 
   /**
   Moves a just-created upload (and its sidecar) to an S3 write backend. Returns whether there is one: the caller must
-  then keep the asset and its files from here on, whatever fails later.
+  then keep the asset and its files from here on, whatever fails later. When that is queuing the upload's first job, the
+  nightly run does it (see `GalleryBaseService.queueUnprocessedUploads`).
 
   The asset exists before its file is sent, which can take minutes. Meanwhile any other upload of the same file by the
   same user is answered as a duplicate of it, and a client may delete its own copy on that answer (the CLI's
@@ -538,10 +569,10 @@ export class BackendMediaServer {
     sidecarFile?: Pick<UploadFile, 'originalPath'>,
   ) {
     const unreadable: string[] = [];
-    if ((await readSize(file.originalPath)) !== file.size) {
+    if ((await readSize(createReadStream(file.originalPath))) !== file.size) {
       unreadable.push(file.originalPath);
     }
-    if (sidecarFile && (await readSize(sidecarFile.originalPath)) === undefined) {
+    if (sidecarFile && (await readSize(createReadStream(sidecarFile.originalPath))) === undefined) {
       unreadable.push(sidecarFile.originalPath);
     }
     if (unreadable.length === 0) {

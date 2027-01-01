@@ -511,7 +511,7 @@ export class MediaService extends BaseService {
     const person = { ownerId, personGroupId };
     const finalPath = await this.backendMedia.savePersonThumbnail(person, thumbnailPath, data.thumbnailPath);
     if (data.thumbnailPath && data.thumbnailPath !== thumbnailPath && data.thumbnailPath !== finalPath) {
-      await this.jobRepository.queue({ name: JobName.FileDelete, data: { files: [data.thumbnailPath] } });
+      await this.backendMedia.deleteFiles([data.thumbnailPath]);
     }
 
     return JobStatus.Success;
@@ -653,8 +653,8 @@ export class MediaService extends BaseService {
       const encodedVideo = getAssetFile(asset.files, AssetFileType.EncodedVideo, { isEdited: false });
       if (encodedVideo) {
         this.logger.log(`Transcoded video exists for asset ${asset.id}, but is no longer required. Deleting...`);
-        await this.jobRepository.queue({ name: JobName.FileDelete, data: { files: [encodedVideo.path] } });
         await this.assetRepository.deleteFiles([encodedVideo]);
+        await this.backendMedia.deleteFiles([encodedVideo.path]);
       } else {
         this.logger.verbose(`Asset ${asset.id} does not require transcoding based on current policy, skipping`);
       }
@@ -876,7 +876,7 @@ export class MediaService extends BaseService {
     }
 
     if (pathsToDelete.length > 0) {
-      await this.jobRepository.queue({ name: JobName.FileDelete, data: { files: pathsToDelete } });
+      await this.backendMedia.deleteFiles(pathsToDelete);
     }
   }
 

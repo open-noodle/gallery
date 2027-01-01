@@ -9,13 +9,15 @@ good, so the job fails and changes nothing.
 import { Readable } from 'node:stream';
 import { DiskStorageBackend, isDiskPath } from 'src/backends/disk-storage.backend.js';
 import { StorageCore } from 'src/cores/storage.core.js';
-import { AssetFileType, AssetType, JobName, QueueName } from 'src/enum.js';
+import { AssetFileType, AssetType, ImageFormat, JobName, QueueName, TranscodePolicy } from 'src/enum.js';
 import { VideoTrimService } from 'src/gallery/services/video-trim.service.js';
 import { toS3Key } from 'src/gallery/utils/s3-key.js';
 import { storageBackends } from 'src/gallery/utils/storage-backends.js';
 import { getEditedEncodedVideoPath } from 'src/gallery/utils/storage-keys.js';
 import { JobService } from 'src/services/job.service.js';
+import { StorageMigrationService } from 'src/services/storage-migration.service.js';
 import type { Bitmap, JobItem } from 'src/types.js';
+import { clearConfigCache } from 'src/utils/config.js';
 import { AssetFactory } from 'test/factories/asset.factory.js';
 import { probeStub, videoInfoStub } from 'test/fixtures/media.stub.js';
 import { personThumbnailStub } from 'test/fixtures/person.stub.js';
@@ -29,6 +31,13 @@ const mediaLocation = '/data';
 const refusal = new Error('the bucket refuses writes');
 const contentTypes: Record<string, string> = { jpeg: 'image/jpeg', webp: 'image/webp', mp4: 'video/mp4' };
 const personGroupId = newUuid();
+
+/** a file on a bad disk */
+const readUntil = async function* (error: Error) {
+  yield Buffer.from('the first part of the file');
+  await Promise.resolve();
+  throw error;
+};
 
 /** one holder at a time for each name, as the real lock */
 const newLock = () => {
@@ -99,6 +108,8 @@ describe('files made while the bucket refuses writes', () => {
         bucket.set(key, content);
       },
       delete: (key: string) => Promise.resolve(void bucket.delete(key)),
+      exists: (key: string) => Promise.resolve(bucket.has(key)),
+      stat: (key: string) => Promise.resolve({ size: bucket.get(key)!.length }),
     } as never;
   });
 
@@ -106,6 +117,7 @@ describe('files made while the bucket refuses writes', () => {
     storageBackends.writeBackendType = 'disk';
     storageBackends.s3Backend = undefined;
     storageBackends.diskBackend = undefined as never;
+    clearConfigCache();
     // vitest.config.mjs sets no restoreMocks, so a spy would leak into later tests
     vi.restoreAllMocks();
   });
@@ -114,7 +126,7 @@ describe('files made while the bucket refuses writes', () => {
   const setup = (type: AssetType) => {
     const factory = AssetFactory.from({ type }).exif({ exifImageWidth: 1000, exifImageHeight: 1000 });
     const asset = (type === AssetType.Image ? factory.edit() : factory).build();
-    let rows: FileRow[] = [];
+    let rows: (FileRow & { id: string })[] = [];
     let personThumbnail = '';
     /** how often the person was saved, which moves the `updatedAt` that tells clients to fetch the picture again */
     let personSaves = 0;
@@ -129,7 +141,16 @@ describe('files made while the bucket refuses writes', () => {
       job: mocks.job as never,
       logger: mocks.logger as never,
     });
+    const { sut: migration } = newTestService(StorageMigrationService, {
+      assetFile: mocks.assetFile as never,
+      lock: mocks.lock as never,
+      storageMigration: mocks.storageMigration as never,
+    });
     storageBackends.diskBackend = new DiskStorageBackend(mediaLocation, mocks.storage as never);
+    // the real one opens the file itself
+    vi.spyOn(storageBackends.diskBackend, 'get').mockImplementation((path) =>
+      Promise.resolve({ stream: mocks.storage.createPlainReadStream(path) }),
+    );
     mocks.lock.lock.mockImplementation(newLock());
 
     disk.set(asset.originalPath, 'original');
@@ -159,6 +180,7 @@ describe('files made while the bucket refuses writes', () => {
       };
       return Readable.from(read()) as never;
     });
+    mocks.storage.stat.mockImplementation((path) => Promise.resolve({ size: disk.get(path)!.length } as never));
     mocks.storage.unlink.mockImplementation((path) => Promise.resolve(void disk.delete(path)));
     mocks.storage.rename.mockImplementation((from, to) => {
       disk.set(to, disk.get(from)!);
@@ -180,9 +202,26 @@ describe('files made while the bucket refuses writes', () => {
       Promise.resolve({ ...asset, ...probeStub.matroskaContainer, files: rows } as never),
     );
     const save = (file: FileRow) => {
-      rows = [...rows.filter(({ type, isEdited }) => type !== file.type || isEdited !== file.isEdited), file];
+      const isSame = ({ type, isEdited }: FileRow) => type === file.type && isEdited === file.isEdited;
+      const id = rows.find((row) => isSame(row))?.id ?? newUuid();
+      rows = [...rows.filter((row) => !isSame(row)), { ...file, id }];
     };
     mocks.asset.upsertFile.mockImplementation((file) => Promise.resolve(save(file as FileRow)));
+    mocks.asset.deleteFiles.mockImplementation((files) => {
+      rows = rows.filter(({ id }) => files.every((file) => file.id !== id));
+      return Promise.resolve();
+    });
+    mocks.assetFile.get.mockImplementation((id) =>
+      Promise.resolve(rows.some((row) => row.id === id) ? ({ id, assetId: asset.id } as never) : undefined),
+    );
+    mocks.storageMigration.createLogEntry.mockResolvedValue({} as never);
+    mocks.storageMigration.updateAssetFilePath.mockImplementation((id, oldPath, newPath) => {
+      const row = rows.find((row) => row.id === id && row.path === oldPath);
+      if (row) {
+        row.path = newPath;
+      }
+      return Promise.resolve(!!row);
+    });
     mocks.galleryAsset.saveFileIfUnchanged.mockImplementation(({ type, readPath, path }) => {
       const row = rows.find((row) => row.type === type && !row.isEdited);
       const isUnchanged = (row?.path ?? null) === readPath;
@@ -275,7 +314,33 @@ describe('files made while the bucket refuses writes', () => {
         }
         disk.delete(from);
       },
+      /** the job of a storage migration to S3 that deletes its sources, for an image file on disk */
+      migrate: (path: string) => {
+        const { id, type } = rows.find((row) => row.path === path)!;
+        return migration.handleMigration({
+          entityType: 'assetFile',
+          entityId: id,
+          fileType: type,
+          sourcePath: path,
+          batchId: 'batch-1',
+          direction: 'toS3',
+          deleteSource: true,
+        });
+      },
     };
+  };
+
+  /** runs `hook` once a job has read a refused file to its end, and before it saves that it stays on disk */
+  const afterCheck = (mocks: ReturnType<typeof setup>['mocks'], hook: (path: string) => unknown) => {
+    const read = mocks.storage.createPlainReadStream.getMockImplementation()!;
+    const readAndRun = async function* (path: string) {
+      yield* read(path);
+      await hook(path);
+    };
+    // the first read is the one that sends the file
+    mocks.storage.createPlainReadStream
+      .mockImplementationOnce(read)
+      .mockImplementationOnce((path) => Readable.from(readAndRun(path)) as never);
   };
 
   const stored = () => ({ disk: disk.keys().toArray().toSorted(), bucket: bucket.keys().toArray().toSorted() });
@@ -436,15 +501,17 @@ describe('files made while the bucket refuses writes', () => {
 
   it.each(oneFileJobs)('deletes %s on disk itself once it is in the bucket', async (...args) => {
     const [, type, job] = args;
-    const { asset, paths, queued, run } = setup(type);
+    const { asset, mocks, paths, queued, run } = setup(type);
     await run(job(asset.id, asset.ownerId));
+    const [kept] = paths();
 
     isBucketWritable = true;
     await run(job(asset.id, asset.ownerId));
 
     expect(stored()).toEqual({ disk: [asset.originalPath], bucket: paths() });
-    // a queued deletion could run after the next job has made its file at the same path
+    // a queued deletion, or a second one, could hit the file that the next job makes at the same path
     expect(queued).toEqual([]);
+    expect(mocks.storage.unlink.mock.calls.filter(([path]) => path === kept)).toHaveLength(1);
   });
 
   it.each(
@@ -462,10 +529,9 @@ describe('files made while the bucket refuses writes', () => {
     // a storage migration, or another job that makes it, takes it there right after this job has looked whether its own
     // file is still on disk
     let key: string | undefined;
-    mocks.storage.checkFileExists.mockImplementationOnce((path) => {
+    afterCheck(mocks, (path) => {
       key = toS3Key(path, mediaLocation)!;
       move(path, key);
-      return Promise.resolve(true);
     });
     const result = await run(job(asset.id, asset.ownerId)).catch((error) => error);
 
@@ -479,10 +545,7 @@ describe('files made while the bucket refuses writes', () => {
     const { asset, mocks, paths, run } = setup(type);
 
     // the second job starts and ends after the first one has read that there is no file yet
-    mocks.storage.checkFileExists.mockImplementationOnce(async (path) => {
-      await run(job(asset.id, asset.ownerId));
-      return disk.has(path);
-    });
+    afterCheck(mocks, () => run(job(asset.id, asset.ownerId)));
     await run(job(asset.id, asset.ownerId));
 
     expect(paths()).toHaveLength(1);
@@ -600,6 +663,175 @@ describe('files made while the bucket refuses writes', () => {
     expect(savedFiles[1]).toBeGreaterThan(0);
   });
 
+  it.each(
+    [
+      ['a thumbnail job', thumbnailJob] as const,
+      // the same for an edit, whose files are its own
+      ['an edit job', editJob] as const,
+    ].flatMap(([name, job]) => [
+      [`while ${name} makes them again`, job, true] as const,
+      [`before ${name} has saved them`, job, false] as const,
+    ]),
+  )('moves the new version of files on disk when a storage migration starts %s', async (_name, job, isBeforeMaking) => {
+    const { asset, migrate, mocks, paths, run } = setup(AssetType.Image);
+    await run(job(asset.id));
+    const [kept, contents] = [paths(), new Set(disk.values())];
+
+    // a changed setting has to be saved as well, in the row that names the path
+    mocks.systemMetadata.get.mockResolvedValue({ image: { preview: { progressive: true } } });
+    clearConfigCache();
+    let moves: Promise<unknown> | undefined;
+    const startMigration = async () => {
+      isBucketWritable = true;
+      moves ??= Promise.all(kept.map((path) => migrate(path)));
+      // time to move the files, if nothing holds it
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    };
+    const render = mocks.media.generateThumbnail.getMockImplementation()!;
+    const save = mocks.asset.upsertFiles.getMockImplementation()!;
+    if (isBeforeMaking) {
+      mocks.media.generateThumbnail.mockImplementationOnce(async (...args) => {
+        await startMigration();
+        isBucketWritable = false;
+        return render(...args);
+      });
+    }
+    mocks.asset.upsertFiles.mockImplementationOnce(async (files) => {
+      await startMigration();
+      return save(files);
+    });
+    await run(job(asset.id));
+    await moves;
+
+    expect(paths()).toEqual(kept.map((path) => toS3Key(path, mediaLocation)));
+    expect(stored()).toEqual({ disk: [asset.originalPath], bucket: paths() });
+    expect(bucket.values().some((content) => contents.has(content))).toBe(false);
+  });
+
+  describe('when files are not needed for a while', () => {
+    type Context = ReturnType<typeof setup>;
+    const setConfig = ({ mocks }: Context, config: object) => {
+      mocks.systemMetadata.get.mockResolvedValue(config);
+      clearConfigCache();
+    };
+    // each returns what undoes it
+    const removeEdits = ({ asset }: Context) => {
+      const edits = asset.edits.splice(0);
+      return () => void asset.edits.push(...edits);
+    };
+    const stopConverting = (context: Context) => {
+      setConfig(context, { ffmpeg: { transcode: TranscodePolicy.Disabled } });
+      return () => setConfig(context, {});
+    };
+    const changeFormat = (context: Context) => {
+      setConfig(context, { image: { thumbnail: { format: ImageFormat.Jpeg } } });
+      return () => setConfig(context, {});
+    };
+
+    it.each([
+      ['of an edit that is removed and made again', imageJobs[2], removeEdits] as const,
+      ['of a video that is not converted for a while', oneFileJobs[0], stopConverting] as const,
+      ['of a photo whose thumbnail changes its format and back', imageJobs[0], changeFormat] as const,
+      ['of a person whose thumbnail changes its format and back', oneFileJobs[1], changeFormat] as const,
+    ])('keeps the files %s before a queued deletion runs', async (_name, [, type, job], change) => {
+      const context = setup(type);
+      const { asset, mocks, paths, run } = context;
+      await run(job(asset.id, asset.ownerId));
+      const kept = paths();
+      // a busy or paused queue
+      const waiting: string[] = [];
+      mocks.job.queueAll.mockImplementation((items) => {
+        for (const item of items) {
+          waiting.push(...(item.name === JobName.FileDelete ? (item.data.files as string[]) : []));
+        }
+        return Promise.resolve();
+      });
+
+      const undo = change(context);
+      await run(job(asset.id, asset.ownerId));
+      expect(paths()).not.toEqual(kept);
+      expect(stored().disk).toEqual([asset.originalPath, ...paths()].toSorted());
+      undo();
+      await run(job(asset.id, asset.ownerId));
+      for (const path of waiting) {
+        (isDiskPath(path) ? disk : bucket).delete(path);
+      }
+
+      expect(paths()).toEqual(kept);
+      expect(kept.filter((path) => !isStored(path))).toEqual([]);
+    });
+
+    it.each([
+      ['a removed edit', imageJobs[2], removeEdits] as const,
+      ['a video that needs no conversion', oneFileJobs[0], stopConverting] as const,
+    ])('keeps the files of %s while the database cannot delete their rows', async (_name, [, type, job], change) => {
+      const context = setup(type);
+      const { asset, mocks, paths, run } = context;
+      await run(job(asset.id, asset.ownerId));
+      const kept = paths();
+
+      change(context);
+      const outage = new Error('the database is down');
+      mocks.asset.deleteFiles.mockRejectedValueOnce(outage);
+      await expect(run(job(asset.id, asset.ownerId))).rejects.toBe(outage);
+
+      expect(paths()).toEqual(kept);
+      expect(kept.filter((path) => !isStored(path))).toEqual([]);
+    });
+  });
+
+  it('deletes the files of a removed edit, those on disk itself and those in the bucket with a queued job', async () => {
+    const { asset, mocks, paths, queued, run } = setup(AssetType.Image);
+    await run(thumbnailJob(asset.id));
+    const edits = asset.edits.splice(0);
+    await run(editJob(asset.id));
+    const unedited = paths();
+    asset.edits.push(...edits);
+    beforePut = () => {
+      isBucketWritable = bucket.size === 0;
+      return Promise.resolve();
+    };
+    await run(editJob(asset.id));
+    const edited = paths().filter((path) => !unedited.includes(path));
+    const [key] = bucket.keys();
+    expect(edited).toContain(key);
+    expect(edited.filter((path) => isDiskPath(path)).length).toBeGreaterThan(1);
+
+    const busy = new Error('EBUSY: resource busy or locked, unlink');
+    mocks.storage.unlink.mockRejectedValueOnce(busy);
+    asset.edits.length = 0;
+    await run(editJob(asset.id));
+
+    expect(paths()).toEqual(unedited);
+    expect(queued).toEqual([{ name: JobName.FileDelete, data: { files: [key] } }]);
+    // one that cannot be deleted is logged, as by the job, and the others still go
+    const left = edited.filter((path) => isStored(path));
+    expect(left).toHaveLength(1);
+    expect(stored()).toEqual({ disk: [asset.originalPath, ...unedited, ...left].toSorted(), bucket: [] });
+    expect(mocks.logger.warn).toHaveBeenCalledWith('Unable to remove file', busy);
+  });
+
+  it.each(
+    jobs.flatMap(([name, type, job]) => [
+      [name, 'takes files', type, job, () => Promise.resolve()] as const,
+      // without reading the file first
+      [name, 'refuses them', type, job, () => Promise.reject(refusal)] as const,
+    ]),
+  )('does not keep %s that the disk cannot read, while the bucket %s', async (_name, _bucket, type, job, answer) => {
+    const { asset, mocks, paths, queued, run } = setup(type);
+    const readError = new Error('EIO: i/o error, read');
+    isBucketWritable = true;
+    beforePut = answer;
+    mocks.storage.createPlainReadStream.mockImplementation(() => Readable.from(readUntil(readError)) as never);
+
+    const error = await run(job(asset.id, asset.ownerId)).catch((error) => error);
+
+    expect([readError, refusal]).toContain(error);
+    expect(paths()).toEqual([]);
+    expect(queued).toEqual([]);
+    expect(mocks.logger.error).not.toHaveBeenCalledWith(expect.stringContaining('stays on disk'));
+  });
+
   it.each(imageJobs)('makes %s while an upload or a move of the original holds its lock', async (...args) => {
     const [, type, job] = args;
     const { asset, mocks, paths, run } = setup(type);
@@ -627,9 +859,9 @@ describe('files made while the bucket refuses writes', () => {
     expect(paths()).toEqual(made);
     expect(stored().disk).toEqual([asset.originalPath, ...made].toSorted());
     expect(queued).toEqual([]);
+    // no file is sent or read again, and no job waits for another one that makes image files
     expect(mocks.storage.createPlainReadStream).not.toHaveBeenCalled();
-    expect(mocks.storage.checkFileExists).not.toHaveBeenCalled();
-    expect(mocks.lock.lock).not.toHaveBeenCalled();
+    expect(mocks.lock.lock).not.toHaveBeenCalledWith(expect.stringMatching(/^image-files:/));
     expect(mocks.logger.error).not.toHaveBeenCalled();
   });
 });
