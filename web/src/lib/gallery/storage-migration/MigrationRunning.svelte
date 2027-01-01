@@ -35,7 +35,7 @@
   </Callout>
 {/if}
 <RunningTiles toGo={status && status.waiting + status.active} copying={status?.active} />
-{#if migration.batchId && !migration.plan?.deleteSource}
+{#if migration.batchId}
   <SectionCard><BatchIdRow batchId={migration.batchId} /></SectionCard>
 {/if}
 <IconNote icon={mdiInformationVariantCircleOutline}>{$t('admin.storage_migration_running_note')}</IconNote>

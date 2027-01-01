@@ -36,6 +36,7 @@ Rolling back is at the bottom of every view but the running one.
   setting that turns it around. When the server comes back with the other one, the page starts over in that direction.
 - **Three estimates say where every file is.** What can move to S3 is on disk, and what can move to disk is in S3. The
   third one, with external libraries, tells their files apart. They are counted again after a migration and a rollback.
+  A count that is still running then is dropped, because its answer would be from before.
 - **Left alone, a migration deletes nothing and keeps external libraries out.** Deleting is one of two choices that
   say what follows from them, and it is confirmed in a dialog. A warning names the admin's own folders if files there
   would be deleted.
@@ -49,6 +50,10 @@ Rolling back is at the bottom of every view but the running one.
   what was chosen, and sends the admin to the server log for the reason a file stayed.
 - **A result stays until the admin leaves.** The batch ID and the outcome of a rollback are there, too, when the files
   cannot be counted afterwards. The counts are asked for again with a button, because a reload would lose both.
+- **A batch ID stays while it is of use.** A rollback changes what is left, so after one the page no longer says how the
+  last migration went. It keeps the batch ID until all files of that migration are rolled back: another migration may
+  have been rolled back, or only some of the files. Those that were not can be tried again with the same ID, so it stays
+  in the form, too.
 - **A start and a rollback wait for each other.** The server does not check this.
 - **A page that is opened later knows less.** The batch ID and the choices are only known to the page that started the
   migration. The text beside the ID says so.

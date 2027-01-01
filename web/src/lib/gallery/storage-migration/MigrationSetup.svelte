@@ -1,6 +1,9 @@
 <script lang="ts">
   import FormatMessage from '#lib/elements/FormatMessage.svelte';
-  import { getStorageMigrationEstimateQuery } from '#lib/gallery/queries/storage-migration.query.ts';
+  import {
+    getStorageMigrationEstimateQuery,
+    storageMigrationEstimateKey,
+  } from '#lib/gallery/queries/storage-migration.query.ts';
   import Callout from '#lib/gallery/storage-migration/Callout.svelte';
   import ConfirmMigrationModal from '#lib/gallery/storage-migration/ConfirmMigrationModal.svelte';
   import DirectionHint from '#lib/gallery/storage-migration/DirectionHint.svelte';
@@ -21,7 +24,7 @@
     subtractFiles,
     type MigrationPlan,
   } from '#lib/gallery/storage-migration/storage-migration.ts';
-  import { createQuery } from '#lib/queries/client.ts';
+  import { createQuery, queryClient } from '#lib/queries/client.ts';
   import { getServerErrorMessage } from '#lib/utils/handle-error.ts';
   import { StorageMigrationDirection, type StorageMigrationRollbackResponseDto } from '@immich/sdk';
   import { Code, modalManager } from '@immich/ui';
@@ -44,6 +47,10 @@
   const { direction, finished, failedJobs, rolledBack, rollingBack, starting, startError, onStart }: Props = $props();
 
   const { ToS3, ToDisk } = StorageMigrationDirection;
+
+  // A count that is still running may have begun before a rollback, and then it tells where the files were. The queries
+  // below would wait for its answer instead of asking again.
+  void queryClient.cancelQueries({ queryKey: storageMigrationEstimateKey });
 
   // Files on disk count as movable to S3, files in S3 as movable to disk, so the three estimates say where every file is.
   const diskQuery = createQuery(() => getStorageMigrationEstimateQuery({ direction: ToS3 }));
@@ -81,6 +88,9 @@
   const ownCount = $derived(countFiles(own));
   const externalCount = $derived(countFiles(external));
 
+  // after a rollback, files are left that the migration did move
+  const result = $derived(finished?.endedBeforeRollback ? undefined : finished);
+
   let plan = $state(getDefaultPlan());
 
   const hasPlan = $derived(ownCount > 0 || (plan.includeExternalLibraries && externalCount > 0));
@@ -101,7 +111,7 @@
         : { title: $t('admin.storage_migration_done'), text: $t('admin.storage_migration_done_description') };
     }
     const values = { count: ownCount };
-    if (finished?.direction === direction) {
+    if (result?.direction === direction) {
       return {
         title: $t(toS3 ? 'admin.storage_migration_left_on_disk' : 'admin.storage_migration_left_in_s3', { values }),
         text: $t('admin.storage_migration_left_description', { values }),
@@ -121,19 +131,19 @@
       return;
     }
     const unknown = { text: $t('admin.storage_migration_finished_unknown'), isClean: false };
-    if (!isCounted) {
+    if (!isCounted || !result) {
       return unknown;
     }
     // the server can have switched to the other storage since
-    const rest = getMovable(finished.direction);
-    const left = finished.plan && getPlannedFiles(finished.plan, rest.own, rest.external).count;
+    const rest = getMovable(result.direction);
+    const left = result.plan && getPlannedFiles(result.plan, rest.own, rest.external).count;
     if (left) {
       return { text: $t('admin.storage_migration_finished_left', { values: { count: left } }), isClean: false };
     }
     if (countFiles(rest.own) === 0) {
       return {
         text: $t(
-          finished.direction === ToS3
+          result.direction === ToS3
             ? 'admin.storage_migration_finished_to_s3'
             : 'admin.storage_migration_finished_to_disk',
         ),
@@ -181,7 +191,7 @@
     {direction}
     {onDisk}
     {inS3}
-    leavesOutExternal={countFiles(externalOnDisk) > 0 && (!toS3 || ownCount === 0 || !!finished)}
+    leavesOutExternal={countFiles(externalOnDisk) > 0 && (!toS3 || ownCount === 0 || !!result)}
   />
 
   {#if !toS3 && ownCount === 0}
@@ -232,7 +242,7 @@
     </Callout>
   {/if}
 
-  {#if rolledBack && !finished}
+  {#if rolledBack && !result}
     {const values = $derived({ rolledBack: rolledBack.rolledBack, failed: rolledBack.failed })}
     {#if rolledBack.failed === 0}
       <Callout color="primary" title={$t('admin.storage_migration_rolled_back', { values })} isAnswer>
@@ -253,7 +263,7 @@
       text={outcome.text}
       needsAttention={!outcome.isClean || failedJobs > 0}
       failedJobs={outcome.isClean ? failedJobs : 0}
-      batchId={finished?.plan?.deleteSource ? undefined : finished?.batchId}
+      batchId={finished?.batchId}
     />
   {/if}
 {/snippet}

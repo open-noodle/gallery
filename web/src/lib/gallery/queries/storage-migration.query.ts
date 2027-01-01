@@ -2,10 +2,13 @@ import { asMutation, queryClient } from '#lib/queries/client.ts';
 import { getEstimate, getStatus, rollback, start } from '@immich/sdk';
 import { queryOptions } from '@tanstack/svelte-query';
 
+/** What the keys of all estimates begin with. */
+export const storageMigrationEstimateKey = ['storage-migration', 'estimate'];
+
 /** The files that can move in one direction. Counted again each time something shows them: a migration changes them. */
 export const getStorageMigrationEstimateQuery = (params: Parameters<typeof getEstimate>[0]) =>
   queryOptions({
-    queryKey: ['storage-migration', 'estimate', params],
+    queryKey: [...storageMigrationEstimateKey, params],
     queryFn: ({ signal }) => getEstimate(params, { signal }),
     refetchOnMount: 'always',
   });
@@ -25,7 +28,7 @@ export const startStorageMigrationMutation = () =>
   asMutation(start, {
     meta: { error: { toast: false } },
     // the server refuses when no file is left to move, and the page still shows the files it knew of
-    onError: () => void queryClient.invalidateQueries({ queryKey: ['storage-migration', 'estimate'] }),
+    onError: () => void queryClient.invalidateQueries({ queryKey: storageMigrationEstimateKey }),
   });
 
 export const rollbackStorageMigrationMutation = () => asMutation(rollback, { meta: { error: { toast: false } } });

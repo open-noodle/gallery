@@ -4,7 +4,14 @@ import type { StorageMigrationDirection } from '@immich/sdk';
 type Status = { isActive: boolean; failed: number };
 
 /** What the page knows about a migration. It has the batch ID and the plan only when it started the migration itself. */
-export type SeenMigration = { direction: StorageMigrationDirection; batchId?: string; plan?: MigrationPlan };
+export type SeenMigration = {
+  direction: StorageMigrationDirection;
+  /** Not there either when the old copies are deleted: a rollback would need them. */
+  batchId?: string;
+  plan?: MigrationPlan;
+  /** Files were rolled back after it ended, its own or others. What is left no longer shows how it went. */
+  endedBeforeRollback?: boolean;
+};
 
 /**
 The migration the page is about. The server only says whether one is running, so the page remembers the rest: the batch
@@ -20,10 +27,10 @@ export class FollowedMigration {
   #startedAt = 0;
   #failedBefore?: number;
 
-  start(migration: Required<SeenMigration>) {
+  start(direction: StorageMigrationDirection, batchId: string, plan: MigrationPlan) {
     this.#startedAt = Date.now();
     this.isRunning = true;
-    this.last = migration;
+    this.last = { direction, batchId: plan.deleteSource ? undefined : batchId, plan };
     this.failedJobs = 0;
   }
 
@@ -53,10 +60,15 @@ export class FollowedMigration {
     this.isRunning = isActive;
   }
 
-  /** After a rollback the page is no longer about the migration that ended. One that runs is another one. */
-  forget() {
-    if (!this.isRunning) {
-      this.last = undefined;
+  /**
+  After a rollback the page is no longer about the migration that ended. It only keeps the batch ID, until all files of
+  that very migration are rolled back: the server knows the rest of them by this ID. One that runs is another one.
+  */
+  afterRollback(batchId: string, failed: number) {
+    if (this.isRunning || !this.last) {
+      return;
     }
+    const isUndone = this.last.batchId === batchId && failed === 0;
+    this.last = this.last.batchId && !isUndone ? { ...this.last, endedBeforeRollback: true } : undefined;
   }
 }

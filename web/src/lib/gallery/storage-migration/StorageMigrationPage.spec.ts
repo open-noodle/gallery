@@ -12,6 +12,7 @@ import { cleanup } from 'vitest-browser-svelte';
 import { page, userEvent } from 'vitest/browser';
 
 const batchId = '3f8a6c1e-9b2d-4e7a-8c15-0d2f6b7a91e4';
+const olderBatchId = '9d1c2b3a-1111-4222-8333-444455556666';
 const idle = { isActive: false, active: 0, completed: 0, failed: 0, delayed: 0, waiting: 0 };
 const running = { ...idle, isActive: true, active: 5, waiting: 3000 };
 
@@ -25,7 +26,7 @@ type Server = {
   external: StoredFiles;
   inS3: StoredFiles;
   status: typeof idle;
-  /** What the server waits for before it says how many files there are. */
+  /** What the server waits for before it says how many files there were when it was asked. */
   counting?: Promise<void>;
   cannotCount?: boolean;
 };
@@ -46,12 +47,13 @@ const test = base.extend<Fixtures>({
       await featureFlagsManager.init();
       api.on({
         getEstimate: async ({ params: { direction, includeExternalLibraries } }) => {
-          await server.counting;
-          if (server.cannotCount) {
-            return { status: 504, json: { message: 'Gateway Timeout' } };
-          }
+          const { cannotCount, counting } = server;
           const onDisk = includeExternalLibraries ? addFiles(server.onDisk, server.external) : server.onDisk;
           const files = direction === StorageMigrationDirection.ToS3 ? onDisk : server.inS3;
+          await counting;
+          if (cannotCount) {
+            return { status: 504, json: { message: 'Gateway Timeout' } };
+          }
           return { json: { ...files, direction, fileCounts: { ...files.fileCounts, total: countFiles(files) } } };
         },
         getStatus: () => ({ json: server.status }),
@@ -75,13 +77,15 @@ const map = () => page.getByRole('region', { name: 'Where your files are' });
 
 const rollBackButton = () => page.getByRole('button', { name: 'Roll back', exact: true });
 
-const typeBatchId = async () => {
+const batchIdField = () => page.getByRole('textbox', { name: 'Batch ID' });
+
+const typeBatchId = async (id = batchId) => {
   await page.getByRole('button', { name: /^Roll back a migration/ }).click();
-  await userEvent.fill(page.getByLabelText('Batch ID'), batchId);
+  await userEvent.fill(batchIdField(), id);
 };
 
-const rollBack = async () => {
-  await typeBatchId();
+const rollBack = async (id?: string) => {
+  await typeBatchId(id);
   await rollBackButton().click();
 };
 
@@ -175,7 +179,7 @@ describe('before a migration', () => {
     counting.resolve();
     await settle();
     await expect.element(title()).toHaveTextContent('Move your files to S3');
-    await expect.element(page.getByLabelText('Batch ID')).toHaveValue(batchId);
+    await expect.element(batchIdField()).toHaveValue(batchId);
   });
 
   test('keeps the error and what was typed while it asks again', async ({ api, render, settle }) => {
@@ -198,7 +202,7 @@ describe('before a migration', () => {
 
     next.resolve();
     await settle();
-    await expect.element(page.getByLabelText('Batch ID')).toHaveValue(batchId);
+    await expect.element(batchIdField()).toHaveValue(batchId);
 
     await page.getByRole('button', { name: 'Retry' }).click();
     await expect.poll(() => api.getStatus.calls).toHaveLength(3);
@@ -211,7 +215,7 @@ describe('before a migration', () => {
     await reconnect();
     await settle();
 
-    await expect.element(page.getByLabelText('Batch ID')).toHaveValue(batchId);
+    await expect.element(batchIdField()).toHaveValue(batchId);
   });
 });
 
@@ -626,6 +630,33 @@ describe('a rollback', () => {
     await expect.element(map()).toMatchTextContent('On disk 4,000 files');
   });
 
+  for (const { name, cannotCount, count } of [
+    { name: 'the first count', cannotCount: true, count: () => page.getByRole('button', { name: 'Retry' }).click() },
+    { name: 'a later count', cannotCount: false, count: () => void reconnect() },
+  ]) {
+    test(`drops ${name} when it is still running`, async ({ api, open, settle }) => {
+      const server = await open({ onDisk: noFiles, inS3: library, cannotCount });
+      const counting = Promise.withResolvers<void>();
+      Object.assign(server, { cannotCount: false, counting: counting.promise });
+      await count();
+      api.on({
+        rollback: () => {
+          Object.assign(server, { onDisk: library, inS3: noFiles, counting: undefined });
+          return { status: 201, json: { rolledBack: 4000, failed: 0, total: 4000 } };
+        },
+      });
+
+      await rollBack();
+      await expect.element(title()).toHaveTextContent('Move your files to S3');
+
+      counting.resolve();
+      await settle();
+      expect(api.rollback).toHaveBeenCalled();
+      await expect.element(title()).toHaveTextContent('Move your files to S3');
+      await expect.element(map()).toMatchTextContent('On disk 4,000 files');
+    });
+  }
+
   test('says so when the files cannot be counted afterwards', async ({ api, open, settle }) => {
     const server = await open({ onDisk: noFiles, inS3: library });
     api.on({
@@ -703,6 +734,85 @@ describe('a rollback', () => {
     expect(api.rollback).toHaveBeenCalled();
     await expect.element(page.getByText('4,000 files were rolled back')).toBeVisible();
     await expect.element(page.getByText('Finished')).not.toBeInTheDocument();
+    await expect.element(batchIdField()).not.toBeInTheDocument();
+  });
+
+  test('of an older migration leaves the batch ID of the one that just ended', async ({
+    api,
+    nextPoll,
+    open,
+    settle,
+  }) => {
+    const originals = stored({ originals: 1000 }, 50 * GiB);
+    const thumbnails = stored({ thumbnails: 3000 });
+    const server = await open({ onDisk: originals, inS3: thumbnails });
+    api.on({
+      start: () => {
+        Object.assign(server, { onDisk: noFiles, inS3: library });
+        return { status: 201, json: { batchId } };
+      },
+      rollback: () => {
+        Object.assign(server, { onDisk: thumbnails, inS3: originals });
+        return { status: 201, json: { rolledBack: 3000, failed: 0, total: 3000 } };
+      },
+    });
+    await startButton().click();
+    await settle();
+    await nextPoll();
+    expect(api.start).toHaveBeenCalled();
+    await expect.element(page.getByText(batchId)).toBeVisible();
+
+    await rollBack(olderBatchId);
+    await settle();
+
+    expect(api.rollback).toHaveBeenCalledWith({ params: { batchId: olderBatchId } });
+    await expect.element(page.getByText('3,000 files were rolled back')).toBeVisible();
+    await expect.element(page.getByText(batchId)).toBeVisible();
+    await expect.element(batchIdField()).not.toBeInTheDocument();
+
+    // what is on disk now was rolled back, and not left there by the migration that ended
+    const isNotAboutFilesLeft = async () => {
+      await expect.element(title()).toHaveTextContent('Move your files to S3');
+      await expect.element(page.getByText(/^No file is waiting. If a file could not be moved/)).toBeVisible();
+    };
+    await isNotAboutFilesLeft();
+
+    // also when nothing on the page tells of the rollback any more
+    api.on({ start: () => ({ status: 400, json: { message: 'A storage migration is already in progress' } }) });
+    await startButton().click();
+    await settle();
+    expect(api.start).toHaveBeenCalled();
+    await expect.element(page.getByText('The migration was not started')).toBeVisible();
+    await expect.element(page.getByText('3,000 files were rolled back')).not.toBeInTheDocument();
+    await isNotAboutFilesLeft();
+  });
+
+  test('that could not do all files keeps the batch ID for another try', async ({ api, nextPoll, open, settle }) => {
+    const server = await open();
+    api.on({
+      start: () => {
+        Object.assign(server, { onDisk: noFiles, inS3: library });
+        return { status: 201, json: { batchId } };
+      },
+      rollback: () => {
+        Object.assign(server, { onDisk: stored({ thumbnails: 3000 }), inS3: stored({ originals: 1000 }, 50 * GiB) });
+        return { status: 201, json: { rolledBack: 3000, failed: 1000, total: 4000 } };
+      },
+    });
+    await startButton().click();
+    await settle();
+    await nextPoll();
+    expect(api.start).toHaveBeenCalled();
+
+    await rollBack();
+    await settle();
+
+    expect(api.rollback).toHaveBeenCalled();
+    await expect.element(page.getByText('3,000 files were rolled back, 1,000 were not')).toBeVisible();
+    await expect.element(title()).toHaveTextContent('Move your files to S3');
+    await expect.element(map()).not.toMatchTextContent('not counting your external libraries');
+    await expect.element(page.getByText(batchId)).toBeVisible();
+    await expect.element(batchIdField()).toHaveValue(batchId);
   });
 
   test('says how many were not', async ({ api, open, settle }) => {
@@ -714,6 +824,7 @@ describe('a rollback', () => {
 
     expect(api.rollback).toHaveBeenCalled();
     await expect.element(page.getByText('3,997 files were rolled back, 3 were not')).toBeVisible();
+    await expect.element(batchIdField()).toHaveValue(batchId);
   });
 
   test('says when no migration has the batch ID', async ({ api, open, settle }) => {
@@ -725,7 +836,7 @@ describe('a rollback', () => {
 
     expect(api.rollback).toHaveBeenCalled();
     await expect.element(page.getByText('Nothing was rolled back')).toBeVisible();
-    await expect.element(page.getByLabelText('Batch ID')).toHaveValue(batchId);
+    await expect.element(batchIdField()).toHaveValue(batchId);
   });
 
   test('is not called failed while the server may still be working on it', async ({ api, open, settle }) => {
