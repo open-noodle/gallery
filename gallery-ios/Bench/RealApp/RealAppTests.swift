@@ -12,7 +12,7 @@ import XCTest
   act()
 }
 
-/// The app that ships over 200,000 photos on a real server, touched as a user would: `tools/realbench.py`, which starts the server
+/// The app that ships over 200,000 photos on a real server, touched as a user would: `gallery-android/tools/realbench/ios.py`, which starts the server
 /// and installs the build. `testFirstSync` signs in; the others go on from there, and each says what it reached. It measures builds
 /// it was not made with, so it knows the app by what is on the screen only.
 @MainActor final class RealAppTests: XCTestCase {
@@ -29,7 +29,20 @@ import XCTest
     continueAfterFailure = false
     try XCTSkipIf(given["REALBENCH_URL"] == nil, "not asked for")
     XCUIDevice.shared.orientation = .portrait
+    try await requireFast(wait: 600)
     app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+  }
+
+  override func tearDown() async throws { try await requireFast(wait: 0) }
+
+  /// A device that saves power or is too warm is slower than it is. One that is warm from the last journey gets time to cool.
+  private func requireFast(wait: TimeInterval) async throws {
+    let device = ProcessInfo.processInfo
+    let end = Date().addingTimeInterval(wait)
+    while device.thermalState.rawValue >= ProcessInfo.ThermalState.serious.rawValue, Date() < end { try await Task.sleep(nanoseconds: 5_000_000_000) }
+    keep(["state": ["thermal": device.thermalState.rawValue, "lowPower": device.isLowPowerModeEnabled]])
+    XCTAssertFalse(device.isLowPowerModeEnabled, "Low Power Mode is on")
+    XCTAssertLessThan(device.thermalState.rawValue, ProcessInfo.ThermalState.serious.rawValue, "the device is too warm")
   }
 
   // MARK: The journeys
@@ -100,12 +113,14 @@ import XCTest
       XCTAssertTrue(tags.exists, seen("Tags"))
       button("Back").tap()
       XCTAssertTrue(button("Share").waitForExistence(timeout: 10), seen("Share"))
+      let first = texts()
       for _ in 0..<3 {
         let at = app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.5))
         at.press(
           forDuration: 0.02, thenDragTo: app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.5)),
           withVelocity: 2000, thenHoldForDuration: 0)
       }
+      XCTAssertNotEqual(texts(), first, "another photo")
       button("Back").tap()
       XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 10), seen("tab bar"))
     }
@@ -122,7 +137,7 @@ import XCTest
       waited.append(timed(any("filters-show"), { $0 == self.favorites }) { widget.tap() })
       tap("filters-show")
       XCTAssertTrue(photo.waitForExistence(timeout: 10), seen("photo"))
-      for _ in 0..<3 { fling(down: true) }
+      flingPhotos(3)
     }
     keep(["resultsMs": waited])
   }
@@ -153,11 +168,14 @@ import XCTest
       times.time("mapMs") { button("Map").tap() } until: { marker.exists }
       let map = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Map' AND elementType != %d", XCUIElement.ElementType.button.rawValue)).firstMatch
       XCTAssertTrue(map.exists, seen("Map"))
+      let whole = marker.label
       for _ in 0..<3 { map.pinch(withScale: 1.7, velocity: 3) }
       for (from, to) in [(0.8, 0.3), (0.3, 0.8), (0.8, 0.3)] {
         point(from, 0.35).press(forDuration: 0.02, thenDragTo: point(to, 0.35), withVelocity: 1500, thenHoldForDuration: 0)
         Thread.sleep(forTimeInterval: 0.7)
       }
+      // Here and not before: the markers follow a moment after the map.
+      XCTAssertNotEqual(marker.exists ? marker.label : "", whole, "the map came closer")
       for _ in 0..<3 { map.pinch(withScale: 0.6, velocity: -3) }
       XCTAssertTrue(marker.waitForExistence(timeout: 10), seen("marker"))
     }
@@ -174,8 +192,9 @@ import XCTest
       // Home, with half of all photos.
       let place = app.cells.containing(NSPredicate(format: "label BEGINSWITH 'Berlin'")).firstMatch
       reach(place, tries: 30)
+      XCTAssertFalse(photo.exists, "a photo before the page with it")
       times.time("placeMs") { place.tap() } until: { photo.exists }
-      for _ in 0..<2 { fling(down: true) }
+      flingPhotos(2)
     }
   }
 
@@ -189,8 +208,9 @@ import XCTest
       toListTop(people)
       let person = people.matching(NSPredicate(format: "label BEGINSWITH 'Person 001'")).firstMatch
       reach(person)
+      XCTAssertFalse(photo.exists, "a photo before the page with it")
       times.time("personMs") { person.tap() } until: { photo.exists }
-      for _ in 0..<2 { fling(down: true) }
+      flingPhotos(2)
     }
   }
 
@@ -207,8 +227,9 @@ import XCTest
       fling(down: false)
       let big = all.matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
       reach(big, tries: 30)
-      times.time("\(identifier)Ms") { big.tap() } until: { photo.exists && !all.firstMatch.exists }
-      for _ in 0..<4 { fling(down: true) }
+      XCTAssertFalse(photo.exists, "a photo before the page with it")
+      times.time("\(identifier)Ms") { big.tap() } until: { photo.exists }
+      flingPhotos(4)
     }
   }
 
@@ -217,12 +238,14 @@ import XCTest
       let card = any("memory-card")
       XCTAssertTrue(card.waitToExist(timeout: 15), seen("memory-card"))
       times.time("memoryMs") { card.tap() } until: { any("memory-photo").exists }
+      let shown = any("memory-photo").value as? String
       // It goes on by itself, and then by hand.
       Thread.sleep(forTimeInterval: 8)
       for _ in 0..<3 {
         point(0.85, 0.5).tap()
         Thread.sleep(forTimeInterval: 0.8)
       }
+      XCTAssertNotEqual(any("memory-photo").value as? String, shown, "the memory went on")
       tap("memory-close")
       XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 10), seen("tab bar"))
     }
@@ -233,8 +256,9 @@ import XCTest
       for (name, row) in [("favorites", "quick-favorites"), ("trash", "library-trash")] {
         openCollections()
         reach(any(row))
+        XCTAssertFalse(photo.exists, "a photo before the page with it")
         times.time("\(name)Ms") { any(row).tap() } until: { photo.exists }
-        for _ in 0..<2 { fling(down: true) }
+        flingPhotos(2)
       }
       openCollections()
       reach(any("library-folders"))
@@ -245,6 +269,7 @@ import XCTest
         screenStill(upTo: 2)
       }
       XCTAssertTrue(any("folder-photo").exists, seen("folder-photo"))
+      // How many there are in one is not known.
       for _ in 0..<2 { fling(down: true) }
     }
   }
@@ -324,6 +349,9 @@ import XCTest
   private func any(_ identifier: String) -> XCUIElement {
     app.descendants(matching: .any).matching(identifier: identifier).firstMatch
   }
+
+  /// All that is written on the screen: the viewer says the photo's day and time.
+  private func texts() -> [String] { app.staticTexts.allElementsBoundByIndex.map(\.label) }
 
   private func button(_ label: String) -> XCUIElement { app.buttons[label].firstMatch }
 
@@ -415,6 +443,13 @@ import XCTest
   }
 
   /// A page's row or button that may be further down, or above.
+  /// On a page of many photos that has just opened.
+  private func flingPhotos(_ times: Int) {
+    let before = photo.label
+    for _ in 0..<times { fling(down: true) }
+    XCTAssertNotEqual(photo.label, before, "the photos moved")
+  }
+
   /// Flings a list back until its first row stays where it is.
   private func toListTop(_ rows: XCUIElementQuery) {
     func first() -> String { rows.firstMatch.exists ? "\(rows.firstMatch.label) \(rows.firstMatch.frame)" : "" }

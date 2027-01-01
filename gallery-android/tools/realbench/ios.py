@@ -48,6 +48,7 @@ JOURNEYS = [
     'FirstSync', 'ColdStart', 'TimelineFling', 'TimelineScrub', 'PhotoAndDetails', 'SearchFilter', 'SearchName', 'Map', 'Place', 'People', 'Album',
     'Space', 'Memories', 'LibraryPages']
 UNRECORDED = {'FirstSync', 'ColdStart'}
+STEPS = [IOS / 'Bench' / 'RealApp' / 'RealAppTests.swift', IOS / 'Bench' / 'Drive' / 'Drive.swift']
 JOURNEY_LIMIT_S = 1200
 
 
@@ -85,14 +86,23 @@ def lock_accounts():
     return new
 
 
+class Door:
+    """The port it has, and when the server was asked something through it."""
+    def __init__(self):
+        self.number, self.heard = None, []
+
+
 @contextlib.contextmanager
 def door(host, port, to):
     """Passes connections to `host`:`port` on to this computer's `to`. Shut when the block ends, whatever ends it."""
     loop = asyncio.new_event_loop()
+    opened = Door()
 
-    async def pump(reader, writer):
+    async def pump(reader, writer, asks=False):
         try:
             while data := await reader.read(1 << 16):
+                if asks:
+                    opened.heard.append(time.time())
                 writer.write(data)
                 await writer.drain()
             if writer.can_write_eof():
@@ -107,7 +117,7 @@ def door(host, port, to):
             writer.close()
             return
         try:
-            await asyncio.gather(pump(reader, outside), pump(inside, writer))
+            await asyncio.gather(pump(reader, outside, asks=True), pump(inside, writer))
         except asyncio.CancelledError:
             pass  # the door is shut
         finally:
@@ -126,7 +136,8 @@ def door(host, port, to):
     server = None
     try:
         server = asyncio.run_coroutine_threadsafe(asyncio.start_server(visit, host, port), loop).result(10)
-        yield server.sockets[0].getsockname()[1]
+        opened.number = server.sockets[0].getsockname()[1]
+        yield opened
     finally:
         if server:
             asyncio.run_coroutine_threadsafe(shut(server), loop).result(10)
@@ -145,24 +156,32 @@ def xcodebuild(log, *args, cwd=IOS, env=None):
         raise Unusable(f'xcodebuild: {why[:1500]} ({log})')
 
 
+def build_number(commit):
+    """Of its own for every commit, so that the device can be asked which one it has."""
+    return str(int(commit[:7], 16) + 1)
+
+
 def app(ref, simulated):
     commit = builds.commit_of(ref)
     home = CACHE / commit
     data = home / ('dd-sim' if simulated else 'dd')
     products = 'Release-iphonesimulator' if simulated else 'Release-iphoneos'
-    bundle, done = data / 'Build' / 'Products' / products / 'GalleryPreview.app', data / 'realbench-done'
+    bundle, done = data / 'Build' / 'Products' / products / 'GalleryPreview.app', data / 'realbench-numbered'
     if not done.exists():
         source = home / 'src' / 'gallery-ios'
         if not source.exists():
-            (home / 'src').mkdir(parents=True)
-            builds.export(commit, home / 'src')
+            home.mkdir(parents=True, exist_ok=True)
+            with tempfile.TemporaryDirectory(dir=home) as partial:
+                builds.export(commit, partial)
+                os.rename(partial, home / 'src')
+                os.mkdir(partial)  # for its own removal
         for tool in ('openapi', 'strings', 'fetch-sqlite'):
             subprocess.run(['node', f'tools/{tool}.mjs'], cwd=source, check=True, stdout=subprocess.DEVNULL)
         subprocess.run(['xcodegen', '-q'], cwd=source, check=True)
         xcodebuild(
             home / f'{data.name}.log', '-project', 'GalleryPreview.xcodeproj', '-scheme', 'GalleryPreview', '-configuration', 'Release',
             '-destination', f"generic/platform=iOS{' Simulator' if simulated else ''}", '-derivedDataPath', str(data),
-            f'MARKETING_VERSION={builds.version_name(ref)}', *(['ARCHS=arm64'] if simulated else ['-allowProvisioningUpdates']), 'build', cwd=source)
+            f'MARKETING_VERSION={builds.version_name(ref)}', f'CURRENT_PROJECT_VERSION={build_number(commit)}', *(['ARCHS=arm64'] if simulated else ['-allowProvisioningUpdates']), 'build', cwd=source)
         done.touch()
     return commit, bundle
 
@@ -206,6 +225,31 @@ def replace_app(udid, bundle, simulated):
     subprocess.run([*control, 'install', 'app', '--device', udid, str(bundle)], check=True, stdout=subprocess.DEVNULL)
 
 
+def require_installed(udid, commit, simulated):
+    if simulated:
+        return
+    with tempfile.NamedTemporaryFile(suffix='.json') as out:
+        subprocess.run(['xcrun', 'devicectl', 'device', 'info', 'apps', '--device', udid, '--bundle-id', APP, '--json-output', out.name],
+                       check=True, stdout=subprocess.DEVNULL)
+        apps = json.load(out)['result']['apps']
+    if [a.get('bundleVersion') for a in apps] != [build_number(commit)]:
+        raise Unusable(f'the app on the device is not the build of {commit}')
+
+
+def require_heard(passes, heard, began):
+    """The app starts anew for each pass and asks the server then. One that cannot reach it still scrolls, and faster: no pictures to load."""
+    for start, end in passes or [[began, float('inf')]]:
+        if not any(began <= at <= end for at in heard):
+            raise Unusable('the device did not reach the server in every pass')
+        began = end
+
+
+def require_seen(journeys):
+    """Not one in a whole run is Instruments not seeing them, as after a change in Xcode, rather than a perfect app."""
+    if not any(any(kept['lateFrames']['values']) for kept in journeys.values() if 'lateFrames' in kept):
+        raise Unusable('Instruments saw not one late frame in the whole run')
+
+
 def summary(tests, timed):
     """Every pass of every metric. XCTest leaves its first pass out; what the driver timed itself has it apart."""
     kept = {
@@ -224,7 +268,10 @@ def summary(tests, timed):
 def hitches(table, began):
     """The app's rows of Instruments' table of hitches: when, in seconds since 1970, and how many ms a frame came late."""
     known, found = {}, []
-    for row in xml.etree.ElementTree.fromstring(table).iter('row'):
+    root = xml.etree.ElementTree.fromstring(table)
+    if root.find('.//schema[@name="hitches"]') is None:
+        raise Unusable('the recording has no table of hitches')
+    for row in root.iter('row'):
         cells = {}
         for cell in row:
             if 'id' in cell.attrib:
@@ -280,15 +327,18 @@ def recorded(trace):
     return hitches(export('--xpath', '/trace-toc/run/data/table[@schema="hitches"]'), began), began, ended
 
 
-def journey(udid, made, name, folder, env, simulated=False):
-    """One test of the driver, on a device with Instruments beside it."""
+def journey(udid, made, name, folder, env, heard, simulated=False):
+    """(what was measured, the device's state) of one test of the driver, on a device with Instruments beside it."""
+    began = time.time()
     if simulated or name in UNRECORDED:
-        kept, _ = drive(udid, made, name, folder, env)
-        return kept
+        kept, passes, state = drive(udid, made, name, folder, env)
+        require_heard(passes, heard, began)
+        return kept, state
     trace = folder / f'{name}.trace'
     with recording(udid, trace):
-        kept, passes = drive(udid, made, name, folder, env)
-    return kept | late(passes, *recorded(trace))
+        kept, passes, state = drive(udid, made, name, folder, env)
+    require_heard(passes, heard, began)
+    return kept | late(passes, *recorded(trace)), state
 
 
 def drive(udid, made, name, folder, env):
@@ -310,25 +360,36 @@ def drive(udid, made, name, folder, env):
         for attachment in test['attachments']:
             if re.match('realbench', attachment.get('suggestedHumanReadableName', '')):
                 timed.update(json.loads((kept / attachment['exportedFileName']).read_text()))
-    passes = timed.pop('passes', [])
-    return summary(metrics, timed), passes
+    passes, state = timed.pop('passes', []), timed.pop('state', None)
+    return summary(metrics, timed), passes, state
 
 
-def measure(udid, device, ref, commit, bundle, made, out, folder, env, earlier=None):
-    replace_app(udid, bundle, device['simulated'])
+def measure(udid, device, ref, commit, bundle, made, out, folder, env, heard, resume=None):
     result = {
-        'ref': ref, 'commit': commit, 'image': library.IMAGE, 'photos': library.PHOTOS, 'seed': library.SEED, 'library': library.VERSION, 'device': device,
-        'load': [*(earlier or {}).get('load', []), os.getloadavg()[0]], 'journeys': {}}
+        'ref': ref, 'commit': commit, 'image': library.IMAGE, 'photos': library.PHOTOS, 'seed': library.SEED, 'library': library.VERSION,
+        'driver': library.driver(*STEPS), 'device': device, 'load': [os.getloadavg()[0]], 'states': [], 'journeys': {}}
     if 'PASSES' in env:
         result['trial'] = True
 
     def measured(name):
         print(f'{ref} {name}', flush=True)
-        kept = journey(udid, made, name, folder, env, device['simulated'])
+        kept, state = journey(udid, made, name, folder, env, heard, device['simulated'])
+        result['states'].append({'at': name, **(state or {})})
         result['load'].append(round(os.getloadavg()[0], 2))
         return kept
 
+    earlier = resume and library.earlier(resume, result)
+    if earlier:
+        for key in ('load', 'states'):
+            result[key] = earlier[key] + result[key]
+    replace_app(udid, bundle, device['simulated'])
+    require_installed(udid, commit, device['simulated'])
     library.journeys(result, JOURNEYS, measured, out, earlier)
+    # Another session may have put its own build there meanwhile, or its own photos on the server.
+    library.require_whole()
+    require_installed(udid, commit, device['simulated'])
+    if not device['simulated']:
+        require_seen(result['journeys'])
     library.keep(result, out)
 
 
@@ -341,6 +402,7 @@ def main():
     args = parser.parse_args()
     if args.resume and len(args.refs) > 1:
         parser.error('--resume goes with one REF')
+    held = library.hold()
     try:
         device = about(args.device)
         if device['simulated'] and not args.trial:
@@ -362,7 +424,7 @@ def main():
                 out = args.resume.with_suffix('.json') if args.resume else folder / f'{len(list(folder.glob("*.json"))) + 1}-{ref[:11]}.json'
                 with door(host, DOOR_PORT, library.PORT) as port:
                     measure(args.device, device, ref, commit, bundle, made, out, logs, {
-                        'URL': f'http://{host}:{port}', 'EMAIL': library.EMAIL, 'PASSWORD': password, **passes}, args.resume and library.earlier(args.resume, commit))
+                        'URL': f'http://{host}:{port.number}', 'EMAIL': library.EMAIL, 'PASSWORD': password, **passes}, port.heard, args.resume)
         finally:
             library.testserver('down')
         print(folder)

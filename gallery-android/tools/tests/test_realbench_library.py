@@ -5,6 +5,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import unittest.mock
 
 sys.path.insert(0, str(pathlib.Path(__file__).parents[1] / 'realbench'))
 
@@ -29,6 +30,16 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(['realbench', '28811', 'gna-testserver-realbench-gallery'], one[:3])
         self.assertEqual(['realbench2', '28911', 'gna-testserver-realbench2-gallery'], two[:3])
         self.assertEqual(one[3], two[3])
+
+
+class HoldTest(unittest.TestCase):
+    def test_a_server_in_use_is_not_taken_by_a_second_run(self):
+        with tempfile.TemporaryDirectory() as folder, unittest.mock.patch.object(library, 'CACHE', pathlib.Path(folder)):
+            first = library.hold()
+            with self.assertRaisesRegex(SystemExit, 'REALBENCH_SERVER'):
+                library.hold()
+            first.close()
+            library.hold().close()
 
 
 class CopyTest(unittest.TestCase):

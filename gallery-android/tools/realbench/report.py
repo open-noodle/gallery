@@ -47,7 +47,9 @@ IOS = [
     *((journey[0].upper() + journey[1:], f'{name}Ms', f'{what}, ms', 1) for journey, name, what in WAITS),
     *((journey[0].upper() + journey[1:], metric, f'{name}, {what}', scale) for journey, name in MOVES for metric, what, scale in (
         ('lateFrames', 'late frames', 1), ('lateMsPerS', 'late, ms per s', 1), ('latestFrameMs', 'latest frame, ms', 1),
-        (f'{XCTEST}Memory-de.opennoodle.gallery.preview.physical_peak', 'memory, MB', 1 / 1024),
+        (f'{XCTEST}Memory-de.opennoodle.gallery.preview.physical', 'memory, MB', 1 / 1024),
+        # Hardly the journey's: the launch takes most, and it is not in the passes.
+        (f'{XCTEST}Memory-de.opennoodle.gallery.preview.physical_peak', 'most memory since the launch, MB', 1 / 1024),
         (f'{XCTEST}CPU-de.opennoodle.gallery.preview.time', 'processor, s', 1),
     )),
 ]
@@ -62,7 +64,17 @@ def passes(result, journey, metric, scale):
         first, counted = kept.get('first'), kept['values']
     else:
         first, counted = (None, kept) if len(kept) == 1 else (kept[0], kept[1:])
+        # Which pass is missing is not known, so none is called the first.
+        if missing(result, journey, metric):
+            first, counted = None, kept
     return None if first is None else first * scale, [value * scale for value in counted]
+
+
+def missing(result, journey, metric):
+    kept = result['journeys'].get(journey, {})
+    if not isinstance(kept.get(metric), list):
+        return 0
+    return max(len(runs) for runs in kept.values()) - len(kept[metric])
 
 
 def verdict(repeated, other):
@@ -81,6 +93,9 @@ def shown(value):
 
 
 def table(results):
+    for key in ('library', 'driver'):
+        if len({str(r.get(key)) for r in results}) > 1:
+            raise SystemExit(f'not comparable, the results have another {key} each: put them in folders of their own')
     commits = [r['commit'] for r in results]
     base = max(commits, key=lambda commit: (commits.count(commit), -commits.index(commit)))
     others = [k for k, commit in enumerate(commits) if commit != base]
@@ -95,6 +110,8 @@ def table(results):
     for journey, metric, name, scale in [*ANDROID, *IOS]:
         found = [passes(result, journey, metric, scale) for result in results]
         if any(found):
+            if gone := max(missing(result, journey, metric) for result in results):
+                name += f' ({gone} pass missing)'
             row(name, [statistics.median(p[1]) if p else None for p in found])
             if any(p and p[0] is not None for p in found):
                 row(f'{name}, first pass', [p[0] if p else None for p in found])

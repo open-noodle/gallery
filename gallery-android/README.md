@@ -97,11 +97,12 @@ tools/compare.py ci --base main         # whether the branch has the results its
 
 `tools/bench.py` above says which drawing change made something slower, in an app put together for it. This one says what a user
 gets: the build that ships, driven by touch, over 200,000 photos on a throwaway server. It compares any builds since v6.0.1 and needs
-no upkeep for a new screen, only when a step it takes has moved. CI does not run it.
+no upkeep for a new screen, only when a step it takes has moved. CI does not run it. **How to run it, step by step:
+`tools/realbench/README.md`.**
 
 ```bash
 uv run --with pillow --with piexif tools/realbench/library.py up          # once: makes the library, a few minutes
-tools/realbench/run.py SERIAL v6.0.1 HEAD v6.0.1                          # about ten minutes a build
+tools/realbench/run.py SERIAL v6.0.1 HEAD v6.0.1                          # about half an hour a build
 tools/realbench/run.py SERIAL v6.1.0   # with REALBENCH_SERVER=2 in front: beside a run on another device
 tools/realbench/report.py bench/real-results/DATE/MODEL                   # a table; add it to the pull request
 ```

@@ -70,6 +70,13 @@ class DoorTest(unittest.TestCase):
             with self.assertRaisesRegex(ios.Unusable, 'bob@test.local'):
                 ios.lock_accounts()
 
+    def test_a_pass_in_which_the_server_heard_nothing_is_no_result(self):
+        ios.require_heard([[10, 20], [25, 35]], [5, 21], 0)
+        with self.assertRaisesRegex(ios.Unusable, 'did not reach the server'):
+            ios.require_heard([[10, 20], [25, 35]], [5, 9], 0)
+        with self.assertRaisesRegex(ios.Unusable, 'did not reach the server'):
+            ios.require_heard([], [5], 6)
+
     def test_two_runs_have_two_passwords(self):
         with mock.patch.object(ios, 'change_password'), mock.patch.object(ios, 'refused', lambda email: True):
             self.assertNotEqual(ios.lock_accounts(), ios.lock_accounts())
@@ -84,15 +91,31 @@ class DoorTest(unittest.TestCase):
             server = await asyncio.start_server(echo, '127.0.0.1', 0)
             to = server.sockets[0].getsockname()[1]
             with ios.door('127.0.0.1', 0, to) as port:
-                reader, writer = await asyncio.open_connection('127.0.0.1', port)
+                reader, writer = await asyncio.open_connection('127.0.0.1', port.number)
                 writer.write(b'hello')
                 self.assertEqual(b'back hello', await reader.read(100))
+                self.assertTrue(port.heard)
                 writer.close()
             with self.assertRaises(OSError):
-                await asyncio.open_connection('127.0.0.1', port)
+                await asyncio.open_connection('127.0.0.1', port.number)
             server.close()
 
         asyncio.run(scene())
+
+
+class BlindTest(unittest.TestCase):
+    def test_a_recording_without_the_table_is_not_a_smooth_journey(self):
+        with self.assertRaisesRegex(ios.Unusable, 'no table of hitches'):
+            ios.hitches('<trace-query-result/>', 0)
+
+    def test_a_run_in_which_instruments_saw_nothing_at_all_is_no_result(self):
+        none, one = {'lateFrames': {'values': [0, 0]}}, {'lateFrames': {'values': [0, 1]}}
+        ios.require_seen({'Map': none, 'Place': one})
+        with self.assertRaisesRegex(ios.Unusable, 'not one late frame'):
+            ios.require_seen({'Map': none, 'Place': none})
+
+    def test_the_build_says_which_commit_it_is(self):
+        self.assertEqual('15', ios.build_number('000000eabc'))
 
 
 if __name__ == '__main__':

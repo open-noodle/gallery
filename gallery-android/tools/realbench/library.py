@@ -12,16 +12,23 @@ import argparse
 import collections
 import concurrent.futures
 import datetime
+import fcntl
+import hashlib
 import json
 import os
 import pathlib
 import random
 import shutil
 import subprocess
+import sys
 import tempfile
 import time
 import urllib.request
 import uuid
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
+
+from bench import Unusable
 
 SEED = 20261231
 PHOTOS = 200_000
@@ -123,6 +130,11 @@ def count() -> int:
     return int(psql('''SELECT count(*) FROM asset WHERE "deletedAt" IS NULL AND visibility = 'timeline';'''))
 
 
+def require_whole():
+    if (photos := count()) != PHOTOS:
+        raise Unusable(f'the library has {photos} photos, not {PHOTOS}')
+
+
 def ping() -> bool:
     try:
         with urllib.request.urlopen(f'http://127.0.0.1:{PORT}/api/server/ping', timeout=5) as answer:
@@ -133,7 +145,8 @@ def ping() -> bool:
 
 def testserver(action):
     subprocess.run([TESTSERVER, action, 'gallery'], check=True, env={
-        **os.environ, 'GNA_SET': SET, 'GNA_PORT_OFFSET': str(PORT - 24811), 'GNA_GALLERY_IMAGE': IMAGE})
+        # Its passwords are known: this computer only, whatever the shell says. ios.py changes them before it opens a door.
+        **os.environ, 'GNA_BIND': '127.0.0.1', 'GNA_SET': SET, 'GNA_PORT_OFFSET': str(PORT - 24811), 'GNA_GALLERY_IMAGE': IMAGE})
 
 
 class Api:
@@ -294,6 +307,18 @@ def restore():
         in_volume(volume, COPY, f'tar -xf /copy/{volume}.tar -C /volume')
 
 
+def hold():
+    """This server for one run, until what is returned is closed or the process ends."""
+    CACHE.mkdir(parents=True, exist_ok=True)
+    lock = open(CACHE / f'{SET}.lock', 'w')
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        lock.close()
+        raise SystemExit(f'another run has server {SERVER}: put REALBENCH_SERVER={SERVER + 1} in front')
+    return lock
+
+
 def up():
     """Always the library as it was made: a server left from before may have been changed."""
     testserver('down')
@@ -330,14 +355,25 @@ def keep(result, out):
     out.with_suffix('.partial').unlink(missing_ok=True)
 
 
-def earlier(partial, commit):
+def earlier(partial, result):
+    """What an earlier run had, if it measured the same thing as `result` is going to, in the same way and on the same kind of device."""
     before = json.loads(pathlib.Path(partial).read_text())
-    if (before['commit'], before['library']) != (commit, VERSION):
-        raise SystemExit(f"{partial} is of {before['commit']} and library {before['library']}, not {commit} and {VERSION}")
+    for key in ('commit', 'library', 'image', 'driver', 'device', 'trial'):
+        if before.get(key) != result.get(key):
+            raise SystemExit(f'{partial} has another {key}: {before.get(key)}, not {result.get(key)}')
     return before
+
+
+def driver(*sources):
+    """Which steps measured: two results of different steps cannot be compared."""
+    sha = hashlib.sha256()
+    for path in sorted(sources):
+        sha.update(path.name.encode() + b'\0' + path.read_bytes())
+    return sha.hexdigest()[:12]
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('action', choices=['up', 'down'])
-    up() if parser.parse_args().action == 'up' else testserver('down')
+    action, held = parser.parse_args().action, hold()
+    up() if action == 'up' else testserver('down')

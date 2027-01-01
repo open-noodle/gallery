@@ -67,7 +67,8 @@ The app (not the bench) subscribes to MetricKit (`App/SystemReporting.swift`): c
 ## The real app over a large library
 
 The bench above draws a made-up library in an app put together for it. This one says what a user gets: the app itself, any commit, driven
-by touch over the 200,000 photos on a throwaway server that Android is measured with (`gallery-android/README.md`, same title).
+by touch over the 200,000 photos on a throwaway server that Android is measured with (`gallery-android/README.md`, same title). **How to run it, step by step:
+`gallery-android/tools/realbench/README.md`.**
 
 ```bash
 xcrun devicectl list devices                                          # the UDID

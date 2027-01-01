@@ -225,7 +225,8 @@ class RealApp(private val device: UiDevice, private val port: Int) {
     return last
   }
 
-  private fun clear(bounds: Rect?) = bounds != null && bounds.centerY() in (height * .15f).toInt()..(height * .82f).toInt()
+  // On a tall screen the first row of a page stands at an eighth of it.
+  private fun clear(bounds: Rect?) = bounds != null && bounds.centerY() in (height * .11f).toInt()..(height * .82f).toInt()
 
   fun awaitOne(what: Pattern) {
     device.wait(Until.hasObject(By.res(what)), TIMEOUT).let { if (it != true) missing(what.pattern()) }
@@ -236,6 +237,23 @@ class RealApp(private val device: UiDevice, private val port: Int) {
     still { device.findObject(By.res(what))?.visibleBounds }
     val all = device.findObjects(By.res(what)).map { it.visibleBounds }.filter { it.centerY() in (height * from).toInt()..(height * .8f).toInt() }
     all.firstOrNull()?.let { Point(it.centerX(), it.centerY()) } ?: missing("${what.pattern()} in the middle")
+  }
+
+  /** On a page of many photos that has just opened. */
+  fun flingPhotos(times: Int) {
+    // A place has a grid of its own, whose cells are tagged.
+    fun now() = steady { device.findObjects(By.res("photo")).ifEmpty(::photos).map { it.contentDescription to it.visibleBounds } }
+    val before = now()
+    repeat(times) { fling(down = true) }
+    if (now() == before) fail("the photos did not move")
+  }
+
+  /** All that the node with [tag] and those in it say. */
+  fun says(tag: String): String = steady { all(tag(tag)) }
+
+  fun awaitChange(tag: String, from: String) {
+    val deadline = SystemClock.uptimeMillis() + TIMEOUT
+    while (says(tag) == from) if (SystemClock.uptimeMillis() > deadline) fail("$tag still says $from") else SystemClock.sleep(50)
   }
 
   /** Flings the list of [what] back until its first one stays where it is. */

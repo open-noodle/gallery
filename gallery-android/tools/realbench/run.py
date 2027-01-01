@@ -7,7 +7,7 @@ A REF is a tag or a commit, measured in the order given. Name one twice, first a
 is the noise that report.py holds the others to. Results go to bench/real-results/DATE/MODEL/N-REF.json.
 
 It replaces the app `de.opennoodle.gallery.preview` on the device and everything in it, and never touches the store app. Plug the
-device in, unlock it and leave it alone; about ten minutes a build. A run that is disturbed ends with an error and leaves no result,
+device in, unlock it and leave it alone; about half an hour a build. A run that is disturbed ends with an error and leaves no result,
 but a .partial that --resume goes on from.
 """
 import argparse
@@ -35,6 +35,8 @@ RESULTS = builds.ANDROID / 'bench' / 'real-results'
 JOURNEYS = ['coldStart', 'timelineFling', 'timelineScrub', 'photoAndDetails', 'searchFilter', 'searchName', 'map', 'place', 'people', 'album', 'space',
             'memories', 'libraryPages']
 JOURNEY_LIMIT_S = 1200
+THROTTLED = 2  # Android's moderate: 1 is said to change nothing a user notices
+STEPS = builds.ANDROID / 'bench' / 'src' / 'main' / 'kotlin' / 'de' / 'opennoodle' / 'gallery' / 'bench'
 TRIAL = ['-e', 'iterations', '1', '-e', 'androidx.benchmark.suppressErrors', 'EMULATOR']
 
 
@@ -60,6 +62,10 @@ def summary(data):
             continue
         for label, value in (('p50', lambda v: percentile(v, .5)), ('p99', lambda v: percentile(v, .99)), ('max', max)):
             kept[f'{name}:{label}'] = [round(value(frames), 2) for frames in metric['runs']]
+    most = max(map(len, kept.values()))
+    # Macrobenchmark now and then leaves one pass out of the totals: report.py says so. More is not a measurement.
+    if short := [name for name, runs in kept.items() if len(runs) < most - 1]:
+        raise bench.Unusable(f"passes are missing of {', '.join(short)}")
     return kept
 
 
@@ -72,6 +78,14 @@ def install(device, package, apk, sha256):
     """Only what is not there: some devices ask their owner every time."""
     if installed_hash(device, package) != sha256:
         device.adb('install', '-r', '-t', str(apk))
+
+
+def require_server(device, when):
+    """Asked from the device: without the server the app still scrolls, and faster, for it has no pictures to load."""
+    # nc hangs up when it has nothing more to send: the answer needs a second.
+    asked = f"(printf 'GET /api/server/ping HTTP/1.0\\r\\n\\r\\n'; sleep 1) | toybox nc -w 5 127.0.0.1 {library.PORT}"
+    if f'tcp:{library.PORT} tcp:{library.PORT}' not in device.adb('reverse', '--list') or 'pong' not in device.shell(asked):
+        raise bench.Unusable(f'the device did not reach the server {when}')
 
 
 def journey(device, name, trial=False):
@@ -87,8 +101,7 @@ def journey(device, name, trial=False):
     if not re.search(r'^OK \(1 test\)', said, re.M):
         why = next((line for line in said.splitlines() if re.search(r'(Error|Exception)\b', line)), said.strip()[-500:])
         raise bench.Unusable(f'{name}: {why[:1500]}')
-    if not library.ping():
-        raise bench.Unusable(f'the server was gone after {name}')
+    require_server(device, f'after {name}')
 
 
 def compile_with_profile(device):
@@ -103,10 +116,9 @@ def compile_with_profile(device):
         raise bench.Unusable(f'the app is not compiled with its profile: {status and status[1]}')
 
 
-def measure(device, build, out, traces, trial=False, sleep=time.sleep, now=time.monotonic, earlier=None):
+def measure(device, build, out, traces, trial=False, sleep=time.sleep, now=time.monotonic, resume=None):
     bench.require_usable(device)
-    if (photos := library.count()) != library.PHOTOS:
-        raise bench.Unusable(f'the library has {photos} photos')
+    library.require_whole()
     device.adb('reverse', f'tcp:{library.PORT}', f'tcp:{library.PORT}')
     install(device, APP, build.apk, build.sha256)
     if installed_hash(device) != build.sha256:
@@ -114,7 +126,8 @@ def measure(device, build, out, traces, trial=False, sleep=time.sleep, now=time.
 
     result = {
         'ref': build.ref, 'commit': build.commit, 'sha256': build.sha256, 'image': library.IMAGE, 'photos': library.PHOTOS,
-        'seed': library.SEED, 'library': library.VERSION, 'device': bench.device_info(device), 'conditions': [bench.conditions(device, 'start')], 'journeys': {}}
+        'seed': library.SEED, 'library': library.VERSION,
+        'driver': library.driver(*STEPS.glob('RealApp*.kt'), STEPS / 'LateFrames.kt', STEPS / 'Touch.kt'), 'device': bench.device_info(device), 'conditions': [bench.conditions(device, 'start')], 'journeys': {}}
     if trial:
         result['trial'] = True
     del result['device']['compile']  # not for speed here, but by its profile: compile_with_profile
@@ -122,6 +135,7 @@ def measure(device, build, out, traces, trial=False, sleep=time.sleep, now=time.
     def measured(name):
         bench.cool(device, sleep, now)
         bench.require_usable(device)
+        require_server(device, f'before {name}')
         print(f'{build.ref} {name}', flush=True)
         journey(device, name, trial)
         if name == 'firstSync':
@@ -132,12 +146,16 @@ def measure(device, build, out, traces, trial=False, sleep=time.sleep, now=time.
             kept = summary(json.loads(device.shell('cat', f'{OUT}/{DRIVER}-benchmarkData.json')))
             if traces:
                 device.adb('pull', OUT, str(traces / f'{out.stem}-{name}'))
-        result['conditions'].append(bench.conditions(device, name))
+        result['conditions'].append(after := bench.conditions(device, name))
+        if (after['status'] or 0) >= THROTTLED:
+            raise bench.Unusable(f"the device was throttled after {name}: thermal status {after['status']}")
         return kept
 
+    earlier = resume and library.earlier(resume, result)
     if earlier:
         result['conditions'] = earlier['conditions'] + result['conditions']
     library.journeys(result, ['firstSync', *JOURNEYS], measured, out, earlier)
+    library.require_whole()
     # The driver may not have measured another app than the one that was installed.
     if installed_hash(device) != build.sha256:
         raise bench.Unusable('the app was replaced during the run')
@@ -154,7 +172,7 @@ def main():
     args = parser.parse_args()
     if args.resume and len(args.refs) > 1:
         parser.error('--resume goes with one REF')
-    device = Device(args.serial)
+    device, held = Device(args.serial), library.hold()
     try:
         bench.require_usable(device)
         # All that needs this computer's processor comes before the first measurement.
@@ -169,7 +187,7 @@ def main():
             # The same server for each: as it was made, with nothing of the build before.
             library.up()
             out = args.resume.with_suffix('.json') if args.resume else folder / f'{len(list(folder.glob("*.json"))) + 1}-{build.ref[:11]}.json'
-            measure(device, build, out, args.traces, args.trial, earlier=args.resume and library.earlier(args.resume, build.commit))
+            measure(device, build, out, args.traces, args.trial, resume=args.resume)
         device.shell('pm', 'clear', APP)
         print(f'report.py {folder}')
     except (bench.Unusable, subprocess.SubprocessError) as problem:

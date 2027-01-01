@@ -45,7 +45,8 @@ class IosTest(unittest.TestCase):
         'ColdStart': {'com.apple.dt.XCTMetric_ApplicationLaunch-AppLaunch.duration': {'unit': 's', 'values': [.09, .1, .11]}},
         'Map': {
             'mapMs': {'unit': 'ms', 'values': [500, 700, 600], 'first': 900}, 'lateMsPerS': {'unit': 'ms per s', 'values': [1, 3, 2]},
-            f'com.apple.dt.XCTMetric_Memory-{PREVIEW}.physical_peak': {'unit': 'kB', 'values': [512_000, 512_000, 614_400]}}}}
+            f'com.apple.dt.XCTMetric_Memory-{PREVIEW}.physical': {'unit': 'kB', 'values': [512_000, 512_000, 614_400]},
+            f'com.apple.dt.XCTMetric_Memory-{PREVIEW}.physical_peak': {'unit': 'kB', 'values': [1_024_000]}}}}
 
     def test_an_ios_result_is_shown_in_the_same_table(self):
         lines = report.table([self.RESULT]).splitlines()
@@ -54,9 +55,23 @@ class IosTest(unittest.TestCase):
         self.assertIn('| Map, open, ms, first pass | 900 |', lines)
         self.assertIn('| Map, late, ms per s | 2 |', lines)
         self.assertIn('| Map, memory, MB | 500 |', lines)
+        self.assertIn('| Map, most memory since the launch, MB | 1000 |', lines)
 
     def test_what_has_no_first_pass_of_its_own_has_no_row_for_it(self):
         self.assertNotIn('Cold start, first frame, ms, first pass', report.table([self.RESULT]))
+
+
+class ComparableTest(unittest.TestCase):
+    def test_results_of_two_drivers_or_libraries_are_not_put_side_by_side(self):
+        for key in ('driver', 'library'):
+            with self.subTest(key), self.assertRaisesRegex(SystemExit, key):
+                report.table([{**result('a', 100), key: 1}, {**result('b', 100), key: 2}])
+
+    def test_a_metric_that_misses_a_pass_has_no_first_pass(self):
+        text = report.table([{'ref': 'a', 'commit': 'a', 'journeys': {'timelineFling': {
+            'lateFramesPercent': [1, 2, 3, 4], 'frameDurationCpuMs:p50': [1, 2, 3, 4, 5]}}}])
+        self.assertIn('| Fling, frames shown late or dropped, % (1 pass missing) | 2.5 |', text)
+        self.assertNotIn('dropped, %, first pass', text)
 
 
 class NewJourneysTest(unittest.TestCase):

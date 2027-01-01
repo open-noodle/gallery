@@ -26,6 +26,8 @@ def benchmark_json(name):
 class FakeDevice:
     """Answers like adb, and remembers what it was asked."""
 
+    forward = f'UsbFfs tcp:{run.library.PORT} tcp:{run.library.PORT}\n'
+
     def __init__(self, sha='built', **answers):
         self.sha, self.answers, self.calls = sha, answers, []
 
@@ -36,7 +38,7 @@ class FakeDevice:
             'dumpsys power': AWAKE, 'dumpsys thermalservice': 'Thermal Status: 0\n', 'low_power': '0',
             'sha256sum': f'{self.sha}  /data/app/x/base.apk', 'pm path': 'package:/data/app/x/base.apk', 'am instrument': PASSED,
             'dumpsys package dexopt': f'  [{run.APP}]\n    path: x\n      arm64: [status=speed-profile] [reason=cmdline]\n',
-            'first-sync.json': '{"syncMs": 40000, "peakPssMb": 300}', 'getprop': 'x', **self.answers,
+            'first-sync.json': '{"syncMs": 40000, "peakPssMb": 300}', 'getprop': 'x', 'toybox nc': '{"res":"pong"}', **self.answers,
         }.items():
             if key in text:
                 return value
@@ -51,7 +53,7 @@ class FakeDevice:
 
     def adb(self, *args):
         self.calls.append(' '.join(args))
-        return ''
+        return self.forward if args == ('reverse', '--list') else ''
 
 
 class RunTest(unittest.TestCase):
@@ -61,10 +63,9 @@ class RunTest(unittest.TestCase):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.out = pathlib.Path(folder.name) / '1-v1.json'
-        for patch in (mock.patch.object(run.library, 'count', lambda: run.library.PHOTOS), mock.patch.object(run.library, 'ping', lambda: self.up)):
-            patch.start()
-            self.addCleanup(patch.stop)
-        self.up = True
+        patch = mock.patch.object(run.library, 'count', lambda: run.library.PHOTOS)
+        patch.start()
+        self.addCleanup(patch.stop)
 
     def measure(self, device, **more):
         with contextlib.redirect_stdout(io.StringIO()):
@@ -95,13 +96,14 @@ class RunTest(unittest.TestCase):
         self.refused(device, 'not the build')
         self.assertFalse([c for c in device.calls if 'am instrument' in c])
 
-    def test_a_server_that_went_away_is_no_result(self):
-        self.up = False
-        self.refused(FakeDevice(), 'server')
-
     def test_a_library_that_is_not_whole_is_refused(self):
         with mock.patch.object(run.library, 'count', lambda: 199_999):
             self.refused(FakeDevice(), '199999')
+
+    def test_a_library_that_somebody_changed_during_the_run_is_no_result(self):
+        counts = iter([run.library.PHOTOS])
+        with mock.patch.object(run.library, 'count', lambda: next(counts, run.library.PHOTOS + 120)):
+            self.refused(FakeDevice(), '200120')
 
     def test_what_is_installed_already_is_not_installed_again(self):
         device = FakeDevice()
@@ -125,7 +127,7 @@ class RunTest(unittest.TestCase):
         self.assertNotIn('place', json.loads(partial.read_text())['journeys'])
         ran, real = [], run.journey
         with mock.patch.object(run, 'journey', side_effect=lambda device, name, trial: (ran.append(name), real(device, name, trial))):
-            result = self.measure(FakeDevice(), earlier=run.library.earlier(partial, 'c0ffee'))
+            result = self.measure(FakeDevice(), resume=partial)
         self.assertEqual(['firstSync', *run.JOURNEYS[run.JOURNEYS.index('place'):]], ran)
         self.assertEqual(['firstSync', *run.JOURNEYS], list(result['journeys']))
         self.assertEqual('place', result['resumedAt'])
@@ -133,9 +135,28 @@ class RunTest(unittest.TestCase):
 
     def test_only_the_same_build_and_library_go_on(self):
         partial = self.out.with_suffix('.partial')
-        partial.write_text(json.dumps({'commit': 'another', 'library': run.library.VERSION, 'journeys': {}}))
-        with self.assertRaisesRegex(SystemExit, 'another'):
-            run.library.earlier(partial, 'c0ffee')
+        mine = {'commit': 'c0ffee', 'library': 2, 'image': 'i', 'driver': 'd', 'device': {'model': 'tablet'}}
+        for other in ({'commit': 'another'}, {'library': 1}, {'image': 'j'}, {'driver': 'e'}, {'device': {'model': 'phone'}}, {'trial': True}):
+            partial.write_text(json.dumps({**mine, **other, 'journeys': {}}))
+            with self.subTest(other), self.assertRaisesRegex(SystemExit, next(iter(other))):
+                run.library.earlier(partial, mine)
+        partial.write_text(json.dumps({**mine, 'journeys': {}}))
+        run.library.earlier(partial, mine)
+
+    def test_a_device_that_lost_the_server_is_no_result(self):
+        lost = FakeDevice()
+        lost.forward = ''
+        self.refused(lost, 'server')
+        self.refused(FakeDevice(**{'toybox nc': ''}), 'server')
+
+    def test_a_device_that_was_throttled_during_a_journey_is_no_result(self):
+        said = iter(['Thermal Status: 0\n'] * 2)
+        device, real = FakeDevice(), FakeDevice.shell
+        with mock.patch.object(FakeDevice, 'shell', lambda self, *args: next(said, 'Thermal Status: 2\n') if 'thermalservice' in args else real(self, *args)):
+            self.refused(device, 'throttled')
+
+    def test_the_result_says_what_drove_the_app(self):
+        self.assertRegex(self.measure(FakeDevice())['driver'], '^[0-9a-f]{12}$')
 
     def failing_at(self, broken):
         real = run.journey

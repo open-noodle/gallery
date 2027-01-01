@@ -95,7 +95,9 @@ class RealAppBenchmark {
     app.openDetails()
     app.scrollDetails("details-tags")
     app.closeDetails()
+    val first = app.says("viewer")
     repeat(3) { app.nextPhoto() }
+    assertNotEquals("another photo", first, app.says("viewer"))
     app.closeViewer()
   }
 
@@ -109,7 +111,7 @@ class RealAppBenchmark {
     }
     app.tap("filters-show")
     app.awaitCount("search-count") { it == FAVORITES }
-    repeat(3) { app.fling(down = true) }
+    app.flingPhotos(3)
   }
 
   @Test
@@ -129,7 +131,9 @@ class RealAppBenchmark {
       app.tap("places-map")
       app.awaitCount("map-count") { it > 0 }
     }
+    val whole = app.says("map-count")
     app.pinchMap(open = true)
+    app.awaitChange("map-count", whole)
     repeat(3) { app.dragMap(left = it % 2 == 0) }
     app.pinchMap(open = false)
     app.awaitCount("map-count") { it > 0 }
@@ -152,7 +156,7 @@ class RealAppBenchmark {
       app.tapAt(one)
       app.awaitPhotos(without = RealApp.PLACE)
     }
-    repeat(2) { app.fling(down = true) }
+    app.flingPhotos(2)
     app.back(2)
   }
 
@@ -171,7 +175,7 @@ class RealAppBenchmark {
       app.tapAt(one)
       app.awaitPhotos(without = RealApp.PERSON)
     }
-    repeat(2) { app.fling(down = true) }
+    app.flingPhotos(2)
     app.back(2)
   }
 
@@ -194,7 +198,7 @@ class RealAppBenchmark {
       app.tapAt(big)
       app.awaitPhotos(without = card)
     }
-    repeat(4) { app.fling(down = true) }
+    app.flingPhotos(4)
     app.back()
   }
 
@@ -206,8 +210,10 @@ class RealAppBenchmark {
       app.tag("memory-player")
     }
     // It goes on by itself, and then by hand.
+    val shown = app.says("memory-player")
     SystemClock.sleep(8_000)
     repeat(3) { app.nextInMemory() }
+    assertNotEquals("the memory went on", shown, app.says("memory-player"))
     app.back()
     app.gone("memory-player")
   }
@@ -221,7 +227,7 @@ class RealAppBenchmark {
         app.tap(row)
         app.awaitPhotos(without = RealApp.COLLECTIONS)
       }
-      repeat(2) { app.fling(down = true) }
+      app.flingPhotos(2)
       app.back()
     }
     app.openCollections()
