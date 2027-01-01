@@ -260,7 +260,7 @@ export class MediaService extends BaseService {
     }
 
     // Gallery: a trimmed video keeps its edited files and thumbhash (src/gallery/utils/video-trim-files.ts)
-    generated = this.keepTrimmedFiles(asset, generated);
+    generated = await this.keepTrimmedFiles(asset, generated);
     await this.syncFiles(asset.files, generated.files);
     const thumbhash = editedGenerated?.thumbhash || generated.thumbhash;
 

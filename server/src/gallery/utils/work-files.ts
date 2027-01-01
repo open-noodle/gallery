@@ -7,7 +7,7 @@ ever names one, so the integrity check's untracked-files scan asks `findWorkFile
 here with its pattern, so the scan keeps recognising it.
 */
 
-/** A video trim's ffmpeg output, renamed to `output` once ffmpeg is done. */
+/** A video trim's ffmpeg output, renamed to `output` or uploaded once every step that reads it is done. */
 export const trimWorkPath = (output: string) => `${output}.tmp-${randomUUID()}.mp4`;
 
 /** The frame a video trim extracts from the trimmed video, for its thumbnails. */

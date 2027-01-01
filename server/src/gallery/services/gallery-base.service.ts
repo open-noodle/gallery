@@ -1,4 +1,5 @@
 import { UserAdmin } from 'src/database.js';
+import type { AssetJobsDto } from 'src/dtos/asset.dto.js';
 import type { AuthDto } from 'src/dtos/auth.dto.js';
 import { SystemConfig } from 'src/dtos/config.dto.js';
 import type { GalleryRepositories } from 'src/gallery/repositories/index.js';
@@ -9,7 +10,12 @@ import { BackendMediaServer } from 'src/gallery/utils/backend-media-server.js';
 import { PersonViewerReads } from 'src/gallery/utils/person-viewer-reads.js';
 import { computePhysicalUsage } from 'src/gallery/utils/storage-usage.js';
 import { VideoFaceDetector } from 'src/gallery/utils/video-face-detector.js';
-import { keepTrimmedFiles, type GeneratedThumbnails, type ThumbnailAsset } from 'src/gallery/utils/video-trim-files.js';
+import {
+  getRefreshTrimJobs,
+  keepTrimmedFiles,
+  type GeneratedThumbnails,
+  type ThumbnailAsset,
+} from 'src/gallery/utils/video-trim-files.js';
 import { findWorkFilesInUse } from 'src/gallery/utils/work-files.js';
 import type { AccessRepository } from 'src/repositories/access.repository.js';
 import type { AlbumRepository } from 'src/repositories/album.repository.js';
@@ -71,8 +77,14 @@ export abstract class GalleryBaseService {
   }
 
   /** Called by MediaService.handleGenerateThumbnails, see src/gallery/utils/video-trim-files.ts. */
-  protected keepTrimmedFiles<T extends GeneratedThumbnails>(asset: ThumbnailAsset, generated: T): T {
-    return keepTrimmedFiles(asset, generated);
+  protected keepTrimmedFiles<T extends GeneratedThumbnails>(asset: ThumbnailAsset, generated: T): Promise<T> {
+    const { jobRepository, videoTrimRepository } = this;
+    return keepTrimmedFiles({ jobRepository, videoTrimRepository }, asset, generated);
+  }
+
+  /** Called by AssetService.run, see the same file. */
+  protected getRefreshTrimJobs(dto: AssetJobsDto) {
+    return getRefreshTrimJobs(this.assetRepository, dto);
   }
 
   // Copied from `galleryRepositories` by initGallery()

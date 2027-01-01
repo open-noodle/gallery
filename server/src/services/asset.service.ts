@@ -646,6 +646,8 @@ export class AssetService extends BaseService {
       }
     }
 
+    // Gallery: refreshing a trimmed video makes its trim again too (src/gallery/utils/video-trim-files.ts)
+    jobs.push(...(await this.getRefreshTrimJobs(dto)));
     await this.jobRepository.queueAll(jobs);
   }
 

@@ -51,7 +51,8 @@ describe('MediaService.handleAssetEditThumbnailGeneration for a video', () => {
   });
 });
 
-// The job makes a photo's edited files again, but not a video's: those are its trim's, and only the trim job makes them.
+// The job makes a photo's edited files again, but not a video's: those are its trim's, and only the trim job makes and
+// removes them.
 describe('MediaService.handleGenerateThumbnails for an asset with edited files', () => {
   const editedThumbhash = Buffer.from('thumbhash of the edited files');
   const originalThumbhash = Buffer.from('thumbhash of the original');
@@ -92,6 +93,7 @@ describe('MediaService.handleGenerateThumbnails for an asset with edited files',
   };
 
   it('keeps the files and the thumbhash of a trimmed video', async () => {
+    mocks.videoTrim.get.mockResolvedValue({ startTime: 5, endTime: 25 });
     const asset = AssetFactory.from({ type: AssetType.Video, isEdited: true, thumbhash: editedThumbhash })
       .exif()
       .files(editedFiles)
@@ -105,9 +107,15 @@ describe('MediaService.handleGenerateThumbnails for an asset with edited files',
   });
 
   it('still replaces the files a trimmed video has of its original', async () => {
+    mocks.videoTrim.get.mockResolvedValue({ startTime: 5, endTime: 25 });
     const asset = AssetFactory.from({ type: AssetType.Video, isEdited: true, thumbhash: editedThumbhash })
       .exif()
-      .files([{ type: AssetFileType.Preview, path: '/old/preview.jpeg' }, ...editedFiles])
+      .files([
+        { type: AssetFileType.Preview, path: '/old/preview.jpeg' },
+        // one the job does not make for a video
+        { type: AssetFileType.FullSize, path: '/old/fullsize.jpeg' },
+        ...editedFiles,
+      ])
       .build();
 
     const deleted = await generateThumbnails(asset);
@@ -116,7 +124,61 @@ describe('MediaService.handleGenerateThumbnails for an asset with edited files',
       expect.objectContaining({ type: AssetFileType.Preview, isEdited: false }),
       expect.objectContaining({ type: AssetFileType.Thumbnail, isEdited: false }),
     ]);
-    expect(deleted).toEqual(['/old/preview.jpeg']);
+    expect(deleted).toEqual(['/old/preview.jpeg', '/old/fullsize.jpeg']);
+  });
+
+  it('leaves the thumbhash alone while the first trim of a video is being made', async () => {
+    // the trim is saved, but its files are not there yet: the trim job may store its thumbhash before this job ends
+    mocks.videoTrim.get.mockResolvedValue({ startTime: 5, endTime: 25 });
+    const asset = AssetFactory.from({ type: AssetType.Video, isEdited: true, thumbhash: editedThumbhash })
+      .exif()
+      .build();
+
+    await generateThumbnails(asset);
+
+    expect(mocks.asset.update).not.toHaveBeenCalled();
+  });
+
+  it('saves no thumbhash for a trimmed video that had none when the job started', async () => {
+    // the trim job may have saved it since then, or does so when it is done
+    mocks.videoTrim.get.mockResolvedValue({ startTime: 5, endTime: 25 });
+    const asset = AssetFactory.from({ type: AssetType.Video, isEdited: true, thumbhash: null }).exif().build();
+
+    await generateThumbnails(asset);
+
+    // the repository leaves out what is undefined, but null would delete the one that is there now
+    expect(mocks.asset.update.mock.calls.map(([{ thumbhash }]) => thumbhash)).toEqual([undefined]);
+  });
+
+  it('leaves the edited files of a video that has no trim any more to the trim job', async () => {
+    // A FileDelete job of this one could still be waiting when the user trims the video again, to the same paths.
+    const asset = AssetFactory.from({ type: AssetType.Video, thumbhash: editedThumbhash })
+      .exif()
+      .files(editedFiles)
+      .build();
+
+    const deleted = await generateThumbnails(asset);
+
+    expect(mocks.asset.deleteFiles).not.toHaveBeenCalled();
+    expect(deleted).toEqual([]);
+    expect(mocks.job.queue).toHaveBeenCalledExactlyOnceWith({
+      name: JobName.AssetVideoTrimGenerate,
+      data: { id: asset.id },
+    });
+    expect(mocks.asset.update).toHaveBeenCalledExactlyOnceWith({ id: asset.id, thumbhash: originalThumbhash });
+  });
+
+  it('replaces the thumbhash of a video that has no trim, and starts no trim job', async () => {
+    const asset = AssetFactory.from({ type: AssetType.Video, thumbhash: editedThumbhash })
+      .exif()
+      .files([{ type: AssetFileType.Preview }, { type: AssetFileType.Thumbnail }])
+      .build();
+
+    await generateThumbnails(asset);
+
+    // the trim job queues this one when there is no trim
+    expect(mocks.job.queue).not.toHaveBeenCalledWith(expect.objectContaining({ name: JobName.AssetVideoTrimGenerate }));
+    expect(mocks.asset.update).toHaveBeenCalledExactlyOnceWith({ id: asset.id, thumbhash: originalThumbhash });
   });
 
   it('gives a video the thumbhash of its original once its trim is undone', async () => {
