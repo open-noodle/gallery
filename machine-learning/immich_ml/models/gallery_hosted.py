@@ -12,6 +12,7 @@ from huggingface_hub import snapshot_download
 
 from immich_ml.config import log, settings
 from immich_ml.models.base import _IGNORED_PATTERNS, InferenceModel
+from immich_ml.models.gallery_download import marked_unfinished, unfinished
 from immich_ml.schemas import ModelFormat, Options
 
 GALLERY_HF_ORG = "open-noodle"
@@ -30,15 +31,16 @@ class GalleryHostedModel[O: Options](InferenceModel[O]):
     """
 
     def download(self) -> None:
-        if not self.cached:
+        if not self.cached or unfinished(self.cache_dir):
             model_type = self.model_type.replace("-", " ")
             log.info(f"Downloading {model_type} model '{self.model_name}' to {self.model_dir}. This may take a while.")
-            snapshot_download(
-                f"{GALLERY_HF_ORG}/{self.model_name}",
-                cache_dir=self.cache_dir,
-                local_dir=self.cache_dir,
-                ignore_patterns=self.ignore_patterns,
-            )
+            with marked_unfinished(self.cache_dir):
+                snapshot_download(
+                    f"{GALLERY_HF_ORG}/{self.model_name}",
+                    cache_dir=self.cache_dir,
+                    local_dir=self.cache_dir,
+                    ignore_patterns=self.ignore_patterns,
+                )
             if not self.cached:  # as upstream: this is what sends an RKNN/ARMNN model back to ONNX
                 raise FileNotFoundError(f"Model file not found: {self.model_path}")
         if self.model_format == ModelFormat.ONNX and not settings.legacy_models:
