@@ -62,6 +62,9 @@ class WhatsNewTest {
   fun `not before it is known what the server can do, nor about what it cannot`() {
     assertFalse(WhatsNew.isDue("", Capabilities(setOf(Capability.SharedSpaces), loaded = false)))
     val stock = Capabilities(emptySet(), loaded = true)
+    assertEquals(Highlight.PeopleCollections, WhatsNew.highlights.first())
+    assertEquals(listOf(Highlight.PeopleCollections), WhatsNew.of(gallery, listOf(Highlight.PeopleCollections)))
+    assertEquals(emptyList<Highlight>(), WhatsNew.of(stock, listOf(Highlight.PeopleCollections)))
     assertEquals(emptyList<Highlight>(), WhatsNew.of(stock, listOf(Highlight.SpacesInNav)))
     assertEquals(listOf(Highlight.PersonSearch), WhatsNew.of(stock, listOf(Highlight.SpacesInNav, Highlight.PersonSearch)))
   }

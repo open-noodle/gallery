@@ -181,7 +181,6 @@ import de.opennoodle.gallery.feature.places.MapKit
 import de.opennoodle.gallery.feature.places.MapServer
 import de.opennoodle.gallery.feature.places.PlacePictures
 import de.opennoodle.gallery.feature.settings.themeSettings
-import de.opennoodle.gallery.feature.sharing.SharingPictures
 import de.opennoodle.gallery.feature.widget.LiveWidgetServer
 import de.opennoodle.gallery.feature.widget.WidgetStore
 import de.opennoodle.gallery.feature.widget.Widgets
@@ -523,7 +522,7 @@ class AppCore(
       connection.picture(session, listOf("users", "$user", "profile-image"), listOf("d" to "$version"), MAX_PICTURE)
     },
   )
-  val sharingPictures: SharingPictures = AppSharingPictures(images.loader, userPictures, lockedPhotos::contains)
+  val sharingPictures: AppSharingPictures = AppSharingPictures(images.loader, userPictures, lockedPhotos::contains)
 
   /** Library's own lists, the phone's albums and the pinned row. */
   val library = LibraryModel(

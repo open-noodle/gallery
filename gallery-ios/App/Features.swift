@@ -262,7 +262,9 @@ import UITimeline
     let faces = KeptFaces(
       PictureCache.faces.appendingPathComponent(user.description), ServerFacePictures(connection, session)
     ) { [sessions = core.sessions] in sessions.state.value == .active(session) }
-    var p = PeopleServices(server: PeopleCalls(caller), own: DatabasePeople(db), faces: faces, strings: strings)
+    let peopleCalls = PeopleCalls(caller)
+    var p = PeopleServices(server: peopleCalls, own: DatabasePeople(db), faces: faces, strings: strings)
+    p.collections = PeopleCollections(peopleCalls, loader: core.library.loader) { log.error("people", $0, $1) }
     p.kept = KeptPeopleLists(core.cache, core.sessions, session) { log.error("people", $0, $1) }
     p.user = { user }
     p.minimumFaces = { sync.preferences.value?.minimumFaces ?? 3 }

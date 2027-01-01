@@ -22,6 +22,7 @@ public enum WhatsNew {
   public static let release = "6.1.0"
 
   static let highlights = [
+    Highlight(id: "people-collections", title: S.people_collections_title, body: S.people_collections_body, symbol: "person.2", needs: .sharedSpaces),
     Highlight(id: "person-picture", title: S.person_picture_title, body: S.person_picture_body, symbol: "person.crop.circle", needs: .sharedSpaces),
     Highlight(id: "person-search", title: S.person_search_title, body: S.person_search_body, symbol: "magnifyingglass"),
     Highlight(id: "place-search", title: S.place_search_title, body: S.place_search_body, symbol: "mappin.and.ellipse"),

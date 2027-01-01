@@ -122,6 +122,7 @@ extension TypingAction {
 /// A search started from elsewhere: the Library with a reference photo, a tag or a person.
 public struct SearchStart: Hashable, Sendable {
   public var state: SearchState
+  public internal(set) var isPeopleCollection = false
   /// The page its people were chosen on, which says who a bare id is when they move into the Library.
   public var from: SearchScope?
 

@@ -7,18 +7,21 @@ import java.time.LocalDate
  * Photos tab's first page, with a reference photo, a tag, a person or a day, in place of any search open. [from] is the page its
  * people were chosen on, which says who a bare id is when they move into the Library.
  */
-data class SearchStart(val state: SearchState, val from: SearchScope? = null) {
+data class SearchStart(val state: SearchState, val from: SearchScope? = null, private val isPeopleGroup: Boolean = false) {
   /**
    * What the Library [into] takes of it: its people translated as a move would. Null where it would search nobody of those it
    * named: a space's person whose space isn't shown in the timeline, which the caller says in a toast and opens nothing for.
    */
   fun into(into: SearchScope, spaces: SearchSpaces): FiltersMove? {
+    if (isPeopleGroup && into is SearchScope.Photos) return FiltersMove(state.filters)
     val move = state.filters.moved(from, into, state.isQueryMode, spaces, keepsFixed = true)
     if (state.filters.people.isNotEmpty() && move.kept.people.isEmpty()) return null
     return move
   }
 
   companion object {
+    fun peopleGroup(people: List<PersonPick>): SearchStart = SearchStart(SearchState(Filters(people = people)), isPeopleGroup = true)
+
     /** The viewer's Similar photos: photos like it, photos only, by relevance; the field shows two tokens. */
     fun similar(photo: String) = SearchStart(SearchState().similarTo(photo))
 

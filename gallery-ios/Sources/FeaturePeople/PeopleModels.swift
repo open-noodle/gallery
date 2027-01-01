@@ -56,6 +56,14 @@ import UITimeline
   /// By fuzzy matching, in the page's sort.
   var shown: [Person] { peopleMatching(list.people, search) }
 
+  var collections: PeopleCollections? {
+    space == nil && !book.services.isReadOnly() ? book.services.collections : nil
+  }
+
+  func refreshCollections() async {
+    if !book.services.isOffline() { await collections?.refresh() }
+  }
+
   public func appear() {
     book.refresh(space, asked.filter)
     readOwnIfNeeded()

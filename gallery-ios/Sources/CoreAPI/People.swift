@@ -1,6 +1,12 @@
 import CoreModel
 import Foundation
 
+public protocol PeopleCollectionsServer: Sendable {
+  func collections() async throws -> [PeopleCollection]?
+  func saveCollections(_ groups: [PeopleCollection]) async throws -> [PeopleCollection]?
+  func cover(of group: PeopleCollection) async throws -> RemoteId?
+}
+
 /// People as the server knows them. Hidden people are in no list. Every call goes to the server; only lists are kept, by
 /// `KeptPeople`, to be shown while the server is asked again.
 public protocol PeopleServer: Sendable {

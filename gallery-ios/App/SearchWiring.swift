@@ -27,6 +27,7 @@ extension Features {
     }
     searchSession.change = { [weak nav] change in nav?.changeSearch(change) }
     searchSession.close = { [weak nav] in nav?.endSearch() }
+    people.hooks.search = { [weak nav] in nav?.searchLibrary($0) }
     // People lend their pictures of faces and who was updated last.
     searchSession.faces = people.faces
     // The Filters page's layout and the quick filters, one per device.

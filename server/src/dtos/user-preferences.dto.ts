@@ -1,6 +1,11 @@
 import { createZodDto } from '@immich/nestjs-standard-schema/zod';
 import z from 'zod';
 import { AssetOrderSchema, PersonUpdateStrategySchema, UserAvatarColorSchema } from 'src/enum.js';
+import {
+  PeopleCollectionPreferences,
+  withPeopleCollections,
+  withoutPeopleCollections,
+} from 'src/gallery/dtos/people-collection.dto.js';
 import type { UserPreferences } from 'src/types.js';
 
 const AlbumsUpdateSchema = z
@@ -48,6 +53,7 @@ const FoldersUpdateSchema = z
 
 const PeopleUpdateSchema = z
   .object({
+    ...PeopleCollectionPreferences,
     enabled: z.boolean().optional().describe('Whether people are enabled'),
     sidebarWeb: z.boolean().optional().describe('Whether people appear in web sidebar'),
     minimumFaces: z.int().min(1).optional().describe('People face threshold'),
@@ -157,6 +163,7 @@ const MemoriesResponseSchema = z
 
 const PeopleResponseSchema = z
   .object({
+    ...PeopleCollectionPreferences,
     enabled: z.boolean().describe('Whether people are enabled'),
     sidebarWeb: z.boolean().describe('Whether people appear in web sidebar'),
     minimumFaces: z.int().min(1).optional().describe('People face threshold'),
@@ -265,11 +272,11 @@ export class UserPreferencesResponseDto extends createZodDto({
 }) {}
 
 export const mapPreferences = (preferences: UserPreferences): UserPreferencesResponseDto => {
-  return preferences;
+  return withPeopleCollections(preferences);
 };
 
 /** Admins see a user's preferences without their Apprise URLs, which often contain tokens. */
 export const mapAdminPreferences = (preferences: UserPreferences): UserPreferencesResponseDto => ({
-  ...mapPreferences(preferences),
+  ...withoutPeopleCollections(preferences),
   appriseNotifications: { ...preferences.appriseNotifications, urls: [] },
 });

@@ -1,6 +1,7 @@
 import { get, isEqual, set } from 'lodash-es';
 import { UserPreferencesUpdateDto } from 'src/dtos/user-preferences.dto.js';
 import { AssetOrder, PersonUpdateStrategy, UserMetadataKey } from 'src/enum.js';
+import { withPeopleCollections } from 'src/gallery/dtos/people-collection.dto.js';
 import { buildDefaultMemoryTypeMap } from 'src/gallery/services/memory-rules/memory-type.metadata.js';
 import type { DeepPartial, UserMetadataItem, UserPreferences } from 'src/types.js';
 import { HumanReadableSize } from 'src/utils/bytes.js';
@@ -80,7 +81,7 @@ export const getPreferences = (metadata: UserMetadataItem[]): UserPreferences =>
 };
 
 export const getPreferencesPartial = (newPreferences: UserPreferences) => {
-  const defaultPreferences = getDefaultPreferences();
+  const defaultPreferences = withPeopleCollections(getDefaultPreferences());
   const partial: DeepPartial<UserPreferences> = {};
   for (const property of getKeysDeep(defaultPreferences)) {
     const newValue = get(newPreferences, property);

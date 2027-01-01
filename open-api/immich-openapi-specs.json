@@ -27317,7 +27317,7 @@
             }
           },
           {
-            "description": "Filter assets containing any of these persons (multi-select)",
+            "description": "Filter assets containing all selected people",
             "in": "query",
             "name": "personIds",
             "required": false,
@@ -27372,7 +27372,7 @@
             }
           },
           {
-            "description": "Filter assets containing any of these shared space persons (multi-select)",
+            "description": "Filter assets containing all selected shared space people",
             "in": "query",
             "name": "spacePersonIds",
             "required": false,
@@ -27812,7 +27812,7 @@
             }
           },
           {
-            "description": "Filter assets containing any of these persons (multi-select)",
+            "description": "Filter assets containing all selected people",
             "in": "query",
             "name": "personIds",
             "required": false,
@@ -27867,7 +27867,7 @@
             }
           },
           {
-            "description": "Filter assets containing any of these shared space persons (multi-select)",
+            "description": "Filter assets containing all selected shared space people",
             "in": "query",
             "name": "spacePersonIds",
             "required": false,
@@ -28324,7 +28324,7 @@
             }
           },
           {
-            "description": "Filter assets containing any of these persons (multi-select)",
+            "description": "Filter assets containing all selected people",
             "in": "query",
             "name": "personIds",
             "required": false,
@@ -28379,7 +28379,7 @@
             }
           },
           {
-            "description": "Filter assets containing any of these shared space persons (multi-select)",
+            "description": "Filter assets containing all selected shared space people",
             "in": "query",
             "name": "spacePersonIds",
             "required": false,
@@ -28833,7 +28833,7 @@
             }
           },
           {
-            "description": "Filter assets containing any of these persons (multi-select)",
+            "description": "Filter assets containing all selected people",
             "in": "query",
             "name": "personIds",
             "required": false,
@@ -28888,7 +28888,7 @@
             }
           },
           {
-            "description": "Filter assets containing any of these shared space persons (multi-select)",
+            "description": "Filter assets containing all selected shared space people",
             "in": "query",
             "name": "spacePersonIds",
             "required": false,
@@ -42401,6 +42401,32 @@
         ],
         "type": "object"
       },
+      "PeopleCollection": {
+        "properties": {
+          "name": {
+            "description": "Collection name",
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          },
+          "personIds": {
+            "description": "People who must all appear in each result",
+            "items": {
+              "description": "Legacy person ID or scoped identity filter token",
+              "pattern": "^(?:[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}|person:[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}|space-person:[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
+              "type": "string"
+            },
+            "maxItems": 20,
+            "minItems": 2,
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "personIds"
+        ],
+        "type": "object"
+      },
       "PeopleDeleteDto": {
         "properties": {
           "ids": {
@@ -42479,6 +42505,14 @@
       },
       "PeopleResponse": {
         "properties": {
+          "collections": {
+            "description": "Personal collections on the People page. Send the full list to replace it or an empty list to clear it.",
+            "items": {
+              "$ref": "#/components/schemas/PeopleCollection"
+            },
+            "maxItems": 100,
+            "type": "array"
+          },
           "enabled": {
             "description": "Whether people are enabled",
             "type": "boolean"
@@ -42578,6 +42612,14 @@
       },
       "PeopleUpdate": {
         "properties": {
+          "collections": {
+            "description": "Personal collections on the People page. Send the full list to replace it or an empty list to clear it.",
+            "items": {
+              "$ref": "#/components/schemas/PeopleCollection"
+            },
+            "maxItems": 100,
+            "type": "array"
+          },
           "enabled": {
             "description": "Whether people are enabled",
             "type": "boolean"

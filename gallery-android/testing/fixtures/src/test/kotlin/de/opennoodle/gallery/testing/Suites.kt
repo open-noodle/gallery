@@ -15,6 +15,7 @@ object Suites {
     "sync" to "core:sync, SyncFixtureTest",
     "actions" to "core:api, ActionFixtureTest",
     "album_sort" to "core:api, AlbumSortFixtureTest",
+    "people_collections" to "core:api, PeopleGroupFixtureTest",
     "viewer-eligibility" to "core:api, ViewerFixtureTest",
     "sync-canonical-schema" to "core:db, CanonicalExportTest",
     "search_layout" to "core:rest, SearchLayoutFixtureTest",

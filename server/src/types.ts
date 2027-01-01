@@ -33,6 +33,7 @@ import {
   UserMetadataKey,
 } from 'src/enum.js';
 import type { ImageAdjust } from 'src/gallery/dtos/image-adjust.dto.js';
+import type { PeopleCollectionPreferences } from 'src/gallery/dtos/people-collection.dto.js';
 import type {
   GalleryJobItem,
   GallerySystemMetadata,
@@ -572,7 +573,7 @@ export type UserPreferences = {
     /** per-memory-type enable map; default built from the registry */
     types: Record<string, boolean>;
   };
-  people: {
+  people: PeopleCollectionPreferences & {
     enabled: boolean;
     sidebarWeb: boolean;
     minimumFaces: number;

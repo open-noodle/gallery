@@ -21,6 +21,7 @@ public struct PeoplePage: View {
   @ScaledMetric(relativeTo: .body) private var largeFace: CGFloat = 128
   @AppStorage("people.density") private var density = CardDensity.medium
   @State private var naming: Person?
+  @State private var creating = false
 
   public init(_ model: PeopleModel) { self.model = model }
 
@@ -30,10 +31,28 @@ public struct PeoplePage: View {
     content
       .navigationTitle(strings(S.people))
       // Search is the shell's field at the bottom, which drives what the page shows.
-      .toolbar { ToolbarItem(placement: .topBarTrailing) { choices } }
-      .refreshable { model.retry() }
-      .task { model.appear() }
+      .toolbar {
+        ToolbarItemGroup(placement: .topBarTrailing) {
+          if let groups = model.collections, groups.canCreate {
+            Button(strings(S.people_collection_create), systemImage: "plus") { creating = true }
+              .disabled(groups.busy || model.book.services.isOffline())
+              .accessibilityIdentifier("people-collection-create")
+          }
+          choices
+        }
+      }
+      .refreshable {
+        model.retry()
+        await model.refreshCollections()
+      }
+      .task {
+        model.appear()
+        await model.refreshCollections()
+      }
       .task(id: model.looksForPets) { model.lookForPets() }
+      .sheet(isPresented: $creating) {
+        if let groups = model.collections { PeopleCollectionSheet(book: model.book, groups: groups) }
+      }
       .sheet(item: $naming) { person in
         NameSheet(person: person, book: model.book) { naming = nil }
       }
@@ -41,27 +60,23 @@ public struct PeoplePage: View {
 
   @ViewBuilder private var content: some View {
     let list = model.list, shown = model.shown
-    if list.isMissing {
-      ContentUnavailableView {
-        Label(strings(S.spaces_error_loading_people), systemImage: "person.crop.circle.badge.exclamationmark")
-      } description: {
-        if PeopleText.isAway(list.error) { Text(strings(S.people_need_server)) }
-      } actions: {
-        Button(strings(S.retry)) { model.retry() }.button(.secondary)
-      }
-    } else if list.people.isEmpty && list.origin == .nowhere {
-      ProgressView().accessibilityLabel(strings(S.loading))
-    } else if list.people.isEmpty || (shown.isEmpty && !model.isSearching) {
+    let hasGroups = !model.isSearching && model.collections?.items?.isEmpty == false
+    if !hasGroups && (list.people.isEmpty || (shown.isEmpty && !model.isSearching)) {
       // The row stays above an empty list, so that "Pets" with no pets can be left again.
       VStack(spacing: 0) {
-        filterRow
-        Group { if list.people.isEmpty { empty } else { noMatch } }.frame(maxHeight: .infinity)
+        if list.origin != .nowhere { filterRow }
+        status(list).frame(maxHeight: .infinity)
       }
     } else {
       // While searching, nothing matching stays in the page's scroll view: where it stood comes back with ✕.
       ScrollView {
+        if hasGroups, let groups = model.collections {
+          PeopleCollectionStrip(book: model.book, groups: groups)
+          Text(strings(S.people)).font(.title2.bold()).accessibilityAddTraits(.isHeader)
+            .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal)
+        }
         filterRow
-        if shown.isEmpty { noMatch.padding(.top, 40) }
+        if shown.isEmpty { status(list).padding(.top, 40) }
         if let stale = text.stale(list, filter: model.asked.filter, space: model.space) {
           Label(stale, systemImage: "icloud.slash").font(.footnote).foregroundStyle(.secondary)
             .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal)
@@ -94,9 +109,23 @@ public struct PeoplePage: View {
     }
   }
 
-  private var noMatch: some View {
-    ContentUnavailableView(strings(S.search_no_people_named, ["name": .text(model.search.trimmingCharacters(in: .whitespaces))]),
-      systemImage: "magnifyingglass")
+  @ViewBuilder private func status(_ list: PeopleList) -> some View {
+    if list.isMissing {
+      ContentUnavailableView {
+        Label(strings(S.spaces_error_loading_people), systemImage: "person.crop.circle.badge.exclamationmark")
+      } description: {
+        if PeopleText.isAway(list.error) { Text(strings(S.people_need_server)) }
+      } actions: {
+        Button(strings(S.retry)) { model.retry() }.button(.secondary)
+      }
+    } else if list.origin == .nowhere {
+      ProgressView().accessibilityLabel(strings(S.loading))
+    } else if list.people.isEmpty {
+      empty
+    } else {
+      ContentUnavailableView(strings(S.search_no_people_named, ["name": .text(model.search.trimmingCharacters(in: .whitespaces))]),
+        systemImage: "magnifyingglass")
+    }
   }
 
   @ViewBuilder private var empty: some View {

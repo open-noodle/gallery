@@ -18,6 +18,7 @@ import {
   mapUserAdmin,
 } from 'src/dtos/user.dto.js';
 import { JobName, UserMetadataKey, UserStatus } from 'src/enum.js';
+import { withoutPeopleCollections } from 'src/gallery/dtos/people-collection.dto.js';
 import { UserFindOptions } from 'src/repositories/user.repository.js';
 import { Resource } from 'src/resource-paths.js';
 import { BaseService } from 'src/services/base.service.js';
@@ -203,7 +204,7 @@ export class UserAdminService extends BaseService {
     await this.findOrFail(id, { withDeleted: false });
     const metadata = await this.userRepository.getMetadata(id);
     const { urls } = getPreferences(metadata).appriseNotifications;
-    const newPreferences = mergePreferences(getPreferences(metadata), dto);
+    const newPreferences = mergePreferences(getPreferences(metadata), withoutPeopleCollections(dto));
     // Admins never see a user's Apprise URLs, so they can't change them either
     newPreferences.appriseNotifications.urls = urls;
 

@@ -86,10 +86,12 @@ public struct Person: Hashable, Sendable, Identifiable, Codable {
   /// Somebody else's own person, met on their photo (a partner's, an album's): only its owner may change it, and the
   /// owner endpoint would refuse anybody else.
   public var isOthers: Bool
+  private let filterId: String?
+  public var collectionFilterId: String { filterId ?? (ref.space == nil ? ref.id.description : ref.filterId) }
 
   public init(
     _ ref: PersonRef, name: String, birthDate: BirthDay? = nil, updatedAt: String? = nil, photos: Int? = nil,
-    isFavorite: Bool = false, isPet: Bool = false, isOthers: Bool = false
+    isFavorite: Bool = false, isPet: Bool = false, isOthers: Bool = false, filterId: String? = nil
   ) {
     self.ref = ref
     self.name = name
@@ -99,6 +101,7 @@ public struct Person: Hashable, Sendable, Identifiable, Codable {
     self.isFavorite = isFavorite
     self.isPet = isPet
     self.isOthers = isOthers
+    self.filterId = filterId
   }
 
   public var id: PersonRef { ref }

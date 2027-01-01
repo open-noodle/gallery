@@ -44,6 +44,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -72,6 +73,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.opennoodle.gallery.core.api.CollectionAccess
 import de.opennoodle.gallery.core.api.PeopleFilter
+import de.opennoodle.gallery.core.api.PeopleGroup
+import de.opennoodle.gallery.core.api.PeopleList
 import de.opennoodle.gallery.core.api.PeopleOrigin
 import de.opennoodle.gallery.core.api.PeopleSort
 import de.opennoodle.gallery.core.api.Person
@@ -103,15 +106,18 @@ import de.opennoodle.gallery.ui.design.components.dockedListRoom
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.foundation.layout.heightIn
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.launch
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
 /** Everybody, or the people of one space. */
 @Composable
-fun PeoplePage(model: PeopleModel, faces: FacePictures, onOpen: (PersonRef) -> Unit, onBack: () -> Unit, modifier: Modifier = Modifier, search: ListSearch? = null) {
+fun PeoplePage(
+  model: PeopleModel, faces: FacePictures, onOpen: (PersonRef) -> Unit, onBack: () -> Unit, modifier: Modifier = Modifier,
+  search: ListSearch? = null, groups: PeopleGroupsModel? = null,
+) {
   val state by model.state.collectAsStateWithLifecycle()
   PeopleScreen(
     state, faces,
@@ -128,6 +134,8 @@ fun PeoplePage(model: PeopleModel, faces: FacePictures, onOpen: (PersonRef) -> U
     },
     ofSpace = model.space != null, modifier,
     searched = search?.open?.collectAsStateWithLifecycle()?.value?.takeIf { it.list == SearchedList.People(model.space?.toString()) }?.query?.text,
+    everybody = if (groups != null && state.query.filter != PeopleFilter.All) model.everybody else null,
+    groups = groups,
   )
 }
 
@@ -150,8 +158,17 @@ interface PeopleActions {
  * [searched]: what the list's search holds while it is open, else null. Its field is the dock's Search, at
  * the bottom; while it is open the page has the filter row of people and pets, where the server tells them apart.
  */
-fun PeopleScreen(state: PeopleState, faces: FacePictures, actions: PeopleActions, ofSpace: Boolean, modifier: Modifier = Modifier, searched: String? = null) {
+fun PeopleScreen(
+  state: PeopleState, faces: FacePictures, actions: PeopleActions, ofSpace: Boolean, modifier: Modifier = Modifier, searched: String? = null,
+  everybody: Flow<PeopleList>? = null, groups: PeopleGroupsModel? = null,
+) {
   var naming by rememberSaveable(stateSaver = PersonRefSaver) { mutableStateOf<PersonRef?>(null) }
+  var creating by rememberSaveable { mutableStateOf(false) }
+  val global = groups.takeUnless { ofSpace }
+  val online = state.rules.isOnline
+  LaunchedEffect(global, online) { if (online) global?.refresh() }
+  val canAdd = online && global?.readError == null && global?.items?.let { it.size < PeopleGroup.LIMIT } == true
+  val scope = rememberCoroutineScope()
   val grid = rememberLazyGridState()
   KeepsPlaceWhileSearched(searched != null, grid)
   val bar = dockedListRoom(searched != null)
@@ -159,6 +176,10 @@ fun PeopleScreen(state: PeopleState, faces: FacePictures, actions: PeopleActions
     tr(S.people), actions::back, modifier,
     actions = {
       if (state.isStale || state.list.isMissing) OfflineMark()
+      if (online && global?.readError != null) {
+        RoundButton(Icons.RestartAlt, tr(S.retry), "people-group-retry") { scope.launch { global.refresh() } }
+      }
+      if (canAdd) RoundButton(Icons.Add, tr(S.people_collection_create), "people-group-add") { creating = true }
       if (state.canFilter) FilterButton(state.query.filter, actions::filter)
       SortButton(state.query.sort, actions::sort) { CardSizeChoice(state.density, actions::density) }
     },
@@ -169,12 +190,16 @@ fun PeopleScreen(state: PeopleState, faces: FacePictures, actions: PeopleActions
         Spacer(Modifier.height(top))
         FilterRow(state.query.filter, actions::filter)
       }
-      People(state, searched, faces, grid, actions, ofSpace, if (searched != null && state.canFilter) 8.dp else top, bar) { naming = it }
+      People(state, searched, faces, grid, actions, ofSpace, if (searched != null && state.canFilter) 8.dp else top, bar, global) { naming = it }
     }
   }
   naming?.let { ref ->
     val person = state.list.people.firstOrNull { it.ref == ref }
     NameDialog(person?.name.orEmpty(), { actions.name(ref, it) }) { naming = null }
+  }
+  if (creating && global != null && global.items != null) {
+    val list = everybody?.collectAsStateWithLifecycle(initialValue = PeopleList())?.value ?: state.list
+    CreatePeopleGroup(global, list, faces, online, actions::retry) { creating = false }
   }
 }
 
@@ -199,25 +224,27 @@ private fun FilterRow(selected: PeopleFilter, onChoose: (PeopleFilter) -> Unit) 
 
 @Composable
 private fun People(
-  state: PeopleState, searched: String?, faces: FacePictures, grid: LazyGridState, actions: PeopleActions, ofSpace: Boolean, top: Dp, bar: Dp, onName: (PersonRef) -> Unit,
+  state: PeopleState, searched: String?, faces: FacePictures, grid: LazyGridState, actions: PeopleActions, ofSpace: Boolean, top: Dp, bar: Dp,
+  groups: PeopleGroupsModel?, onName: (PersonRef) -> Unit,
 ) {
   val room = Modifier.padding(top = top)
   val list = state.list
   val search = searched.orEmpty()
   // In the page's own order: matching never re-sorts it.
   val found = remember(list.people, search) { peopleMatching(list.people, search) }
+  val showGroups = searched == null && !groups?.items.isNullOrEmpty()
   when {
-    list.isMissing -> Note(
+    list.isMissing && !showGroups -> Note(
       Icons.Person, tr(S.spaces_error_loading_people),
       room, text = if (isAway(list.error)) tr(S.people_need_server) else null, tag = "people-missing", onRetry = actions::retry,
     )
-    list.origin == PeopleOrigin.Nowhere -> Skeleton(top)
-    list.people.isEmpty() -> when {
+    list.origin == PeopleOrigin.Nowhere && !showGroups -> Skeleton(top)
+    list.people.isEmpty() && !showGroups -> when {
       ofSpace && state.query.filter != PeopleFilter.Pets -> Note(Icons.Person, tr(S.spaces_no_people), room, text = tr(S.spaces_no_people_description), tag = "people-empty")
       state.query.filter == PeopleFilter.Pets -> Note(Icons.Pets, tr(S.search_no_pets), room, tag = "people-empty")
       else -> Note(Icons.Person, tr(S.search_no_people), room, tag = "people-empty")
     }
-    found.isEmpty() -> Note(Icons.Search, tr(S.search_no_people_named, "name" to search.trim()), room.aboveDock(bar), tag = "people-none")
+    found.isEmpty() && !showGroups -> Note(Icons.Search, tr(S.search_no_people_named, "name" to search.trim()), room.aboveDock(bar), tag = "people-none")
     else -> {
       val bottom = WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom).asPaddingValues()
       val density = state.density
@@ -228,6 +255,15 @@ private fun People(
         verticalArrangement = Arrangement.spacedBy(if (density == CardDensity.Small) 12.dp else 18.dp),
       ) {
         if (state.isStale) item("stale", { GridItemSpan(maxLineSpan) }) { Stale(state) }
+        if (showGroups) {
+          item("groups", { GridItemSpan(maxLineSpan) }) { PeopleGroupShelf(groups, state) }
+          item("people-heading", { GridItemSpan(maxLineSpan) }) { PeopleHeading(tr(S.people)) }
+          if (list.isMissing) item("missing", { GridItemSpan(maxLineSpan) }) {
+            Note(Icons.Person, tr(S.spaces_error_loading_people), tag = "people-missing", onRetry = actions::retry)
+          } else if (list.people.isEmpty() && list.origin != PeopleOrigin.Nowhere) item("empty", { GridItemSpan(maxLineSpan) }) {
+            Note(Icons.Person, tr(if (state.query.filter == PeopleFilter.Pets) S.search_no_pets else S.search_no_people), tag = "people-empty")
+          }
+        }
         items(found, { key(it.ref) }, contentType = { "person" }) { person -> PersonCell(person, state, faces, actions, onName) }
       }
     }

@@ -51,6 +51,8 @@ import de.opennoodle.gallery.core.media.mediaPermissions
 import de.opennoodle.gallery.core.model.Capability
 import de.opennoodle.gallery.core.model.Navigation
 import de.opennoodle.gallery.core.model.Policy
+import de.opennoodle.gallery.core.rest.collections.PeopleGroupsApi
+import de.opennoodle.gallery.core.rest.search.SearchSpaces
 import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.core.model.Route
 import de.opennoodle.gallery.core.model.Session
@@ -74,6 +76,7 @@ import de.opennoodle.gallery.feature.locked.PlainLockedGrid
 import de.opennoodle.gallery.feature.memories.LocalMemoryStage
 import de.opennoodle.gallery.feature.memories.MemoryPlayer
 import de.opennoodle.gallery.feature.people.PeopleModel
+import de.opennoodle.gallery.feature.people.PeopleGroupsModel
 import de.opennoodle.gallery.feature.people.PeoplePage
 import de.opennoodle.gallery.feature.search.PageSearch
 import de.opennoodle.gallery.feature.people.PersonModel
@@ -495,7 +498,10 @@ private fun PageContent(
       val open = { person: PersonRef -> model.navigate { it.push(Route.Person(person.id, person.space)) } }
       val people = rememberPeople(core, (route as? Route.SpacePeople)?.space)
       // Somebody else has the phone.
-      if (settings.readOnly) LaunchedEffect(id) { leave() } else PeoplePage(people, core.faces, open, leave, search = core.listSearch)
+      if (settings.readOnly) LaunchedEffect(id) { leave() } else {
+        val groups = if (route == Route.People) rememberPeopleGroups(core, model) else null
+        PeoplePage(people, core.faces, open, leave, search = core.listSearch, groups = groups)
+      }
     }
     is Route.Person -> {
       val scope = rememberCoroutineScope()
@@ -534,6 +540,18 @@ private fun PageContent(
     // Destinations arrive with their slices.
     Route.Connect ->
       LaunchedEffect(id) { leave() }
+  }
+}
+
+@Composable
+private fun rememberPeopleGroups(core: AppCore, model: MainViewModel): PeopleGroupsModel? {
+  val session = core.session ?: return null
+  return remember(session, model) {
+    PeopleGroupsModel(PeopleGroupsApi(core.connection.transport(session)), core.sharingPictures::cover) { start ->
+      model.navigate { now ->
+        searchLibrary(core, now, Policy(readOnly = core.appSettings.state.value.readOnly), start, SearchSpaces()) ?: now
+      }
+    }
   }
 }
 

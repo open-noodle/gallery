@@ -1262,7 +1262,15 @@ export type MemoriesResponse = {
         [key: string]: boolean;
     };
 };
+export type PeopleCollection = {
+    /** Collection name */
+    name: string;
+    /** People who must all appear in each result */
+    personIds: string[];
+};
 export type PeopleResponse = {
+    /** Personal collections on the People page. Send the full list to replace it or an empty list to clear it. */
+    collections?: PeopleCollection[];
     /** Whether people are enabled */
     enabled: boolean;
     /** People face threshold */
@@ -1369,6 +1377,8 @@ export type MemoriesUpdate = {
     };
 };
 export type PeopleUpdate = {
+    /** Personal collections on the People page. Send the full list to replace it or an empty list to clear it. */
+    collections?: PeopleCollection[];
     /** Whether people are enabled */
     enabled?: boolean;
     /** People face threshold */

@@ -12,6 +12,7 @@ import {
 } from 'src/enum.js';
 import { aspectClassesBody, aspectClassesQuery } from 'src/gallery/dtos/aspect-class.dto.js';
 import { ScopedPrimaryProfileSchema } from 'src/gallery/dtos/person.dto.js';
+import { ScopedPersonTokenSchema } from 'src/gallery/dtos/scoped-person-token.js';
 import { withSharedFavoritesBody, withSharedFavoritesQuery } from 'src/gallery/dtos/shared-favorites.dto.js';
 import { hasUnidentifiedPeopleBody, hasUnidentifiedPeopleQuery } from 'src/gallery/dtos/unidentified-people.dto.js';
 import { IsNotSiblingOf, boundedTextFilter, isoDatetimeToDate, stringToBool } from 'src/validation.js';
@@ -26,12 +27,6 @@ const DEPRECATED_FLAT_FIELD = {
   ...new HistoryBuilder().added('v1').stable('v2').deprecated('v3.2.0').getExtensions(),
   deprecated: true,
 };
-
-const UUID_PATTERN = '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}';
-const ScopedPersonTokenSchema = z
-  .string()
-  .regex(new RegExp(`^(?:${UUID_PATTERN}|person:${UUID_PATTERN}|space-person:${UUID_PATTERN})$`))
-  .describe('Legacy person ID or scoped identity filter token');
 
 /** BaseSearchSchema: overrides of upstream fields first, then fork-only fields. */
 export const GallerySearchFilterExtension = {
