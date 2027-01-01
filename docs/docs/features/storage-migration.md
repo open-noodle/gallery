@@ -136,7 +136,7 @@ Reverts all path changes from the specified batch.
 
 - Back up your database before you start. The migration is built to be safe, but a backup is a cheap extra net.
 - Start with a low concurrency (3 to 5) and raise it if your system handles it well.
-- Keep the old copies in your first migration, so you can check that everything works before deleting them. Do not empty the folder or the bucket by hand: files that were not moved are still used from there. After a migration to S3, the nightly integrity check lists the old photos, videos and thumbnails as untracked files under **Administration > Maintenance**, and you can delete them there. After that, the migration can no longer be rolled back.
+- Keep the old copies in your first migration, so you can check that everything works while a rollback is still possible. Do not empty the folder or the bucket by hand: files that were not moved are still used from there.
 - Only one migration runs at a time. Starting a second one while the first is in progress returns an error.
 
 ## Technical Implementation
