@@ -184,6 +184,7 @@
      virtualizes against), while `viewport.width` is measured on the inner content div so it
      excludes this section's padding. -->
 <section
+  id={space ? `space-results-${space.id}` : undefined}
   bind:this={scrollContainer}
   bind:clientHeight={viewport.height}
   class="flex-1 immich-scrollbar overflow-y-auto p-4"
