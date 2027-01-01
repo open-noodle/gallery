@@ -216,10 +216,13 @@ class RealApp(private val device: UiDevice, private val port: Int) {
   /** Once it stays where it is: a tap on a list that still moves only stops it. */
   private fun still(bounds: () -> Rect?): Rect? {
     var last = steady(bounds)
-    repeat(20) {
+    var same = 0
+    repeat(30) {
       SystemClock.sleep(150)
       val now = steady(bounds)
-      if (now == last) return now
+      // What is not there yet need not stand still. What is there is told where it was a moment ago while its list still glides.
+      same = if (now == last) same + 1 else 0
+      if (same >= if (now == null) 1 else 3) return now
       last = now
     }
     return last
