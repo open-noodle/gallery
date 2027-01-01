@@ -148,6 +148,8 @@ class StringsTest {
     assertEquals("a name cannot bring a mark", "Marad a Béla", hungarian("Marad a(z) {name}", "name" to "\uE300Béla"))
     assertEquals("Mind a(z) 5", made("Mind a(z) {n}", tag = "de").get(only, "n" to 5))
     assertEquals("a text of Immich's", "Hozzáadva az „Őszi képek” albumhoz", strings("hu").get(S.add_to_album_bottom_sheet_added, "album" to "Őszi képek"))
+    assertEquals(listOf("A fotód mentve van", "Mind az 5 fotó mentve van", "Mind a 132 fotó mentve van"), listOf(1, 5, 132).map { strings("hu").get(S.backup_say_done, "count" to it) })
+    assertEquals(listOf("Mind az 5 fotó fent van a szervereden", "Mind a 132 fotó fent van a szervereden"), listOf(5, 132).map { strings("hu").get(S.backup_verify_all, "count" to it) })
   }
 
   @Test

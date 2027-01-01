@@ -25,6 +25,7 @@ A Hungarian translation says `a(z) ` before a placeholder. When the text is fill
 
 - **Both apps:** `Strings` marks the article with a private-use character when it reads the pattern, as it already does with tags, and puts the right one after formatting
   (`HungarianArticle`). These characters are taken out of the values. So it works for every text, Immich's own included ("Hozzáadva a(z) „{album}” albumhoz").
+  Two texts of the backup, which avoided the article until now, use it ("Mind a 132 fotó mentve van").
 - **Web:** `withArticle($t(…), $locale)` at the two of Gallery's texts that have an article before a number ("See all" in the search box, and moving a whole face group). It replaces
   the first `a(z)` of the finished text, which is always the translation's.
 

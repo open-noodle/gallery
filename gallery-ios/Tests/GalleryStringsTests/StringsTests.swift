@@ -121,6 +121,9 @@ struct StringsTests {
     #expect(hungarian("Marad a(z) {name}", ["name": "\u{E300}Béla"]) == "Marad a Béla", "a name cannot bring a mark")
     #expect(made("Mind a(z) {n}")(only, ["n": 5]) == "Mind a(z) 5", "German")
     #expect(strings("hu")(S.add_to_album_bottom_sheet_added, ["album": "Őszi képek"]) == "Hozzáadva az „Őszi képek” albumhoz", "a text of Immich's")
+    let hu = strings("hu")
+    #expect([1, 5, 132].map { hu(S.backup_say_done, ["count": .number($0)]) } == ["A fotód mentve van", "Mind az 5 fotó mentve van", "Mind a 132 fotó mentve van"])
+    #expect([5, 132].map { hu(S.backup_verify_all, ["count": .number($0)]) } == ["Mind az 5 fotó fent van a szervereden", "Mind a 132 fotó fent van a szervereden"])
   }
 
   @Test func theHungarianArticleLooksPastTheMarksOfTags() {
