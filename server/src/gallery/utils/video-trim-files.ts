@@ -49,7 +49,8 @@ export const keepTrimmedFiles = async <T extends GeneratedThumbnails>(
 
 /**
 What "Refresh thumbnails" queues besides the thumbnail job, which leaves a trim's files as they are. As with "All", the
-trims are made again too, so a refresh repairs one whose files are missing or out of date.
+trims are made again too, so a refresh repairs one whose files are missing or out of date. It queues the trim job itself:
+the edit job only passes a video on to it, and clients are told that the edit is ready as soon as that job ends.
 */
 export const getRefreshTrimJobs = async (
   assetRepository: AssetRepository,
@@ -62,5 +63,5 @@ export const getRefreshTrimJobs = async (
   const assets = await assetRepository.getByIds(assetIds);
   return assets
     .filter(({ type, isEdited }) => type === AssetType.Video && isEdited)
-    .map(({ id }) => ({ name: JobName.AssetEditThumbnailGeneration, data: { id } }));
+    .map(({ id }) => ({ name: JobName.AssetVideoTrimGenerate, data: { id } }));
 };

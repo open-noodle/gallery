@@ -69,9 +69,10 @@ Measured against Immich v3.3.1 (before on `main` at 2026-10-10, after at the #11
   `generateImageThumbnails` and `syncFiles`); the trim endpoints queue it, and Immich's edit-thumbnail job hands it
   every video. It sends `AssetEditReadyV2` like the edit job. The new JobName value appears in the OpenAPI `JobName`
   enum, as `MemoryRuleGenerate` does.
-  Only that job writes and deletes a trim's files, one job at a time for each video (a Redis lock, `video-trim:<id>`),
-  because every trim of a video is stored at the same paths. Immich's thumbnail job leaves those files alone, and
-  "Refresh thumbnails" has the trim made again, as "All" does.
+  That job writes and deletes a trim's files, one job at a time for each video (a Redis lock, `video-trim:<id>`),
+  because every trim of a video is stored at the same paths. Only a storage migration, which moves them, and the
+  deletion of the asset touch them without that lock. Immich's thumbnail job leaves those files alone, and "Refresh
+  thumbnails" queues the trim job too.
 - **Search V3 is adopted** with four optional hooks on `AssetSearchScope`, each defaulting to Immich's behaviour.
   V3 follows Immich's trash rule and its `hasAlbums` reads `album_asset` only.
 - **Birthday memories are Immich's** (owner decision OD-3, 2026-10-16): `onMemoriesCreate` dispatches upstream's

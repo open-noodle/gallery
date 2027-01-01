@@ -29,10 +29,12 @@ describe('AssetService.run on trimmed videos', () => {
     return mocks.job.queueAll.mock.calls.flatMap(([jobs]) => jobs);
   };
 
-  it('makes the trim again when thumbnails are refreshed, as "All" does', async () => {
+  it('makes the trim again when thumbnails are refreshed', async () => {
+    // Not through the edit job. For a video that one only queues the trim job, and the clients are told that the edit is
+    // ready as soon as it ends: an editor that has just saved a new trim would then show the one before.
     await expect(run(AssetJobName.REGENERATE_THUMBNAIL)).resolves.toEqual([
       ...assets.map(({ id }) => ({ name: JobName.AssetGenerateThumbnails, data: { id } })),
-      { name: JobName.AssetEditThumbnailGeneration, data: { id: trimmed.id } },
+      { name: JobName.AssetVideoTrimGenerate, data: { id: trimmed.id } },
     ]);
   });
 
@@ -42,7 +44,7 @@ describe('AssetService.run on trimmed videos', () => {
       const jobs = await run(name);
 
       expect(jobs).toHaveLength(assets.length);
-      expect(jobs).not.toContainEqual(expect.objectContaining({ name: JobName.AssetEditThumbnailGeneration }));
+      expect(jobs).not.toContainEqual(expect.objectContaining({ name: JobName.AssetVideoTrimGenerate }));
     },
   );
 });

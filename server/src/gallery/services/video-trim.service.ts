@@ -13,9 +13,9 @@ type ThumbnailAsset = NonNullable<Awaited<ReturnType<AssetJobRepository['getForG
 /**
 The video trim job: writes the trimmed encode (`{id}_edited.mp4`) and the edited poster and thumbnails for a video
 with a row in `asset_video_trim`, or removes them once the trim is gone. GalleryAssetService queues it on every trim
-write; MediaService hands it the videos the edit-thumbnail job gets. It extends MediaService for its protected
-thumbnail and file-sync steps; only its own handler is registered (the job and event discovery read a service's
-own prototype).
+write, and a thumbnail refresh does for a trimmed video; MediaService hands it the videos the edit-thumbnail job gets.
+It extends MediaService for its protected thumbnail and file-sync steps; only its own handler is registered (the job
+and event discovery read a service's own prototype).
 */
 @Injectable()
 export class VideoTrimService extends MediaService {
@@ -35,7 +35,8 @@ export class VideoTrimService extends MediaService {
 
     const trim = await this.videoTrimRepository.get(asset.id);
     if (!trim) {
-      return this.removeTrimmedFiles(asset);
+      // `await`, or the lock is released as soon as the undo starts, and the next trim runs beside it
+      return await this.removeTrimmedFiles(asset);
     }
 
     // For S3 assets, download the original to a local temp file for processing
@@ -57,8 +58,25 @@ export class VideoTrimService extends MediaService {
       await this.deleteNow(edited.map(({ path }) => path));
     }
 
+    // No row names the video of a trim that failed before its rows were saved, so look at both places where a trim of
+    // this video can be stored. Asked first, because the disk backend warns about a file that is not there.
+    for (const path of [getEditedEncodedVideoPath(asset), getRelativeEditedEncodedVideoPath(asset)]) {
+      if (await this.backendMedia.exists(path).catch(() => false)) {
+        await this.deleteNow([path]);
+      }
+    }
+
     await this.jobRepository.queue({ name: JobName.AssetGenerateThumbnails, data: { id: asset.id } });
     return JobStatus.Success;
+  }
+
+  // Whether a row names a trimmed video. Also true when the database does not answer: that video is not to be deleted.
+  private async hasTrimmedVideo(assetId: string): Promise<boolean> {
+    try {
+      return !!(await this.galleryAssetRepository.getEditedEncodedVideo(assetId));
+    } catch {
+      return true;
+    }
   }
 
   // Not through a FileDelete job: every trim of a video is stored at the same paths, and such a job
@@ -109,6 +127,7 @@ export class VideoTrimService extends MediaService {
     // a fixed name would let one job's cleanup unlink the frame another job is still reading
     // (issue #743 item 2).
     const framePath = trimFramePath(outputPath);
+    let editedVideoPath: string | undefined;
     try {
       // Re-probe for the actual trimmed duration. It is committed to the DB only after the
       // trimmed video is durably persisted (below), so a mid-op failure can't leave the trim's
@@ -141,7 +160,7 @@ export class VideoTrimService extends MediaService {
       // step that reads it. It comes before the pictures are uploaded: when the bucket refuses the
       // video, the pictures there still match the trim before.
       const videoBefore = await this.galleryAssetRepository.getEditedEncodedVideo(asset.id);
-      const editedVideoPath = await this.storeVideo(asset, trimTempPath, outputPath);
+      editedVideoPath = await this.storeVideo(asset, trimTempPath, outputPath);
 
       // Clean up temp frame
       await this.storageRepository.unlink(framePath).catch(() => {});
@@ -168,6 +187,10 @@ export class VideoTrimService extends MediaService {
         // The server was switched between disk and S3 since the trim before
         await this.deleteNow([videoBefore.path]);
       }
+      if (editedVideoPath !== outputPath && (await this.storageRepository.checkFileExists(outputPath))) {
+        // A migration to S3 leaves its source on the disk by default. One back to disk would fail on that old trim.
+        await this.deleteNow([outputPath]);
+      }
 
       // Commit the new duration only now that the trimmed video + files are persisted.
       await this.videoTrimRepository.setDuration(asset.id, newDuration);
@@ -187,6 +210,10 @@ export class VideoTrimService extends MediaService {
       this.logger.error(`Trim post-processing failed for asset ${asset.id}: ${error}`);
       await this.storageRepository.unlink(trimTempPath).catch(() => {});
       await this.storageRepository.unlink(framePath).catch(() => {});
+      // A first trim has no row yet, and nothing would lead to its video once the asset is deleted
+      if (editedVideoPath && !(await this.hasTrimmedVideo(asset.id))) {
+        await this.deleteNow([editedVideoPath]);
+      }
       throw error;
     }
   }
