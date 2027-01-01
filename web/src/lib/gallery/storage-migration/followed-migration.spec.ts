@@ -14,7 +14,7 @@ describe('FollowedMigration', () => {
   /** Starts at 1000, so an answer from before that says nothing about it. */
   const start = () => {
     vi.setSystemTime(1000);
-    migration.start(own);
+    migration.start(own.direction, own.batchId, own.plan);
   };
 
   beforeEach(() => {
@@ -70,7 +70,7 @@ describe('FollowedMigration', () => {
 
     // the next one starts before the server was asked again
     vi.setSystemTime(3500);
-    migration.start({ ...own, batchId: 'next' });
+    migration.start(ToS3, 'next', own.plan);
     expect(migration.failedJobs).toBe(0);
     migration.update(idle(6), 4000, ToS3);
     expect(migration.failedJobs).toBe(0);
@@ -92,13 +92,51 @@ describe('FollowedMigration', () => {
     expect(migration.last).toEqual(own);
   });
 
-  it('can forget a migration that ended, not one that runs', () => {
-    start();
-    migration.forget();
-    expect(migration.last).toEqual(own);
+  it('has no batch ID of a migration that deletes the old copies', () => {
+    const plan = { ...own.plan, deleteSource: true };
+    migration.start(ToS3, 'batch', plan);
 
-    migration.update(idle(), 2000, ToS3);
-    migration.forget();
-    expect(migration.last).toBeUndefined();
+    expect(migration.last).toEqual({ direction: ToS3, plan });
+  });
+
+  describe('after a rollback', () => {
+    it('forgets the migration that was rolled back', () => {
+      start();
+      migration.update(idle(), 2000, ToS3);
+
+      migration.afterRollback('batch', 0);
+
+      expect(migration.last).toBeUndefined();
+    });
+
+    it.each([
+      { reason: 'some of its files were not rolled back', batchId: 'batch', failed: 2 },
+      { reason: 'another migration was rolled back', batchId: 'older', failed: 0 },
+      { reason: 'some files of another migration were rolled back', batchId: 'older', failed: 2 },
+    ])('keeps the batch ID when $reason', ({ batchId, failed }) => {
+      start();
+      migration.update(idle(), 2000, ToS3);
+
+      migration.afterRollback(batchId, failed);
+
+      expect(migration.last).toEqual({ ...own, endedBeforeRollback: true });
+    });
+
+    it('forgets a migration that has no batch ID to keep', () => {
+      migration.update(active(), 2000, ToS3);
+      migration.update(idle(), 3000, ToS3);
+
+      migration.afterRollback('older', 0);
+
+      expect(migration.last).toBeUndefined();
+    });
+
+    it('still follows a migration that runs', () => {
+      start();
+
+      migration.afterRollback('older', 0);
+
+      expect(migration.last).toEqual(own);
+    });
   });
 });

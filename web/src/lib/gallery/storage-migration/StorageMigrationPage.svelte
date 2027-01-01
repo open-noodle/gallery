@@ -39,6 +39,8 @@
   // what went wrong as long as there is no status: the query forgets it each time it asks again
   let statusError = $state.raw<unknown>();
   let rollbacks = $state(0);
+  // those after which nobody needs the batch ID again
+  let completeRollbacks = $state(0);
 
   // changes when the files have to be counted again and the choices start over
   const visit = $derived(`${direction} ${rollbacks}`);
@@ -75,7 +77,7 @@
     rollback.reset();
     try {
       const { batchId } = await start.mutateAsync([{ storageMigrationStartDto: { direction, ...plan } }]);
-      migration.start({ direction, batchId, plan });
+      migration.start(direction, batchId, plan);
       void status.refetch();
       // the button that had the focus is gone, and a screen reader would not say what the page shows now
       await tick();
@@ -90,11 +92,14 @@
   const handleRollback = async (batchId: string) => {
     start.reset();
     try {
-      const { total } = await rollback.mutateAsync([{ batchId }]);
+      const { total, failed } = await rollback.mutateAsync([{ batchId }]);
       // without any file, no migration has this ID, and the card says so beside it
       if (total > 0) {
-        migration.forget();
+        migration.afterRollback(batchId, failed);
         rollbacks++;
+        if (failed === 0) {
+          completeRollbacks++;
+        }
       }
     } catch (error) {
       toastWhenLeft(error, 'admin.storage_migration_roll_back_unconfirmed');
@@ -137,7 +142,7 @@
       <MigrationFailedToLoad error={statusError} onRetry={() => void status.refetch()} />
     {/if}
     <!-- a rollback needs none of the above, so what was typed here stays while that comes and goes -->
-    {#key rollbacks}
+    {#key completeRollbacks}
       <RollbackCard
         rollingBack={rollback.isPending}
         disabled={start.isPending}
