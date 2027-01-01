@@ -56,6 +56,7 @@ struct SearchCallsTests {
     p.albumId = "al"
     p.spaceId = "sp"
     p.withSharedSpaces = true
+    p.withSharedFavorites = true
     p.withPartners = false
     p.libraryView = .spaces
     p.query = "qu"
@@ -69,7 +70,7 @@ struct SearchCallsTests {
     "state": "st", "city": "ci", "make": "ma", "model": "mo", "rating": 4, "type": "VIDEO", "isFavorite": true, "isInAlbum": true,
     "isNotInAlbum": false, "visibility": "archive", "ocr": "oc", "takenAfter": "af", "takenBefore": "be", "ownerId": "ow",
     "spaceId": "sp",
-    "withSharedSpaces": true,
+    "withSharedSpaces": true, "withSharedFavorites": true,
   ]
 
   @Test func eachBodyHasItsOwnFields() async throws {
@@ -114,7 +115,7 @@ struct SearchCallsTests {
       "isFavorite": ["true"],
       "isInAlbum": ["true"], "isNotInAlbum": ["false"], "visibility": ["archive"], "ocr": ["oc"], "description": ["de"],
       "originalFileName": ["fi"], "takenAfter": ["af"], "takenBefore": ["be"], "ownerId": ["ow"], "spaceId": ["sp"],
-      "withSharedSpaces": ["true"], "withPartners": ["false"], "libraryView": ["spaces"], "order": ["asc"],
+      "withSharedSpaces": ["true"], "withSharedFavorites": ["true"], "withPartners": ["false"], "libraryView": ["spaces"], "order": ["asc"],
       "orderBy": ["createdAt"]
     ]
     _ = try await calls.buckets(all, sort: .oldest, byUploadDate: true)

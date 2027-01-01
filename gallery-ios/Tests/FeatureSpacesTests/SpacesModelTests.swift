@@ -38,6 +38,7 @@ private final class Desk: SpacesPort, TimelinePort, CollectionUploads {
     var added: [(RemoteId, [AssetRef])] = []
     var removed: [(RemoteId, [RemoteId])] = []
     var refreshed: [RemoteId?] = []
+    var holdsRefresh = false
     var error: AppError?
     var done: [RemoteId] = []
     var created: RemoteId?
@@ -96,7 +97,11 @@ private final class Desk: SpacesPort, TimelinePort, CollectionUploads {
   func refs(_ rows: [RowKey]) async throws -> [AssetRef] { rows.map { photo($0.low, device: $0.low >= 1000) } }
 
   func refresh(_ space: RemoteId?) async -> AppError? {
-    s.withLock { $0.refreshed.append(space) }
+    let waits = s.withLock {
+      $0.refreshed.append(space)
+      return $0.holdsRefresh
+    }
+    if waits { await withCheckedContinuation { c in s.withLock { $0.held.append(c) } } }
     return nil
   }
 
@@ -810,6 +815,34 @@ struct SpacesListSearchTests {
       desk.release()
       #expect(await turning.value != nil)
       #expect(!model.isOn(choice) && !model.isBusy && model.asked.isEmpty, "back")
+    }
+  }
+
+  /// What another device chose since the space's page was opened is known only to the server.
+  @Test func openingReadsThemAnew() async throws {
+    let desk = Desk()
+    desk.one.set(family())
+    try await preferences(desk) { model in
+      try await eventually { desk.s.withLock { $0.refreshed } == [id(1)] }
+      desk.one.set(family(on: true))
+      try await eventually { model.isOn(.favorites) }
+    }
+  }
+
+  /// A choice made while they are still read shows at once but is sent after: the older answer would be written over it.
+  @Test func aChoiceWaitsForWhatIsBeingRead() async throws {
+    let desk = Desk()
+    desk.one.set(family())
+    desk.set { $0.holdsRefresh = true }
+    try await preferences(desk) { model in
+      try await eventually { model.space != nil && desk.s.withLock { !$0.held.isEmpty } }
+      let turning = Task { await model.set(.favorites, true) }
+      try await eventually("at once") { model.isOn(.favorites) && model.isBusy }
+      try await Task.sleep(for: .milliseconds(50))
+      #expect(desk.s.withLock { $0.asked }.isEmpty, "not sent yet")
+      desk.release()
+      #expect(await turning.value == nil)
+      #expect(desk.s.withLock { $0.asked } == [.prefer(id(1), .shareFavorites, true)] && model.isOn(.favorites))
     }
   }
 

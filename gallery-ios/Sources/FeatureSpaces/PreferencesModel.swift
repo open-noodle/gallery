@@ -29,13 +29,16 @@ public final class PreferencesModel {
   public private(set) var isBusy = false
 
   @ObservationIgnored let ports: SpacesPorts
+  @ObservationIgnored private var reading: Task<Void, Never>?
 
   public init(_ id: RemoteId, _ ports: SpacesPorts) {
     self.id = id
     self.ports = ports
   }
 
+  /// Most of these are not synced, so what another device chose is read from the server each time they are shown.
   public func run() async {
+    reading = Task { [ports, id] in _ = await ports.spaces.refresh(id) }
     await withTaskGroup(of: Void.self) { group in
       group.addTask { for await now in self.ports.spaces.space(self.id) { await self.set(now) } }
       group.addTask { for await now in self.ports.status() { await self.set(now) } }
@@ -68,6 +71,8 @@ public final class PreferencesModel {
     guard !isBusy, isOn(choice) != on else { return nil }
     isBusy = true
     asked[choice] = on
+    // An answer asked for before the choice would be written over it.
+    await reading?.value
     let change: SpaceChange = choice.preference.map { .prefer(id, $0, on) } ?? .showInTimeline(id, on)
     let error = await ports.spaces.start(change).value.error
     if error != nil || said(choice) == on { asked[choice] = nil }

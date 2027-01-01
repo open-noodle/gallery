@@ -4,8 +4,10 @@ import de.opennoodle.gallery.core.api.AppSettings
 import de.opennoodle.gallery.core.api.AppSettingsPort
 import de.opennoodle.gallery.core.api.AssetDetails
 import de.opennoodle.gallery.core.api.IndexSnapshot
+import de.opennoodle.gallery.core.api.Mutation
 import de.opennoodle.gallery.core.api.PageTimeline
 import de.opennoodle.gallery.core.api.RowChange
+import de.opennoodle.gallery.core.api.TileFlags
 import de.opennoodle.gallery.core.api.TimelineCapability
 import de.opennoodle.gallery.core.api.TimelineOrder
 import de.opennoodle.gallery.core.api.TimelineScope
@@ -30,6 +32,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.emptyFlow
@@ -100,10 +103,11 @@ class SearchOnPageTest {
     // Not the background scope, whose work the test's clock does not wait for.
     val work = CoroutineScope(StandardTestDispatcher(testScheduler) + Job())
     val page = PageTimeline(Own(), work)
+    val hearts = MutableSharedFlow<Mutation.SetFavorite>()
     work.launch { page.state.collect {} }
     val model = SearchModel(
       SearchScope.Photos(), server, work, SearchState().submit("dogs"), Settings(), "me", MutableStateFlow(true),
-      today = { LocalDate.of(2026, 12, 5) }, timing = SearchTiming(0, 0), beside = page.own.scope,
+      today = { LocalDate.of(2026, 12, 5) }, timing = SearchTiming(0, 0), beside = page.own.scope, favorites = hearts,
     )
     work.launch { model.index.filterNotNull().collect { page.show(it) } }
     runCurrent()
@@ -124,6 +128,13 @@ class SearchOnPageTest {
     advanceUntilIdle()
     assertEquals(listOf(1, 2, 3, 4), server.pages)
     assertEquals(400, rows())
+
+    // A heart given anywhere in the app shows on the page's grid.
+    fun flags() = (page.state.value as TimelineState.Ready).snapshot.flags[150]
+    assertEquals(0, flags() and TileFlags.FAVORITE)
+    hearts.emit(Mutation.SetFavorite(listOf(index.idOf(shown.key(150))!!), true))
+    advanceUntilIdle()
+    assertEquals(TileFlags.FAVORITE, flags() and TileFlags.FAVORITE)
 
     page.show(null)
     advanceUntilIdle()

@@ -21,6 +21,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 import mockwebserver3.MockResponse
 import mockwebserver3.MockResponseBody
 import mockwebserver3.SocketEffect
@@ -33,6 +34,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.InputStream
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 
 /** Automatic backup: what goes, when, in what order, and what comes of failures. */
@@ -349,6 +351,39 @@ class UploadTest : BackupTest() {
     assertStops(GlobalReason.Off) { turn(false) }
     turn(true)
     assertDone(1, run())
+  }
+
+  /**
+   * Found by FaultTest (seeds 1800026 and 2600180): the sign-in stops the work of the session before it replaces it. The run waited for
+   * that upload for good, and every later run waited for the run.
+   */
+  @Test
+  fun `signing in again to the same account while a photo is on its way ends the run, and the next one goes on`() = app {
+    phone.add("a.jpg")
+    setUp(me)
+    index()
+    val there = CompletableDeferred<Unit>()
+    val answered = CountDownLatch(1)
+    cloud.after = { request, answer ->
+      if (request.isUpload()) {
+        there.complete(Unit)
+        answered.await(LONG, TimeUnit.MILLISECONDS)
+      }
+      answer
+    }
+    val running = scope.async { run() }
+    there.await()
+    var stop: Stop? = null
+    onSessionSave = { stop = withTimeoutOrNull(LONG) { running.await() }?.stop }
+    signIn(me)
+    onSessionSave = {}
+    answered.countDown()
+    assertEquals(Stop.SessionOver, stop)
+    // The server may have it, so it is asked about.
+    assertEquals(listOf(AttemptPhase.Checking), journal.attempts(account).map { it.phase })
+    assertEquals(Stop.Done, run().stop)
+    assertEquals(1, cloud.of(me).size)
+    assertEquals(emptyList<Attempt>(), journal.attempts(account))
   }
 
   @Test

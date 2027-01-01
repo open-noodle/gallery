@@ -19,6 +19,7 @@ from ..schemas import ModelFormat, ModelIdentity, ModelSession, ModelSource, Mod
 from ..sessions.ann import AnnSession
 from ..sessions.policy import ShapePolicy
 from .constants import get_model_source
+from .gallery_download import marked_unfinished, unfinished
 
 _IGNORED_PATTERNS: dict[ModelFormat, list[str]] = {
     ModelFormat.ONNX: ["*.armnn", "*.rknn"],
@@ -61,17 +62,18 @@ class InferenceModel[O: Options](ABC):
         return cls(model_name)
 
     def download(self) -> None:
-        if self.cached:
+        if self.cached and not unfinished(self.cache_dir):
             return
         model_type = self.model_type.replace("-", " ")
         log.info(f"Downloading {model_type} model '{self.model_name}' to {self.model_dir}. This may take a while.")
-        snapshot_download(
-            f"{settings.model_organization}/{self.model_name}",
-            revision=settings.model_revision,
-            cache_dir=self.cache_dir,
-            local_dir=self.cache_dir,
-            ignore_patterns=_IGNORED_PATTERNS.get(self.model_format, []),
-        )
+        with marked_unfinished(self.cache_dir):
+            snapshot_download(
+                f"{settings.model_organization}/{self.model_name}",
+                revision=settings.model_revision,
+                cache_dir=self.cache_dir,
+                local_dir=self.cache_dir,
+                ignore_patterns=_IGNORED_PATTERNS.get(self.model_format, []),
+            )
         if not self.cached:  # the repository has nothing in this format, which is what sends a model back to ONNX
             raise FileNotFoundError(f"Model file not found: {self.model_path}")
 

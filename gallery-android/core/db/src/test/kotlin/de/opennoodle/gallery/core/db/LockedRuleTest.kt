@@ -160,15 +160,15 @@ class LockedRuleTest {
     Reads.Shows to setOf(
       "AssetRows.SERVER_ROWS", "AssetRows.FILES_FIRST", "DatabaseCollections.ALBUMS", "DatabaseCollections.PEOPLE", "DatabaseCollections.SPACE_PEOPLE", "DatabaseCollections.SPACES",
       "DatabaseCollections.SPACE_ALBUMS", "DatabaseCollections.cover", "DatabaseTimelines.STACK", "DatabaseTimelines.rowOf", "DatabaseTimelines.linked", "ScopeTimelines.ALBUM", "ScopeTimelines.ARCHIVE",
-      "ScopeTimelines.FAVORITES", "Marks.SERVER_MARKS", "ScopeTimelines.MAP", "DatabaseCollections.PLACES", "DatabaseCollections.CITY_PHOTOS",
-      "DatabaseCollections.MARKERS", "MemoryRows.COLUMNS", "MemoryRows.PHOTOS", "ScopeTimelines.NAMED", "ScopeTimelines.OWNED", "ScopeTimelines.PERSON", "ScopeTimelines.PLACE",
+      "ScopeTimelines.FAVORITES", "Marks.SERVER_MARKS", "ScopeTimelines.PHOTOS_BY_PLACE", "ScopeTimelines.PLACES_BY_PHOTO", "DatabaseCollections.PLACES", "DatabaseCollections.CITY_PHOTOS",
+      "MemoryRows.COLUMNS", "MemoryRows.PHOTOS", "ScopeTimelines.NAMED", "ScopeTimelines.OWNED", "ScopeTimelines.PERSON", "ScopeTimelines.PLACE",
       "ScopeTimelines.RECENTLY_ADDED", "ScopeTimelines.SPACE_ALBUM", "ScopeTimelines.SPACE_PATH", "ScopeTimelines.SPACE_SHOWN", "ScopeTimelines.TRASH",
       "ScopeTimelines.VIDEOS", "ScopeTimelines.ownStacks", "Timeline.ALBUM_PATHS", "Timeline.ANY_PATHS", "Timeline.DIRECT_PATHS",
       "Timeline.LIBRARY_PATHS", "Timeline.REMOTE", "Timeline.DISPLAYED",
       // Troubleshooting: nothing of a locked photo, nor of its copy on the phone.
       "Inspection.REMOTE", "Inspection.checksum",
       // How many there are at most, or at all.
-      "Timeline.out", "ServerDocuments.SYNCED_COUNTS",
+      "Timeline.out", "ServerDocuments.SYNCED_COUNTS", "ScopeTimelines.IS_MAP_FULL",
     ),
     Reads.Locked to setOf("ScopeTimelines.LOCKED"),
     Reads.Matches to setOf(

@@ -3,6 +3,7 @@
   import LoadingSpinner from '#lib/components/shared-components/LoadingSpinner.svelte';
   import GalleryViewer from '#lib/components/shared-components/gallery-viewer/GalleryViewer.svelte';
   import Portal from '#lib/elements/Portal.svelte';
+  import FilteredEmptyState from '#lib/gallery/filtered-timeline/FilteredEmptyState.svelte';
   import { photoSize, sizePhotos } from '#lib/gallery/timeline/photo-size.svelte.ts';
   import { pinchSteps } from '#lib/gallery/timeline/pinch-steps.ts';
   import { setViewerSpace } from '#lib/gallery/viewer-space.ts';
@@ -34,6 +35,8 @@
     total?: number;
     /** Re-runs the current search — used to restore results after an undone delete. */
     onReload?: () => void;
+    /** Clears the text and the filters, offered when nothing matches. */
+    onClear?: () => void;
     /**
     Reports the scroll offset of the results grid. This section is the only scrolling element on
     the surface, so a host that shrinks its chrome as the reader scrolls — the space shell
@@ -54,6 +57,7 @@
     sortMode,
     total,
     onReload,
+    onClear,
     onScroll,
   }: Props = $props();
   setViewerSpace(() => ({ spaceId, space }));
@@ -180,6 +184,7 @@
      virtualizes against), while `viewport.width` is measured on the inner content div so it
      excludes this section's padding. -->
 <section
+  id={space ? `space-results-${space.id}` : undefined}
   bind:this={scrollContainer}
   bind:clientHeight={viewport.height}
   class="flex-1 immich-scrollbar overflow-y-auto p-4"
@@ -191,9 +196,14 @@
       <LoadingSpinner />
     </div>
   {:else if results.length === 0}
-    <p class="mt-8 text-center text-gray-500 dark:text-gray-400" data-testid="search-empty">
-      {$t('search_no_result')}
-    </p>
+    <div data-testid="search-empty">
+      <FilteredEmptyState
+        message={$t('space_album_no_photos_match_filters')}
+        description={onClear && $t('filtered_empty_clear_hint')}
+        clearLabel={$t('timeline_empty_clear_filters')}
+        {onClear}
+      />
+    </div>
   {:else}
     <div class="mb-4 flex items-center gap-2">
       <span class="text-sm text-gray-500 dark:text-gray-400" data-testid="result-count">

@@ -120,6 +120,8 @@ export interface IStorageMigrationJob {
   deleteSource: boolean;
   /** absent on a job queued by an older build, which then leaves external libraries on disk */
   includeExternalLibraries?: boolean;
+  /** how many files move at once; absent on a job queued by an older build, which then leaves the queue as it is */
+  concurrency?: number;
 }
 
 export interface IStorageMigrationQueueAllJob {

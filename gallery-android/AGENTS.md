@@ -31,6 +31,8 @@ area you touch, and `AGENTS.md` at the repository root (its "Native apps" sectio
 - Release builds run R8: check that what you ship survives it (resources by name, reflection, Compose).
 - Benchmarks: a change to drawing, images, the database, motion or background work adds scenes and, when the devices are at
   hand, commits results (`bench/README.md`). CI does not ask for them. The phone binds, the tablet only warns on small slowdowns.
+- How the shipped app behaves with 200,000 photos, on both platforms: follow `tools/realbench/README.md`. It wipes the preview app on
+  the device, so ask its owner first.
 
 ## Devices and shared machines
 

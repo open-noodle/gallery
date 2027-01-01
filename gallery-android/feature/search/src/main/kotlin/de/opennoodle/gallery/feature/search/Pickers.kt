@@ -235,7 +235,7 @@ private fun ValueRow(name: String, count: Int?, chosen: Boolean, words: Words, t
       more?.invoke()
       Box(Modifier.padding(start = 8.dp).size(24.dp)) { if (chosen) Icon(Icons.Check, null, tint = MaterialTheme.colorScheme.primary) }
     },
-    onClick = onClick,
+    keepsWords = true, onClick = onClick,
   )
 }
 

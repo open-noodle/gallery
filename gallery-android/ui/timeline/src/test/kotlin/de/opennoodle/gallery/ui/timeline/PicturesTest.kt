@@ -30,6 +30,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import java.time.LocalDate
 import java.util.concurrent.TimeUnit
 import kotlin.math.exp
 import kotlin.math.ln
@@ -110,26 +111,34 @@ class PicturesTest {
     stage.options = TimelineOptions(style = GridStyle(dayHeadings = true))
   }
 
+  /** A heading leaves out the year it is now, which these photos are of in the pictures. */
+  private fun in2026() {
+    val words = view.words!!
+    view.words = object : GridWords by words {
+      override fun heading(date: LocalDate, thisYear: Int) = words.heading(date, 2026)
+    }
+  }
+
   @Test fun dayHeadings() {
     headings()
-    show("headings")
+    show("headings") { in2026() }
   }
 
   @Test fun dayHeadingsSelecting() {
     headings()
     stage.snapshot = photos(9_000)
     stage.selection.set(stage.snapshot!!, 0, 9, true)
-    show("headings-selecting")
+    show("headings-selecting") { in2026() }
   }
 
   @Test fun dayHeadingsRightToLeft() {
     headings()
-    show("headings-rtl", language = "ar")
+    show("headings-rtl", language = "ar") { in2026() }
   }
 
   @Test fun dayHeadingsLargestFont() {
     headings()
-    show("headings-font-200", fontScale = 2f, language = "de")
+    show("headings-font-200", fontScale = 2f, language = "de") { in2026() }
   }
 
   @Test fun monthsLargestFont() = show("level-3-font-200", 3, fontScale = 2f, language = "de")

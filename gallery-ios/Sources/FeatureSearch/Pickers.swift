@@ -159,11 +159,7 @@ struct OptionRow: View {
         } else if let symbol = option.symbol {
           Image(systemName: symbol).foregroundStyle(.tint).frame(width: 28).accessibilityHidden(true)
         }
-        Text(SearchWords.text(option.label, tr)).foregroundStyle(.primary)
-        Spacer(minLength: 8)
-        Text(SearchWords.number(option.count, tr)).foregroundStyle(.secondary).monospacedDigit()
-        Image(systemName: "checkmark").font(.body.weight(.semibold)).foregroundStyle(.tint).opacity(chosen ? 1 : 0)
-          .accessibilityHidden(true)
+        WordsLine(name: SearchWords.text(option.label, tr)) { CountAndCheck(count: option.count, chosen: chosen) }
       }
       .padding(.leading, indented ? 24 : 0)
       .contentShape(.rect)
@@ -173,6 +169,21 @@ struct OptionRow: View {
     .opacity(empty ? 0.4 : 1)
     .accessibilityAddTraits(chosen ? .isSelected : [])
     .accessibilityIdentifier("option-\(SearchWords.text(option.label, tr))")
+  }
+}
+
+/// What stands at the end of a value's row: how many photos, and a checkmark when it is chosen.
+struct CountAndCheck: View {
+  let count: Int?
+  let chosen: Bool
+  @Environment(\.strings) private var tr
+
+  var body: some View {
+    HStack {
+      Text(SearchWords.number(count, tr)).foregroundStyle(.secondary).monospacedDigit()
+      Image(systemName: "checkmark").font(.body.weight(.semibold)).foregroundStyle(.tint).opacity(chosen ? 1 : 0)
+        .accessibilityHidden(true)
+    }
   }
 }
 

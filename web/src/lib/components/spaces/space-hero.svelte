@@ -94,6 +94,7 @@
 </script>
 
 <div
+  id="space-cover-{space.id}"
   class="group relative w-full overflow-hidden rounded-xl"
   style="height: {effectiveHeight}px; transition: height 300ms ease;"
   data-testid="space-hero"
@@ -163,8 +164,7 @@
           data-testid="hero-photo-count"
         >
           <Icon icon={mdiCameraOutline} size="14" />
-          {assetCount}
-          {$t('photos')}
+          {$t('space_album_photo_count', { values: { count: assetCount } })}
         </span>
       {/if}
     </div>

@@ -19,7 +19,7 @@ public struct DatabasePlaces: PlacesLibrary {
   public func markers(of viewer: RemoteId, _ options: MapOptions, now: @escaping @Sendable () -> Int64)
     -> AsyncThrowingStream<[MapMarker], any Error>
   {
-    db.observe([Self.markers] + MapFilter.paths) { sql in
+    db.observe([Self.markers.byPlace] + MapFilter.paths) { sql in
       try MapFilter(viewer, options, now()).markers(sql)
     }
   }
@@ -64,12 +64,14 @@ public struct MapTimeline: DatabaseTimeline {
     self.places = places
   }
 
-  public var statements: [String] { [Self.photos] + MapFilter.paths }
+  public var statements: [String] { [Self.photos.byPlace] + MapFilter.paths }
 
   public func snapshot(_ sql: Sql, version: Int64) throws -> IndexSnapshot {
     let paths = try SpacePaths(sql, filter.viewer, .both)
     var out = IndexBuilder(expected: 0)
-    try sql.each(Self.photos, filter.arguments(bounds, places)) {
+    // A search by place is for few of them.
+    let isFull = try places == nil && filter.isFull(sql, bounds)
+    try sql.each(isFull ? Self.photos.byPhoto : Self.photos.byPlace, filter.arguments(bounds, places)) {
       let key = $0.long(0)
       guard paths.shows(key, owner: filter.owner($0.long(3))) else { return }
       out.add(key, Tile($0.long(1)), more: ($0.bool(2) ? TileFlags.onDevice.rawValue : 0) | paths.badges.flags(key))
@@ -137,18 +139,54 @@ struct MapFilter: Sendable {
   /// What decides which rows show, for `observe`.
   static let paths = [MainTimeline.directPaths, MainTimeline.albumPaths, MainTimeline.libraryPaths, MainTimeline.spaces]
 
-  static func select(_ columns: String, bounded: Bool, order: String) -> String {
+  /// The same rows in the same order, read in one of two ways.
+  struct Query {
+    /// From the places: each photo is looked up, all over the table. What there is to do is as much as there are places.
+    let byPlace: String
+    /// From the timeline's index, which has only what is in the timeline: both tables are read nearly as they lie, and no photo
+    /// of another time is looked up, but every photo of the library is passed, however few have a place. None of the archive.
+    let byPhoto: String
+  }
+
+  static func select(_ columns: String, bounded: Bool, order: String) -> Query {
+    func from(_ tables: String) -> String {
+      """
+      SELECT \(columns)
+      FROM \(tables)
+      WHERE e.latitude IS NOT NULL AND e.longitude IS NOT NULL
+      AND r.deleted_at IS NULL AND (r.visibility = 'timeline' OR ?2 AND r.visibility = 'archive')
+      AND (NOT ?3 OR r.is_favorite = 1)
+      AND (?4 IS NULL OR r.created_at >= ?4) AND (?5 IS NULL OR r.created_at <= ?5)
+      \(bounded ? Self.inBounds : "")
+      ORDER BY \(order)
+      """
+    }
+    return Query(
+      byPlace: from("remote_exif e INDEXED BY remote_exif_place CROSS JOIN remote_asset r ON r.id = e.asset_id"),
+      byPhoto: from(
+        """
+        remote_asset r INDEXED BY remote_asset_timeline CROSS JOIN remote_exif e
+        ON e.asset_id = r.id AND r.visibility = 'timeline' AND r.deleted_at IS NULL
+        """))
+  }
+
+  /// With one photo in so many on the map, both ways take as long; with more, by photo is faster.
+  private static let full = 2
+
+  /// Row keys count up, so the last is at least how many there are. Nothing but the index of places is read, and no more of it
+  /// than decides.
+  static let fullness = """
+    SELECT (SELECT count(*) FROM (
+      SELECT 1 FROM remote_exif e INDEXED BY remote_exif_place WHERE e.latitude BETWEEN ?1 AND ?2
+      AND (CASE WHEN ?5 THEN e.longitude >= ?3 OR e.longitude <= ?4 ELSE e.longitude BETWEEN ?3 AND ?4 END)
+      LIMIT (SELECT max(row_key) / \(full) FROM remote_asset)
+    )) >= (SELECT max(row_key) / \(full) FROM remote_asset)
     """
-    SELECT \(columns)
-    FROM remote_exif e INDEXED BY remote_exif_place
-    CROSS JOIN remote_asset r ON r.id = e.asset_id
-    WHERE e.latitude IS NOT NULL AND e.longitude IS NOT NULL
-    AND r.deleted_at IS NULL AND (r.visibility = 'timeline' OR ?2 AND r.visibility = 'archive')
-    AND (NOT ?3 OR r.is_favorite = 1)
-    AND (?4 IS NULL OR r.created_at >= ?4) AND (?5 IS NULL OR r.created_at <= ?5)
-    \(bounded ? Self.inBounds : "")
-    ORDER BY \(order)
-    """
+
+  /// Whether so many photos are within `b` that the map is read by photo.
+  func isFull(_ sql: Sql, _ b: MapBounds) throws -> Bool {
+    guard !options.includeArchived else { return false }
+    return try sql.single(Self.fullness, b.south, b.north, b.west, b.east, b.crossesAntimeridian) { $0.longOrNil(0) == 1 } ?? false
   }
 
   /// Edges belong to it (`inBounds`).
@@ -174,7 +212,8 @@ struct MapFilter: Sendable {
   func markers(_ sql: Sql) throws -> [MapMarker] {
     let paths = try SpacePaths(sql, viewer, .both)
     var out: [MapMarker] = []
-    try sql.each(DatabasePlaces.markers, arguments) {
+    let markers = DatabasePlaces.markers
+    try sql.each(try isFull(sql, .world) ? markers.byPhoto : markers.byPlace, arguments) {
       let key = $0.long(0), code = $0.long(4)
       guard paths.shows(key, owner: owner(code)) else { return }
       out.append(
