@@ -70,7 +70,10 @@ test.for(albumRoles.flatMap((album) => spaces.map((space) => ({ album, ...space 
     const mine = factory.asset({ ownerId: 'actor' });
     const theirs = factory.asset({ ownerId: 'another' });
 
-    for (const [asset, allowed] of [[mine, own], [theirs, other]] as const) {
+    for (const [asset, allowed] of [
+      [mine, own],
+      [theirs, other],
+    ] as const) {
       assetMultiSelectManager.clear();
       assetMultiSelectManager.selectAsset(toTimelineAsset(asset));
       expect.soft(getAssetActions(() => '', asset, context).RemoveFromAlbum.$if?.(), asset.ownerId).toBe(allowed);

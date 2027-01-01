@@ -1,5 +1,6 @@
 import { ProjectionType } from '#lib/constants.ts';
 import type { OnFavorite } from '#lib/gallery/actions/on-archive.ts';
+import { canRemoveAlbumPhotos } from '#lib/gallery/album/album-removal.ts';
 import {
   getGalleryAssetActions,
   getGalleryAssetBulkActions,
@@ -39,7 +40,6 @@ import { showDeleteModal } from '#lib/stores/preferences.store.ts';
 import { SlideshowState, slideshowStore } from '#lib/stores/slideshow.store.ts';
 import type { LatLng } from '#lib/types.ts';
 import { downloadUrl, getAssetMediaUrl, getSharedLink } from '#lib/utils.ts';
-import { isAlbumEditor } from '#lib/utils/album-utils.ts';
 import { delay, getOwnedAssetsWithWarning } from '#lib/utils/asset-utils.ts';
 import { handleError } from '#lib/utils/handle-error.ts';
 import { getFormatter } from '#lib/utils/i18n.ts';
@@ -195,7 +195,7 @@ export const getAssetBulkActions = (
     title: $t('remove_from_album'),
     icon: mdiImageRemoveOutline,
     shortcuts: [{ key: 'l', shift: true }],
-    $if: () => !!album && isAlbumEditor(album, authManager.user.id),
+    $if: () => canRemoveAlbumPhotos(album, assetMultiSelectManager.isAllUserOwned),
     onAction: () => handleBulkRemoveAssetsFromAlbum(assetIds, album!),
   };
 
@@ -371,7 +371,7 @@ export const getAssetActions = (
     title: $t('remove_from_album'),
     icon: mdiImageRemoveOutline,
     shortcuts: [{ key: 'l', shift: true }],
-    $if: () => !!album && !!authUser && isAlbumEditor(album, authUser.id),
+    $if: () => canRemoveAlbumPhotos(album, isOwner),
     onAction: () => handleRemoveAssetsFromAlbum([asset.id], album!),
   };
 
