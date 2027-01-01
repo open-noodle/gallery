@@ -1,5 +1,6 @@
 import TestWrapper from '#lib/components/TestWrapper.svelte';
 import SpaceActivityFeed from '#lib/components/spaces/space-activity-feed.svelte';
+import { lang } from '#lib/stores/preferences.store.ts';
 import type { Component } from 'svelte';
 import { init, register, waitLocale } from 'svelte-i18n';
 import { render } from 'vitest-browser-svelte';
@@ -60,13 +61,24 @@ describe('SpaceActivityFeed', () => {
       }),
     ];
     await renderFeed({ activities, spaceColor: 'primary', onLoadMore: vi.fn(), hasMore: false });
-    expect(page.getByTestId('activity-item-act-4').element()).toMatchTextContent('Anna added Ben as viewer');
+    expect(page.getByTestId('activity-item-act-4').element()).toMatchTextContent('Anna added Ben as Viewer');
   });
 
   it('should fall back to the joined-as line when member_join has no invitedByName', async () => {
     const activities = [makeActivity({ id: 'act-5', type: 'member_join', userName: 'Ben', data: { role: 'viewer' } })];
     await renderFeed({ activities, spaceColor: 'primary', onLoadMore: vi.fn(), hasMore: false });
-    expect(page.getByTestId('activity-item-act-5').element()).toMatchTextContent('Ben joined as viewer');
+    expect(page.getByTestId('activity-item-act-5').element()).toMatchTextContent('Ben joined as Viewer');
+  });
+
+  it.each([
+    ['member_remove', { memberName: 'Anna' }, 'Pierre removed Anna'],
+    ['member_remove', {}, 'Pierre removed a member'],
+    ['member_role_change', { memberName: 'Anna', newRole: 'editor' }, "Pierre changed Anna's role to Editor"],
+    ['member_role_change', { newRole: 'owner' }, "Pierre changed a member's role to Owner"],
+  ])('should say who did %s, and to whom', async (type, data, text) => {
+    const activities = [makeActivity({ type, data })];
+    await renderFeed({ activities, spaceColor: 'primary', onLoadMore: vi.fn(), hasMore: false });
+    expect(page.getByTestId('activity-item-act-1').element()).toMatchTextContent(text);
   });
 
   it('should render space_rename event with compact styling', async () => {
@@ -183,5 +195,18 @@ describe('SpaceActivityFeed', () => {
       expect(item.className).not.toContain('rounded-lg');
       expect(item.querySelector('figure')).not.toBeNull();
     });
+  });
+
+  it("writes days and times in the app's language", async () => {
+    lang.set('hu');
+    await renderFeed({
+      activities: [makeActivity({ createdAt: '2020-03-08T10:00:00Z' })],
+      spaceColor: 'primary',
+      onLoadMore: vi.fn(),
+      hasMore: false,
+    });
+    await expect.element(page.getByText('2020. márc. 8.')).toBeInTheDocument();
+    await expect.element(page.getByText(/napja$/)).toBeInTheDocument();
+    lang.set('dev');
   });
 });

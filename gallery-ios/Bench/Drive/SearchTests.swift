@@ -39,7 +39,7 @@ final class SearchTests: XCTestCase {
   }
 
   private func openSearch(line: UInt = #line) {
-    tap("Search", line: line)
+    XCTAssertTrue(app.tapSearchInBar(), "nothing called Search", line: line)
     XCTAssertTrue(field.waitToExist(timeout: 10), "the field came", line: line)
     XCTAssertTrue(count.waitToExist(timeout: 10), "the count came", line: line)
   }

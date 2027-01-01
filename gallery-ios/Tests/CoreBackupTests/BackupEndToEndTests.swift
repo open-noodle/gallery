@@ -296,6 +296,28 @@ struct BackupEndToEndTests {
     }
   }
 
+  @Test(arguments: variants.filter(\.isGallery))
+  func aDeviceAlbumUploadsOnlyTheSelectedPhotosWithBackupOff(_ server: Variant) async throws {
+    try await with(server) { api, app in
+      try await app.engine.choose(app.session.account, BackupSettings(isOn: false))
+      let contents: [String] = (0..<3).map { _ in UUID().uuidString }
+      let members: [String] = contents.indices.map { app.phone.add("\($0).png", content: contents[$0]) }
+      let album: String = app.phone.album("Trip", members)
+      try await app.scan()
+
+      let timeline: DeviceAlbumTimeline = DeviceAlbumTimeline(viewer: app.session.account.userId, album: album)
+      let snapshot: IndexSnapshot = try await app.db.read { try timeline.snapshot($0, version: 1) }
+      try #require(snapshot.count == 3)
+      let rows: [ViewerRow] = try await DatabaseViewerLibrary(app.db).rows(of: [snapshot.key(0), snapshot.key(2)])
+      try #require(try await app.engine.upload(rows.map(\.ref)).count == 2)
+      try await app.runs("manual upload") { try await app.engine.manualUploads().isEmpty }
+
+      let ids: [String?] = try await api.has(contents[0], contents[1], contents[2])
+      try #require(ids.count == 3)
+      #expect(ids[0] != nil && ids[1] == nil && ids[2] != nil)
+    }
+  }
+
   /// Device albums to server albums, also on a Gallery from before sync request types and on stock Immich.
   @Test(arguments: variants + [Variant(name: "old", port: 24812)])
   func deviceAlbumsBecomeServerAlbumsAndWhatUploadsGoesIntoThem(_ server: Variant) async throws {

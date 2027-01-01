@@ -538,7 +538,11 @@ class BackupEngine(
       val began = clock()
       try {
         val outcome = sessions.run(session, { send(job) }) { end = note(job, it) }
-        if (outcome != Outcome.Committed) return End.SessionOver
+        if (outcome != Outcome.Committed) {
+          // The server may have it. The same account may be signed in again, and then it is asked about.
+          journal.withdrawn(account, job.source)
+          return End.SessionOver
+        }
         // Whatever comes of it: the photo is there.
         if (end == End.Uploaded) settler.followUp(session, server)
         return end

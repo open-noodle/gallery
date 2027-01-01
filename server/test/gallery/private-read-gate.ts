@@ -1815,7 +1815,7 @@ export const ALLOWED: Record<string, string> = {
   //   every caller checks the face's photo: getSpacePersonThumbnail serves a stand-in after privateAssetHidden,
   //   updateSpacePerson refuses a private face (privateAssetHidden), and the merge cover pick is a stored choice whose
   //   stand-in is chosen at read time
-  'src/repositories/shared-space.repository.ts::SharedSpaceRepository.isFaceInSpace (album, album_asset, asset, asset_face, shared_space_asset)':
+  'src/repositories/shared-space.repository.ts::SharedSpaceRepository.isFaceInSpace (asset, asset_face)':
     REASON.callerChecks,
   //   no caller in src (grep)
   'src/repositories/shared-space.repository.ts::SharedSpaceRepository.isPersonFaceAssigned (shared_space_person, shared_space_person_face)':

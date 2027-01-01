@@ -28,7 +28,7 @@
   <a href="https://demo.opennoodle.de">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="design/gallery-screenshot.webp">
-      <img src="design/gallery-screenshot-light.webp" width="100%" alt="The Noodle Gallery photo timeline in the browser, with trip and birthday memories across the top, next to the same library in the iPhone app">
+      <img src="design/gallery-screenshot-light.webp" width="100%" alt="The Noodle Gallery photo timeline in the browser, with trip and birthday memories across the top, next to the same library in the native iOS and Android apps">
     </picture>
   </a>
 </p>
@@ -40,7 +40,15 @@
 
 Google Photos and iCloud are hard to leave because they are good. The app is fast, it knows who is in every picture, and your family already uses it. In return, your memories live on someone else's servers, on someone else's terms, for a monthly fee.
 
+Noodle Gallery is an open source [Google Photos alternative](https://opennoodle.de/google-photos-alternative/) that you host yourself. It also [replaces iCloud Photos](https://opennoodle.de/icloud-photos-alternative/) for the whole family, whatever phone they use.
+
 Hosting them yourself fixes that, but it often means a worse app, no easy way to share, and a disk that keeps filling up. **Noodle Gallery is for people who want to own their photos and still enjoy looking at them.**
+
+<p align="center">
+  <a href="https://opennoodle.de/media/video/noodle-gallery-en.mp4">
+    <img src="design/readme/video.webp" width="70%" alt="Watch the Noodle Gallery video (1 minute 32 seconds)">
+  </a>
+</p>
 
 ### "I take photos on my phone. The app has to be good."
 

@@ -128,6 +128,27 @@ swap_author_name() { # <locale-file>
   mv "$tmp" "$1"
 }
 
+# Make the Hungarian around the swapped name fit it. The article depends on the next sound ("az Immich", but
+# "a Noodle Gallery"), and so do some endings ("Immich-et", "Immich-en", "Immich-csel", but "Noodle Galleryt",
+# "Noodle Galleryn", "Noodle Galleryvel"). "Immich" takes its endings with a hyphen, "Gallery" without one; compounds
+# such as "Noodle Gallery-szerver" keep theirs.
+#
+# The rules are about this name: it starts with a consonant and ends in a vowel. Another name needs its own.
+fix_hungarian_grammar() { # <locale-file, already carrying the new name>
+  local tmp
+  tmp=$(mktemp)
+  jq --arg name "$NAME" '
+    ("\\Q" + $name + "\\E") as $quoted
+    | walk(if type == "string" and contains($name)
+           then gsub("(?<![[:alpha:]])(?<a>[Aa])z (?=" + $quoted + ")"; .a + " ")
+                | gsub($quoted + "-(?<ending>et|en|csel)(?![[:alpha:]])"; $name + { et: "t", en: "n", csel: "vel" }[.ending])
+                | gsub($quoted + "-(?<ending>be|ben|ből|hez|ig|nek|nél|re|ről|től|ért|ként)(?![[:alpha:]])"; $name + .ending)
+           else . end)
+  ' "$1" > "$tmp"
+  chmod 644 "$tmp"
+  mv "$tmp" "$1"
+}
+
 patch_i18n() {
   echo "--- Patching i18n strings ---"
   local i18n_dir="$REPO_ROOT/i18n"
@@ -243,6 +264,11 @@ patch_i18n() {
     ' "$locale_file" > "$tmp"
     chmod 644 "$tmp"
     mv "$tmp" "$locale_file"
+
+    # 4. Hungarian grammar depends on the sound of the name.
+    if [[ "$lang" == "hu" ]]; then
+      fix_hungarian_grammar "$locale_file"
+    fi
   done
   echo "  Rebranded upstream-name leaks in non-English locales (translations preserved)"
 }

@@ -91,6 +91,22 @@ extension XCTestCase {
 }
 
 extension XCUIApplication {
+  /// Taps Search in the tab bar, also while a scroll has folded the bar. On iOS 27.3 UIKit hides a folded tab bar from
+  /// accessibility (a plain `TabView` does the same): Search is on the screen and works, but has no element. There it is touched
+  /// at its place, on the screen the tests are measured on; whoever calls this checks that the search came. False if there is
+  /// no Search.
+  func tapSearchInBar() -> Bool {
+    let found = descendants(matching: .any).matching(NSPredicate(format: "label == 'Search'"))
+    guard found.firstMatch.waitToExist(timeout: 10) else {
+      guard #available(iOS 27.3, *), !tabBars.firstMatch.exists else { return false }
+      coordinate(withNormalizedOffset: CGVector(dx: 350.0 / 402, dy: 822.0 / 874)).tap()
+      return true
+    }
+    guard let search = found.allElementsBoundByIndex.last(where: { $0.isHittable }) else { return false }
+    search.tap()
+    return true
+  }
+
   /// Taps the button with this identifier once it has come to rest, as a person would. Each of the selection bar's buttons
   /// keeps its own frame (B22, `SelectionBarFrameTests`).
   @discardableResult func tapButton(_ identifier: String, timeout: TimeInterval = 10) -> Bool {

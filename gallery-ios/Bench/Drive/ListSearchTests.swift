@@ -24,10 +24,21 @@ final class ListSearchTests: XCTestCase {
     e.tap()
   }
 
-  /// Something on screen whose label starts with `name`: a card, a row, a face.
+  /// Something on screen whose label starts with `name`: a card, a row, a face. Any of them, not the first in the tree: on the
+  /// map that can be a photo of the sheet under the keyboard, while the row of the list is in sight.
   private func shows(_ name: String, timeout: Double = 3) -> Bool {
-    let found = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
-    return found.waitToExist(timeout: timeout) && found.isHittable
+    let end = Date().addingTimeInterval(timeout)
+    while !isInSight(name) {
+      if Date() >= end { return false }
+      Thread.sleep(forTimeInterval: lookEvery)
+    }
+    screenStill()
+    return isInSight(name)
+  }
+
+  private func isInSight(_ name: String) -> Bool {
+    app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", name)).allElementsBoundByIndex
+      .contains { $0.exists && $0.isHittable }
   }
 
   /// Taps the card or row whose label starts with `name`.
@@ -39,13 +50,18 @@ final class ListSearchTests: XCTestCase {
   }
 
   private func gone(_ name: String) -> Bool {
-    let found = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
-    return found.waitToGo(timeout: 5) || !found.isHittable
+    let end = Date().addingTimeInterval(5)
+    while isInSight(name) {
+      if Date() >= end { return false }
+      Thread.sleep(forTimeInterval: lookEvery)
+    }
+    screenStill()
+    return !isInSight(name)
   }
 
   /// Search opens the list's own search: the field at the bottom, the keyboard up at once, the tab bar gone.
   private func openSearch(_ placeholder: String, line: UInt = #line) {
-    tap("Search", line: line)
+    XCTAssertTrue(app.tapSearchInBar(), "nothing called Search", line: line)
     XCTAssertTrue(field.waitToExist(timeout: 10), "the field came", line: line)
     XCTAssertEqual(field.placeholderValue, placeholder, line: line)
     XCTAssertTrue(app.keyboards.firstMatch.waitToExist(timeout: 5), "the keyboard opened at once", line: line)

@@ -63,3 +63,29 @@ Every scene is a signpost interval named `scene` (subsystem `de.opennoodle.galle
 ## What the real app reports
 
 The app (not the bench) subscribes to MetricKit (`App/SystemReporting.swift`): crash, hang, CPU, disk-write and launch diagnostics and each day's numbers are written as text beside the log (`SystemReports`, redacted as the log is) and are part of the log Settings shares. MetricKit delivers on devices only, and a day's numbers about once a day: there is nothing to see on a simulator.
+
+## The real app over a large library
+
+The bench above draws a made-up library in an app put together for it. This one says what a user gets: the app itself, any commit, driven
+by touch over the 200,000 photos on a throwaway server that Android is measured with (`gallery-android/README.md`, same title). **How to run it, step by step:
+`gallery-android/tools/realbench/README.md`.**
+
+```bash
+xcrun devicectl list devices                                          # the UDID
+../gallery-android/tools/realbench/ios.py UDID v6.1.0                 # results in Bench/real-results
+../gallery-android/tools/realbench/ios.py SIMULATOR HEAD --trial      # one pass: do the steps still work?
+../gallery-android/tools/realbench/ios.py UDID v6.1.0   # with REALBENCH_SERVER=2 in front: beside a run on another device
+```
+
+- It **removes Gallery Preview from the device with its data** and never touches the store app. It answers iOS's question about the
+  photos with Don't Allow, so none of the device's own are read or uploaded.
+- The build is Release, signed for development. One from TestFlight cannot be driven and measured.
+- The device needs the same Wi-Fi as the computer. For the run the server can be reached on the computer's address there; every
+  account gets a random password first, and the server is removed at the end.
+- The steps are in `Bench/RealApp/RealAppTests.swift`. Making a touch and looking at the screen take XCTest a third of a second or
+  so, which is in every time but the cold start's: compare them between iOS builds, not with Android's.
+- Late frames come from Instruments, recorded beside each journey (`xctrace`, Hitches). `XCTHitchMetric` says 0 for this app also where
+  Instruments sees them. XCTest does not count the first pass of a journey, and neither do they.
+- The journeys: first sync, cold start, fling, scrub, a photo with its details, a filter, a file name, the map, a place, a person, an
+  album of 10,000, a space of 20,000, a memory, and favorites, trash and folders. The map's tiles come from the internet.
+- `../gallery-android/tools/realbench/report.py Bench/real-results/DATE/MODEL` makes a table.

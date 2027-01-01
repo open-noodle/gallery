@@ -19,6 +19,7 @@
     onTimelineBucketActivate?: (bucket: ActivatableTimelineBucket) => void;
     temporalAnchor?: TimelineTemporalAnchor;
     onTemporalAnchorResolved?: () => void;
+    children?: Snippet;
     empty?: Snippet;
   }
 
@@ -33,6 +34,7 @@
     album,
     isShared = false,
     grouping = 'day',
+    children,
     empty,
     // remaining props accepted but not used in mock rendering
     ...rest
@@ -71,5 +73,6 @@
   data-is-shared={String(isShared)}
 >
   <div data-testid="timeline-options">{serializedOptions}</div>
+  {@render children?.()}
   {@render empty?.()}
 </div>

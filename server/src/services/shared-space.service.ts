@@ -1666,6 +1666,12 @@ export class SharedSpaceService extends BaseService {
         if (a.type === SharedSpaceActivityType.MemberJoin && a.invitedByName) {
           data.invitedByName = a.invitedByName;
         }
+        if (
+          (a.type === SharedSpaceActivityType.MemberRemove || a.type === SharedSpaceActivityType.MemberRoleChange) &&
+          a.memberName
+        ) {
+          data.memberName = a.memberName;
+        }
         return {
           id: a.id,
           type: a.type,

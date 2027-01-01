@@ -1,0 +1,1333 @@
+{
+ "ref": "b770df8124a",
+ "commit": "b770df8124a996461f76072488cdd61f742020d4",
+ "sha256": "1e8cd80c098b6322e8aff4c7e34b1b62ee60ac2616eeaf310bc34e1a929cde27",
+ "image": "ghcr.io/open-noodle/gallery-server:v6.0.1",
+ "photos": 200000,
+ "seed": 20261231,
+ "library": 2,
+ "driver": "b593dab9473f",
+ "device": {
+  "type": "device",
+  "v": 1,
+  "model": "25099RP13G",
+  "soc": "SM7635",
+  "sdk": "37",
+  "fingerprint": "Redmi/flute_eea/flute:17/CP2A.260605.016/OS4.0.2.0.XPWEUXM:user/release-keys"
+ },
+ "conditions": [
+  {
+   "type": "conditions",
+   "at": "start",
+   "battery": 98,
+   "batteryC": 26.0,
+   "status": 0,
+   "skinC": 29.17,
+   "cpuC": 34.4,
+   "hz": 120.0,
+   "brightness": 2,
+   "brightnessAuto": true,
+   "load": 2.52,
+   "memAvailableMb": 1880
+  },
+  {
+   "type": "conditions",
+   "at": "firstSync",
+   "battery": 98,
+   "batteryC": 26.0,
+   "status": 0,
+   "skinC": 33.363,
+   "cpuC": 42.0,
+   "hz": 120.0,
+   "brightness": 2,
+   "brightnessAuto": true,
+   "load": 5.83,
+   "memAvailableMb": 1636
+  },
+  {
+   "type": "conditions",
+   "at": "coldStart",
+   "battery": 98,
+   "batteryC": 26.0,
+   "status": 0,
+   "skinC": 30.208,
+   "cpuC": 38.8,
+   "hz": 120.0,
+   "brightness": 2,
+   "brightnessAuto": true,
+   "load": 3.85,
+   "memAvailableMb": 1965
+  },
+  {
+   "type": "conditions",
+   "at": "timelineFling",
+   "battery": 98,
+   "batteryC": 25.0,
+   "status": 0,
+   "skinC": 30.442,
+   "cpuC": 38.8,
+   "hz": 120.0,
+   "brightness": 2,
+   "brightnessAuto": true,
+   "load": 3.9,
+   "memAvailableMb": 2076
+  },
+  {
+   "type": "conditions",
+   "at": "timelineScrub",
+   "battery": 98,
+   "batteryC": 25.0,
+   "status": 0,
+   "skinC": 29.736,
+   "cpuC": 37.6,
+   "hz": 120.0,
+   "brightness": 2,
+   "brightnessAuto": true,
+   "load": 3.65,
+   "memAvailableMb": 2139
+  },
+  {
+   "type": "conditions",
+   "at": "photoAndDetails",
+   "battery": 98,
+   "batteryC": 25.0,
+   "status": 0,
+   "skinC": 28.957,
+   "cpuC": 37.2,
+   "hz": 120.0,
+   "brightness": 2,
+   "brightnessAuto": true,
+   "load": 2.5,
+   "memAvailableMb": 1951
+  },
+  {
+   "type": "conditions",
+   "at": "searchFilter",
+   "battery": 98,
+   "batteryC": 25.0,
+   "status": 0,
+   "skinC": 29.843,
+   "cpuC": 38.0,
+   "hz": 120.0,
+   "brightness": 2,
+   "brightnessAuto": true,
+   "load": 4.26,
+   "memAvailableMb": 2103
+  },
+  {
+   "type": "conditions",
+   "at": "searchName",
+   "battery": 98,
+   "batteryC": 25.0,
+   "status": 0,
+   "skinC": 29.11,
+   "cpuC": 37.2,
+   "hz": 120.0,
+   "brightness": 2,
+   "brightnessAuto": true,
+   "load": 3.47,
+   "memAvailableMb": 2003
+  },
+  {
+   "type": "conditions",
+   "at": "map",
+   "battery": 98,
+   "batteryC": 25.0,
+   "status": 0,
+   "skinC": 30.262,
+   "cpuC": 38.8,
+   "hz": 120.0,
+   "brightness": 2,
+   "brightnessAuto": true,
+   "load": 4.09,
+   "memAvailableMb": 2133
+  },
+  {
+   "type": "conditions",
+   "at": "place",
+   "battery": 98,
+   "batteryC": 25.0,
+   "status": 0,
+   "skinC": 29.965,
+   "cpuC": 38.8,
+   "hz": 120.0,
+   "brightness": 2,
+   "brightnessAuto": true,
+   "load": 3.72,
+   "memAvailableMb": 2036
+  },
+  {
+   "type": "conditions",
+   "at": "people",
+   "battery": 98,
+   "batteryC": 25.0,
+   "status": 0,
+   "skinC": 30.769,
+   "cpuC": 39.6,
+   "hz": 120.0,
+   "brightness": 2,
+   "brightnessAuto": true,
+   "load": 4.56,
+   "memAvailableMb": 2136
+  },
+  {
+   "type": "conditions",
+   "at": "album",
+   "battery": 98,
+   "batteryC": 26.0,
+   "status": 0,
+   "skinC": 31.691,
+   "cpuC": 40.8,
+   "hz": 120.0,
+   "brightness": 2,
+   "brightnessAuto": true,
+   "load": 4.39,
+   "memAvailableMb": 2253
+  },
+  {
+   "type": "conditions",
+   "at": "space",
+   "battery": 98,
+   "batteryC": 26.0,
+   "status": 0,
+   "skinC": 31.718,
+   "cpuC": 41.2,
+   "hz": 120.0,
+   "brightness": 2,
+   "brightnessAuto": true,
+   "load": 6.25,
+   "memAvailableMb": 2249
+  },
+  {
+   "type": "conditions",
+   "at": "memories",
+   "battery": 98,
+   "batteryC": 26.0,
+   "status": 0,
+   "skinC": 30.899,
+   "cpuC": 38.8,
+   "hz": 120.0,
+   "brightness": 2,
+   "brightnessAuto": true,
+   "load": 5.06,
+   "memAvailableMb": 2221
+  },
+  {
+   "type": "conditions",
+   "at": "libraryPages",
+   "battery": 98,
+   "batteryC": 26.0,
+   "status": 0,
+   "skinC": 30.848,
+   "cpuC": 39.2,
+   "hz": 120.0,
+   "brightness": 2,
+   "brightnessAuto": true,
+   "load": 5.01,
+   "memAvailableMb": 2276
+  }
+ ],
+ "journeys": {
+  "firstSync": {
+   "syncMs": [
+    53624
+   ],
+   "peakPssMb": [
+    452
+   ]
+  },
+  "coldStart": {
+   "timeToFullDisplayMs": [
+    1900.950729,
+    1679.160832,
+    1727.016197,
+    1779.119791,
+    1781.078385,
+    1691.262031,
+    1852.188489,
+    1790.313749,
+    1788.241978,
+    1674.451458
+   ],
+   "timeToInitialDisplayMs": [
+    645.240781,
+    589.66427,
+    540.543125,
+    572.496927,
+    580.042812,
+    547.226302,
+    602.1625,
+    562.550208,
+    592.508333,
+    544.298594
+   ]
+  },
+  "timelineFling": {
+   "frameCount": [
+    1150.0,
+    1125.0,
+    1027.0,
+    1143.0,
+    1098.0
+   ],
+   "lateFramesPercent": [
+    0.26064291920069504,
+    0.08904719501335707,
+    1.07421875,
+    0.4374453193350831,
+    0.6375227686703097
+   ],
+   "latestFrameMs": [
+    34.585469,
+    14.669324,
+    86.560782,
+    77.488646,
+    103.346406
+   ],
+   "memoryGpuMaxKb": [
+    111628.0,
+    292176.0,
+    299320.0,
+    308804.0,
+    419248.0
+   ],
+   "memoryHeapSizeMaxKb": [
+    101976.0,
+    77829.0,
+    82881.0,
+    82133.0,
+    86756.0
+   ],
+   "memoryRssAnonMaxKb": [
+    239748.0,
+    227500.0,
+    234308.0,
+    234552.0,
+    244768.0
+   ],
+   "memoryRssFileMaxKb": [
+    181732.0,
+    181784.0,
+    181092.0,
+    181044.0,
+    181100.0
+   ],
+   "frameDurationCpuMs:p50": [
+    7.55,
+    7.19,
+    7.29,
+    7.19,
+    7.37
+   ],
+   "frameDurationCpuMs:p99": [
+    16.62,
+    12.35,
+    14.04,
+    12.65,
+    15.01
+   ],
+   "frameDurationCpuMs:max": [
+    30.12,
+    32.38,
+    81.55,
+    72.72,
+    118.94
+   ]
+  },
+  "timelineScrub": {
+   "frameCount": [
+    1141.0,
+    1037.0,
+    1080.0,
+    1037.0,
+    1018.0
+   ],
+   "lateFramesPercent": [
+    2.541630148992112,
+    2.1235521235521237,
+    1.8433179723502304,
+    1.5429122468659595,
+    2.2660098522167487
+   ],
+   "latestFrameMs": [
+    27.923645,
+    24.649637,
+    49.300365,
+    51.170989,
+    27.061771
+   ],
+   "memoryGpuMaxKb": [
+    116356.0,
+    151520.0,
+    164960.0,
+    183400.0,
+    170560.0
+   ],
+   "memoryHeapSizeMaxKb": [
+    96604.0,
+    58705.0,
+    74961.0,
+    54721.0,
+    72577.0
+   ],
+   "memoryRssAnonMaxKb": [
+    239908.0,
+    201680.0,
+    224096.0,
+    199744.0,
+    222744.0
+   ],
+   "memoryRssFileMaxKb": [
+    178320.0,
+    178424.0,
+    178664.0,
+    178492.0,
+    178540.0
+   ],
+   "frameDurationCpuMs:p50": [
+    8.93,
+    7.81,
+    7.81,
+    7.72,
+    7.92
+   ],
+   "frameDurationCpuMs:p99": [
+    19.76,
+    18.96,
+    19.78,
+    18.81,
+    19.97
+   ],
+   "frameDurationCpuMs:max": [
+    23.14,
+    28.5,
+    37.43,
+    35.68,
+    24.5
+   ]
+  },
+  "photoAndDetails": {
+   "frameCount": [
+    468.0,
+    480.0,
+    478.0,
+    481.0
+   ],
+   "lateFramesPercent": [
+    4.07725321888412,
+    2.7253668763102725,
+    3.1380753138075312,
+    3.3126293995859215
+   ],
+   "latestFrameMs": [
+    67.098958,
+    23.35474,
+    51.077864,
+    57.071354
+   ],
+   "memoryGpuMaxKb": [
+    120648.0,
+    186828.0,
+    186536.0,
+    186608.0
+   ],
+   "memoryHeapSizeMaxKb": [
+    95813.0,
+    72433.0,
+    74036.0,
+    55096.0
+   ],
+   "memoryRssAnonMaxKb": [
+    247364.0,
+    280236.0,
+    290592.0,
+    262220.0
+   ],
+   "memoryRssFileMaxKb": [
+    192572.0,
+    192104.0,
+    203724.0,
+    203920.0
+   ],
+   "frameDurationCpuMs:p50": [
+    4.91,
+    4.93,
+    5.1,
+    4.99,
+    5.0
+   ],
+   "frameDurationCpuMs:p99": [
+    34.39,
+    18.56,
+    21.38,
+    19.48,
+    22.05
+   ],
+   "frameDurationCpuMs:max": [
+    56.36,
+    22.49,
+    46.51,
+    44.4,
+    49.87
+   ]
+  },
+  "searchFilter": {
+   "frameCount": [
+    847.0,
+    959.0,
+    923.0,
+    1028.0,
+    900.0
+   ],
+   "lateFramesPercent": [
+    3.7280701754385963,
+    1.8924302788844622,
+    2.3069207622868606,
+    1.486988847583643,
+    2.5746652935118433
+   ],
+   "latestFrameMs": [
+    105.748177,
+    51.731458,
+    61.996823,
+    44.146875,
+    61.531718
+   ],
+   "memoryGpuMaxKb": [
+    112072.0,
+    188276.0,
+    198724.0,
+    182644.0,
+    259496.0
+   ],
+   "memoryHeapSizeMaxKb": [
+    115778.0,
+    144949.0,
+    144985.0,
+    139645.0,
+    149233.0
+   ],
+   "memoryRssAnonMaxKb": [
+    285672.0,
+    303708.0,
+    309540.0,
+    302116.0,
+    306904.0
+   ],
+   "memoryRssFileMaxKb": [
+    178200.0,
+    178500.0,
+    178552.0,
+    178092.0,
+    178052.0
+   ],
+   "realbench:resultsCount": [
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "realbench:resultsSumMs": [
+    921.422968,
+    848.204791,
+    935.433489,
+    759.227916,
+    777.042969
+   ],
+   "frameDurationCpuMs:p50": [
+    7.56,
+    7.3,
+    7.36,
+    7.25,
+    7.16
+   ],
+   "frameDurationCpuMs:p99": [
+    45.25,
+    19.07,
+    20.51,
+    14.94,
+    21.6
+   ],
+   "frameDurationCpuMs:max": [
+    120.92,
+    48.27,
+    58.58,
+    39.69,
+    83.52
+   ]
+  },
+  "searchName": {
+   "frameCount": [
+    459.0,
+    433.0,
+    431.0,
+    430.0,
+    441.0
+   ],
+   "lateFramesPercent": [
+    2.237136465324385,
+    3.755868544600939,
+    2.843601895734597,
+    3.309692671394799,
+    3.4482758620689653
+   ],
+   "latestFrameMs": [
+    73.215416,
+    22.060885,
+    54.958543,
+    52.083958,
+    46.992969
+   ],
+   "memoryGpuMaxKb": [
+    125484.0,
+    143968.0,
+    144116.0,
+    143796.0,
+    143660.0
+   ],
+   "memoryHeapSizeMaxKb": [
+    140510.0,
+    172573.0,
+    147409.0,
+    155597.0,
+    140492.0
+   ],
+   "memoryRssAnonMaxKb": [
+    290256.0,
+    321708.0,
+    299372.0,
+    308068.0,
+    292108.0
+   ],
+   "memoryRssFileMaxKb": [
+    179244.0,
+    179704.0,
+    179732.0,
+    180044.0,
+    180324.0
+   ],
+   "realbench:resultsCount": [
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "realbench:resultsSumMs": [
+    1281.444374,
+    1079.328541,
+    1060.510624,
+    1050.277604,
+    1010.930104
+   ],
+   "frameDurationCpuMs:p50": [
+    6.87,
+    6.97,
+    7.05,
+    6.94,
+    7.23
+   ],
+   "frameDurationCpuMs:p99": [
+    24.02,
+    18.79,
+    18.75,
+    18.75,
+    19.1
+   ],
+   "frameDurationCpuMs:max": [
+    73.2,
+    47.15,
+    55.47,
+    49.21,
+    47.17
+   ]
+  },
+  "map": {
+   "frameCount": [
+    982.0,
+    852.0,
+    849.0,
+    848.0,
+    1004.0
+   ],
+   "lateFramesPercent": [
+    1.4271151885830784,
+    1.5204678362573099,
+    0.7100591715976331,
+    1.2987012987012987,
+    1.2909632571996028
+   ],
+   "latestFrameMs": [
+    43.242187,
+    34.508125,
+    54.302917,
+    54.356354,
+    47.476145
+   ],
+   "memoryGpuMaxKb": [
+    121444.0,
+    168632.0,
+    176488.0,
+    174516.0,
+    180468.0
+   ],
+   "memoryHeapSizeMaxKb": [
+    99952.0,
+    131528.0,
+    142124.0,
+    153392.0,
+    155372.0
+   ],
+   "memoryRssAnonMaxKb": [
+    317284.0,
+    359724.0,
+    370176.0,
+    361344.0,
+    377832.0
+   ],
+   "memoryRssFileMaxKb": [
+    209540.0,
+    213420.0,
+    218848.0,
+    216008.0,
+    221960.0
+   ],
+   "realbench:mapCount": [
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "realbench:mapSumMs": [
+    3244.708593,
+    3084.659582,
+    2364.175884,
+    2602.311874,
+    3548.845051
+   ],
+   "frameDurationCpuMs:p50": [
+    4.97,
+    5.23,
+    5.31,
+    5.14,
+    5.1
+   ],
+   "frameDurationCpuMs:p99": [
+    18.1,
+    16.45,
+    17.16,
+    16.99,
+    17.87
+   ],
+   "frameDurationCpuMs:max": [
+    48.06,
+    32.82,
+    38.45,
+    40.07,
+    32.8
+   ]
+  },
+  "place": {
+   "frameCount": [
+    1754.0,
+    1707.0,
+    1601.0,
+    1795.0,
+    1605.0
+   ],
+   "lateFramesPercent": [
+    0.7445589919816724,
+    0.9389671361502347,
+    1.0658307210031348,
+    0.5592841163310962,
+    0.75
+   ],
+   "latestFrameMs": [
+    63.709791,
+    50.803541,
+    56.851354,
+    54.018489,
+    50.782916
+   ],
+   "memoryGpuMaxKb": [
+    121844.0,
+    244864.0,
+    245268.0,
+    241752.0,
+    243316.0
+   ],
+   "memoryHeapSizeMaxKb": [
+    132580.0,
+    125528.0,
+    130424.0,
+    153576.0,
+    168512.0
+   ],
+   "memoryRssAnonMaxKb": [
+    364028.0,
+    357140.0,
+    414388.0,
+    383412.0,
+    344384.0
+   ],
+   "memoryRssFileMaxKb": [
+    207860.0,
+    227264.0,
+    262268.0,
+    249456.0,
+    244884.0
+   ],
+   "realbench:placeCount": [
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "realbench:placeSumMs": [
+    1525.170468,
+    1382.017135,
+    1367.238905,
+    1488.101145,
+    1355.273332
+   ],
+   "realbench:placesCount": [
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "realbench:placesSumMs": [
+    294.648594,
+    254.492604,
+    405.961354,
+    379.697864,
+    386.622708
+   ],
+   "frameDurationCpuMs:p50": [
+    5.44,
+    5.38,
+    5.57,
+    5.7,
+    5.8
+   ],
+   "frameDurationCpuMs:p99": [
+    16.97,
+    16.3,
+    16.72,
+    16.5,
+    16.73
+   ],
+   "frameDurationCpuMs:max": [
+    56.6,
+    37.05,
+    44.22,
+    38.67,
+    44.89
+   ]
+  },
+  "people": {
+   "frameCount": [
+    1464.0,
+    1437.0,
+    1426.0,
+    1439.0,
+    1435.0
+   ],
+   "lateFramesPercent": [
+    1.5572105619498984,
+    0.6891798759476223,
+    1.248266296809986,
+    1.2371134020618557,
+    1.33248730964467
+   ],
+   "latestFrameMs": [
+    89.670364,
+    67.236407,
+    62.965364,
+    61.066927,
+    62.701875
+   ],
+   "memoryGpuMaxKb": [
+    121448.0,
+    295748.0,
+    221212.0,
+    306516.0,
+    336520.0
+   ],
+   "memoryHeapSizeMaxKb": [
+    133457.0,
+    142853.0,
+    141801.0,
+    142217.0,
+    143149.0
+   ],
+   "memoryRssAnonMaxKb": [
+    373696.0,
+    389728.0,
+    399356.0,
+    391896.0,
+    418676.0
+   ],
+   "memoryRssFileMaxKb": [
+    211060.0,
+    214712.0,
+    221468.0,
+    215116.0,
+    222544.0
+   ],
+   "realbench:peopleCount": [
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "realbench:peopleSumMs": [
+    304.621875,
+    690.289218,
+    297.351146,
+    637.717916,
+    310.364531
+   ],
+   "realbench:personCount": [
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "realbench:personSumMs": [
+    492.107969,
+    744.878334,
+    455.188958,
+    462.203749,
+    559.098072
+   ],
+   "frameDurationCpuMs:p50": [
+    6.47,
+    6.27,
+    6.33,
+    6.33,
+    6.5
+   ],
+   "frameDurationCpuMs:p99": [
+    21.57,
+    16.05,
+    19.09,
+    18.31,
+    16.85
+   ],
+   "frameDurationCpuMs:max": [
+    86.57,
+    63.99,
+    60.0,
+    57.6,
+    59.7
+   ]
+  },
+  "album": {
+   "frameCount": [
+    1116.0,
+    1112.0,
+    1212.0,
+    1217.0,
+    1046.0
+   ],
+   "lateFramesPercent": [
+    0.8035714285714286,
+    1.4247551202137132,
+    0.4854368932038835,
+    1.0301109350237718,
+    0.746268656716418
+   ],
+   "latestFrameMs": [
+    47.110052,
+    69.184531,
+    101.391301,
+    91.786718,
+    25.933595
+   ],
+   "memoryGpuMaxKb": [
+    119208.0,
+    280092.0,
+    314632.0,
+    281984.0,
+    157644.0
+   ],
+   "memoryHeapSizeMaxKb": [
+    116073.0,
+    132821.0,
+    158313.0,
+    158245.0,
+    136449.0
+   ],
+   "memoryRssAnonMaxKb": [
+    303692.0,
+    318044.0,
+    354424.0,
+    373144.0,
+    331244.0
+   ],
+   "memoryRssFileMaxKb": [
+    185368.0,
+    186204.0,
+    186656.0,
+    187716.0,
+    186944.0
+   ],
+   "realbench:albumCount": [
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "realbench:albumSumMs": [
+    614.930156,
+    517.72349,
+    506.533073,
+    478.411458,
+    463.903541
+   ],
+   "realbench:albumsCount": [
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "realbench:albumsSumMs": [
+    526.648177,
+    285.356823,
+    547.668958,
+    520.12375,
+    337.393073
+   ],
+   "frameDurationCpuMs:p50": [
+    5.56,
+    5.82,
+    5.68,
+    5.79,
+    5.72
+   ],
+   "frameDurationCpuMs:p99": [
+    21.17,
+    17.41,
+    14.8,
+    15.1,
+    15.58
+   ],
+   "frameDurationCpuMs:max": [
+    50.8,
+    69.3,
+    101.57,
+    23.02,
+    20.15
+   ]
+  },
+  "space": {
+   "frameCount": [
+    1189.0,
+    1162.0,
+    1166.0,
+    1157.0,
+    1168.0
+   ],
+   "lateFramesPercent": [
+    1.7676767676767677,
+    1.721170395869191,
+    1.8056749785038693,
+    1.1255411255411256,
+    1.4517506404782237
+   ],
+   "latestFrameMs": [
+    45.131094,
+    87.280156,
+    84.123125,
+    27.129375,
+    83.61099
+   ],
+   "memoryGpuMaxKb": [
+    121436.0,
+    325868.0,
+    339772.0,
+    176944.0,
+    316704.0
+   ],
+   "memoryHeapSizeMaxKb": [
+    115905.0,
+    150353.0,
+    116501.0,
+    139949.0,
+    123217.0
+   ],
+   "memoryRssAnonMaxKb": [
+    286680.0,
+    330340.0,
+    297676.0,
+    317024.0,
+    296036.0
+   ],
+   "memoryRssFileMaxKb": [
+    185060.0,
+    180972.0,
+    182052.0,
+    182572.0,
+    182728.0
+   ],
+   "realbench:spaceCount": [
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "realbench:spaceSumMs": [
+    724.591458,
+    608.094219,
+    598.55776,
+    550.810937,
+    579.536927
+   ],
+   "realbench:spacesCount": [
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "realbench:spacesSumMs": [
+    527.89927,
+    656.51125,
+    615.898489,
+    567.174791,
+    575.010989
+   ],
+   "frameDurationCpuMs:p50": [
+    6.19,
+    6.03,
+    5.99,
+    5.97,
+    6.07
+   ],
+   "frameDurationCpuMs:p99": [
+    27.77,
+    23.66,
+    23.41,
+    21.61,
+    22.12
+   ],
+   "frameDurationCpuMs:max": [
+    52.14,
+    115.25,
+    84.13,
+    35.61,
+    83.72
+   ]
+  },
+  "memories": {
+   "frameCount": [
+    1538.0,
+    1480.0,
+    1495.0,
+    1493.0,
+    1472.0
+   ],
+   "lateFramesPercent": [
+    0.5802707930367504,
+    0.337609723160027,
+    0.39814200398142,
+    0.3324468085106383,
+    0.33602150537634407
+   ],
+   "latestFrameMs": [
+    53.740573,
+    25.455261,
+    20.760366,
+    46.064583,
+    21.662188
+   ],
+   "memoryGpuMaxKb": [
+    121956.0,
+    190888.0,
+    242292.0,
+    191184.0,
+    242196.0
+   ],
+   "memoryHeapSizeMaxKb": [
+    95744.0,
+    52008.0,
+    57572.0,
+    54480.0,
+    65968.0
+   ],
+   "memoryRssAnonMaxKb": [
+    248572.0,
+    210272.0,
+    223756.0,
+    215016.0,
+    229036.0
+   ],
+   "memoryRssFileMaxKb": [
+    172732.0,
+    172864.0,
+    173852.0,
+    174092.0,
+    174124.0
+   ],
+   "realbench:memoryCount": [
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "realbench:memorySumMs": [
+    642.548697,
+    206.892031,
+    185.198489,
+    193.371146,
+    183.042656
+   ],
+   "frameDurationCpuMs:p50": [
+    5.57,
+    5.54,
+    5.53,
+    5.57,
+    6.12
+   ],
+   "frameDurationCpuMs:p99": [
+    18.13,
+    17.32,
+    17.69,
+    16.61,
+    17.99
+   ],
+   "frameDurationCpuMs:max": [
+    50.89,
+    32.52,
+    42.06,
+    37.3,
+    31.55
+   ]
+  },
+  "libraryPages": {
+   "frameCount": [
+    2387.0,
+    2130.0,
+    2059.0,
+    2167.0,
+    2330.0
+   ],
+   "lateFramesPercent": [
+    1.227495908346972,
+    1.1828935395814377,
+    1.8841911764705883,
+    1.492537313432836,
+    1.3496415014761705
+   ],
+   "latestFrameMs": [
+    81.11948,
+    63.990156,
+    61.76823,
+    109.335104,
+    59.687241
+   ],
+   "memoryGpuMaxKb": [
+    125444.0,
+    229232.0,
+    245064.0,
+    246624.0,
+    237056.0
+   ],
+   "memoryHeapSizeMaxKb": [
+    102820.0,
+    104961.0,
+    106485.0,
+    109549.0,
+    97865.0
+   ],
+   "memoryRssAnonMaxKb": [
+    252916.0,
+    280120.0,
+    285532.0,
+    290760.0,
+    280668.0
+   ],
+   "memoryRssFileMaxKb": [
+    175640.0,
+    182128.0,
+    181716.0,
+    182064.0,
+    182488.0
+   ],
+   "realbench:favoritesCount": [
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "realbench:favoritesSumMs": [
+    492.886511,
+    543.138072,
+    471.630417,
+    568.931926,
+    501.373489
+   ],
+   "realbench:foldersCount": [
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "realbench:foldersSumMs": [
+    425.260521,
+    80.862084,
+    386.416927,
+    387.25276,
+    207.44625
+   ],
+   "realbench:trashCount": [
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "realbench:trashSumMs": [
+    635.035104,
+    589.256926,
+    473.77224,
+    525.256198,
+    647.820781
+   ],
+   "frameDurationCpuMs:p50": [
+    5.28,
+    5.23,
+    5.23,
+    5.31,
+    5.3
+   ],
+   "frameDurationCpuMs:p99": [
+    19.42,
+    17.69,
+    18.84,
+    17.4,
+    17.19
+   ],
+   "frameDurationCpuMs:max": [
+    79.8,
+    63.05,
+    55.22,
+    115.64,
+    58.36
+   ]
+  }
+ }
+}
