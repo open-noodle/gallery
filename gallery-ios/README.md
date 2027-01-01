@@ -101,6 +101,9 @@ store. Promoting a build to the App Store is manual.
 - `URLSession` resends a failed GET by itself on new connections and nothing turns it off. Network and session changes
   cancel what is running, the background cancels plain-http GETs, and answers from another network are not believed.
 - `URLSession` accepts a chunked body that lacks its last chunk as complete: only `SyncCompleteV1` proves a sync stream ended.
+- The local network permission cannot be asked for, and a connection looks the same while iOS is asking as after "Don't Allow"
+  (`LocalNetwork` in `CoreHTTP`). Told apart by whether the app is active, which it is not under the question, and by the
+  system opening a held connection itself once it is allowed.
 - `NWPath` exposes no DNS servers: the network fingerprint is gateways and subnet.
 - `JSONSerialization` recurses until the stack ends, so any server could crash the app: use `parsedJSON` (`CoreModel`).
 - Foundation's calendar is Julian before 1582 and Dart's is not: server times are parsed by hand, never with

@@ -23,7 +23,7 @@ public struct Discovery: Sendable {
   private let wire: Wire
   private let cookies: ProxyCookies?
   private let headers: @Sendable (ServerURL) -> [CustomHeader]
-  private let localNetworkDenied: LocalNetworkDenied
+  private let localNetwork: LocalNetwork
   /// Made when a search begins: it is about one network.
   private let makeGuardian: @Sendable () -> Guardian
   private var guardian = Guardian.none
@@ -31,7 +31,7 @@ public struct Discovery: Sendable {
   private let deadline: Double
 
   package init(
-    _ wire: Wire, cookies: ProxyCookies? = nil, localNetworkDenied: @escaping LocalNetworkDenied = systemLocalNetworkDenied,
+    _ wire: Wire, cookies: ProxyCookies? = nil, localNetwork: LocalNetwork = LocalNetwork(),
     guardian: @escaping @Sendable () -> Guardian = { .none }, deadline: Double = 5,
     headers: @escaping @Sendable (ServerURL) -> [CustomHeader]
   ) {
@@ -40,7 +40,7 @@ public struct Discovery: Sendable {
     makeGuardian = guardian
     self.cookies = cookies
     self.headers = headers
-    self.localNetworkDenied = localNetworkDenied
+    self.localNetwork = localNetwork
   }
 
   public func resolve(_ address: ServerAddress) async throws -> Discovered {
@@ -65,17 +65,33 @@ public struct Discovery: Sendable {
     }
   }
 
+  /// Asks again once the user has let the app use the local network, which the first request made the system ask for.
   private func search(_ url: ServerURL) async throws -> Discovered {
-    do {
-      if let found = try await find(url) { return found }
-      return try await find(url.upgraded) ?? .notAServer
-    } catch let error as ServerUnavailable {
-      if error.isHandshake { return .handshake }
-      // Without access to the local network the system says there is no network at all.
-      let denied = error.cause == .notConnectedToInternet ? await localNetworkDenied(url) : false
-      return denied ? .localNetworkDenied : .unreachable
+    for _ in 0..<Self.tries {
+      do {
+        if let found = try await find(url) { return found }
+        return try await find(url.upgraded) ?? .notAServer
+      } catch let error as ServerUnavailable {
+        if error.isHandshake { return .handshake }
+        guard localNetwork.mayExplain(error.cause, url) else { return .unreachable }
+        let answer = await localNetwork.answer(url)
+        try Task.checkCancellation()
+        switch answer {
+        case .allowed: continue
+        case .denied: return .localNetworkDenied
+        case .unrelated: return .unreachable
+        }
+      }
     }
+    return .unreachable
   }
+
+  /// A connection may open and close more than once before it stays open.
+  private static let tries = 4
+
+  /// Waits until the user lets the app reach `address` on the local network, in the Settings app perhaps. False when the caller
+  /// is cancelled.
+  public func opened(_ address: ServerAddress) async -> Bool { await localNetwork.opened(address.url) }
 
   /// Nil when it moved to https.
   private func find(_ base: ServerURL) async throws -> Discovered? {

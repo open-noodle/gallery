@@ -27,7 +27,7 @@ struct AttackServerTests {
     let sent = Shared(0)
     let server = try await RawServer(RawServer.endless(sent))
     let typed = try #require(ServerAddress.parse(server.endpoint.text))
-    let found = try await Discovery(wire(), localNetworkDenied: { _ in false }, headers: { _ in [] }).resolve(typed)
+    let found = try await Discovery(wire(), headers: { _ in [] }).resolve(typed)
     #expect("\(found)" == "unreachable" && sent.value < 60_000_000)
     sent.value = 0
     let sign = SignInTransport(wire(), FakeNetwork(), server.endpoint, headers: [], token: nil, cookies: nil, guardian: .none)

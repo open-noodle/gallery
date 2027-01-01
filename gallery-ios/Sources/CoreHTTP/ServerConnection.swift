@@ -49,6 +49,8 @@ public final class ServerConnection: ServerLinks, Sendable {
   private let log: any AppLog
   let cookies: ProxyCookies?
   private let localNetworkDenied: LocalNetworkDenied
+  /// For the search of an address, where the user may be asked for it first.
+  private let localNetwork: LocalNetwork
   /// Another address became one of the account's server; by its key of `Places.accountKey`.
   private let onServer: @Sendable (AccountKey, String) -> Void
   private let known = Mutex(Known())
@@ -65,19 +67,20 @@ public final class ServerConnection: ServerLinks, Sendable {
 
   public convenience init(
     _ sessions: SessionManager, _ wire: Wire, _ network: any NetworkState, foreground: LiveValue<Bool>, log: any AppLog,
-    cookies: ProxyCookies? = nil, headers: @escaping @Sendable (ServerURL) -> [CustomHeader],
+    cookies: ProxyCookies? = nil, localNetwork: LocalNetwork = LocalNetwork(), headers: @escaping @Sendable (ServerURL) -> [CustomHeader],
     onServer: @escaping @Sendable (AccountKey, String) -> Void = { _, _ in }
   ) {
     self.init(
       sessions, wire, network, foreground: foreground, log: log, cookies: cookies, resolve: systemResolve, timers: SystemTimers(),
-      localNetworkDenied: systemLocalNetworkDenied, headers: headers, onServer: onServer
+      localNetworkDenied: systemLocalNetworkDenied, localNetwork: localNetwork, headers: headers, onServer: onServer
     )
   }
 
   init(
     _ sessions: SessionManager, _ wire: Wire, _ network: any NetworkState, foreground: LiveValue<Bool>, log: any AppLog,
     cookies: ProxyCookies? = nil, resolve: @escaping Resolve, timers: any Timers = SystemTimers(),
-    localNetworkDenied: @escaping LocalNetworkDenied = { _ in false }, errorPatience: Duration = .seconds(3),
+    localNetworkDenied: @escaping LocalNetworkDenied = { _ in false }, localNetwork: LocalNetwork = LocalNetwork(),
+    errorPatience: Duration = .seconds(3),
     headers: @escaping @Sendable (ServerURL) -> [CustomHeader], onServer: @escaping @Sendable (AccountKey, String) -> Void = { _, _ in }
   ) {
     self.sessions = sessions
@@ -92,6 +95,7 @@ public final class ServerConnection: ServerLinks, Sendable {
     self.log = log
     self.cookies = cookies
     self.localNetworkDenied = localNetworkDenied
+    self.localNetwork = localNetwork
     self.onServer = onServer
     let reachability = Reachability(
       foreground: foreground.value, timers: timers, busy: { [weak self] in self?.known.withLock { $0.uploads > 0 } ?? false },
@@ -630,7 +634,7 @@ public final class ServerConnection: ServerLinks, Sendable {
 
   /// Finds the API of an address the user typed, on the network the search began on. Sends nothing of the session.
   public var discovery: Discovery {
-    Discovery(plain, cookies: cookies, localNetworkDenied: localNetworkDenied, guardian: { [places] in places.staying(places.place()) }) {
+    Discovery(plain, cookies: cookies, localNetwork: localNetwork, guardian: { [places] in places.staying(places.place()) }) {
       [headers] in headers($0)
     }
   }
@@ -654,8 +658,13 @@ public final class ServerConnection: ServerLinks, Sendable {
 /// Whether a screen of the app is up.
 public final class Foreground: Sendable {
   public let isUp = LiveValue(false)
+  /// And nothing of the system's lies over it, such as a question for a permission.
+  public let isActive = LiveValue(false)
   public init() {}
-  public func set(_ up: Bool) { isUp.set(up) }
+  public func set(_ up: Bool, isActive active: Bool) {
+    isUp.set(up)
+    isActive.set(active)
+  }
 }
 
 /// The body of a successful answer. Throws `AppError`, never an error of the transport.

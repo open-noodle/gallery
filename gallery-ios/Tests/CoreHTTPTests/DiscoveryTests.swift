@@ -19,9 +19,9 @@ struct DiscoveryTests {
   }
 
   private func resolve(
-    _ url: ServerURL, _ wire: Wire? = nil, denied: @escaping LocalNetworkDenied = { _ in false }, deadline: Double = 5
+    _ url: ServerURL, _ wire: Wire? = nil, localNetwork: LocalNetwork = LocalNetwork(), deadline: Double = 5
   ) async throws -> String {
-    let found = try await Discovery(wire ?? self.wire(), localNetworkDenied: denied, deadline: deadline) { [headers] _ in
+    let found = try await Discovery(wire ?? self.wire(), localNetwork: localNetwork, deadline: deadline) { [headers] _ in
       headers.value
     }.resolve(ServerAddress(url: url))
     return switch found {
@@ -137,7 +137,9 @@ struct DiscoveryTests {
     server.set("/api/server/ping", .json("{}", 502))
     #expect(try await resolve(at(server)) == "unreachable")
     server.stop()
-    #expect(try await resolve(at(server), denied: { _ in true }) == "unreachable", "that the local network is denied is asked only where it can be why")
+    let closed = FakeLocalNetwork(.closed)
+    #expect(try await resolve(at(server), localNetwork: closed.it) == "unreachable")
+    #expect(closed.watched == 0, "that the local network is denied is asked only where it can be why")
   }
 
   @Test func aCertificateNobodyVouchesForIsNamedAsSuch() async throws {
