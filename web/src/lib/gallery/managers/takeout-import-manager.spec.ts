@@ -380,7 +380,8 @@ test.describe('filling albums before the end', () => {
     expect(manager.hasProblems).toBe(false);
   });
 
-  test('makes up for a failed checkpoint without reporting it', async ({ api, logger }) => {
+  test('makes up for a failed checkpoint without reporting it', async ({ api }) => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     let calls = 0;
     api.on({
       createAlbum: () =>
@@ -390,23 +391,30 @@ test.describe('filling albums before the end', () => {
     });
     await begin(many(FILL_ALBUMS_EVERY + 1));
     await reached('done');
-    expect(logger.warn).toHaveBeenCalledWith(/Could not fill the album/);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('Could not fill the album "Trip"'), expect.anything());
+    // The checkpoint that failed, and then all photos at the end.
+    expect(api.createAlbum).toHaveBeenCalledWith({
+      body: { albumName: 'Trip', assetIds: ids(0, FILL_ALBUMS_EVERY) },
+    });
     expect(api.createAlbum).toHaveBeenCalledWith({
       body: { albumName: 'Trip', assetIds: ids(0, FILL_ALBUMS_EVERY + 1) },
     });
     expect(manager.hasProblems).toBe(false);
+    warn.mockRestore();
   });
 
-  test('creates no album after a stop when the list of albums cannot be loaded', async ({ api, logger }) => {
+  test('creates no album after a stop when the list of albums cannot be loaded', async ({ api }) => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const finish = holdUploads();
     await begin();
     api.on({ getAllAlbums: () => ({ status: 500, json: { message: 'down' } }) });
     manager.stop();
     await finish({ assetId: 'a', status: 'imported' });
     await reached('stopped');
-    expect(logger.warn).toHaveBeenCalledWith(/Could not load the albums/);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('Could not load the albums'), expect.anything());
     expect(api.createAlbum).not.toHaveBeenCalled();
     expect(manager.albumsUpToDate).toBe(false);
     expect(manager.hasProblems).toBe(false);
+    warn.mockRestore();
   });
 });
