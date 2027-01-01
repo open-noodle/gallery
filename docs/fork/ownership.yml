@@ -226,6 +226,7 @@ features:
       - docs/docs/administration/remote-database-backups.md
       - server/src/gallery/repositories/storage-usage.repository*.ts
       - web/src/routes/admin/storage-migration/**
+      - web/src/lib/gallery/storage-migration/**
       - server/src/gallery/dtos/env.dto.ts
       - server/src/gallery/dtos/queue.dto.ts
       - web/src/lib/utils/google-takeout-*.ts
