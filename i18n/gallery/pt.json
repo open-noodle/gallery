@@ -1534,6 +1534,7 @@
   "filter_to": "Até",
   "filter_unidentified_people": "Pessoas não identificadas",
   "filter_unidentified_people_hint": "Fotos e vídeos com pelo menos um rosto a que ainda não deu nome",
+  "filtered_empty_clear_hint": "Limpe os filtros para voltar a ver as suas fotos.",
   "fix_incorrect_match_not_found": "{moved} de {total} fotos reatribuídas. Nas outras não foi encontrada nenhuma correspondência. Continuam selecionadas.",
   "fix_incorrect_match_partial": "{moved} de {total} fotos reatribuídas. Não foi possível alterar as outras, que continuam selecionadas.",
   "fix_incorrect_match_prompt": "Reatribuir {count, plural, one {esta foto} other {estas # fotos}} para {name, select, null {a pessoa selecionada} other {{name}}}?",

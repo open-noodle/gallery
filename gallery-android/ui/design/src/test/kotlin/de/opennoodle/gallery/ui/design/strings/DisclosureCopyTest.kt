@@ -50,7 +50,7 @@ class DisclosureCopyTest {
   @Test
   fun `before the photos it says what is read, for what, and where it goes`() {
     for ((key, words) in photos) for (word in words) assertTrue("$word in ${english[key]}", word in english[key].orEmpty())
-    for (language in listOf("de", "fr", "it", "nl", "pl", "es", "pt", "ru", "zh-Hans", "zh-Hant")) for (key in photos.keys) {
+    for (language in listOf("de", "fr", "it", "nl", "pl", "es", "pt", "pt-BR", "ru", "hu", "zh-Hans", "zh-Hant")) for (key in photos.keys) {
       assertNotEquals(language, english[key], catalogs.getValue(language)[key])
     }
   }
@@ -72,6 +72,6 @@ class DisclosureCopyTest {
 
   @Test
   fun `the languages that are kept up have them`() {
-    for (language in listOf("de", "fr", "it", "nl", "pl", "es", "pt", "ru", "zh-Hans", "zh-Hant")) for (key in required.keys) assertTrue(language, catalogs.getValue(language)[key] != null)
+    for (language in listOf("de", "fr", "it", "nl", "pl", "es", "pt", "pt-BR", "ru", "hu", "zh-Hans", "zh-Hant")) for (key in required.keys) assertTrue(language, catalogs.getValue(language)[key] != null)
   }
 }

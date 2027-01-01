@@ -35,8 +35,8 @@ class WhatsNewTest {
   }
 
   @Test
-  fun `its words are in the nine languages that are kept up`() {
-    for (language in listOf("en", "de", "fr", "it", "nl", "pl", "es", "ru", "zh_Hans", "zh_Hant")) {
+  fun `its words are in the twelve languages that are kept up`() {
+    for (language in listOf("en", "de", "fr", "it", "nl", "pl", "es", "pt", "pt_BR", "ru", "hu", "zh_Hans", "zh_Hant")) {
       val text = File(repository, "i18n/gallery/$language.json").readText()
       for (one in WhatsNew.highlights) for (part in listOf("title", "body")) {
         val key = one.name.replace(Regex("(?<!^)[A-Z]")) { "_${it.value}" }.lowercase() + "_$part"
