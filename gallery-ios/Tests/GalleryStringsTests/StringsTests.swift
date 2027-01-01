@@ -53,7 +53,9 @@ struct StringsTests {
   @Test func theNavigationBarsHelpNamesTheTabsAsTheyAre() {
     for tag in ["en", "de", "fr", "it", "nl", "pl", "es", "pt", "pt-BR", "ru", "hu", "zh-Hans", "zh-Hant"] {
       let s = strings(tag), help = s(S.setting_nav_bar_fixed_ios)
-      #expect(help.hasPrefix(s(S.library)), "\(tag): \(help)")
+      // The first sentence, not the first word: Hungarian starts with an article.
+      let first = help.prefix { $0 != "." && $0 != "。" }
+      #expect(first.contains(s(S.library)), "\(tag): \(help)")
     }
   }
 
