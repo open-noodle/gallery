@@ -71,8 +71,11 @@ const setup = () => {
     };
   };
 
-  // the medium factory builds neither of these two
-  Object.assign(sut, { storageMigrationRepository: repository, lockRepository: { lock } });
+  // The medium factory builds neither of these two. `backendMedia`, which locks the sidecars, took its repositories from
+  // the service when that was built, so it needs the lock as well.
+  const lockRepository = { lock };
+  Object.assign(sut, { storageMigrationRepository: repository, lockRepository });
+  Object.assign(sut['backendMedia']['deps'], { lockRepository });
 
   vi.spyOn(StorageCore, 'getMediaLocation').mockReturnValue(join(root, 'data'));
   vi.spyOn(StorageService, 'getDiskBackend').mockReturnValue(
