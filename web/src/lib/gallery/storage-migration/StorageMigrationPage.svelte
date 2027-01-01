@@ -3,6 +3,7 @@
     getStorageMigrationStatusQuery,
     rollbackStorageMigrationMutation,
     startStorageMigrationMutation,
+    storageMigrationEstimateKey,
   } from '#lib/gallery/queries/storage-migration.query.ts';
   import LoadingPlaceholder from '#lib/gallery/storage-migration/LoadingPlaceholder.svelte';
   import MigrationFailedToLoad from '#lib/gallery/storage-migration/MigrationFailedToLoad.svelte';
@@ -10,9 +11,9 @@
   import MigrationSetup from '#lib/gallery/storage-migration/MigrationSetup.svelte';
   import RollbackCard from '#lib/gallery/storage-migration/RollbackCard.svelte';
   import { FollowedMigration } from '#lib/gallery/storage-migration/followed-migration.svelte.ts';
-  import type { MigrationPlan } from '#lib/gallery/storage-migration/storage-migration.ts';
+  import { isRefusal, type MigrationPlan } from '#lib/gallery/storage-migration/storage-migration.ts';
   import { featureFlagsManager } from '#lib/managers/feature-flags-manager.svelte.ts';
-  import { createMutation, createQuery } from '#lib/queries/client.ts';
+  import { createMutation, createQuery, queryClient } from '#lib/queries/client.ts';
   import { getServerFeaturesQuery } from '#lib/queries/server-info.query.ts';
   import { handleError } from '#lib/utils/handle-error.ts';
   import { StorageMigrationDirection, type StorageMigrationStatusResponseDto } from '@immich/sdk';
@@ -30,11 +31,24 @@
       : StorageMigrationDirection.ToDisk,
   );
 
+  const migration = new FollowedMigration();
+
   const status = createQuery(getStorageMigrationStatusQuery);
   const start = createMutation(startStorageMigrationMutation);
-  const rollback = createMutation(rollbackStorageMigrationMutation);
-
-  const migration = new FollowedMigration();
+  const rollback = createMutation(() => ({
+    ...rollbackStorageMigrationMutation(),
+    onSettled: async (answer, error, [{ batchId }]) => {
+      if (isRefusal(error)) {
+        return;
+      }
+      migration.afterRollback(batchId, answer);
+      // The server can have rolled back files although its answer got lost, and then finds none at the next try. The new
+      // counts are part of the rollback: the page grows with them, which would push what it says about it off the screen.
+      if (!answer?.total) {
+        await queryClient.invalidateQueries({ queryKey: storageMigrationEstimateKey });
+      }
+    },
+  }));
 
   // what went wrong as long as there is no status: the query forgets it each time it asks again
   let statusError = $state.raw<unknown>();
@@ -93,9 +107,8 @@
     start.reset();
     try {
       const { total, failed } = await rollback.mutateAsync([{ batchId }]);
-      // without any file, no migration has this ID, and the card says so beside it
+      // without any file, there is nothing to start over for, and the card says so beside the ID
       if (total > 0) {
-        migration.afterRollback(batchId, failed);
         rollbacks++;
         if (failed === 0) {
           completeRollbacks++;

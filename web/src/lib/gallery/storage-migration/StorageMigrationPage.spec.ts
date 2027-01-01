@@ -36,6 +36,8 @@ type Fixtures = {
   open: (server?: Partial<Server>) => Promise<Server>;
   /** The page asks for the status every five seconds. */
   nextPoll: () => Promise<void>;
+  /** Opens the page and moves everything to S3 from there. */
+  migrate: () => Promise<Server>;
 };
 
 const test = base.extend<Fixtures>({
@@ -67,6 +69,23 @@ const test = base.extend<Fixtures>({
     await use(async () => {
       vi.advanceTimersByTime(5000);
       await settle();
+    });
+  },
+  migrate: async ({ api, nextPoll, open, settle }, use) => {
+    await use(async () => {
+      const server = await open();
+      api.on({
+        start: () => {
+          Object.assign(server, { onDisk: noFiles, inS3: library });
+          return { status: 201, json: { batchId } };
+        },
+      });
+      await startButton().click();
+      await settle();
+      await nextPoll();
+      expect(api.start).toHaveBeenCalled();
+      await expect.element(page.getByText(/none of Gallery's own files is left on disk/)).toBeVisible();
+      return server;
     });
   },
 });
@@ -612,6 +631,14 @@ describe('a migration that does not start', () => {
 });
 
 describe('a rollback', () => {
+  const nothing = { status: 201, json: { rolledBack: 0, failed: 0, total: 0 } };
+
+  /** What is on disk now was rolled back, and not left there by the migration that ended. */
+  const isNotAboutFilesLeft = async () => {
+    await expect.element(title()).toHaveTextContent('Move your files to S3');
+    await expect.element(page.getByText(/^No file is waiting. If a file could not be moved/)).toBeVisible();
+  };
+
   test('counts the files again and says how many were rolled back', async ({ api, open, settle }) => {
     const server = await open({ onDisk: noFiles, inS3: library });
     api.on({
@@ -769,12 +796,6 @@ describe('a rollback', () => {
     await expect.element(page.getByText('3,000 files were rolled back')).toBeVisible();
     await expect.element(page.getByText(batchId)).toBeVisible();
     await expect.element(batchIdField()).not.toBeInTheDocument();
-
-    // what is on disk now was rolled back, and not left there by the migration that ended
-    const isNotAboutFilesLeft = async () => {
-      await expect.element(title()).toHaveTextContent('Move your files to S3');
-      await expect.element(page.getByText(/^No file is waiting. If a file could not be moved/)).toBeVisible();
-    };
     await isNotAboutFilesLeft();
 
     // also when nothing on the page tells of the rollback any more
@@ -815,6 +836,78 @@ describe('a rollback', () => {
     await expect.element(batchIdField()).toHaveValue(batchId);
   });
 
+  test('whose answer got lost is counted all the same, also when the next try finds it done', async ({
+    api,
+    migrate,
+    settle,
+  }) => {
+    const server = await migrate();
+    api.on({
+      // a proxy gives up while the server is still at it
+      rollback: () => {
+        Object.assign(server, { onDisk: stored({ thumbnails: 3000 }), inS3: stored({ originals: 1000 }, 50 * GiB) });
+        return { status: 504, json: { message: 'Gateway Timeout' } };
+      },
+    });
+
+    await rollBack();
+    await settle();
+
+    expect(api.rollback).toHaveBeenCalled();
+    await expect.element(page.getByText('The server did not confirm the rollback')).toBeVisible();
+    await expect.element(map()).toMatchTextContent('On disk 3,000 files');
+    await isNotAboutFilesLeft();
+    await expect.element(page.getByText(batchId)).toBeVisible();
+
+    Object.assign(server, { onDisk: library, inS3: noFiles });
+    api.on({ rollback: () => nothing });
+    await rollBackButton().click();
+    await settle();
+
+    expect(api.rollback).toHaveBeenCalled();
+    await expect.element(page.getByText('Nothing was rolled back')).toBeVisible();
+    await expect.element(map()).toMatchTextContent('On disk 4,000 files');
+    await isNotAboutFilesLeft();
+    await expect.element(page.getByText(batchId)).toBeVisible();
+    await expect.element(batchIdField()).toHaveValue(batchId);
+  });
+
+  test('that was done elsewhere does not make the files look left behind', async ({ api, migrate, settle }) => {
+    const server = await migrate();
+    Object.assign(server, { onDisk: library, inS3: noFiles });
+    api.on({ rollback: () => nothing });
+
+    await rollBack();
+    await settle();
+
+    expect(api.rollback).toHaveBeenCalled();
+    await expect.element(page.getByText('Nothing was rolled back')).toBeVisible();
+    await expect.element(map()).toMatchTextContent('On disk 4,000 files');
+    await isNotAboutFilesLeft();
+  });
+
+  for (const { name, answer, says } of [
+    { name: 'no migration has the batch ID', answer: nothing, says: 'Nothing was rolled back' },
+    {
+      name: 'the server refuses',
+      answer: { status: 400, json: { message: 'No' } },
+      says: 'Gallery could not roll this migration back',
+    },
+  ]) {
+    test(`leaves the result of the last migration on the page when ${name}`, async ({ api, migrate, settle }) => {
+      await migrate();
+      api.on({ rollback: () => answer });
+
+      await rollBack(olderBatchId);
+      await settle();
+
+      expect(api.rollback).toHaveBeenCalled();
+      await expect.element(page.getByText(says)).toBeVisible();
+      await expect.element(page.getByText(/none of Gallery's own files is left on disk/)).toBeVisible();
+      await expect.element(page.getByText(batchId)).toBeVisible();
+    });
+  }
+
   test('says how many were not', async ({ api, open, settle }) => {
     api.on({ rollback: () => ({ status: 201, json: { rolledBack: 3997, failed: 3, total: 4000 } }) });
     await open();
@@ -827,9 +920,11 @@ describe('a rollback', () => {
     await expect.element(batchIdField()).toHaveValue(batchId);
   });
 
-  test('says when no migration has the batch ID', async ({ api, open, settle }) => {
-    api.on({ rollback: () => ({ status: 201, json: { rolledBack: 0, failed: 0, total: 0 } }) });
+  test('says when no migration has the batch ID, and keeps what was chosen', async ({ api, open, settle }) => {
+    api.on({ rollback: () => nothing });
     await open();
+    const choice = page.getByRole('radio', { name: 'Delete it from disk' });
+    await choice.click();
 
     await rollBack();
     await settle();
@@ -837,6 +932,7 @@ describe('a rollback', () => {
     expect(api.rollback).toHaveBeenCalled();
     await expect.element(page.getByText('Nothing was rolled back')).toBeVisible();
     await expect.element(batchIdField()).toHaveValue(batchId);
+    await expect.element(choice).toBeChecked();
   });
 
   test('is not called failed while the server may still be working on it', async ({ api, open, settle }) => {
@@ -881,6 +977,27 @@ describe('an answer', () => {
     await settle();
     expect(api.rollback).toHaveBeenCalled();
     await expect.poll(() => isInView('4,000 files were rolled back')).toBe(true);
+  });
+
+  test('is still in view after the page has grown with the new counts', async ({ api, migrate, settle }) => {
+    // some browsers can keep what is on the screen in its place then, but not all, and not always
+    document.body.style.overflowAnchor = 'none';
+    onTestFinished(() => void document.body.style.removeProperty('overflow-anchor'));
+    const server = await migrate();
+    api.on({
+      rollback: () => {
+        const counting = new Promise<void>((resolve) => setTimeout(resolve, 200));
+        Object.assign(server, { onDisk: library, inS3: noFiles, counting });
+        return { status: 504, json: { message: 'Gateway Timeout' } };
+      },
+    });
+
+    await rollBack();
+    await expect.element(map()).toMatchTextContent('On disk 4,000 files');
+    await settle();
+
+    expect(api.rollback).toHaveBeenCalled();
+    await expect.poll(() => isInView('The server did not confirm the rollback')).toBe(true);
   });
 });
 

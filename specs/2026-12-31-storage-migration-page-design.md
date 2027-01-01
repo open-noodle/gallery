@@ -58,9 +58,12 @@ Rolling back is at the bottom of every view but the running one.
 - **A page that is opened later knows less.** The batch ID and the choices are only known to the page that started the
   migration. The text beside the ID says so.
 - **A request that got no answer is not called failed.** A rollback is one request for all files, and a proxy may give
-  up on it before the server is done. Only a refusal is a failure, also for a start.
-- **An answer is where the admin is.** It scrolls into view, because the button is often far from it. It is a toast when
-  the page was left in the meantime: a server that cannot reach S3 may take minutes to say so.
+  up on it before the server is done. Only a refusal is a failure, also for a start. After a rollback without an answer
+  the page counts the files again and no longer says how the last migration went. It does the same when the server then
+  finds no file under the batch ID, because the first try may have finished in the meantime.
+- **An answer is where the admin is.** It scrolls into view, because the button is often far from it. After a rollback
+  it comes last, because the page may grow with the new counts and push it off the screen. It is a toast when the page
+  was left in the meantime: a server that cannot reach S3 may take minutes to say so.
 - **A change of the settings says "recreate the container".** A restart keeps the old environment.
 
 ## Not included
