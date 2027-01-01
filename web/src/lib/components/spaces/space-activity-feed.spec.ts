@@ -1,5 +1,6 @@
 import TestWrapper from '#lib/components/TestWrapper.svelte';
 import SpaceActivityFeed from '#lib/components/spaces/space-activity-feed.svelte';
+import { lang } from '#lib/stores/preferences.store.ts';
 import type { Component } from 'svelte';
 import { init, register, waitLocale } from 'svelte-i18n';
 import { render } from 'vitest-browser-svelte';
@@ -194,5 +195,18 @@ describe('SpaceActivityFeed', () => {
       expect(item.className).not.toContain('rounded-lg');
       expect(item.querySelector('figure')).not.toBeNull();
     });
+  });
+
+  it("writes days and times in the app's language", async () => {
+    lang.set('hu');
+    await renderFeed({
+      activities: [makeActivity({ createdAt: '2020-03-08T10:00:00Z' })],
+      spaceColor: 'primary',
+      onLoadMore: vi.fn(),
+      hasMore: false,
+    });
+    await expect.element(page.getByText('2020. márc. 8.')).toBeInTheDocument();
+    await expect.element(page.getByText(/napja$/)).toBeInTheDocument();
+    lang.set('dev');
   });
 });

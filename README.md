@@ -40,6 +40,8 @@
 
 Google Photos and iCloud are hard to leave because they are good. The app is fast, it knows who is in every picture, and your family already uses it. In return, your memories live on someone else's servers, on someone else's terms, for a monthly fee.
 
+Noodle Gallery is an open source [Google Photos alternative](https://opennoodle.de/google-photos-alternative/) that you host yourself. It also [replaces iCloud Photos](https://opennoodle.de/icloud-photos-alternative/) for the whole family, whatever phone they use.
+
 Hosting them yourself fixes that, but it often means a worse app, no easy way to share, and a disk that keeps filling up. **Noodle Gallery is for people who want to own their photos and still enjoy looking at them.**
 
 ### "I take photos on my phone. The app has to be good."

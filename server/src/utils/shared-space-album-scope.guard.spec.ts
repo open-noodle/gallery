@@ -343,6 +343,10 @@ const VIS_ALLOWLIST: Record<string, string> = {
   // returns spaceId/spaceName/linkedById/showInTimeline only, never asset rows.
   'shared-space.repository.ts::getAlbumSpaceLinks': 'returns space-album link metadata for the owner; no asset content',
 
+  // An id source for the people counts. Each query using it joins `asset` and gates it there;
+  // space-people-contributions.medium.spec.ts checks that locked and hidden photos stay out of every one.
+  'shared-space.repository.ts::peopleAssetIds': 'returns asset ids only; each caller gates the asset row it joins',
+
   // — Anti-join membership gates: read direct/library/album rows to check that an
   //   asset is NOT already reachable via another space path (removal / face cleanup).
   //   The read decides membership, it does not return asset content to a client.

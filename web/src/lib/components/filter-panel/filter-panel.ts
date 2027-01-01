@@ -1,3 +1,4 @@
+import { isSharedFavoritesFilter } from '#lib/gallery/shared-favorites.ts';
 import { filterPanelStartsClosed } from '#lib/gallery/stores/preferences.store.ts';
 import { AssetTypeEnum, type AssetAspectClass } from '@immich/sdk';
 import type { Translations } from 'svelte-i18n';
@@ -264,6 +265,7 @@ export type FilterContext = {
   tagIds?: string[];
   rating?: number;
   isFavorite?: boolean;
+  withSharedFavorites?: boolean;
   isNotInAlbum?: boolean;
   isInAlbum?: boolean;
   aspectClasses?: AssetAspectClass[];
@@ -367,6 +369,9 @@ export function buildFilterContext(
 
   if (includes('isFavorite') && state.isFavorite !== undefined) {
     context.isFavorite = state.isFavorite;
+    if (isSharedFavoritesFilter(state)) {
+      context.withSharedFavorites = true;
+    }
   }
 
   if (includes('isNotInAlbum') && state.isNotInAlbum === true) {

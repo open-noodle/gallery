@@ -169,13 +169,13 @@
 
     <span class="flex gap-2 text-sm dark:text-immich-dark-fg" data-testid="space-details">
       {#if space.assetCount !== undefined}
-        <p>{space.assetCount} {$t('photos')}</p>
+        <p>{$t('space_album_photo_count', { values: { count: space.assetCount } })}</p>
       {/if}
       {#if space.assetCount !== undefined && space.memberCount !== undefined}
         <p>&middot;</p>
       {/if}
       {#if space.memberCount !== undefined}
-        <p>{space.memberCount} {$t('members')}</p>
+        <p>{$t('spaces_member_count', { values: { count: space.memberCount } })}</p>
       {/if}
     </span>
   </div>

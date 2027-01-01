@@ -53,6 +53,18 @@ describe('tag owner metadata', () => {
     expect(mocks.event.emit).toHaveBeenCalledWith('AssetUntag', { assetId: 'asset-1' });
   });
 
+  it("removing own tag from a member's asset in the tag dialog writes no exif but still emits AssetUntag", async () => {
+    mocks.access.spaceAsset.checkSpaceEditAccess.mockResolvedValue(new Set(['asset-1']));
+    mocks.tag.deleteAssetIds.mockResolvedValue([{ tagId: 'tag-1', assetId: 'asset-1' }]);
+
+    await expect(sut.bulkUntagAssets(editor, { tagIds: ['tag-1'], assetIds: ['asset-1'] })).resolves.toEqual({
+      count: 1,
+    });
+
+    expect(mocks.asset.upsertExif).not.toHaveBeenCalled();
+    expect(mocks.event.emit).toHaveBeenCalledWith('AssetUntag', { assetId: 'asset-1' });
+  });
+
   it('renaming own tag updates only the caller-owned assets and still queues the sidecar job for all', async () => {
     mocks.access.asset.checkOwnerAccess.mockResolvedValue(new Set(['own-asset']));
     mocks.tag.get.mockResolvedValue(tagStub.tag);
