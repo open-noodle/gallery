@@ -227,6 +227,11 @@ sealed interface CollectionChange {
   ) : CollectionChange
 
   data class DeleteAlbum(val album: RemoteId) : CollectionChange
+
+  /** The viewer's own tags on it, whoever's album it is: [add] and new ones of these names put on, [remove] taken off. */
+  data class TagAlbum(
+    val album: RemoteId, val add: Set<RemoteId> = emptySet(), val made: Set<String> = emptySet(), val remove: Set<RemoteId> = emptySet(),
+  ) : CollectionChange
   data class LeaveAlbum(val album: RemoteId) : CollectionChange
 
   /** As editors, which is what the server makes of them. */
@@ -448,6 +453,9 @@ interface CollectionLists {
   /** The spaces an album of the viewer's own is in. The server tells nobody else. */
   fun albumLinks(album: RemoteId): ServerList<List<AlbumLink>>
 
+  /** All of the viewer's tags, with their albums. None of it where the server does not know tags on albums. */
+  val albumTags: ServerList<List<AlbumTag>>
+
   /** Accounts the viewer may add to an album or a space: everyone but the viewer. */
   val users: ServerList<List<ServerUser>>
 }
@@ -456,6 +464,7 @@ interface CollectionLists {
 object CollectionTopics {
   const val SPACES = "spaces"
   const val USERS = "users"
+  const val ALBUM_TAGS = "album-tags"
 
   /** Every list of people: one name may show in several, because spaces share them. */
   const val PEOPLE = "people"
@@ -475,6 +484,7 @@ object CollectionTopics {
     is CollectionChange.RemoveAlbumUser,
     -> emptySet()
     is CollectionChange.DeleteAlbum -> setOf(SPACES)
+    is CollectionChange.TagAlbum -> setOf(ALBUM_TAGS)
     is CollectionChange.CreateSpace, is CollectionChange.SpaceViewed -> setOf(SPACES)
     is CollectionChange.DeleteSpace, is CollectionChange.LeaveSpace -> setOf(SPACES, EVERYBODY)
     is CollectionChange.EditSpace -> setOf(SPACES, space(change.space), activity(change.space))

@@ -33,11 +33,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.FilterChip
@@ -130,11 +133,12 @@ fun AlbumsTab(host: TabHost, model: AlbumsModel, pictures: CollectionPictures, m
       }
 
       override fun density(to: CardDensity) = model.density(to)
+      override fun choose(tag: RemoteId?) = model.choose(tag)
       override fun create() {
         creating = true
       }
     },
-    modifier, search,
+    modifier, search, shows = model.shows.collectAsStateWithLifecycle().value,
   )
   Box(Modifier.fillMaxSize()) { Messages(messages, Modifier.align(Alignment.BottomCenter).padding(bottom = host.room.bottom)) }
   if (creating) {
@@ -160,15 +164,27 @@ interface AlbumsActions {
   /** Pinched, or chosen in the options. */
   fun density(to: CardDensity) {}
 
+  /** The list with this tag's albums only; null is every album. */
+  fun choose(tag: RemoteId?) {}
+
   fun create() {}
 }
 
 @Composable
-fun AlbumsScreen(state: AlbumsState, pictures: CollectionPictures, host: TabHost, actions: AlbumsActions, modifier: Modifier = Modifier, search: ListSearch? = null) {
+fun AlbumsScreen(state: AlbumsState, pictures: CollectionPictures, host: TabHost, actions: AlbumsActions, modifier: Modifier = Modifier, search: ListSearch? = null, shows: Int = 0) {
   // The list's search: the field at the bottom is App's; what it holds filters the list here.
   val searched = search?.open?.collectAsStateWithLifecycle()?.value?.takeIf { it.list == SearchedList.Albums }
   val query = searched?.query ?: ListQuery()
   var filter by rememberSaveable { mutableStateOf(AlbumFilter.All) }
+  // Led here by an album's tag: nothing but it narrows the list.
+  var began by rememberSaveable { mutableStateOf(shows) }
+  LaunchedEffect(shows) {
+    if (began != shows) {
+      began = shows
+      filter = AlbumFilter.All
+      search?.clear()
+    }
+  }
   var deleting by rememberSaveable { mutableStateOf<String?>(null) }
   var refreshing by remember { mutableStateOf(false) }
   val scope = rememberCoroutineScope()
@@ -232,7 +248,10 @@ fun AlbumsScreen(state: AlbumsState, pictures: CollectionPictures, host: TabHost
         ),
       ) {
         item("controls", span = { GridItemSpan(maxLineSpan) }) {
-          Controls(filter) { filter = it }
+          Column {
+            Controls(filter) { filter = it }
+            if (state.tagChoices.isNotEmpty()) TagRow(state, actions)
+          }
         }
         if (shown.isEmpty()) {
           // Everything again: nothing typed, no owner, all of them; a search stays open (iOS `clearSearch`).
@@ -241,6 +260,7 @@ fun AlbumsScreen(state: AlbumsState, pictures: CollectionPictures, host: TabHost
               Icons.Search, tr(S.album_search_not_found), null, "albums-none", action = tr(S.all_albums), actionTag = "albums-all",
               onAction = {
                 filter = AlbumFilter.All
+                actions.choose(null)
                 search?.clear()
               },
             )
@@ -292,6 +312,32 @@ private fun Controls(filter: AlbumFilter, onFilter: (AlbumFilter) -> Unit) {
           icon = {},
         ) { OneLine(filterLabel(one)) }
       }
+    }
+  }
+}
+
+/** The viewer's tags that find an album, in one line. The one that is on, tapped again, is off. */
+@Composable
+private fun TagRow(state: AlbumsState, actions: AlbumsActions) {
+  val haptics = LocalHaptics.current
+  val label = tr(S.filter_albums_by_tag)
+  val row = rememberLazyListState()
+  // The one that is on is in sight: after a tap on it in an album too.
+  LaunchedEffect(state.tag) {
+    val at = state.tagChoices.indexOfFirst { it.id == state.tag }
+    if (at >= 0 && row.layoutInfo.visibleItemsInfo.none { it.index == at && it.offset >= 0 }) row.scrollToItem(at)
+  }
+  LazyRow(Modifier.fillMaxWidth().padding(bottom = 8.dp).semantics { contentDescription = label }.testTag("albums-tags"), row, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    items(state.tagChoices, { "${it.id}" }) { tag ->
+      val on = tag.id == state.tag
+      FilterChip(
+        on,
+        {
+          haptics.play(Haptic.Tick)
+          actions.choose(if (on) null else tag.id)
+        },
+        { Text(tag.value, maxLines = 1, overflow = TextOverflow.Ellipsis) }, Modifier.testTag("albums-tag:${tag.value}"),
+      )
     }
   }
 }

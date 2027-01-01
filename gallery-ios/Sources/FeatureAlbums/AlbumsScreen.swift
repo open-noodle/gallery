@@ -58,6 +58,7 @@ public struct AlbumsScreen: View {
     if model.isGrid || (model.content != .albums && !(model.isSearching && model.content == .empty(.noMatch))) {
       ScrollView {
         if !model.all.isEmpty { AlbumFilterRow(model: model).padding(.horizontal, 18).padding(.vertical, 4) }
+        if !model.tagChoices.isEmpty { AlbumTagRow(model: model, inset: 18).padding(.vertical, 4) }
         switch model.content {
         case .loading: Waiting()
         case .albums: grid(model)
@@ -102,6 +103,9 @@ public struct AlbumsScreen: View {
   private func list(_ model: AlbumsModel) -> some View {
     List {
       AlbumFilterRow(model: model).listRowSeparator(.hidden).listRowBackground(Color.clear)
+      if !model.tagChoices.isEmpty {
+        AlbumTagRow(model: model, inset: 20).listRowInsets(EdgeInsets()).listRowSeparator(.hidden).listRowBackground(Color.clear)
+      }
       ForEach(model.shown) { album in
         AlbumRow(albums: albums, album: album, space: space, showsPin: true) { open(album.id) }
           .listRowBackground(Color.clear)
@@ -177,6 +181,36 @@ private struct AlbumFilterRow: View {
       tr(S.filter), selection: Binding { model.filter } set: { model.filter = $0 }, values: AlbumFilter.allCases,
       identifier: "album-filter"
     ) { tr($0.label) }
+  }
+}
+
+/// The user's tags that find an album, in one line. The one that is on, tapped again, is off.
+private struct AlbumTagRow: View {
+  let model: AlbumsModel
+  let inset: CGFloat
+  @Environment(\.strings) private var tr
+  @Environment(\.accent) private var accent
+  @Environment(\.colorScheme) private var scheme
+
+  var body: some View {
+    ScrollViewReader { reader in
+      ScrollView(.horizontal, showsIndicators: false) {
+        HStack(spacing: 8) {
+          ForEach(model.tagChoices) { tag in
+            let isOn = model.tag == tag.id
+            TagChip(tag.value, isOn: isOn) { model.tag = isOn ? nil : tag.id }
+              .foregroundStyle(isOn ? Color.on(rgb: accent.rgb(scheme)) : .primary)
+              .accessibilityAddTraits(isOn ? .isSelected : [])
+          }
+        }
+        .padding(.horizontal, inset)
+      }
+      // The one that is on is in sight: after a tap on it in an album too.
+      .onChange(of: model.tag, initial: true) { _, tag in if let tag { reader.scrollTo(tag) } }
+    }
+    .accessibilityElement(children: .contain)
+    .accessibilityLabel(tr(S.filter_albums_by_tag))
+    .accessibilityIdentifier("album-tag-filter")
   }
 }
 

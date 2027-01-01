@@ -275,6 +275,14 @@ internal class CollectionServer(private val transport: HttpTransport) {
 
   suspend fun allTags(): List<Tag> = tagsOf(json("GET", listOf("tags")) as? JsonArray ?: throw AppException(AppError.Unreachable))
 
+  /** Those of these names, made where there was none. */
+  suspend fun createTags(names: Collection<String>): List<Tag> =
+    tagsOf(json("PUT", listOf("tags"), "tags" to JsonArray(names.map(::JsonPrimitive))) as? JsonArray ?: throw AppException(AppError.Unreachable))
+
+  suspend fun tagAlbum(album: RemoteId, tags: Collection<RemoteId>) = call("PUT", listOf("tags", "albums"), "albumIds" to ids(listOf(album)), "tagIds" to ids(tags))
+
+  suspend fun untagAlbum(album: RemoteId, tags: Collection<RemoteId>) = call("DELETE", listOf("tags", "albums"), "albumIds" to ids(listOf(album)), "tagIds" to ids(tags))
+
   private fun tagsOf(list: List<JsonElement>): List<Tag> = list.filterIsInstance<JsonObject>().map(::Payload).mapNotNull { tag ->
     val value = ServerText.line(tag.textOrNull("value") ?: tag.textOrNull("name")).trim()
     Tag(tag.idOrNull("id") ?: return@mapNotNull null, value).takeIf { value.isNotEmpty() }

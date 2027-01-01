@@ -1,6 +1,7 @@
 package de.opennoodle.gallery.core.rest.collections
 
 import de.opennoodle.gallery.core.api.AlbumLink
+import de.opennoodle.gallery.core.api.AlbumTag
 import de.opennoodle.gallery.core.api.ServerManagement
 import de.opennoodle.gallery.core.api.MemberPreference
 import de.opennoodle.gallery.core.api.ServerMember
@@ -72,6 +73,18 @@ internal fun person(json: JsonObject, space: RemoteId?): ServerPerson? {
 
 internal fun link(json: JsonObject): AlbumLink? {
   return AlbumLink(json.id("spaceId") ?: return null, json.text("spaceName").orEmpty(), json.id("linkedById"), json.bool("showInTimeline") ?: true)
+}
+
+internal fun tagAlbums(json: JsonObject): Pair<RemoteId, Set<RemoteId>>? {
+  val albums = (json["albumIds"] as? JsonArray).orEmpty().mapNotNullTo(HashSet()) { id -> (id as? JsonPrimitive)?.content?.let(RemoteId::parse) }
+  return (json.id("tagId") ?: return null) to albums
+}
+
+/** Null for a tag of somebody else's. An older server does not say whose it is, and lists the viewer's only. */
+internal fun albumTag(json: JsonObject, viewer: RemoteId, albums: Map<RemoteId, Set<RemoteId>>): AlbumTag? {
+  val id = json.id("id")?.takeIf { (json.id("ownerId") ?: viewer) == viewer } ?: return null
+  val value = ServerText.line(json.text("value") ?: json.text("name")).trim()
+  return AlbumTag(id, value, albums[id].orEmpty()).takeIf { value.isNotEmpty() }
 }
 
 internal fun user(json: JsonObject): ServerUser? {

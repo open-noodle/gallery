@@ -203,8 +203,11 @@ import UITimeline
     let spaceAlbums = SyncedSpaceAlbums(spacesPort, albums: albumsPort)
     albums = AlbumsFeature(
       AlbumsPorts(
-        albums: albumsPort, timelines: timelines, uploads: uploads, settings: settings, link: link, facts: facts, sync: sync,
-        portrait: portrait
+        albums: albumsPort, timelines: timelines, uploads: uploads, settings: settings,
+        tags: AlbumTagCalls(caller, core.cache, core.sessions, session, isOn: { sync.preferences.value?.tags ?? false }) {
+          log.error("albums", $0, $1)
+        },
+        link: link, facts: facts, sync: sync, portrait: portrait
       ),
       main.pictures, strings: strings
     )

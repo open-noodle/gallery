@@ -8,6 +8,7 @@
       ],
       "forkForeignKeys": [
         "album_space_asset_albumId_fkey",
+        "album_tag_albumId_fkey",
         "shared_space_album_albumId_fkey",
         "shared_space_album_user_albumId_fkey"
       ]
@@ -85,6 +86,15 @@
       ],
       "forkForeignKeys": [
         "shared_link_space_sharedLinkId_fkey"
+      ]
+    },
+    "tag_pkey": {
+      "table": "tag",
+      "columns": [
+        "id"
+      ],
+      "forkForeignKeys": [
+        "album_tag_tagId_fkey"
       ]
     },
     "user_pkey": {

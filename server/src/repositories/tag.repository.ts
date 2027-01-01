@@ -18,6 +18,7 @@ import {
   DummyValue,
   GenerateSql,
 } from 'src/decorators.js';
+import { isOnNoAlbum } from 'src/gallery/utils/album-tag.js';
 import { assetOwnerTagIds } from 'src/gallery/utils/asset-owner-tags.js';
 import { LoggingRepository } from 'src/repositories/logging.repository.js';
 import { DB } from 'src/schema/index.js';
@@ -290,6 +291,7 @@ export class TagRepository {
           ),
         ),
       )
+      .where(isOnNoAlbum)
       .executeTakeFirst();
 
     const deletedRows = Number(result.numDeletedRows);

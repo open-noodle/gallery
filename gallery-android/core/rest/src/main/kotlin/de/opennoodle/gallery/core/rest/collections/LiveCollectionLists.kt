@@ -1,6 +1,7 @@
 package de.opennoodle.gallery.core.rest.collections
 
 import de.opennoodle.gallery.core.api.AlbumLink
+import de.opennoodle.gallery.core.api.AlbumTag
 import de.opennoodle.gallery.core.api.CollectionLists
 import de.opennoodle.gallery.core.api.CollectionTopics
 import de.opennoodle.gallery.core.api.Page
@@ -141,6 +142,13 @@ class LiveCollectionLists(
   ) { session ->
     val links = (session.json(listOf("albums", "$album")) as? JsonObject ?: unreadable())["sharedSpaceLinks"] as? JsonArray
     Page(links.orEmpty().filterIsInstance<JsonObject>().mapNotNull(::link))
+  }
+
+  override val albumTags: ServerList<List<AlbumTag>> = lists.get("album-tags", setOf(CollectionTopics.ALBUM_TAGS), ListSerializer(AlbumTag.serializer()), eachVisit = true) { session ->
+    // An older server, or stock Immich, takes `albums` for the id of a tag.
+    val links = session.known { rows(listOf("tags", "albums")) }.mapNotNull(::tagAlbums).toMap()
+    // The list also has other people's tags on photos shared through a space; those cannot go on an album.
+    Page(session.rows(listOf("tags")).mapNotNull { albumTag(it, session.account.userId, links) })
   }
 
   override val users: ServerList<List<ServerUser>> = lists.get("users", setOf(CollectionTopics.USERS), ListSerializer(ServerUser.serializer()), eachVisit = true) { session ->

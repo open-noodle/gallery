@@ -107,7 +107,10 @@ struct ZoneChoice: Identifiable, Hashable {
 /// The user's tags, searchable, several at once; a name nobody has can be created. Applied when Done is pressed.
 struct TagPicker: View {
   let edits: PhotoEdits
-  let rows: [ViewerRow]
+  /// Nil while they are read.
+  let tags: @MainActor () -> [PhotoTag]?
+  /// Whether it was done.
+  let take: @MainActor (_ chosen: [PhotoTag], _ new: [String]) async -> Bool
   let done: @MainActor () -> Void
   @State private var query = ""
   @State private var chosen: Set<PhotoTag> = []
@@ -116,7 +119,7 @@ struct TagPicker: View {
   @Environment(\.strings) private var strings
 
   var body: some View {
-    let found = tagChoices(edits.allTags ?? [], query: query)
+    let found = tagChoices(tags() ?? [], query: query)
     NavigationStack {
       List {
         if found.canCreate && !new.contains(query.trimmingCharacters(in: .whitespaces)) {
@@ -132,7 +135,7 @@ struct TagPicker: View {
             .onTapGesture { new.removeAll { $0 == name } }
             .accessibilityAddTraits([.isButton, .isSelected])
         }
-        if edits.allTags == nil {
+        if tags() == nil {
           ProgressView().frame(maxWidth: .infinity)
         }
         ForEach(found.tags) { tag in
@@ -157,13 +160,12 @@ struct TagPicker: View {
         ConfirmButton(isEnabled: !(chosen.isEmpty && new.isEmpty), isBusy: busy, action: apply)
       }
     }
-    .task { await edits.readTags() }
   }
 
   private func apply() {
     busy = true
     Task {
-      let took = await edits.tag(rows, chosen: Array(chosen), new: new)
+      let took = await take(Array(chosen), new)
       busy = false
       if took {
         edits.dismiss()

@@ -76,6 +76,7 @@ struct WireTag: Decodable {
   var id: String
   var value: String?
   var name: String?
+  var ownerId: String?
   var tag: PhotoTag? { RemoteId(id).map { PhotoTag(id: $0, value: value ?? name ?? "") } }
 }
 

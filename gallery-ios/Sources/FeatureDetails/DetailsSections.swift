@@ -62,7 +62,17 @@ extension PhotoEdits {
 
   public func addTags(_ rows: [ViewerRow], done: @escaping @MainActor () -> Void) {
     guard rows.contains(where: { access(.addTag, $0) != .hidden }) else { return }
-    present(TagPicker(edits: self, rows: rows, done: done))
+    Task { await readTags() }
+    present(TagPicker(edits: self, tags: { self.allTags }, take: { await self.tag(rows, chosen: $0, new: $1) }, done: done))
+  }
+
+  /// The same picker for an album. `take` says whether it was done; a refusal keeps it open.
+  public func pickTags(_ tags: [PhotoTag], take: @escaping @MainActor (_ chosen: [PhotoTag], _ new: [String]) async -> Bool) {
+    present(TagPicker(edits: self, tags: { tags }, take: { chosen, new in
+      let done = await take(chosen, new)
+      if !done { self.services.toasts.say(self.strings(S.details_tags_error)) }
+      return done
+    }) {})
   }
 
   public func troubleshoot(_ row: ViewerRow) {

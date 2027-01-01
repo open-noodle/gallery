@@ -30,6 +30,8 @@ public final class AlbumsModel {
   public private(set) var isGrid: Bool
   public var query = "" { didSet { if query != oldValue { arrange() } } }
   public var filter = AlbumFilter.all { didSet { if filter != oldValue { arrange() } } }
+  /// The tag the list is narrowed to. Kept while an album is open, as the filter is.
+  public var tag: RemoteId? { didSet { if tag != oldValue { arrange() } } }
   /// Owners chosen in the list's search.
   public var tokens: [ListToken] = [] { didSet { if tokens != oldValue { arrange() } } }
   /// The list's search is open: the shell's field drives `query` and `tokens`.
@@ -37,14 +39,21 @@ public final class AlbumsModel {
   /// Albums that are being deleted or left: out of the list until the server has answered.
   public private(set) var leaving: Set<RemoteId> = []
 
+  public let tags: AlbumTagsModel
+  /// Every album in the list's order, for the Library's shelf, which has no filter to show or clear.
+  public private(set) var ordered: [Album] = []
+  /// The tags there are albums for, in the list.
+  public private(set) var tagChoices: [PhotoTag] = []
   @ObservationIgnored private let ports: AlbumsPorts
   @ObservationIgnored private var state = AlbumsState.loading
 
   public init(_ ports: AlbumsPorts) {
     self.ports = ports
+    tags = AlbumTagsModel(ports.tags)
     let settings = ports.settings.value
     sort = AlbumSort(settings.albumSort, reverse: settings.albumSortReverse)
     isGrid = settings.albumGrid
+    tags.changed = { [weak self] in self?.arrange() }
   }
 
   /// Until it is cancelled.
@@ -59,6 +68,7 @@ public final class AlbumsModel {
       }
       group.addTask { for await now in self.ports.status() { await self.set(now) } }
       group.addTask { for await now in self.ports.settings.state.values() { await self.set(now) } }
+      group.addTask { await self.tags.read() }
     }
   }
 
@@ -91,8 +101,15 @@ public final class AlbumsModel {
 
   private func arrange() {
     let here = all.filter { !leaving.contains($0.id) }
+    let sorted = sortAlbums(here, sort)
+    if ordered != sorted { ordered = sorted }
     // The list's search keeps the sort: what matches stays in its place.
-    let next = searchAlbums(sortAlbums(filterAlbums(here, query: "", filter), sort), listQuery)
+    let choices = tags.now?.choices(in: all.map(\.id)) ?? []
+    if tagChoices != choices { tagChoices = choices }
+    // A tag that is on no album any more narrows nothing.
+    let chosen = choices.first { $0.id == tag }?.id
+    let tagged = chosen.map { tag in sorted.filter { tags.now?.finds(tag, $0.id) == true } } ?? sorted
+    let next = searchAlbums(filterAlbums(tagged, query: "", filter), listQuery, tags: tags.now)
     if shown != next { shown = next }
     let now: AlbumsContent = switch state {
     case .loading: .loading
@@ -103,6 +120,12 @@ public final class AlbumsModel {
       }
     }
     if content != now { content = now }
+  }
+
+  /// A tag was tapped on an album's page: the list, narrowed to nothing but it.
+  public func show(_ tag: RemoteId) {
+    clearSearch()
+    self.tag = tag
   }
 
   // MARK: What the user does
@@ -147,9 +170,14 @@ public final class AlbumsModel {
   public func clearSearch() {
     listQuery = ListQuery()
     filter = .all
+    tag = nil
   }
 
-  public func refresh() async { await ports.refresh() }
+  public func refresh() async {
+    async let tags: Void = tags.read()
+    await ports.refresh()
+    await tags
+  }
 
   public func access(_ operation: AlbumOperation, _ album: Album) -> AlbumAccess { albumAccess(operation, album.role, status.context) }
 

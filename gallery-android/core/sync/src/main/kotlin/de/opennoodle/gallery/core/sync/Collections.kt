@@ -24,6 +24,7 @@ import de.opennoodle.gallery.core.api.PhotoText
 import de.opennoodle.gallery.core.api.PhotoTags
 import de.opennoodle.gallery.core.api.Tag
 import de.opennoodle.gallery.core.api.TagsCollection
+import de.opennoodle.gallery.core.api.changing
 import de.opennoodle.gallery.core.api.AssetDetails
 import de.opennoodle.gallery.core.api.MapFilter
 import de.opennoodle.gallery.core.api.MapMarkers
@@ -266,6 +267,7 @@ class Collections(
       is CollectionChange.CreateAlbum -> createAlbum(change)
       is CollectionChange.EditAlbum -> editAlbum(change)
       is CollectionChange.DeleteAlbum -> gone({ server.deleteAlbum(change.album) }) { patchAlbumDeleted(change.album, now()) }
+      is CollectionChange.TagAlbum -> tagAlbum(change)
       is CollectionChange.LeaveAlbum -> gone({ server.removeAlbumUser(change.album, viewer) }) { patchAlbumLeft(change.album, now()) }
       is CollectionChange.AddAlbumUsers -> done({ server.addAlbumUsers(change.album, change.users) }) {
         patchAlbumUsersAdded(change.album, change.users, "editor", now())
@@ -384,6 +386,20 @@ class Collections(
 
     /** What only the server knows, and nothing is written of. */
     suspend fun <T> ask(question: suspend CollectionServer.() -> T, found: (T) -> Unit): AppError? = attempt({ server.question() }) { found(it) }
+
+    /** Not synced: what the server took is shown before the list is read again. */
+    private suspend fun tagAlbum(change: CollectionChange.TagAlbum): CollectionResult {
+      val known = lists.albumTags.state.value.value.orEmpty().filter { it.id in change.add }.map { Tag(it.id, it.value) }
+      var made = emptyList<Tag>()
+      val result = done({
+        if (change.made.isNotEmpty()) made = server.createTags(change.made)
+        val add = change.add + made.map { it.id }
+        if (add.isNotEmpty()) server.tagAlbum(change.album, add)
+        if (change.remove.isNotEmpty()) server.untagAlbum(change.album, change.remove)
+      }) { }
+      if (result.isSuccess) lists.albumTags.patch { it.changing(change.album, known + made, change.remove) }
+      return result
+    }
 
     private suspend fun createAlbum(change: CollectionChange.CreateAlbum): CollectionResult {
       var created: RemoteId? = null
@@ -599,6 +615,7 @@ class Collections(
       is CollectionChange.CreateAlbum, is CollectionChange.CreateSpace -> emptySet()
       is CollectionChange.EditAlbum -> setOf(album)
       is CollectionChange.DeleteAlbum -> setOf(album)
+      is CollectionChange.TagAlbum -> setOf(album)
       is CollectionChange.LeaveAlbum -> setOf(album)
       is CollectionChange.AddAlbumUsers -> setOf(album)
       is CollectionChange.RemoveAlbumUser -> setOf(album)

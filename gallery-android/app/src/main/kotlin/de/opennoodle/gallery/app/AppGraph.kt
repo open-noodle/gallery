@@ -572,9 +572,10 @@ class AppCore(
   val libraryRows = Registry.library(this)
 
   /** What decides who may do what with albums, spaces and people, besides the role. */
-  val collectionContext: Flow<CollectionContext> = combine(sessions.state, facts.state, appSettings.state, connection.link) { session, facts, settings, link ->
+  val collectionContext: Flow<CollectionContext> = combine(sessions.state, facts.state, appSettings.state, connection.link, sync.preferences) { session, facts, settings, link, preferences ->
     CollectionContext(
       (session as? SessionState.Active)?.session?.account?.userId, facts.capabilities(), Policy(readOnly = settings.readOnly), link?.isAvailable == true,
+      hasTags = preferences?.tags == true,
     )
   }
   val downloads = Downloads(scope, sessions, connection, AndroidDeviceLibrary(app), device, tasks)

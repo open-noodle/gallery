@@ -5,6 +5,8 @@
   import EmptyPlaceholder from '#lib/components/shared-components/EmptyPlaceholder.svelte';
   import GroupTab from '#lib/elements/GroupTab.svelte';
   import SearchBar from '#lib/elements/SearchBar.svelte';
+  import AlbumTagFilter from '#lib/gallery/album/AlbumTagFilter.svelte';
+  import { createAlbumTags } from '#lib/gallery/album/album-tags.svelte.ts';
   import { getAllAlbumsQuery } from '#lib/queries/album.query.ts';
   import { createPreloadedQuery } from '#lib/queries/client.ts';
   import { Route } from '#lib/route.ts';
@@ -25,6 +27,7 @@
     sharedAlbums: createPreloadedQuery(() => getAllAlbumsQuery({ isShared: true })),
   };
 
+  const albumTags = createAlbumTags();
   let searchQuery = $state('');
   let albumGroups: string[] = $state([]);
 </script>
@@ -49,6 +52,7 @@
       <SearchBar placeholder={$t('search_albums')} bind:name={searchQuery} showLoadingSpinner={false} />
     </div>
   </div>
+  <AlbumTagFilter {albumTags} />
 
   <AlbumsList
     ownedAlbums={queries.ownedAlbums.data}
@@ -56,6 +60,7 @@
     userSettings={$albumViewSettings}
     allowEdit
     {searchQuery}
+    {albumTags}
     bind:albumGroupIds={albumGroups}
   >
     {#snippet empty()}

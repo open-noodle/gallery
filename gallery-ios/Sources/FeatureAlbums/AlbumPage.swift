@@ -50,6 +50,7 @@ private struct AlbumPageContentView: View {
   @State private var leaving = false
   /// The cover's words, which it grows for at large text (`HeroLayout`).
   @State private var wordsHeight: CGFloat = 0
+  @State private var tagsHeight: CGFloat = 0
   @Environment(ShellContext.self) private var shell
   @Environment(GridStage.self) private var stage
   @Environment(\.shellPlace) private var place
@@ -70,11 +71,12 @@ private struct AlbumPageContentView: View {
         ? HeroLayout.height(
           base: min(Approved.Hero.height, geo.size.height * 0.62), words: wordsHeight, bar: top, most: geo.size.height * 0.8)
         : 0
+      let tags = tagsShown ? tagsHeight : 0
       ZStack(alignment: .top) {
         TimelineLayers(
-          grid, head: hero > 0 ? hero + 4 : top + 10,
+          grid, head: (hero > 0 ? hero + 4 : top + 10) + tags,
           foot: geo.safeAreaInsets.bottom + Approved.Shell.foot + (width == .regular ? GroupingPill.height : 0) + (summary == nil ? 0 : 56),
-          overviewHead: hero > 0 ? hero + 12 : top + 12,
+          overviewHead: (hero > 0 ? hero + 12 : top + 12) + tags,
           // As high as in Photos, over the cover: under it the scrubber had too little room. Right under the bar, where the month
           // on the photos stays: here the safe area's top is the navigation bar's bottom (see SpacePage).
           scrubHead: top, rtl: direction == .rightToLeft
@@ -83,10 +85,12 @@ private struct AlbumPageContentView: View {
           HeroHeader(grid, cover: album.cover, color: album.coverColor, height: hero, bar: top, words: $wordsHeight) { words(album) }
             .ignoresSafeArea()
         }
+        // Under the cover, and up with it.
+        if tagsShown { tagRow.offset(y: (hero > 0 ? hero : top) - CGFloat(grid.shownY)).ignoresSafeArea() }
         // Over the cover, where it starts.
         TimelineScrubbers(grid)
         // While searching the grid is search's, which says when nothing matches.
-        if !grid.isSearching { states(head: hero > 0 ? hero + 4 : top + 10) }
+        if !grid.isSearching { states(head: (hero > 0 ? hero + 4 : top + 10) + tags) }
         pendingPill
         GroupingPill(grid)
         // While searching, search stands the shared selection bar above its field.
@@ -127,6 +131,7 @@ private struct AlbumPageContentView: View {
     .onChange(of: phase) { if phase == .background { scene.keep() } }
     .onChange(of: model.content) { _, now in if now == .gone { closeGone() } }
     .task(id: phase == .background) { if phase != .background { await model.run() } }
+    .task { await tags.read() }
   }
 
   private var summary: PendingSummary? { PendingSummary(model.pending) }
@@ -145,6 +150,42 @@ private struct AlbumPageContentView: View {
     .dynamicTypeSize(...DynamicTypeSize.accessibility1)
     .accessibilityElement(children: .combine)
     .accessibilityIdentifier("album-header")
+  }
+
+  // MARK: Tags
+
+  private var tags: AlbumTagsModel { albums.list.tags }
+
+  /// Without one, "Add tag" in the menu is where they begin.
+  private var tagsShown: Bool { !grid.selecting && !tags.on(model.id).isEmpty }
+
+  /// The photo details' chips, for the album: the viewer's own, whoever's album it is.
+  private var tagRow: some View {
+    ScrollView(.horizontal, showsIndicators: false) {
+      HStack(spacing: 8) {
+        ForEach(tags.on(model.id)) { tag in
+          TagChip(
+            tag.value, open: albums.hooks.openTag.map { open in { open(tag) } },
+            remove: canTag ? { Task { if !(await tags.change(model.id, remove: [tag.id])) { refused(S.details_tags_error) } } } : nil)
+        }
+        if canTag {
+          Button(tr(S.add_tag), systemImage: "plus") { pickTags() }.labelStyle(.iconOnly).font(.subheadline.weight(.semibold)).padding(6)
+        }
+      }
+      .padding(.horizontal, HeroLayout.inset)
+      .padding(.vertical, 8)
+    }
+    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { tagsHeight = $0 }
+    .accessibilityIdentifier("album-tags")
+  }
+
+  private var canTag: Bool { model.status.context.isOnline && !shell.readOnly && albums.hooks.pickTags != nil }
+
+  private func pickTags() {
+    let has = Set(tags.on(model.id).map(\.id))
+    albums.hooks.pickTags?((tags.now?.tags ?? []).filter { !has.contains($0.id) }) { [tags, id = model.id] chosen, new in
+      await tags.change(id, add: chosen, new: new)
+    }
   }
 
   private var title: String {
@@ -211,6 +252,11 @@ private struct AlbumPageContentView: View {
     Menu {
       button(.edit, S.edit_album, "pencil") { if let album = model.album { sheet = .edit(album) } }
       button(.addUsers, S.album_viewer_page_share_add_users, "person.badge.plus") { sheet = .invite }
+      if tags.now != nil, albums.hooks.pickTags != nil {
+        Button(tr(S.add_tag), systemImage: "tag") { pickTags() }
+          .disabled(!canTag)
+          .accessibilityHint(canTag ? "" : tr(S.album_needs_server))
+      }
       button(.changeOrder, S.change_display_order, "arrow.up.arrow.down") { turnAround() }
       if model.content == .photos { button(.setCover, S.change_cover_photo, "photo.badge.checkmark") { choosingCover = true } }
       if let share = albums.hooks.shareLink { button(.shareLink, S.create_shared_link, "link") { share(model.id) } }

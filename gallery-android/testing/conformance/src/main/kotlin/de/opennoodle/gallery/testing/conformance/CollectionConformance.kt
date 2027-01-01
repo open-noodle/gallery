@@ -1,6 +1,7 @@
 package de.opennoodle.gallery.testing.conformance
 
 import de.opennoodle.gallery.core.api.AlbumLink
+import de.opennoodle.gallery.core.api.AlbumTag
 import de.opennoodle.gallery.core.api.CollectionChange
 import de.opennoodle.gallery.core.api.CollectionLists
 import de.opennoodle.gallery.core.api.CollectionTarget
@@ -77,6 +78,7 @@ class SaidLists : CollectionLists {
 
   override val spaces = Said<List<ServerSpace>>()
   override val users = Said<List<ServerUser>>()
+  override val albumTags = Said<List<AlbumTag>>()
   override fun space(id: RemoteId): Said<ServerSpace> = of("space $id")
   override fun members(space: RemoteId): Said<List<ServerMember>> = of("members $space")
   override fun activity(space: RemoteId): Said<List<SpaceActivity>> = of("activity $space")

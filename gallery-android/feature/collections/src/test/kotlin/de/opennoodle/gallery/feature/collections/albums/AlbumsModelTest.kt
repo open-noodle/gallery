@@ -1,5 +1,6 @@
 package de.opennoodle.gallery.feature.collections.albums
 
+import de.opennoodle.gallery.feature.collections.tag
 import de.opennoodle.gallery.core.api.AlbumFilter
 import de.opennoodle.gallery.core.api.AlbumListSettings
 import de.opennoodle.gallery.core.api.AlbumOperation
@@ -125,5 +126,40 @@ class AlbumsModelTest {
     model.sort(AlbumSortMode.Title)
     model.toggleView()
     assertEquals(AlbumListSettings(AlbumSortMode.Title, reverse = false, grid = true), settings.state.value.albums)
+  }
+
+  @Test
+  fun `a tag narrows the list to its albums and those of the tags below it, and the search finds by tag`() = runTest(UnconfinedTestDispatcher()) {
+    val collections = FakeCollections().apply {
+      albumList.value = listOf(album("Alps"), album("Lisbon"), album("Garden", owner = "ben"))
+      albumTags.set(listOf(tag("Trips", "Lisbon"), tag("Trips/Ski", "Alps"), tag("Home", "Garden"), tag("Photos only")))
+    }
+    val model = AlbumsModel(backgroundScope, collections, FakeSettings(), MutableStateFlow(context(tags = true)), MutableStateFlow(SyncStatus())) {}
+    backgroundScope.launch { model.state.collect { } }
+    fun shown(words: String = "", filter: AlbumFilter = AlbumFilter.All) = model.state.value.shown(ListQuery(words), filter).map { it.name }.toSet()
+    assertEquals(listOf("Home", "Trips", "Trips/Ski"), model.state.value.tagChoices.map { it.value })
+    assertEquals("by tag", setOf("Alps"), shown("ski"))
+    model.choose(id("Trips"))
+    assertEquals(setOf("Alps", "Lisbon"), shown())
+    assertEquals("with the search", setOf("Lisbon"), shown("lisb"))
+    assertEquals("with whose they are", emptySet<String>(), shown(filter = AlbumFilter.SharedWithMe))
+    collections.albumTags.set(listOf(tag("Trips"), tag("Home", "Garden")))
+    assertNull("on no album any more, it narrows nothing", model.state.value.tag)
+    assertEquals(3, shown().size)
+    model.show(id("Home"))
+    assertEquals(setOf("Garden"), shown())
+    assertEquals("the list begins anew", 1, model.shows.value)
+  }
+
+  @Test
+  fun `without tags turned on there are none, and the list is as it was`() = runTest(UnconfinedTestDispatcher()) {
+    val collections = FakeCollections().apply {
+      albumList.value = listOf(album("Alps"))
+      albumTags.set(listOf(tag("Trips", "Alps")))
+    }
+    val model = AlbumsModel(backgroundScope, collections, FakeSettings(), MutableStateFlow(context()), MutableStateFlow(SyncStatus())) {}
+    backgroundScope.launch { model.state.collect { } }
+    assertNull(model.state.value.tags)
+    assertEquals(emptyList<Any>(), model.state.value.tagChoices)
   }
 }

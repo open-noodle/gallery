@@ -15,6 +15,7 @@
   import SelectAllAction from '#lib/components/timeline/actions/SelectAllAction.svelte';
   import SetVisibilityAction from '#lib/components/timeline/actions/SetVisibilityAction.svelte';
   import SkipLink from '#lib/elements/SkipLink.svelte';
+  import TaggedAlbums from '#lib/gallery/album/TaggedAlbums.svelte';
   import { timelineGroupingProps } from '#lib/gallery/filtered-timeline/timeline-grouping.svelte.ts';
   import { assetMultiSelectManager } from '#lib/managers/asset-multi-select-manager.svelte.ts';
   import { registerSelectionContext } from '#lib/managers/command-context-manager.svelte.ts';
@@ -105,6 +106,7 @@
         assetInteraction={assetMultiSelectManager}
         {...timelineGrouping.timelineProps}
       >
+        <TaggedAlbums tagId={tag.id} />
         {#snippet empty()}
           <TreeItemThumbnails items={tag.children} icon={mdiTag} href={getChildLink} />
         {/snippet}

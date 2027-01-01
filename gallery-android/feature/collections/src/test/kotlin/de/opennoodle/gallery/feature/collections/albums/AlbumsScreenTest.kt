@@ -1,5 +1,7 @@
 package de.opennoodle.gallery.feature.collections.albums
 
+import de.opennoodle.gallery.feature.collections.tag
+import de.opennoodle.gallery.core.api.AlbumTags
 import androidx.compose.ui.unit.DpSize
 import de.opennoodle.gallery.core.api.AlbumFilter
 import androidx.compose.runtime.Composable
@@ -74,6 +76,7 @@ class AlbumsScreenTest {
   private val deleted = ArrayList<Album>()
   private var views = 0
   private val sizes = ArrayList<CardDensity>()
+  private val chosen = ArrayList<RemoteId?>()
 
   private val actions = object : AlbumsActions {
     override fun open(album: RemoteId) {
@@ -81,6 +84,9 @@ class AlbumsScreenTest {
     }
     override fun sort(mode: AlbumSortMode) {
       sorted += mode
+    }
+    override fun choose(tag: RemoteId?) {
+      chosen += tag
     }
     override fun toggleView() {
       views++
@@ -355,5 +361,25 @@ class AlbumsScreenTest {
     val pin = compose.onAllNodesWithTag("album-pinned", useUnmergedTree = true)[0].getBoundsInRoot()
     assertEquals("6 dp from the right", card.right - 6.dp, pin.right)
     assertEquals("6 dp from the top", card.top + 6.dp, pin.top)
+  }
+
+  @Test
+  fun `the tags of the albums are a row of choices, and the one that is on is off again when tapped`() {
+    val tags = AlbumTags(listOf(tag("Trips", "Alps"), tag("Photos only")))
+    state = AlbumsState(state.albums, state.list, context(tags = true), tags = tags)
+    show()
+    compose.onAllNodesWithTag("albums-tag:Photos only").assertCountEquals(0)
+    compose.onNodeWithTag("albums-tag:Trips").performClick()
+    compose.runOnIdle { state = AlbumsState(state.albums, state.list, state.context, tags = tags, chosen = id("Trips")) }
+    compose.onNodeWithTag("albums-tag:Trips").assertIsSelected()
+    compose.onAllNodesWithTag("album:${id("Beach")}").assertCountEquals(0)
+    compose.onNodeWithTag("albums-tag:Trips").performClick()
+    assertEquals(listOf(id("Trips"), null), chosen)
+  }
+
+  @Test
+  fun `without tags there is no row`() {
+    show()
+    compose.onAllNodesWithTag("albums-tags").assertCountEquals(0)
   }
 }

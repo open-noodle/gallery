@@ -469,6 +469,18 @@ public final class ShellModel {
     paths[self.place, default: []].append(route)
   }
 
+  /// The album list: back to it where the page on top was opened from it.
+  public func openAlbums() {
+    let path = paths[place] ?? []
+    if let at = path.lastIndex(of: .albums) {
+      paths[place] = Array(path.prefix(through: at))
+    } else if place == .albums {
+      paths[place] = []
+    } else {
+      open(.albums)
+    }
+  }
+
   // MARK: Restoring
 
   public struct Saved: Codable, Equatable, Sendable {
