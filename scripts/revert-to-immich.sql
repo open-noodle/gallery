@@ -115,7 +115,7 @@ BEGIN
     INTO s3_paths;
   IF s3_paths > 0 THEN
     RAISE EXCEPTION USING
-      MESSAGE = format('revert-to-immich.sql refused: %s file path(s) point at S3 storage, which Immich cannot read. Run the Storage Migration to disk first (Administration > Storage Migration, direction S3 to Disk), then run this script again.', s3_paths);
+      MESSAGE = format('revert-to-immich.sql refused: %s file path(s) point at S3 storage, which Immich cannot read. Run the Storage Migration to disk first (Administration > Storage Migration, with IMMICH_STORAGE_BACKEND=disk), then run this script again.', s3_paths);
   END IF;
 END $$;
 

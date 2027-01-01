@@ -69,8 +69,8 @@ export class SwitchToImmichService {
     const s3Files = await this.repository.countS3Files();
     if (s3Files > 0) {
       throw new SwitchRefusedError(
-        `${s3Files} files are stored in S3, which Immich cannot read. Start Gallery and move them to disk first: ` +
-          'Administration > Storage Migration, direction S3 to Disk.',
+        `${s3Files} files are stored in S3, which Immich cannot read. Start Gallery with IMMICH_STORAGE_BACKEND=disk ` +
+          'and move them to disk first, under Administration > Storage Migration.',
       );
     }
 

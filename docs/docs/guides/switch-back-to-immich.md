@@ -69,7 +69,7 @@ This cannot be undone, except by restoring the backup the command makes. Everyth
 
 ### Before you start
 
-- **Files in S3:** Immich reads files from disk only. If you use [S3 storage](/features/s3-storage), move every file back first with the [Storage Migration](/features/storage-migration) tool (**Administration > Storage Migration**, direction **S3 → Disk**, all file types selected). The command stops if any file is still in S3.
+- **Files in S3:** Immich reads files from disk only. If you use [S3 storage](/features/s3-storage), move every file back first with the [Storage Migration](/features/storage-migration) tool (set `IMMICH_STORAGE_BACKEND=disk`, keep the `IMMICH_S3_*` settings, recreate the containers with `docker compose up -d` and open **Administration > Storage Migration**; leave all file types selected). The command stops if any file is still in S3.
 - **Background jobs:** open **Administration > Job Queues** and wait until no queue has active or waiting jobs. Jobs left over are discarded.
 
 ### Run the command

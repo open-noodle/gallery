@@ -97,7 +97,7 @@ A `GET /storage-migration/estimate` endpoint returns:
 }
 ```
 
-Size estimate covers originals only (DB-sourced). Generated file sizes are not tracked in the DB — the estimate is labeled as a minimum.
+Size estimate covers originals only (DB-sourced). Generated file sizes are not tracked in the DB, and the page says that the size is that of the originals.
 
 ## API Endpoints
 
@@ -116,15 +116,8 @@ returned text, and the admin page parsed it and kept its own copy of the types.
 
 ## Admin UI
 
-A new section under admin settings:
-
-- Direction selector (disk -> S3 / S3 -> disk)
-- File type checkboxes (which types to migrate)
-- Delete source toggle
-- Concurrency slider
-- Estimate display (file counts + estimated size)
-- Start / Stop / Rollback controls
-- Progress indicator (from queue job counts)
+Administration → Storage Migration. What it shows and why is in
+`specs/2026-12-31-storage-migration-page-design.md`.
 
 ## Validation
 
