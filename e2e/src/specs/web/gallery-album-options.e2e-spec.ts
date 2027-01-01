@@ -1,4 +1,12 @@
-import { AlbumUserRole, AssetOrder, getAlbumInfo, type LoginResponseDto } from '@immich/sdk';
+import {
+  addAssetsToAlbum,
+  AlbumUserRole,
+  AssetOrder,
+  getAlbumInfo,
+  type LoginResponseDto,
+  SharedSpaceRole,
+  updateMember,
+} from '@immich/sdk';
 import { expect, test } from '@playwright/test';
 import { createUserDto } from 'src/fixtures.js';
 import { thumbnailUtils } from 'src/gallery-timeline.js';
@@ -51,6 +59,60 @@ test.describe('Shared album permissions', () => {
     await expect(thumbnailUtils.withAssetId(page, assetId)).toHaveCount(0);
     await expect(thumbnailUtils.withAssetId(page, addition.id)).toBeVisible();
   });
+
+  for (const { spaceRole, albumRole, canRemove } of [
+    { spaceRole: SharedSpaceRole.Editor, albumRole: AlbumUserRole.Viewer, canRemove: true },
+    { spaceRole: SharedSpaceRole.Editor, albumRole: 'none', canRemove: true },
+    { spaceRole: SharedSpaceRole.Viewer, albumRole: AlbumUserRole.Viewer, canRemove: false },
+  ] as const) {
+    for (const menu of ['photo', 'selection']) {
+      test(`remove own photo via ${menu} menu (space ${spaceRole}, album ${albumRole})`, async ({ context, page }) => {
+        const space = await utils.createSpace(owner.accessToken, { name: 'Family space' });
+        const { userId, accessToken } = editor;
+        await utils.addSpaceMember(owner.accessToken, space.id, { userId, role: SharedSpaceRole.Editor });
+        const { id } = await utils.createAlbum(owner.accessToken, {
+          albumName: 'Linked photos',
+          albumUsers: albumRole === 'none' ? [] : [{ userId, role: albumRole }],
+        });
+        await utils.linkSpaceAlbum(owner.accessToken, space.id, id);
+        const asset = await utils.createAsset(accessToken);
+        const added = await addAssetsToAlbum(
+          { id, bulkIdsDto: { ids: [asset.id] } },
+          { headers: asBearerAuth(accessToken) },
+        );
+        expect(added).toMatchObject([{ id: asset.id, success: true }]);
+        const auth = { headers: asBearerAuth(owner.accessToken) };
+        if (spaceRole === SharedSpaceRole.Viewer) {
+          await updateMember({ id: space.id, userId, sharedSpaceMemberUpdateDto: { role: spaceRole } }, auth);
+        }
+
+        await utils.setAuthCookies(context, accessToken);
+        await page.goto(`/albums/${id}`);
+        const thumbnail = thumbnailUtils.withAssetId(page, asset.id);
+        if (menu === 'photo') {
+          await thumbnail.click();
+          await page.getByTestId('asset-viewer-navbar-actions').getByRole('button', { name: 'More' }).click();
+        } else {
+          await thumbnail.hover();
+          await thumbnailUtils.selectButton(page, asset.id).click();
+          await page.getByRole('button', { name: 'Menu', exact: true }).click();
+        }
+
+        const remove = page.getByRole('menuitem', { name: 'Remove from album' });
+        if (canRemove) {
+          await remove.click();
+          await page.getByRole('dialog').getByRole('button', { name: 'Confirm' }).click();
+          await expect.poll(() => getAlbumInfo({ id }, auth)).toMatchObject({ assetCount: 0 });
+        } else {
+          await expect(page.getByRole('menuitem', { name: 'Download' })).toBeVisible();
+          await expect(remove).toHaveCount(0);
+          await expect(getAlbumInfo({ id }, auth)).resolves.toMatchObject({ assetCount: 1 });
+        }
+        const original = await utils.getAssetInfo(accessToken, asset.id);
+        expect(original).toMatchObject({ id: asset.id, isTrashed: false });
+      });
+    }
+  }
 
   for (const role of [AlbumUserRole.Owner, AlbumUserRole.Editor, AlbumUserRole.Viewer]) {
     test(`opens options as an album ${role}`, async ({ context, page }) => {
