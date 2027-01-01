@@ -1360,7 +1360,6 @@
   "crop_faces_from_photo_description": "Minden személy arcképe az éppen megtekintett fotóból kivágva jelenik meg. Kikapcsolva helyette a profiljuk arcképe látszik.",
   "crop_move_and_zoom": "Mozgasd és nagyítsd a fotót",
   "date_created": "Létrehozás dátuma",
-  "date_format": "y. LLL d., E • H:mm",
   "default_locale": "Alapértelmezett területi beállítás",
   "default_locale_description": "A dátumok és számok a böngésződ területi beállítása szerint jelennek meg",
   "delete_group": "Csoport törlése",
