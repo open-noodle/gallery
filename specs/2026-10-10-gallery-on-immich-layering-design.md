@@ -127,7 +127,8 @@ apply to Immich unchanged and can be offered upstream; Immich has not been conta
   bucket, because another upload may already have been answered "duplicate" with that asset. It still cleans up when the
   server cannot read the file it received. The check sits in upstream's `catch`, because that is what removes the asset.
   When the upload's first job could not be queued, the client's next try finds a duplicate, so the nightly run queues
-  that job (`GalleryBaseService.queueUnprocessedUploads`, one line in `QueueService.handleNightlyJobs`).
+  that job once the upload is a day old (`GalleryBaseService.queueUnprocessedUploads`, one line in
+  `QueueService.handleNightlyJobs`). Before that, the file may still be on its way to the bucket.
 - **Fork facts in upstream rows.** Rule 1 holds for the schema, not for the data. Pets are `person` and `asset_face`
   rows, and their faces carry `sourceType = 'machine-learning'`, so a stock face re-detect deletes them (the
   switch-back guide warns against it during a trial). Also in upstream rows: `memory.type = 'rule'`,

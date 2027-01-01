@@ -30,7 +30,7 @@ describe('QueueService.handleNightlyJobs and uploads that were never processed',
   const queued = () => mocks.job.queueAll.mock.calls.flatMap(([jobs]) => jobs);
   const metadataJobs = () => queued().filter(({ name }) => name === JobName.AssetExtractMetadata);
 
-  it('should queue the job that the upload could not, for uploads between an hour and a week old', async () => {
+  it('should queue the job that the upload could not, for uploads between a day and a week old', async () => {
     await sut.handleNightlyJobs();
 
     // the source is what has the thumbnails, search, faces and text recognition follow
@@ -40,8 +40,21 @@ describe('QueueService.handleNightlyJobs and uploads that were never processed',
     ]);
     expect(mocks.galleryAsset.streamUnprocessedUploads).toHaveBeenCalledExactlyOnceWith({
       after: new Date('2026-12-24T00:00:00.000Z'),
-      before: new Date('2026-12-30T23:00:00.000Z'),
+      before: new Date('2026-12-30T00:00:00.000Z'),
     });
+  });
+
+  // the job would have the storage template move the file during the send, and the original would stay on disk
+  it('should leave an upload of the evening before, whose file may still be on its way to S3', async () => {
+    const createdAt = new Date('2026-12-30T22:50:00.000Z');
+    mocks.galleryAsset.streamUnprocessedUploads.mockImplementation(({ after, before }) =>
+      makeStream(createdAt >= after && createdAt < before ? [{ id: 'asset-1' }] : []),
+    );
+
+    await sut.handleNightlyJobs();
+
+    expect(mocks.galleryAsset.streamUnprocessedUploads).toHaveBeenCalledOnce();
+    expect(metadataJobs()).toEqual([]);
   });
 
   it.each(['waiting', 'delayed'])(

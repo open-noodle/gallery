@@ -15,8 +15,8 @@ import { getKyselyDB } from 'test/utils.js';
 
 let defaultDatabase: Kysely<DB>;
 
-const period = { after: new Date('2026-12-24T00:00:00.000Z'), before: new Date('2026-12-30T23:00:00.000Z') };
-const createdAt = new Date('2026-12-30T22:59:59.000Z');
+const period = { after: new Date('2026-12-24T00:00:00.000Z'), before: new Date('2026-12-30T00:00:00.000Z') };
+const createdAt = new Date('2026-12-29T23:59:59.000Z');
 
 const setup = async () => {
   const { ctx } = newMediumService(MetadataService, {
@@ -59,14 +59,14 @@ describe(`${GalleryAssetRepository.name} streamUnprocessedUploads`, () => {
   it('leaves an upload whose metadata was extracted', async () => {
     const { isFound } = await setup();
 
-    await expect(isFound({}, new Date('2026-12-30T23:00:00.000Z'))).resolves.toBe(false);
+    await expect(isFound({}, new Date('2026-12-30T00:00:00.000Z'))).resolves.toBe(false);
   });
 
   it('leaves uploads from before and after the period', async () => {
     const { isFound } = await setup();
 
     await expect(isFound({ createdAt: new Date('2026-12-23T23:59:59.000Z') })).resolves.toBe(false);
-    await expect(isFound({ createdAt: new Date('2026-12-30T23:00:01.000Z') })).resolves.toBe(false);
+    await expect(isFound({ createdAt: new Date('2026-12-30T00:00:01.000Z') })).resolves.toBe(false);
   });
 
   it('leaves a photo of an external library and one in the trash', async () => {
@@ -74,6 +74,6 @@ describe(`${GalleryAssetRepository.name} streamUnprocessedUploads`, () => {
     const { library } = await ctx.newLibrary({ ownerId: user.id });
 
     await expect(isFound({ libraryId: library.id, isExternal: true })).resolves.toBe(false);
-    await expect(isFound({ deletedAt: new Date('2026-12-30T23:00:00.000Z') })).resolves.toBe(false);
+    await expect(isFound({ deletedAt: new Date('2026-12-30T00:00:00.000Z') })).resolves.toBe(false);
   });
 });

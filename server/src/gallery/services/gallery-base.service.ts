@@ -242,8 +242,10 @@ export abstract class GalleryBaseService {
   kept when that job cannot be queued (see `BackendMediaServer.moveUploadToBackend`), and the client's next try only
   finds a duplicate.
 
-  While metadata jobs wait, this upload's own may be one of them, and an upload of the last hour may still be on its
-  way. After a week it is left alone, so that a file whose metadata cannot be read is not tried forever.
+  While metadata jobs wait, this upload's own may be one of them. An upload of the last day may still be on its way to
+  S3: its asset exists before its file is sent, and sending a large video over a slow line takes hours. This job would
+  have the storage template move the file meanwhile, and the original would stay on the server's disk. After a week an
+  upload is left alone, so that a file whose metadata cannot be read is not tried forever.
   */
   protected async queueUnprocessedUploads(): Promise<void> {
     if (storageBackends.writeBackendType !== 's3') {
@@ -259,7 +261,7 @@ export abstract class GalleryBaseService {
       const now = DateTime.now();
       const uploads = this.galleryAssetRepository.streamUnprocessedUploads({
         after: now.minus({ days: 7 }).toJSDate(),
-        before: now.minus({ hours: 1 }).toJSDate(),
+        before: now.minus({ days: 1 }).toJSDate(),
       });
       for await (const batch of batched(uploads)) {
         this.logger.log(`Processing ${batch.length} uploads whose metadata was never extracted`);
