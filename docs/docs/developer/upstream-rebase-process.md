@@ -111,6 +111,8 @@ requests need nothing special either: they merge `main` as usual.
 Open a pull request against `main` and land it with **Create a merge commit**.
 Never squash or rebase it: both drop the Immich release from `main`'s history,
 and the next `make upstream-merge` then stops because it cannot find its base.
+GitHub's count of how far Gallery is behind Immich would also stay as if the
+update had never landed.
 Only an Immich release lands on `main`, never a commit in between.
 
 To review only the decisions the update made, compare the merge commit with the

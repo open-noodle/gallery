@@ -27,6 +27,10 @@ new ones. Without a replay there are no second copies.
 The price is that `main`'s history is no longer a straight line. `git log --first-parent main` still reads as one.
 The number of conflicts does not change.
 
+GitHub's ahead/behind counter stays right, because Immich's commits become part of `main`'s history. Simulated on
+2027-01-01 with Immich's main, which Gallery was 182 commits behind and 2,324 ahead of: a merge commit gives 0 behind
+and 2,325 ahead. A squashed update leaves it at 182 behind, so the pull request must not be squashed.
+
 ## The base
 
 The base is always named: the Immich release in `upstream.version`, or, on a branch that already took a later Immich
