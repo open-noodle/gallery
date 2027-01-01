@@ -14,7 +14,7 @@ area you touch, and `AGENTS.md` at the repository root (its "Native apps" sectio
   tablet and landscape, survives process death, and passes the offline check. A new screen follows the existing ones'
   visual language (`ui:design`). Motion uses `ui:motion` only.
 - The owner approves the *feel* of a screen on a device; say which approvals are pending, never claim them.
-- Settings ship with the feature that uses them. Strings: overlay `i18n/gallery/` en plus the eleven locales, reuse keys, run
+- Settings ship with the feature that uses them. Strings: overlay `i18n/gallery/` en plus the twelve locales, reuse keys, run
   `node i18n/gallery/merge.mjs --check` and prettier.
 - Keep the parity ledger in step: `node gallery-android/parity/ledger.mjs check` (`parity/README.md`).
 - Device deletion sits behind `DeviceDeletionSwitch` (on). Every deletion goes through Android's own question, a copy said to be on

@@ -65,7 +65,7 @@ class StringsTest {
     assertEquals(shipped.size, shipped.toSet().size)
     val overlay = Regex("\"([^\"]+)\": \"").findAll(File(System.getProperty("gallery.overlay")!!, "en.json").readText()).count()
     assertTrue(overlay > 500)
-    for (tag in listOf("de", "fr", "it", "nl", "pl", "es", "pt", "pt-BR", "ru", "zh-Hans", "zh-Hant")) {
+    for (tag in listOf("de", "fr", "it", "nl", "pl", "es", "pt", "pt-BR", "ru", "hu", "zh-Hans", "zh-Hant")) {
       assertTrue(tag, AppLocale(tag) in shipped)
       val catalog = StringCatalog(folder.resolve("$tag.bin").readBytes())
       val translated = (0 until S.COUNT).count { catalog[StringKey(it)] != null }
@@ -94,6 +94,8 @@ class StringsTest {
     assertEquals("Russian has a form for few", 3, listOf(1, 3, 5).map { photos("ru", it).substringAfter(' ') }.toSet().size)
     // A text only the Gallery overlay has. Brazilian Portuguese counts 0 as one.
     assertEquals(listOf("0 espaço", "1 espaço", "5 espaços"), listOf(0, 1, 5).map { strings("pt-BR").get(S.spaces_result_count, "count" to it) })
+    // A text only the Gallery overlay has. After a number the noun stays singular.
+    assertEquals(listOf("1 tér", "5 tér"), listOf(1, 5).map { strings("hu").get(S.spaces_result_count, "count" to it) })
   }
 
   @Test
