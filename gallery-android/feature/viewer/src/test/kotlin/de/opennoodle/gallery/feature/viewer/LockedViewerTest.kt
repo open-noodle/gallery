@@ -288,7 +288,7 @@ class LockedViewerTest {
     info.value = info(albums = listOf(album("Summer")))
     people = listOf(Person(PersonRef(id("ann")), "Ann"))
     tags = PhotoTags.Known(listOf(Tag(id("beach"), "beach")))
-    canSearchTags = true
+    canOpenTags = true
   }
 
   private fun showDetails(photo: AssetDetails) {
@@ -328,7 +328,7 @@ class LockedViewerTest {
   fun `whatever the details of a locked photo ask for, nothing opens`() {
     val locked = LockedDetails(details)
     locked.open(Route.Troubleshoot(row(1)))
-    locked.searchTag(Tag(id("beach"), "beach"))
+    locked.openTag(Tag(id("beach"), "beach"))
     locked.viewPlace(GeoPoint(52.52, 13.405))
     assertFalse(locked.canOpen(Route.LockedFolder))
     assertEquals(emptyList<Any>(), details.opened + details.searched + details.places)

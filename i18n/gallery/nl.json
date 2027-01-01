@@ -2459,6 +2459,8 @@
   "tagged_assets_with_skipped": "{tagged, plural, one {# item} other {# items}} getagd, {skipped, plural, one {# item} other {# items}} niet getagd",
   "tagged_assets_with_skipped_assets_and_tags": "{tagged, plural, one {# item} other {# items}} getagd, {skipped, plural, one {# item} other {# items}} niet getagd en {tags, plural, one {# tag kon} other {# tags konden}} niet worden toegevoegd",
   "tagged_assets_with_skipped_tags": "{tagged, plural, one {# item} other {# items}} getagd, {tags, plural, one {# tag kon} other {# tags konden}} niet worden toegevoegd",
+  "tags_page_body": "Bij ‘Collecties’ zie je je tags, met een omslagfoto en een aantal. Open er een voor de foto's of voor de tags erin. Een tag in de details van een foto brengt je er ook.",
+  "tags_page_title": "Je tags hebben een eigen pagina",
   "theme_setting_asset_list_storage_indicator_title_ios": "Back-upstatus op foto's tonen",
   "tile_mark_favorite": "In je favorieten",
   "tile_mark_not_backed_up": "Alleen op dit apparaat, nog geen back-up",

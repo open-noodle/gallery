@@ -10,11 +10,14 @@ public struct ActionPlace: Hashable, Sendable {
   public var role: SpaceRole?
   /// How many spaces the selection could be taken out of.
   public var removableSpaces: Int
+  /// A tag's list has archived photos too: archiving takes none out of it.
+  public var keepsArchived: Bool
 
-  public init(_ surface: ActionSurface, role: SpaceRole? = nil, removableSpaces: Int = 0) {
+  public init(_ surface: ActionSurface, role: SpaceRole? = nil, removableSpaces: Int = 0, keepsArchived: Bool = false) {
     self.surface = surface
     self.role = role
     self.removableSpaces = removableSpaces
+    self.keepsArchived = keepsArchived
   }
 }
 
@@ -72,8 +75,9 @@ extension PlannedAction {
       _ verb: ActionVerb, _ mutation: Mutation, _ rows: Set<RowKey>, question: ActionQuestion? = nil, copiesStay: Int = 0
     ) -> PlannedAction {
       let keys = photos.compactMap { photo in photo.ref.remote.map { ($0, photo.ref.row) } }.filter { rows.contains($0.1) }
+      let leaves = verb.leaves(place.surface) && !(verb == .archive && place.keepsArchived)
       return PlannedAction(
-        verb: verb, mutation: mutation, rows: rows, question: question, leaves: verb.leaves(place.surface), copiesStay: copiesStay,
+        verb: verb, mutation: mutation, rows: rows, question: question, leaves: leaves, copiesStay: copiesStay,
         keys: Dictionary(keys) { a, _ in a })
     }
     let made: PlannedAction?

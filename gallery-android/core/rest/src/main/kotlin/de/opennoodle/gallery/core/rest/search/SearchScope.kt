@@ -80,6 +80,20 @@ sealed interface SearchScope {
   }
 
   /**
+   * What the page shows, as on the web: my photos with that tag or one under it, archived ones too, and those of the spaces on my
+   * timeline. [ids] are the tag's at each person who has the path, my own first. Browsing finds any of them; a text search would want
+   * all of them on one photo, so it takes my own. A server up to 6.0.0 refuses spaces with visibility unset.
+   */
+  @Serializable
+  data class Tag(val path: String, val ids: List<String>) : SearchScope {
+    override val name get() = path
+    override val fixed get() = setOf(Section.Tags, Section.Untagged)
+    override fun base(query: Boolean, capabilities: SearchCapabilities) = SearchParams(
+      tagIds = if (query) ids.take(1) else ids, withSharedSpaces = true, visibility = if (capabilities.archiveAcrossSpaces) null else SearchVisibility.Timeline,
+    )
+  }
+
+  /**
    * What the page shows: my favorites, timeline and archive, and with `searchFavoritesAcrossSpaces` also among what partners and
    * spaces share. A server without it refuses partners or spaces with visibility unset, so it gets my own alone.
    */
@@ -148,8 +162,8 @@ fun paramsOf(scope: SearchScope, state: SearchState, capabilities: SearchCapabil
   val params = base.copy(
     personIds = if (!scope.usesSpacePeople && people.isNotEmpty()) people else base.personIds.takeIf { !scope.usesSpacePeople },
     spacePersonIds = if (scope.usesSpacePeople && people.isNotEmpty()) people else base.spacePersonIds,
-    tagIds = filters.tags.map { it.id }.ifEmpty { null },
-    untagged = filters.untagged && filters.tags.isEmpty(),
+    tagIds = if (open(Section.Tags)) filters.tags.map { it.id }.ifEmpty { null } else base.tagIds,
+    untagged = open(Section.Untagged) && filters.untagged && filters.tags.isEmpty(),
     country = place?.country ?: base.country,
     state = place?.state ?: base.state,
     city = place?.city ?: base.city,

@@ -51,7 +51,7 @@ private fun PersonPick.who(from: SearchScope?): Who {
  * - A space takes the bare ids of its own people, and nobody else: which space person one's own person is can't be told.
  * - An album takes one's own people by bare id, as its option lists name them, and a space's person as a `space-person:` token,
  *   which it resolves while browsing, and in a text search only when that space is shown in the timeline.
- * - The Library, a place, Videos and Favorites take `person:` tokens, or bare ids from a viewer with no timeline spaces; a space's
+ * - The Library, a place, a tag, Videos and Favorites take `person:` tokens, or bare ids from a viewer with no timeline spaces; a space's
  *   person only when that space is shown in the timeline.
  * - The owner's own pages (a person, Archive, Recently added, Recently taken) take bare ids of their own people, and no space's.
  */
@@ -67,7 +67,7 @@ fun PersonPick.moved(from: SearchScope?, to: SearchScope, isQuery: Boolean, spac
       is Who.Own -> who.id
       is Who.InSpace -> if (!isQuery || shown(who.space)) SPACE_PERSON_TOKEN + who.id else null
     }
-    is SearchScope.Photos, is SearchScope.Place, SearchScope.Videos, SearchScope.Favorites -> when (who) {
+    is SearchScope.Photos, is SearchScope.Place, is SearchScope.Tag, SearchScope.Videos, SearchScope.Favorites -> when (who) {
       is Who.Own -> if (spaces.timeline?.isEmpty() == true) who.id else PERSON_TOKEN + who.id
       is Who.InSpace -> if (shown(who.space)) SPACE_PERSON_TOKEN + who.id else null
     }
@@ -111,6 +111,7 @@ fun Filters.moved(from: SearchScope?, to: SearchScope, isQuery: Boolean, spaces:
     when (section) {
       Section.Albums -> { dropped = dropped.copy(album = album); keep = keep.copy(album = AlbumFilter.Any) }
       Section.Places -> { dropped = dropped.copy(place = place); keep = keep.copy(place = null) }
+      Section.Tags -> { dropped = dropped.copy(tags = tags, untagged = untagged); keep = keep.copy(tags = emptyList(), untagged = false) }
       Section.Favorites -> { dropped = dropped.favorites(favorites); keep = keep.favorites(FavoritesFilter.All) }
       Section.Archived -> { dropped = dropped.copy(archivedOnly = archivedOnly); keep = keep.copy(archivedOnly = false) }
       Section.MediaType -> { dropped = dropped.copy(media = media); keep = keep.copy(media = MediaFilter.All) }
@@ -128,6 +129,8 @@ fun Filters.restore(dropped: Filters, from: SearchScope): Filters = copy(
   people = people + dropped.people.filter { gone -> people.none { it.isSame(gone) } },
   album = if (album == AlbumFilter.Any) dropped.album else album,
   place = place ?: dropped.place,
+  tags = if (tags.isEmpty() && !untagged) dropped.tags else tags,
+  untagged = if (tags.isEmpty() && !untagged) dropped.untagged else untagged,
   archivedOnly = archivedOnly || dropped.archivedOnly,
   media = if (media == MediaFilter.All) dropped.media else media,
 ).let { back ->

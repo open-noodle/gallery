@@ -225,6 +225,19 @@ class SearchRulesTest {
     assertEquals(true, paramsOf(SearchScope.Favorites, SearchState(), gallery.copy(favoritesAcrossSpaces = true), day).withPartners)
   }
 
+  /** As the web's tag page asks: any of its ids, the spaces' photos, and the viewer's own archived ones. */
+  @Test
+  fun `a tag is asked for by every id it has, and no filter replaces it`() {
+    val page = SearchScope.Tag("Trips", listOf("mine", "bens"))
+    val now = gallery.copy(archiveAcrossSpaces = true)
+    fun ask(state: SearchState, on: SearchCapabilities = now) = paramsOf(page, state, on, LocalDate.of(2026, 10, 23))
+    val asked = ask(SearchState(Filters(tags = listOf(TagPick("other", "Other")))))
+    assertEquals(listOf(listOf("mine", "bens"), true, null, null), listOf(asked.tagIds, asked.withSharedSpaces, asked.visibility, asked.withPartners))
+    assertEquals(false, ask(SearchState(Filters(untagged = true))).untagged)
+    assertEquals("a text search wants every tag it is given", listOf("mine"), ask(SearchState(query = Query.Text("beach"))).tagIds)
+    assertEquals("refused without one there", SearchVisibility.Timeline, ask(SearchState(), gallery).visibility)
+  }
+
   @Test
   fun `a server from before per-user favorites gets favorites without partners and spaces`() {
     val state = SearchState().favoritesOnly(true)

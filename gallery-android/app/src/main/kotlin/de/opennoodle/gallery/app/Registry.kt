@@ -1,5 +1,6 @@
 package de.opennoodle.gallery.app
 
+import de.opennoodle.gallery.feature.library.TagsShelf
 import de.opennoodle.gallery.feature.search.SearchSession
 import de.opennoodle.gallery.core.model.Page
 import de.opennoodle.gallery.core.api.DeviceDeletionSwitch
@@ -76,6 +77,7 @@ object Registry {
     spaces = spacesShelf(core.collections.spaces, core.libraryPictures),
     people = LibraryShelf { PeopleOnShelf(core, it) },
     places = LibraryShelf { PlacesOnShelf(core, it) },
+    tags = LibraryShelf { TagsShelf(core.tags, core.libraryPictures, it) },
     memories = LibraryShelf { MemoriesOnShelf(core, it) },
     rows = core.libraryRows,
     pins = listOf(collectionPins(core.collections.albums, core.collections.spaces)),
@@ -97,6 +99,7 @@ object Registry {
     // Nobody comes here but by the Library.
     Route.LockedFolder -> false
     Route.Places, is Route.Place, is Route.Map -> true
+    is Route.Tags, is Route.Tag -> true
     Route.Memories, is Route.Memory -> true
     is Route.Search -> true
     is Route.Folder -> true

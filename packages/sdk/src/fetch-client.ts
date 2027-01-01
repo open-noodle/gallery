@@ -5065,6 +5065,16 @@ export type TagsForAssetsResponseDto = {
     /** Tag ID */
     tagId: string;
 };
+export type TagOverviewResponseDto = {
+    /** Photos and videos with this tag or one below it */
+    assetCount: number;
+    /** The newest of them */
+    coverAssetId?: string;
+    /** Tags with this path, the caller's own first. More than one when somebody in a shared space uses the same path. */
+    tagIds: string[];
+    /** Tag value (full path) */
+    value: string;
+};
 export type TagUpdateDto = {
     /** Tag color (hex) */
     color?: string | null;
@@ -12187,6 +12197,17 @@ export function queryTagsForAssets({ tagsForAssetsDto }: {
         method: "POST",
         body: tagsForAssetsDto
     })));
+}
+/**
+ * Retrieve tags with counts and covers
+ */
+export function getTagOverview(opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: TagOverviewResponseDto[];
+    }>("/tags/overview", {
+        ...opts
+    }));
 }
 /**
  * Delete a tag

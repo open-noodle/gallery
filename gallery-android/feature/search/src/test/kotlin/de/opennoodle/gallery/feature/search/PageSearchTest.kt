@@ -38,6 +38,7 @@ class PageSearchTest {
     assertEquals(SearchScope.PersonalPerson("$a"), scope(Route.Person(a)))
     assertEquals("a space's person is searched in its space", SearchScope.SpacePerson("$b", "$a"), scope(Route.Person(a, b)))
     assertEquals(SearchScope.Place("Kyoto"), scope(Route.Place("Kyoto")))
+    assertEquals(SearchScope.Tag("Trips", listOf("$a", "$b")), scope(Route.Tag("Trips", listOf(a, b))))
     assertEquals(SearchScope.Favorites, scope(Route.Photos(PhotoList.Favorites)))
     assertEquals(SearchScope.Videos, scope(Route.Photos(PhotoList.Videos)))
     assertEquals(SearchScope.Archive(me), scope(Route.Photos(PhotoList.Archive)))
@@ -88,6 +89,7 @@ class PageSearchTest {
       Route.Map() to SearchedList.Map, Route.Map(GeoPoint(1.0, 2.0)) to SearchedList.Map, Route.Memories to SearchedList.Memories,
       Route.SharedLinks to SearchedList.SharedLinks, Route.Partners to SearchedList.Partners, Route.DeviceAlbums to SearchedList.DeviceAlbums,
       Route.SpaceAlbums(a) to SearchedList.SpaceAlbums("$a"), Route.SpaceAlbums(a, b) to SearchedList.SpaceAlbums("$a", "$b"),
+      Route.Tags() to SearchedList.Tags(), Route.Tags("Trips") to SearchedList.Tags("Trips"),
       Route.Folder() to SearchedList.Folder(""), Route.Folder("data/a") to SearchedList.Folder("data/a"),
     )) {
       val on = Navigation(Tab.Library).push(route)

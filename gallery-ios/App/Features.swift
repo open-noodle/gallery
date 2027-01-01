@@ -21,6 +21,7 @@ import FeatureSlideshow
 import FeatureShell
 import FeatureSearch
 import FeatureSpaces
+import FeatureTags
 import FeatureViewer
 import GalleryImages
 import struct GalleryPhotos.PhotoDeleter
@@ -49,6 +50,10 @@ import UITimeline
   let edits: PhotoEdits
   let places: PlacesModel
   let map: MapModel
+  let tags: TagsModel
+  let tagCalls: TagCalls
+  /// The open tag's photos, read again when a tag was put on or taken off.
+  weak var tagPhotos: ListPhotos?
   let locations: LocationEdits
   let whereabouts = SystemWhereabouts()
   let sheets: Sheets
@@ -306,6 +311,23 @@ import UITimeline
     places = PlacesModel(s)
     map = MapModel(s)
     locations = LocationEdits(s)
+    // Known only once the server's facts are: stock Immich is asked in its own words.
+    let tagCalls = TagCalls(
+      caller, core.cache, core.sessions, session,
+      isGallery: { facts.value.capabilities.loaded ? facts.value.capabilities.contains(.sharedSpaces) : nil }
+    ) { log.error("tags", $0, $1) }
+    self.tagCalls = tagCalls
+    let covers = core.library.timelines
+    tags = TagsModel(TagsServices(
+      calls: tagCalls, isOn: {
+        AsyncStream { put in
+          let task = Task {
+            for await now in sync.preferences.values() { put.yield(now?.tags ?? false) }
+            put.finish()
+          }
+          put.onTermination = { _ in task.cancel() }
+        }
+      }, rows: { (try? await covers.rows(of: $0)) ?? [:] }))
     locations.whereabouts = whereabouts
 
     // Links, partners and activity.

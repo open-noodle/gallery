@@ -124,6 +124,37 @@ export class GalleryAssetRepository {
   }
 
   /**
+  For each tag path with photos in `options`' scope: its tags, how many photos it has and the newest. A photo counts for
+  every level above its tag, as opening the tag lists it, and once per path however many people's tags it carries.
+  */
+  @GenerateSql({
+    params: [{ userIds: [DummyValue.UUID], withSharedSpaces: true, timelineSpaceIds: [DummyValue.UUID] }],
+  })
+  getTagStatistics(options: TimeBucketOptions) {
+    return this.db
+      .with('visible', (qb) =>
+        withTimeBucketAssetFilters(qb.selectFrom('asset').select(['asset.id', 'asset.localDateTime']), options).where(
+          (eb) => eb.exists(eb.selectFrom('tag_asset').whereRef('tag_asset.assetId', '=', 'asset.id')),
+        ),
+      )
+      .with('tagged', (qb) =>
+        qb
+          .selectFrom('visible')
+          .innerJoin('tag_asset', 'tag_asset.assetId', 'visible.id')
+          .innerJoin('tag_closure', 'tag_closure.id_descendant', 'tag_asset.tagId')
+          .innerJoin('tag', 'tag.id', 'tag_closure.id_ancestor')
+          .select(['tag.id as tagId', 'tag.value', 'visible.id', 'visible.localDateTime']),
+      )
+      .selectFrom('tagged')
+      .select('value')
+      .select(sql<string[]>`array_agg(distinct "tagId")`.as('tagIds'))
+      .select(sql<number>`count(distinct "id")`.as('assetCount'))
+      .select(sql<string>`(array_agg("id" order by "localDateTime" desc, "id"))[1]`.as('coverAssetId'))
+      .groupBy('value')
+      .execute();
+  }
+
+  /**
   A bounded set of photos for each requested bucket, spread evenly over its days and over the photos of each day,
   with its most common cities. The filters are those of every other timeline read.
   */

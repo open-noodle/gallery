@@ -224,6 +224,7 @@ internal fun typingSymbol(name: String): ImageVector? = when (name) {
   "Spaces" -> Icons.Spaces
   "Person" -> Icons.Person
   "LocationOn" -> Icons.LocationOn
+  "Tag" -> Icons.Tag
   "Favorite" -> Icons.Favorite
   "Archive" -> Icons.Archive
   "Videocam" -> Icons.Videocam

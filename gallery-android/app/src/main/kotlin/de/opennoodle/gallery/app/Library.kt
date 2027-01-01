@@ -17,6 +17,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import de.opennoodle.gallery.core.api.TagEntry
+import de.opennoodle.gallery.core.api.TagScope
 import de.opennoodle.gallery.core.api.TimelineScope
 import de.opennoodle.gallery.core.model.PhotoList
 import de.opennoodle.gallery.core.model.Route
@@ -33,6 +35,7 @@ import de.opennoodle.gallery.feature.places.PlacesShelf
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import de.opennoodle.gallery.feature.library.TagsPage
 import de.opennoodle.gallery.feature.library.isOffered
 import de.opennoodle.gallery.feature.library.scope
 import de.opennoodle.gallery.feature.people.PeopleShelf
@@ -79,6 +82,11 @@ internal fun LibraryDestination(route: Route, core: AppCore, readOnly: Boolean, 
     }
     Route.DeviceAlbums ->
       DeviceAlbumsPage(core.library, core.device.access, core.libraryPictures, open, askAccess = { open(Route.DeviceIndex) }, onBack = leave, search = core.listSearch)
+    is Route.Tags -> TagsPage(core.tags, route.path, core.libraryPictures, open, leave, search = core.listSearch)
+    is Route.Tag -> {
+      val model = rememberListPage(core, TagScope(route.path, route.ids).scope)
+      ListPage(TagEntry.nameOf(route.path), model, { PagePictures.of(core.images, it) }, listContext(core, model, facts.isOnline, null, null, readOnly, open), leave, docked = true)
+    }
     is Route.DeviceAlbum -> {
       val albums by core.library.deviceAlbums.collectAsStateWithLifecycle()
       val name = albums?.firstOrNull { it.id.volume == route.volume && it.id.bucketId == route.bucketId }?.name ?: tr(S.on_this_device)

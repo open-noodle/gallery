@@ -148,6 +148,14 @@ sealed interface Route {
   @Serializable
   data class Place(val city: String) : Route
 
+  /** The tags of one level: the first, or those under [path]. */
+  @Serializable
+  data class Tags(val path: String? = null) : Route
+
+  /** The photos of a tag and of those under it. [ids] are those known when it was opened, one per person who has the path. */
+  @Serializable
+  data class Tag(val path: String, val ids: List<RemoteId>) : Route
+
   /** Near [at], or else wherever there are photos. */
   @Serializable
   data class Map(val at: GeoPoint? = null) : Route

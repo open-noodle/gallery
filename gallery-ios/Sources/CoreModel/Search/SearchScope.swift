@@ -27,6 +27,8 @@ public enum SearchScope: Hashable, Sendable {
   case spacePerson(space: RemoteId, person: RemoteId)
   /// A city, within Photos.
   case place(String)
+  /// A tag and those under it, with its id at each person who has the path, the viewer's own first.
+  case tag(String, ids: [RemoteId])
   case favorites
   case archive(owner: RemoteId)
   case videos
@@ -37,6 +39,7 @@ public enum SearchScope: Hashable, Sendable {
     switch self {
     case .album, .spaceAlbum: [.albums]
     case .place: [.places]
+    case .tag: [.tags, .untagged]
     case .favorites: [.favorites]
     case .archive: [.archived]
     case .videos: [.mediaType]
@@ -78,7 +81,7 @@ public enum SearchScope: Hashable, Sendable {
   public var isByUploadDate: Bool { if case .recentlyAdded = self { true } else { false } }
 
   /// The scope's own part of a request.
-  func params(isQuery: Bool, favoritesAcrossSpaces: Bool) -> SearchParams {
+  func params(isQuery: Bool, on server: SearchServer) -> SearchParams {
     var p = SearchParams()
     func sharedTimeline() {
       p.visibility = .timeline
@@ -100,11 +103,17 @@ public enum SearchScope: Hashable, Sendable {
     case let .place(city):
       sharedTimeline()
       p.city = city
+    case let .tag(_, ids):
+      // What the page shows, as on the web: my photos, archived ones too, and those of the spaces in my timeline. Browsing
+      // finds any of the ids; a text search would want all of them on one photo, so it takes my own.
+      p.tagIds = (isQuery ? Array(ids.prefix(1)) : ids).map(\.description)
+      p.withSharedSpaces = true
+      if !server.archiveAcrossSpaces { p.visibility = .timeline }
     case .favorites:
       // What the page shows: my favorites, in the archive too, and those of mine that partners and spaces share. An older
       // server rejects the latter without a visibility, so it gets my own only.
       p.isFavorite = true
-      if favoritesAcrossSpaces {
+      if server.favoritesAcrossSpaces {
         p.withSharedSpaces = true
         p.withPartners = isQuery ? nil : true
       }
@@ -188,17 +197,21 @@ public struct SearchServer: Hashable, Sendable {
   public let localTakenRange: Bool
   /// Favorites may include partners and spaces.
   public let favoritesAcrossSpaces: Bool
+  /// Shared spaces may be asked for without a visibility, which brings the viewer's own archived photos: after 6.0.0.
+  public let archiveAcrossSpaces: Bool
   /// The names of the features the server says it has, as `/server/features` names them, so that a widget's gate
   /// (`SearchWidget.requires`) adds no field here.
   public let features: Set<String>
 
   public init(
-    isGallery: Bool, hasOptions: Bool, localTakenRange: Bool, favoritesAcrossSpaces: Bool = false, features: Set<String> = []
+    isGallery: Bool, hasOptions: Bool, localTakenRange: Bool, favoritesAcrossSpaces: Bool = false,
+    archiveAcrossSpaces: Bool = false, features: Set<String> = []
   ) {
     self.isGallery = isGallery
     self.hasOptions = isGallery && hasOptions
     self.localTakenRange = localTakenRange
     self.favoritesAcrossSpaces = isGallery && favoritesAcrossSpaces
+    self.archiveAcrossSpaces = isGallery && archiveAcrossSpaces
     self.features = features
   }
 
@@ -236,12 +249,14 @@ extension SearchParams {
   /// A filter the scope fixes is ignored: the scope always wins.
   public init(_ scope: SearchScope, _ state: SearchState, on server: SearchServer, clock: SearchClock) {
     let filters = state.filters, isQuery = state.isQueryMode
-    self = scope.params(isQuery: isQuery, favoritesAcrossSpaces: server.favoritesAcrossSpaces)
+    self = scope.params(isQuery: isQuery, on: server)
     let mine = (scope.usesSpacePeople ? spacePersonIds : personIds) ?? []
     let people = mine + filters.people.map(\.filterId).filter { !mine.contains($0) }
     if !people.isEmpty { if scope.usesSpacePeople { spacePersonIds = people } else { personIds = people } }
-    tagIds = filters.tags.isEmpty ? nil : filters.tags.map(\.id)
-    untagged = filters.untagged
+    if scope.leavesOpen(.tags) {
+      tagIds = filters.tags.isEmpty ? nil : filters.tags.map(\.id)
+      untagged = filters.untagged
+    }
     if scope.leavesOpen(.places) {
       country = filters.place?.country
       self.state = filters.place?.state

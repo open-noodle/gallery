@@ -124,7 +124,7 @@ fun spacesShelf(spaces: Flow<List<Space>>, pictures: LibraryPictures, all: Route
 }
 
 @Composable
-private fun Card(tag: String, said: String, modifier: Modifier, onOpen: () -> Unit, content: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit) {
+internal fun Card(tag: String, said: String, modifier: Modifier, onOpen: () -> Unit, content: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit) {
   val source = remember { MutableInteractionSource() }
   val shape = MaterialTheme.shapes.medium
   Box(

@@ -2462,6 +2462,8 @@
   "tagged_assets_with_skipped": "Tagged {tagged, plural, one {# asset} other {# assets}}, {skipped, plural, one {# asset was} other {# assets were}} not tagged",
   "tagged_assets_with_skipped_assets_and_tags": "Tagged {tagged, plural, one {# asset} other {# assets}}, {skipped, plural, one {# asset was} other {# assets were}} not tagged and {tags, plural, one {# tag} other {# tags}} could not be added",
   "tagged_assets_with_skipped_tags": "Tagged {tagged, plural, one {# asset} other {# assets}}, {tags, plural, one {# tag} other {# tags}} could not be added",
+  "tags_page_body": "Collections shows your tags, with a cover and a count. Open one for its photos, or for the tags inside it. A tag in a photo's details leads there too.",
+  "tags_page_title": "Your tags have a page",
   "theme_setting_asset_list_storage_indicator_title_ios": "Show backup status on photos",
   "tile_mark_favorite": "In your favorites",
   "tile_mark_not_backed_up": "Only on this device, not backed up yet",

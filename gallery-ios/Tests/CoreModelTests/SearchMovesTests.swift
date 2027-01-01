@@ -108,6 +108,16 @@ struct SearchMovesTests {
     #expect(droppedThere.people.isEmpty && droppedThere.album == .notInAlbum)
   }
 
+  /// A tag's page is that tag; the tags chosen elsewhere wait for the way back.
+  @Test func aTagsPageTakesNoOtherTagAndGivesThemBack() {
+    var s = SearchSession(place: "photos", depth: 0, scope: .photos())
+    s.state.filters = Self.filters([Self.annaToken]) { $0.toggle(SearchTag(id: "t", value: "Snow")) }
+    s.move(to: .tag("Trips", ids: [Self.trip]), place: "photos", depth: 1, spaces: Self.spaces)
+    #expect(s.state.filters.tags.isEmpty && s.state.filters.people == [Self.annaToken])
+    s.back(spaces: Self.spaces)
+    #expect(s.state.filters.tags.map(\.value) == ["Snow"])
+  }
+
   // MARK: Moving and coming back
 
   /// Given a search of the Library with Anna and Kyoto, when it moves into the Family space, then Anna is dropped, Kyoto

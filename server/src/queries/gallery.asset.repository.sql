@@ -111,6 +111,129 @@ where
   "asset"."deletedAt" is null
   and "asset"."visibility" in ('archive', 'timeline')
 
+-- GalleryAssetRepository.getTagStatistics
+with
+  "visible" as (
+    select
+      "asset"."id",
+      "asset"."localDateTime"
+    from
+      "asset"
+    where
+      "asset"."deletedAt" is null
+      and "asset"."visibility" in ('archive', 'timeline')
+      and "asset"."visibility" != $1
+      and (
+        "asset"."ownerId" = any ($2::uuid[])
+        or (
+          "asset"."visibility" in ($3, $4)
+          and "asset"."deletedAt" is null
+          and (
+            exists (
+              select
+                1 as "exists"
+              from
+                "shared_space_asset"
+              where
+                "shared_space_asset"."assetId" = "asset"."id"
+                and "shared_space_asset"."spaceId" = any ($5::uuid[])
+            )
+            or exists (
+              select
+                1 as "exists"
+              from
+                "shared_space_library"
+              where
+                "shared_space_library"."libraryId" = "asset"."libraryId"
+                and "shared_space_library"."spaceId" = any ($6::uuid[])
+            )
+            or (
+              exists (
+                select
+                  1 as "exists"
+                from
+                  "shared_space_album"
+                  inner join "album_asset" on "album_asset"."albumId" = "shared_space_album"."albumId"
+                  inner join "album" as "linked_album" on "linked_album"."id" = "shared_space_album"."albumId"
+                  and "linked_album"."deletedAt" is null
+                where
+                  "album_asset"."assetId" = "asset"."id"
+                  and "shared_space_album"."spaceId" = any ($7::uuid[])
+                  and not exists (
+                    select
+                      1 as "exists"
+                    from
+                      "shared_space_album_hidden"
+                    where
+                      "shared_space_album_hidden"."spaceId" = "shared_space_album"."spaceId"
+                      and "shared_space_album_hidden"."albumId" = "shared_space_album"."albumId"
+                      and "shared_space_album_hidden"."userId" = $8::uuid
+                  )
+              )
+              or exists (
+                select
+                  1 as "exists"
+                from
+                  "shared_space_album"
+                  inner join "album_space_asset" on "album_space_asset"."albumId" = "shared_space_album"."albumId"
+                  and "album_space_asset"."spaceId" = "shared_space_album"."spaceId"
+                  inner join "album" as "linked_album" on "linked_album"."id" = "shared_space_album"."albumId"
+                  and "linked_album"."deletedAt" is null
+                where
+                  "album_space_asset"."assetId" = "asset"."id"
+                  and "shared_space_album"."spaceId" = any ($9::uuid[])
+                  and not exists (
+                    select
+                      1 as "exists"
+                    from
+                      "shared_space_album_hidden"
+                    where
+                      "shared_space_album_hidden"."spaceId" = "shared_space_album"."spaceId"
+                      and "shared_space_album_hidden"."albumId" = "shared_space_album"."albumId"
+                      and "shared_space_album_hidden"."userId" = $10::uuid
+                  )
+              )
+            )
+          )
+        )
+      )
+      and exists (
+        select
+        from
+          "tag_asset"
+        where
+          "tag_asset"."assetId" = "asset"."id"
+      )
+  ),
+  "tagged" as (
+    select
+      "tag"."id" as "tagId",
+      "tag"."value",
+      "visible"."id",
+      "visible"."localDateTime"
+    from
+      "visible"
+      inner join "tag_asset" on "tag_asset"."assetId" = "visible"."id"
+      inner join "tag_closure" on "tag_closure"."id_descendant" = "tag_asset"."tagId"
+      inner join "tag" on "tag"."id" = "tag_closure"."id_ancestor"
+  )
+select
+  "value",
+  array_agg(distinct "tagId") as "tagIds",
+  count(distinct "id") as "assetCount",
+  (
+    array_agg(
+      "id"
+      order by
+        "localDateTime" desc,
+        "id"
+    )
+  ) [1] as "coverAssetId"
+from
+  "tagged"
+group by
+  "value"
+
 -- GalleryAssetRepository.getExternalAssetIds
 select
   "asset"."id"

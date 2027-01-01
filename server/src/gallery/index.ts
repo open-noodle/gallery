@@ -19,6 +19,7 @@ import { GallerySpacePersonController } from 'src/gallery/controllers/gallery-sp
 import { GalleryTimelineController } from 'src/gallery/controllers/gallery-timeline.controller.js';
 import { GalleryRawUploadController } from 'src/gallery/controllers/raw-upload.controller.js';
 import { SpatialSceneAdminController } from 'src/gallery/controllers/spatial-scene-admin.controller.js';
+import { TagOverviewController } from 'src/gallery/controllers/tag-overview.controller.js';
 import { CleanupRepository } from 'src/gallery/repositories/cleanup.repository.js';
 import { DataSaverVideoRepository } from 'src/gallery/repositories/data-saver-video.repository.js';
 import { FaceSearchRepository } from 'src/gallery/repositories/face-search.repository.js';
@@ -58,6 +59,7 @@ import { SpatialSceneService } from 'src/gallery/services/spatial-scene.service.
 import { StorageTemplateS3Service } from 'src/gallery/services/storage-template-s3.service.js';
 import { StorageUsageService } from 'src/gallery/services/storage-usage.service.js';
 import { SwitchToImmichService } from 'src/gallery/services/switch-to-immich.service.js';
+import { TagOverviewService } from 'src/gallery/services/tag-overview.service.js';
 import { VideoFaceService } from 'src/gallery/services/video-face.service.js';
 import { VideoTrimService } from 'src/gallery/services/video-trim.service.js';
 import { BackupStoreResolver } from 'src/gallery/utils/backup-store.js';
@@ -112,6 +114,7 @@ export const galleryControllers = [
   GalleryServerController,
   GalleryTimelineController,
   SpatialSceneAdminController,
+  TagOverviewController,
 ];
 
 export const galleryRepositories = [
@@ -178,6 +181,7 @@ export const galleryServices = [
   StorageTemplateS3Service,
   StorageUsageService,
   SwitchToImmichService,
+  TagOverviewService,
   UserGroupService,
   RuleMemoryService,
   VideoTrimService,

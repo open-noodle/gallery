@@ -2,6 +2,11 @@ package de.opennoodle.gallery.app
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.collectAsState
+import de.opennoodle.gallery.feature.library.TagsModel
+import de.opennoodle.gallery.core.rest.tags.LiveTagLists
+import de.opennoodle.gallery.core.api.TagTimelines
+import de.opennoodle.gallery.core.api.TagScope
+import de.opennoodle.gallery.core.api.TagLists
 import de.opennoodle.gallery.core.model.Tab
 import de.opennoodle.gallery.core.model.Page
 import de.opennoodle.gallery.core.api.PageTimelines
@@ -391,7 +396,7 @@ class AppCore(
   private val lockedPhotos = DatabaseLockedPhotos(database)
 
   val timelines: TimelinePort = DatabaseTimelines(
-    scope, database, sessions.state, zone.state, onFailure = { log.write(LogLevel.Error, "timeline", "cannot be read", it) }, lockedFolder = locked.folder.isOpen,
+    scope, database, sessions.state, zone.state, mapOf(TagScope.KIND to TagTimelines(scope, { timelines }, { tagLists })), onFailure = { log.write(LogLevel.Error, "timeline", "cannot be read", it) }, lockedFolder = locked.folder.isOpen,
   )
   val imageSettings: ImageSettings = StoredImageSettings(app)
   /** Faces in memory; what is on the disk is [images]'. */
@@ -490,6 +495,7 @@ class AppCore(
 
   val mutations: AssetMutationsPort = AssetMutations(
     scope, sessions, connection, database, { facts.state.value.capabilities() }, tasks, device = deviceDeletion, onChanged = sync::request,
+    onTagged = { serverLists.invalidate(TagLists.TOPIC) },
     log = { level, text, error -> log.write(level, "actions", text, error) },
   )
 
@@ -509,6 +515,8 @@ class AppCore(
 
   /** What only the server knows of folders. */
   val folders: FolderLists = LiveFolderLists(serverLists, connection::transport)
+
+  private val tagLists: TagLists = LiveTagLists(serverLists, { facts.state.value.capabilities() }, connection::transport)
 
   val links: SharedLinks = LiveSharedLinks(
     scope, sessions, serverLists, { facts.state.value.capabilities() }, { text, error -> log.write(LogLevel.Warning, "links", "$text: $error") }, connection::transport,
@@ -534,6 +542,7 @@ class AppCore(
     sessions.state.map { state -> (state as? SessionState.Active)?.session?.account?.let { "${it.userId}/${it.local}" } },
   )
   val libraryPictures = LibraryPictures.of(images.loader)
+  val tags = TagsModel(scope, tagLists, timelines, sync.preferences.map { it?.tags == true })
   val trash = TrashActions(mutations)
 
   /** Turns a selection's photos (web `RotateAction`). It goes on when the page that asked is left, as the other changes do. */

@@ -72,6 +72,7 @@ object SearchScopeRunner : SuiteRunner {
     is SearchScope.PersonalPerson -> "person:${scope.person}"
     is SearchScope.SpacePerson -> "spacePerson:${scope.space}:${scope.person}"
     is SearchScope.Place -> "place:${scope.city}"
+    is SearchScope.Tag -> "tag:${scope.path}"
     SearchScope.Favorites -> "favorites"
     is SearchScope.Archive -> "archive"
     SearchScope.Videos -> "videos"

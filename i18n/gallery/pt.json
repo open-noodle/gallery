@@ -2460,6 +2460,8 @@
   "tagged_assets_with_skipped": "{tagged, plural, one {# ficheiro etiquetado} other {# ficheiros etiquetados}}, {skipped, plural, one {# ficheiro não foi etiquetado} other {# ficheiros não foram etiquetados}}",
   "tagged_assets_with_skipped_assets_and_tags": "{tagged, plural, one {# ficheiro etiquetado} other {# ficheiros etiquetados}}, {skipped, plural, one {# ficheiro não foi etiquetado} other {# ficheiros não foram etiquetados}} e não foi possível adicionar {tags, plural, one {# etiqueta} other {# etiquetas}}",
   "tagged_assets_with_skipped_tags": "{tagged, plural, one {# ficheiro etiquetado} other {# ficheiros etiquetados}}, não foi possível adicionar {tags, plural, one {# etiqueta} other {# etiquetas}}",
+  "tags_page_body": "Em «Coleções» encontra as suas etiquetas, com uma capa e o número de itens. Abra uma para ver as suas fotos ou as etiquetas que contém. Uma etiqueta nos detalhes de uma foto também leva até lá.",
+  "tags_page_title": "As suas etiquetas têm uma página",
   "theme_setting_asset_list_storage_indicator_title_ios": "Mostrar estado da cópia de segurança nas fotos",
   "tile_mark_favorite": "Nos seus favoritos",
   "tile_mark_not_backed_up": "Só neste dispositivo, ainda sem cópia de segurança",

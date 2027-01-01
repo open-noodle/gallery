@@ -1,3 +1,4 @@
+import { createZodDto } from '@immich/nestjs-standard-schema/zod';
 import z from 'zod';
 
 // Fork tag fields, merged into src/dtos/tag.dto.ts with one spread per schema
@@ -30,3 +31,18 @@ export const GalleryTagBulkAssetsResponseExtension = {
     .optional()
     .describe('Requested tag IDs the caller may not use; nothing was written for them. Absent on older servers.'),
 };
+
+export class TagOverviewResponseDto extends createZodDto(
+  z
+    .object({
+      value: z.string().describe('Tag value (full path)'),
+      tagIds: z
+        .array(z.uuidv4())
+        .describe(
+          "Tags with this path, the caller's own first. More than one when somebody in a shared space uses the same path.",
+        ),
+      assetCount: z.int().describe('Photos and videos with this tag or one below it'),
+      coverAssetId: z.uuidv4().optional().describe('The newest of them'),
+    })
+    .meta({ id: 'TagOverviewResponseDto' }),
+) {}

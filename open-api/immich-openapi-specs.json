@@ -26739,6 +26739,55 @@
         "x-immich-state": "Stable"
       }
     },
+    "/tags/overview": {
+      "get": {
+        "description": "Every tag the caller sees, once per path, with how many photos and videos it has and its newest one. A parent tag includes the tags below it.",
+        "operationId": "getTagOverview",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TagOverviewResponseDto"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Retrieve tags with counts and covers",
+        "tags": [
+          "Tags"
+        ],
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v1"
+          },
+          {
+            "state": "Internal",
+            "version": "v1"
+          }
+        ],
+        "x-immich-permission": "tag.read",
+        "x-immich-state": "Internal"
+      }
+    },
     "/tags/{id}": {
       "delete": {
         "description": "Delete a specific tag by its ID.",
@@ -54449,6 +54498,41 @@
         },
         "required": [
           "name"
+        ],
+        "type": "object"
+      },
+      "TagOverviewResponseDto": {
+        "properties": {
+          "assetCount": {
+            "description": "Photos and videos with this tag or one below it",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "coverAssetId": {
+            "description": "The newest of them",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+            "type": "string"
+          },
+          "tagIds": {
+            "description": "Tags with this path, the caller's own first. More than one when somebody in a shared space uses the same path.",
+            "items": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "value": {
+            "description": "Tag value (full path)",
+            "type": "string"
+          }
+        },
+        "required": [
+          "assetCount",
+          "tagIds",
+          "value"
         ],
         "type": "object"
       },

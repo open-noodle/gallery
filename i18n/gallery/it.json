@@ -2457,6 +2457,8 @@
   "tagged_assets_with_skipped": "{tagged, plural, one {# risorsa etichettata} other {# risorse etichettate}}, {skipped, plural, one {# risorsa non etichettata} other {# risorse non etichettate}}",
   "tagged_assets_with_skipped_assets_and_tags": "{tagged, plural, one {# risorsa etichettata} other {# risorse etichettate}}, {skipped, plural, one {# risorsa non etichettata} other {# risorse non etichettate}} e {tags, plural, one {# tag non è stato aggiunto} other {# tag non sono stati aggiunti}}",
   "tagged_assets_with_skipped_tags": "{tagged, plural, one {# risorsa etichettata} other {# risorse etichettate}}, {tags, plural, one {# tag non è stato aggiunto} other {# tag non sono stati aggiunti}}",
+  "tags_page_body": "In «Raccolte» trovi i tuoi tag, con una copertina e il numero di elementi. Aprine uno per vedere le sue foto o i tag che contiene. Ci porta anche un tag nei dettagli di una foto.",
+  "tags_page_title": "I tuoi tag hanno una pagina",
   "theme_setting_asset_list_storage_indicator_title_ios": "Mostra lo stato del backup sulle foto",
   "tile_mark_favorite": "Nei tuoi preferiti",
   "tile_mark_not_backed_up": "Solo su questo dispositivo, non ancora nel backup",

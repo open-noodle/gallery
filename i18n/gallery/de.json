@@ -2462,6 +2462,8 @@
   "tagged_assets_with_skipped": "{tagged, plural, one {# Datei} other {# Dateien}} getagged, {skipped, plural, one {# Datei wurde} other {# Dateien wurden}} nicht getagged",
   "tagged_assets_with_skipped_assets_and_tags": "{tagged, plural, one {# Datei} other {# Dateien}} getagged, {skipped, plural, one {# Datei wurde} other {# Dateien wurden}} nicht getagged und {tags, plural, one {# Tag konnte} other {# Tags konnten}} nicht hinzugefügt werden",
   "tagged_assets_with_skipped_tags": "{tagged, plural, one {# Datei} other {# Dateien}} getagged, {tags, plural, one {# Tag konnte} other {# Tags konnten}} nicht hinzugefügt werden",
+  "tags_page_body": "Unter „Sammlungen“ siehst du deine Tags mit Titelbild und Anzahl. Öffne einen Tag, um seine Fotos oder die Tags darin zu sehen. Auch ein Tag in den Details eines Fotos führt dorthin.",
+  "tags_page_title": "Eine Seite für deine Tags",
   "theme_setting_asset_list_storage_indicator_title_ios": "Sicherungsstatus auf Fotos anzeigen",
   "tile_mark_favorite": "In deinen Favoriten",
   "tile_mark_not_backed_up": "Nur auf diesem Gerät, noch nicht gesichert",

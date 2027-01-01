@@ -15,6 +15,7 @@ public enum SearchWords {
         tr(S.search_mode_field_hint_person_unnamed)
       }
     case let .place(city): tr(S.search_mode_field_hint_in, ["name": .text(city)])
+    case let .tag(path, _): tr(S.search_mode_field_hint_in, ["name": .text(TagEntry(path, ids: []).name)])
     case .favorites: tr(S.search_mode_field_hint_favorites)
     case .archive: tr(S.search_mode_field_hint_archive)
     case .videos: tr(S.search_mode_field_hint_videos)

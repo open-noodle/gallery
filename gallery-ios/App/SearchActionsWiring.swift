@@ -90,7 +90,7 @@ extension Features {
     }
   }
 
-  /// Search from elsewhere: a photo's Similar photos and a tag chip search the Library with it. Read-only
+  /// Search from elsewhere: a photo's Similar photos search the Library with it, and a tag chip opens the tag's page. Read-only
   /// mode has no search, and the shell says so.
   func connectSearchEntries() {
     let nav = main.nav
@@ -102,8 +102,11 @@ extension Features {
       })
     edits.hooks.openTag = { [weak self] tag in
       self?.closeViewer()
-      nav.searchLibrary(.tag(tag))
+      // On its own page already.
+      if case let .tag(path, _)? = nav.paths[nav.place]?.last, path == tag.value { return }
+      nav.open(.tag(tag.value, ids: [tag.id]))
     }
+    edits.hooks.tagged = { [weak self] in self?.tagPhotos?.retry() }
     map.hooks.searchEverywhere = { typed in nav.searchLibrary(.words(typed)) }
   }
 
@@ -134,6 +137,7 @@ extension Features {
     case .spaceAlbum: ActionPlace(.spaceAlbum)
     case .person, .spacePerson: ActionPlace(.person)
     case .place: ActionPlace(.place)
+    case .tag: ActionPlace(.place, keepsArchived: true)
     case .favorites: ActionPlace(.favorites)
     case .archive: ActionPlace(.archive)
     case .videos: ActionPlace(.videos)

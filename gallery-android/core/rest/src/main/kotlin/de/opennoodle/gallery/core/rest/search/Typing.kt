@@ -421,7 +421,7 @@ private fun SearchScope.page(): SearchScope = when (this) {
 /** As the albums list names it: a space's album is an album. */
 internal val SearchScope.listed: SearchScope get() = if (this is SearchScope.SpaceAlbum) SearchScope.Album(album, name) else this
 
-/** What a page is, where no name for it is known: a string key, or a place's city. */
+/** What a page is, where no name for it is known: a string key, a place's city or a tag's path. */
 val SearchScope.word: WidgetText
   get() = when (this) {
     is SearchScope.Photos -> WidgetText.Key("library")
@@ -429,6 +429,7 @@ val SearchScope.word: WidgetText
     is SearchScope.Space -> WidgetText.Key("spaces_space")
     is SearchScope.PersonalPerson, is SearchScope.SpacePerson -> WidgetText.Key("people")
     is SearchScope.Place -> WidgetText.Verbatim(city)
+    is SearchScope.Tag -> WidgetText.Verbatim(path)
     SearchScope.Favorites -> WidgetText.Key("favorites")
     is SearchScope.Archive -> WidgetText.Key("archive")
     SearchScope.Videos -> WidgetText.Key("videos")
@@ -444,6 +445,7 @@ val SearchScope.symbol: String
     is SearchScope.Space -> "Spaces"
     is SearchScope.PersonalPerson, is SearchScope.SpacePerson -> "Person"
     is SearchScope.Place -> "LocationOn"
+    is SearchScope.Tag -> "Tag"
     SearchScope.Favorites -> "Favorite"
     is SearchScope.Archive -> "Archive"
     SearchScope.Videos -> "Videocam"
@@ -460,6 +462,7 @@ internal val SearchScope.rowKey: String
     is SearchScope.PersonalPerson -> "person:$person"
     is SearchScope.SpacePerson -> "spacePerson:$space:$person"
     is SearchScope.Place -> "place:$city"
+    is SearchScope.Tag -> "tag:$path"
     SearchScope.Favorites -> "favorites"
     is SearchScope.Archive -> "archive"
     SearchScope.Videos -> "videos"

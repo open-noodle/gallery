@@ -24,6 +24,17 @@ You can navigate to the `Tags` view from the side navigation bar or by clicking 
 
 <img src={require('./img/tag-view.webp').default} width="80%" title='Tag view' />
 
+In the iPhone and Android apps, **Collections** shows your tags once you have any and the feature is on, those with the most photos
+first. **All** opens the Tags page:
+
+- Every tag has a cover and a count. **Search** finds a tag at any level.
+- A tag with others inside it, such as `Trips` with `Trips/Ski`, opens that level. Its first row, **All photos**, shows the photos of
+  the tag and of the tags inside it.
+- Any other tag opens its photos, which you can search, select and share as in any other list.
+
+A tag in a photo's details opens its photos too. Without the server, the apps show what they read last. Creating, renaming and deleting
+tags is done on the web.
+
 ## Editing tags
 
 Tags can be edited for one or more photos by selecting the photos desired, and then clicking `Add/Edit tags` from the kebab (⋮) dropdown menu.

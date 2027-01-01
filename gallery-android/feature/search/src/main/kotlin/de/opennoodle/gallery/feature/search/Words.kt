@@ -1,5 +1,6 @@
 package de.opennoodle.gallery.feature.search
 
+import de.opennoodle.gallery.core.api.TagEntry
 import de.opennoodle.gallery.core.rest.search.AlbumFilter
 import de.opennoodle.gallery.core.rest.search.DateFilter
 import de.opennoodle.gallery.core.rest.search.FavoritesFilter
@@ -50,6 +51,7 @@ internal class Words(private val s: Strings) {
     scope is SearchScope.Photos -> s.get(S.search_mode_field_hint_in, "name" to s.get(S.library))
     scope is SearchScope.Album || scope is SearchScope.SpaceAlbum || scope is SearchScope.Space -> s.get(S.search_here)
     scope is SearchScope.Place -> s.get(S.search_mode_field_hint_in, "name" to scope.city)
+    scope is SearchScope.Tag -> s.get(S.search_mode_field_hint_in, "name" to TagEntry.nameOf(scope.path))
     scope is SearchScope.PersonalPerson || scope is SearchScope.SpacePerson ->
       scope.name?.takeIf { it.isNotBlank() }?.let { s.get(S.search_mode_field_hint_person, "name" to it) } ?: s.get(S.search_mode_field_hint_person_unnamed)
     scope is SearchScope.Favorites -> s.get(S.search_mode_field_hint_favorites)

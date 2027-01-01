@@ -32,6 +32,7 @@ object PageSearch {
     is Route.SpaceAlbum -> SearchScope.SpaceAlbum("${shown.album}")
     is Route.Person -> shown.space?.let { SearchScope.SpacePerson("$it", "${shown.id}") } ?: SearchScope.PersonalPerson("${shown.id}")
     is Route.Place -> SearchScope.Place(shown.city)
+    is Route.Tag -> SearchScope.Tag(shown.path, shown.ids.map { "$it" })
     is Route.Photos -> when (shown.list) {
       PhotoList.Favorites -> SearchScope.Favorites
       PhotoList.Videos -> SearchScope.Videos
@@ -54,6 +55,7 @@ object PageSearch {
     Route.People -> SearchedList.People()
     is Route.SpacePeople -> SearchedList.People("${shown.space}")
     Route.Places -> SearchedList.Places
+    is Route.Tags -> SearchedList.Tags(shown.path)
     is Route.Map -> SearchedList.Map
     is Route.SpaceAlbums -> SearchedList.SpaceAlbums("${shown.space}", shown.folder?.toString())
     Route.Memories -> SearchedList.Memories
@@ -62,7 +64,7 @@ object PageSearch {
     is Route.Folder -> SearchedList.Folder(shown.path)
     Route.DeviceAlbums -> SearchedList.DeviceAlbums
     // Every page is named, so that a new one has to say what Search does on it. These have a scope of their own ([scopeOf]).
-    is Route.Album, is Route.Space, is Route.SpaceAlbum, is Route.Person, is Route.Place, is Route.Photos -> null
+    is Route.Album, is Route.Space, is Route.SpaceAlbum, is Route.Person, is Route.Place, is Route.Tag, is Route.Photos -> null
     // Photos the server's search has no scope for: a partner's, a device album's and the locked ones.
     is Route.Partner, is Route.DeviceAlbum, Route.LockedFolder -> null
     // One photo or one memory, forms and the settings have nothing to narrow, nor has the Library's first page.

@@ -49,10 +49,10 @@ interface DetailsSource {
 
   fun canOpen(route: Route): Boolean
 
-  /** The Library searched for [tag] alone; the viewer makes way. Only where [canSearchTags]. */
-  fun searchTag(tag: Tag) = Unit
+  /** The page of [tag]; the viewer makes way. Only where [canOpenTags]. */
+  fun openTag(tag: Tag) = Unit
 
-  val canSearchTags: Boolean get() = false
+  val canOpenTags: Boolean get() = false
 
   /** In another app that shows maps. */
   fun viewPlace(at: GeoPoint)
@@ -94,8 +94,8 @@ interface DetailsSource {
 internal class LockedDetails(of: DetailsSource) : DetailsSource by of {
   override fun canOpen(route: Route) = false
   override fun open(route: Route) = Unit
-  override val canSearchTags get() = false
-  override fun searchTag(tag: Tag) = Unit
+  override val canOpenTags get() = false
+  override fun openTag(tag: Tag) = Unit
   override fun viewPlace(at: GeoPoint) = Unit
 
   @Composable
