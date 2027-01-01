@@ -33,12 +33,6 @@
   </a>
 </p>
 
-<p align="center">
-  <a href="https://opennoodle.de/media/video/noodle-gallery-en.mp4">
-    <img src="design/readme/video.webp" width="70%" alt="Watch the Noodle Gallery video (1 minute 32 seconds)">
-  </a>
-</p>
-
 > [!NOTE]
 > This is a community fork of [Immich](https://github.com/immich-app/immich) with extra features on top. It is currently based on Immich v4.0.1, and we rebase onto new upstream releases as they land. Both share the same foundations, and [this comparison](https://opennoodle.de/noodle-gallery-vs-immich) shows what Gallery adds.
 
@@ -49,6 +43,12 @@ Google Photos and iCloud are hard to leave because they are good. The app is fas
 Noodle Gallery is an open source [Google Photos alternative](https://opennoodle.de/google-photos-alternative/) that you host yourself. It also [replaces iCloud Photos](https://opennoodle.de/icloud-photos-alternative/) for the whole family, whatever phone they use.
 
 Hosting them yourself fixes that, but it often means a worse app, no easy way to share, and a disk that keeps filling up. **Noodle Gallery is for people who want to own their photos and still enjoy looking at them.**
+
+<p align="center">
+  <a href="https://opennoodle.de/media/video/noodle-gallery-en.mp4">
+    <img src="design/readme/video.webp" width="70%" alt="Watch the Noodle Gallery video (1 minute 32 seconds)">
+  </a>
+</p>
 
 ### "I take photos on my phone. The app has to be good."
 
