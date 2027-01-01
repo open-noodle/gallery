@@ -29,6 +29,7 @@ public enum WhatsNew {
     Highlight(id: "burst-backup", title: S.burst_backup_title, body: S.burst_backup_body, symbol: "square.stack.3d.down.right"),
     Highlight(id: "backup-pictures", title: S.backup_pictures_title, body: S.backup_pictures_body, symbol: "icloud.and.arrow.up"),
     Highlight(id: "large-duplicates", title: S.large_duplicates_title, body: S.large_duplicates_body, symbol: "square.on.square"),
+    Highlight(id: "put-on-top", title: S.put_on_top_title, body: S.put_on_top_body, symbol: "square.3.layers.3d.top.filled"),
   ]
 
   /// The cards of the dialog on this server; the page in settings lists them all, as on Android.

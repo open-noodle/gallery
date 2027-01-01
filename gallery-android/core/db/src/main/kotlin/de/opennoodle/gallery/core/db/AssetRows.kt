@@ -70,6 +70,7 @@ private fun Row.serverDetails(): AssetDetails {
     thumbHash = blobOrNull(18),
     deviceVersion = longOrNull(23)?.let { version(it, long(24)) },
     orientation = 0,
+    isStackTop = boolean(25),
   )
 }
 
@@ -117,7 +118,8 @@ private fun kind(type: String) = when (type) {
 private const val SERVER_ROWS = """
 SELECT r.row_key, r.id, r.owner_id, r.type, r.name, r.created_at, r.local_date_time, r.width, r.height, r.duration_ms,
   r.is_favorite, r.is_edited, r.stack_id, r.library_id, r.live_photo_video_id, r.visibility, r.deleted_at, r.uploaded_at,
-  r.thumb_hash, NULL, d.volume, d.store_version, d.media_id, d.size, d.modified_at
+  r.thumb_hash, NULL, d.volume, d.store_version, d.media_id, d.size, d.modified_at,
+  r.id IS (SELECT s.primary_asset_id FROM stack s WHERE s.id = r.stack_id)
 FROM json_each(?1) k CROSS JOIN remote_asset r ON r.row_key = k.value
 LEFT JOIN device_asset d ON d.row_key = (
   SELECT e.row_key FROM device_asset e WHERE e.checksum = r.checksum ORDER BY e.available DESC, e.row_key LIMIT 1

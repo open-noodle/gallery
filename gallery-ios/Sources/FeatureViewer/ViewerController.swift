@@ -575,16 +575,20 @@ public final class ViewerController: UIViewController, UIGestureRecognizerDelega
   public func refresh() {
     guard isViewLoaded, !finished else { return }
     let old = index, new = surface.index
+    // Its order, and which one is on top.
+    stackOf = nil
     guard new !== old else { return update(strip: false) }
     index = new
-    switch Follow.after(key, old, new) {
+    let shown = page?.chosen?.ref.row
+    switch Follow.after(key, old, new, shown: shown) {
     case .stay:
       pager.adopt(new)
       update(strip: false, list: true)
     case .turn(let to):
       if closing { return }
       cancelHand()
-      turn(to: to, arrive: true)
+      // The same photo, listed for its stack now: it does not arrive, it is there.
+      turn(to: to, arrive: to != shown, keepsStack: to == shown)
     case .close:
       if closing { return }
       cancelHand()
@@ -634,18 +638,19 @@ public final class ViewerController: UIViewController, UIGestureRecognizerDelega
     timers.removeValue(forKey: "play")?()
   }
 
-  func turn(to k: RowKey, strip: Bool = true, arrive: Bool = false) {
+  func turn(to k: RowKey, strip: Bool = true, arrive: Bool = false, keepsStack: Bool = false) {
     guard k != key || arrive, index.find(k) != nil else { return }
     page?.stopMoving()
-    let old = key
+    let old = key, before = page
     leave()
     key = k
     pager.show(k, in: index)
     pager.layoutIfNeeded()
+    if keepsStack, let before { page?.begin(as: before) }
     turnInfo(from: old)
     surface.veil(key)
     surface.reveal(key)
-    stack = []
+    if !keepsStack { stack = [] }
     stackOf = nil
     if landed, let p = page {
       p.wake()
@@ -744,7 +749,8 @@ public final class ViewerController: UIViewController, UIGestureRecognizerDelega
       guard let self, !Task.isCancelled, stackOf == id else { return }
       found.forEach(rows.keep)
       stack = found
-      showStack()
+      page?.renew(found)
+      update(strip: false)
     }
   }
 

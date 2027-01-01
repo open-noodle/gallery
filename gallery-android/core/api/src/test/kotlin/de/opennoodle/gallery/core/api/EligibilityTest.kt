@@ -346,6 +346,17 @@ class EligibilityTest {
   }
 
   @Test
+  fun `a photo of a stack is put on top by its owner, unless it is there already`() {
+    fun offered(context: ViewerContext) = viewerMenu(context).filter { it.first == ViewerAction.PutOnTop }.map { it.second }
+    val top = AssetFacts(stacked.ref, stacked.owner, stack = stacked.stack, isStackTop = true)
+    assertEquals(listOf(null), offered(ViewerContext(stacked, ME)))
+    assertEquals(listOf(DisabledReason.Offline), offered(ViewerContext(stacked, ME, isOnline = false)))
+    for (none in listOf(top, mine, photo("theirs of a stack", owner = "peer", stack = "one"))) assertEquals(emptyList<Any?>(), offered(ViewerContext(none, ME)))
+    for (origin in listOf(ViewerOrigin.Trash, ViewerOrigin.Locked)) assertEquals("$origin", emptyList<Any?>(), offered(ViewerContext(stacked, ME, origin)))
+    assertEquals(emptyList<Any?>(), offered(ViewerContext(stacked, ME, readOnly = true)))
+  }
+
+  @Test
   fun `a cover is offered where the photo is seen in a space or an album whose cover the viewer may change`() {
     fun covers(context: ViewerContext) = viewerMenu(context).filter { it.first == ViewerAction.SetSpaceCover || it.first == ViewerAction.SetAlbumCover }
     // Given a photo seen in a space whose owners and editors may change its cover, when the menu is read, then it offers it.

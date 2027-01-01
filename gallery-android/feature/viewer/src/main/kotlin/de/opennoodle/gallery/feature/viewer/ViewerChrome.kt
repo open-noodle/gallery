@@ -120,6 +120,8 @@ internal fun ViewerChrome(
   /** Something to say that did not come from a button here: casting a photo only this phone has. */
   told: String? = null,
   onTold: () -> Unit = {},
+  /** Another photo is on top of the stack now. */
+  onTop: () -> Unit = {},
 ) {
   val scope = rememberCoroutineScope()
   val haptics = LocalHaptics.current
@@ -157,7 +159,9 @@ internal fun ViewerChrome(
       else -> Unit
     }
     scope.launch {
-      when (val outcome = actions.act(act, photo, origin, within)) {
+      val outcome = actions.act(act, photo, origin, within)
+      if (act == ViewerAct.Menu(ViewerAction.PutOnTop) && outcome !is ActOutcome.Failed) onTop()
+      when (outcome) {
         ActOutcome.Done -> Unit
         is ActOutcome.Told -> message = Message(outcome.text, outcome.undo)
         is ActOutcome.Failed -> {
@@ -394,6 +398,7 @@ internal fun iconOf(action: ViewerAction): ImageVector = when (action) {
   ViewerAction.Download -> ViewerIcons.Download
   ViewerAction.Upload -> ViewerIcons.Upload
   ViewerAction.OpenInBrowser -> ViewerIcons.OpenInNew
+  ViewerAction.PutOnTop -> ViewerIcons.PutOnTop
   ViewerAction.Unstack -> ViewerIcons.Unstack
   ViewerAction.Archive -> ViewerIcons.Archive
   ViewerAction.Unarchive -> ViewerIcons.Unarchive
@@ -537,6 +542,7 @@ internal fun labelOf(action: ViewerAction): StringKey = when (action) {
   ViewerAction.Download -> S.download
   ViewerAction.Upload -> S.upload
   ViewerAction.OpenInBrowser -> S.open_in_browser
+  ViewerAction.PutOnTop -> S.set_stack_primary_asset
   ViewerAction.Unstack -> S.unstack
   ViewerAction.Archive -> S.to_archive
   ViewerAction.Unarchive -> S.unarchive

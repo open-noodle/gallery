@@ -227,6 +227,21 @@ struct MutationConformanceTests {
     }
   }
 
+  @Test func anotherCover() async throws {
+    try await scene { [self] s in
+      try await s.photos(["a", "b", "c"])
+      _ = await s.perform(.stack(ids("b", "a")))
+      func cover() async throws -> J? { try await s.core.tables()["stack"]?.items.first?["primary_asset_id"] }
+      #expect(try await cover() == id("b"))
+      let done = await s.perform(.setStackCover(remoteId("a"), stack: remoteId("stack 1")))
+      #expect(done.isSuccess && done.undo == nil)
+      #expect(try await cover() == id("a"))
+      #expect(s.assets.calls.last == #"PUT /stacks/stack 1 {"primaryAssetId":"a"}"#)
+      #expect(await s.core.sync.sync())
+      #expect(try await cover() == id("a"))
+    }
+  }
+
   // MARK: In steps, and what fails
 
   @Test func manyPhotosGoInStepsAndEachStepShowsWhenItIsConfirmed() async throws {

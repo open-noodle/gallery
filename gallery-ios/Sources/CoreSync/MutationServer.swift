@@ -40,6 +40,10 @@ struct MutationServer: Sendable {
 
   func unstack(_ stacks: [RemoteId]) async throws { try await call("DELETE", ["stacks"], ["ids": text(stacks)]) }
 
+  func setStackCover(_ id: RemoteId, stack: RemoteId) async throws {
+    try await call("PUT", ["stacks", stack.description], ["primaryAssetId": id.description])
+  }
+
   private func text(_ ids: [RemoteId]) -> [String] { ids.map(\.description) }
 
   @discardableResult

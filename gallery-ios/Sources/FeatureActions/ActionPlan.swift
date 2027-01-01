@@ -20,12 +20,12 @@ public struct ActionPlace: Hashable, Sendable {
 
 /// What is done to photos, as the words for it go.
 public enum ActionVerb: String, CaseIterable, Sendable {
-  case favorite, unfavorite, archive, unarchive, trash, deleteForGood, restore, lock, unlock, stack, unstack, removeCopies, deleteDevice
+  case favorite, unfavorite, archive, unarchive, trash, deleteForGood, restore, lock, unlock, stack, unstack, putOnTop, removeCopies, deleteDevice
 
   /// Photos that were here are gone afterwards, so they fly. An album keeps what is archived, as it keeps what is not.
   func leaves(_ surface: ActionSurface) -> Bool {
     switch self {
-    case .favorite, .unfavorite, .stack, .unstack, .removeCopies: false
+    case .favorite, .unfavorite, .stack, .unstack, .putOnTop, .removeCopies: false
     case .trash, .deleteForGood, .lock, .unlock, .restore, .deleteDevice: true
     case .archive:
       switch surface {
@@ -121,6 +121,14 @@ extension PlannedAction {
     self = made
   }
 
+  /// Another photo of a stack becomes the one it is shown by. Nil for the one that is.
+  static func putOnTop(_ row: ViewerRow) -> PlannedAction? {
+    guard let id = row.ref.remote, let stack = row.stack, !row.isStackTop else { return nil }
+    return PlannedAction(
+      verb: .putOnTop, mutation: .setStackCover(id, stack: stack), rows: [row.ref.row], question: nil, leaves: false, copiesStay: 0,
+      keys: [id: row.ref.row])
+  }
+
   /// Three ways: the server's trash, for good, or photos that are only on this device.
   private static func delete(
     _ plan: DeletePlan, _ photos: [ActionPhoto], _ deletesDevicePhotos: Bool,
@@ -178,6 +186,7 @@ enum ActionText {
     case .unlock: tr(S.remove_from_lock_folder_action_prompt, n)
     case .stack: tr(S.stacked_assets_count, n)
     case .unstack: tr(S.unstacked_assets_count, n)
+    case .putOnTop: tr(S.stack_top_photo_updated)
     case .removeCopies, .deleteDevice: tr(S.cleanup_deleted_assets, n)
     }
     var parts = [text]

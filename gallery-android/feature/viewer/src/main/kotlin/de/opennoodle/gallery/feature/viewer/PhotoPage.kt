@@ -95,6 +95,9 @@ internal class PagePicture(first: Bitmap?, /** What [bitmap] is, where that is k
   /** Its preview came, or could not be had: what is shown now is what it is. */
   var isKnown by mutableStateOf(false)
 
+  /** From the page that showed it in its stack, which leaves [bitmap] to this one. */
+  var isHandedOver = false
+
   /**
    * Loading [purpose] for [side] pixels would gain nothing. Never a less sharp one over what is shown: a preview may be SDR where the
    * original is HDR. Nor the same again for one the window before gave: originals are kept nowhere, so each turn would download it.
@@ -144,6 +147,14 @@ internal fun PhotoPage(
   val photo = shownAs ?: session.details[row]
   // What the finger prepared and what the viewer flew in with are pictures of that row's photo, never of a member of its stack.
   val picture = remember(row, shownAs?.ref) {
+    if (shownAs == null) session.handedOver.remove(row)?.let { from ->
+      from.isHandedOver = true
+      return@remember PagePicture(from.bitmap, from.made).apply {
+        isHandedOver = true
+        isExact = from.isExact
+        isKnown = from.isKnown
+      }
+    }
     val prepared = if (shownAs == null) stage.prepared(row) else null
     val first = if (shownAs == null && row == firstRow) m.first else null
     if (first != null) m.hasPage = true
@@ -185,7 +196,7 @@ internal fun PhotoPage(
     for (purpose in wanted) {
       if (purpose == ImagePurpose.Whole && picture.bitmap != null) continue
       val side = if (purpose == ImagePurpose.Original) screen * ORIGINAL_TIMES else if (purpose == ImagePurpose.Whole) CELL_SIDE else screen
-      if (picture.has(purpose, side, details.contentVersion, isGiven = m.isGiven && picture.bitmap === m.first)) {
+      if (picture.has(purpose, side, details.contentVersion, isGiven = picture.isHandedOver || m.isGiven && picture.bitmap === m.first)) {
         if (purpose != ImagePurpose.Whole) picture.isKnown = true
         continue
       }
@@ -226,7 +237,13 @@ internal fun PhotoPage(
   // What a page decoded is its own, and goes with it; the picture a finger prepared is the stage's. That of the open photo goes to the
   // next window when this one is made again; not a member of its stack, as the next one opens on the cover.
   DisposableEffect(picture) {
+    if (shownAs != null) session.members[shownAs.ref.row] = picture
     onDispose {
+      if (shownAs != null) {
+        if (session.members[shownAs.ref.row] === picture) session.members.remove(shownAs.ref.row)
+        // The page of its own row has it, or is about to.
+        if (picture.isHandedOver || session.handedOver[shownAs.ref.row] === picture) return@onDispose
+      }
       val prepared = stage.prepared(row)
       val left = picture.bitmap?.takeIf { shownAs == null && stage.keptPicture != null && stage.isMadeAgain() && stage.opened?.row == row && !it.isRecycled }
       if (left != null) stage.keptPicture?.put(KeptPicture.Kept(row, left, color, picture.made))

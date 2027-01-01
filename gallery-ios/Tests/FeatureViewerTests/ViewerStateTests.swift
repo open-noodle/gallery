@@ -124,6 +124,13 @@ struct FollowTests {
     #expect(Follow.after(key(99), old, list([7, 8])) == .turn(key(7)), "it was never in it")
   }
 
+  /// 7 was put on top of the stack 3 stood for.
+  @Test func theOneShownOfAStackIsFollowedWhereItIsListedNow() {
+    #expect(Follow.after(key(3), old, list([1, 2, 4, 5, 7]), shown: key(7)) == .turn(key(7)))
+    #expect(Follow.after(key(3), old, list([7, 3]), shown: key(7)) == .stay(1), "both are listed")
+    #expect(Follow.after(key(3), old, list([1, 2, 4, 5]), shown: key(7)) == .turn(key(4)), "neither is")
+  }
+
   @Test func nothingLeftClosesIt() {
     #expect(after(3, []) == .close)
     #expect(Follow.after(key(3), list([]), list([])) == .close)

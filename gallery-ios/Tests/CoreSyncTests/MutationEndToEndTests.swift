@@ -144,6 +144,10 @@ struct MutationEndToEndTests {
       let stack = try #require(try await app.asset(a)?["stack_id"]?.string)
       try await app.stays([a, b, c]) { $0.map { $0?["stack_id"] } == [J(stack), J(stack), .null] }
       #expect(try await app.rig.rows("stack").first?["primary_asset_id"] == J(b))
+      _ = await app.well(.setStackCover(try #require(RemoteId(a)), stack: try #require(RemoteId(stack))))
+      #expect(try await app.rig.rows("stack").first?["primary_asset_id"] == J(a))
+      try await app.e2e.syncs(app.rig)
+      #expect(try await app.rig.rows("stack").first?["primary_asset_id"] == J(a), "\(server.name)")
       // One of a stack brings the stack along.
       _ = await app.well(.stack(ids(c, a)))
       let next = try #require(try await app.asset(c)?["stack_id"]?.string)

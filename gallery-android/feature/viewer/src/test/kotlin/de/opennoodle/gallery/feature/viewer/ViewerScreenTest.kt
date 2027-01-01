@@ -604,6 +604,86 @@ class ViewerScreenTest {
     assertEquals("acts on the picture shown", row(7), scene.actions.acts.single().second.ref.row)
   }
 
+  /** A stack of 1, which is on top, and 7, between two other photos; 7 is chosen in the strip. */
+  private fun showSeven(prepare: Scene.() -> Unit = {}) {
+    val stack = id("stack")
+    show(photo(3), photo(1, stack = stack, top = true), photo(4), open = 1) {
+      timelines.photos[row(7)] = photo(7, stack = stack)
+      timelines.stacks[stack] = listOf(photo(1, stack = stack, top = true), photo(7, stack = stack))
+      prepare()
+    }
+    compose.onAllNodesWithTag("viewer-stack-member")[1].performClick()
+    compose.waitForIdle()
+  }
+
+  /** What the server and the database have once 7 is on top. */
+  private fun sevenIsOnTop() {
+    val stack = id("stack")
+    scene.timelines.photos[row(1)] = photo(1, stack = stack)
+    scene.timelines.photos[row(7)] = photo(7, stack = stack, top = true)
+    scene.timelines.stacks[stack] = listOf(photo(7, stack = stack, top = true), photo(1, stack = stack))
+  }
+
+  private fun putOnTop() {
+    compose.onNodeWithTag("viewer-menu").performClick()
+    compose.onNodeWithTag("menu:PutOnTop").performClick()
+    compose.waitForIdle()
+  }
+
+  private fun assertNotOffered() {
+    compose.onNodeWithTag("viewer-menu").performClick()
+    compose.waitForIdle()
+    compose.onNodeWithTag("menu:Unstack").assertIsDisplayed()
+    compose.onNodeWithTag("menu:PutOnTop").assertDoesNotExist()
+  }
+
+  @Test
+  fun `the top of a stack is not offered to go on top`() {
+    show(photo(1, stack = id("stack"), top = true))
+    assertNotOffered()
+  }
+
+  @Test
+  fun `a photo put on top of its stack stays open where the list has it now, and is not offered to go there again`() {
+    showSeven { actions.outcome = ActOutcome.Told("On top now") }
+    putOnTop()
+    assertEquals(ViewerAct.Menu(ViewerAction.PutOnTop) to row(7), scene.actions.acts.single().let { it.first to it.second.ref.row })
+    compose.onNodeWithText("On top now").assertIsDisplayed()
+    fun reads() = scene.pictures.asked.count { it.first == row(7) && it.second != ImagePurpose.Cell }
+    val before = reads()
+    // When the list has 7 in the place of 1.
+    compose.runOnIdle {
+      sevenIsOnTop()
+      scene.timelines.show(photo(3), scene.timelines.photos.getValue(row(7)), photo(4))
+    }
+    compose.waitForIdle()
+    // Then 7 is the photo that is open, the grid under it knows, and the menu has nothing left to do for it.
+    assertEquals(row(7), scene.stage.opened?.row)
+    assertEquals(row(7), scene.places.hidden)
+    compose.onAllNodesWithTag("viewer-stack-member").assertCountEquals(2)
+    assertEquals("its picture stays, so nothing blinks", before, reads())
+    assertNotOffered()
+  }
+
+  @Test
+  fun `where the list stays as it is, a photo put on top is not offered to go there again`() {
+    // Given favorites, say, which list every photo and not stacks.
+    showSeven()
+    compose.runOnIdle { sevenIsOnTop() }
+    putOnTop()
+    assertEquals(row(1), scene.stage.opened?.row)
+    assertNotOffered()
+  }
+
+  @Test
+  fun `a photo that could not be put on top says so and can be tried again`() {
+    showSeven { actions.outcome = ActOutcome.Failed(de.opennoodle.gallery.core.model.AppError.Unreachable) }
+    putOnTop()
+    assertEquals(row(1), scene.stage.opened?.row)
+    putOnTop()
+    assertEquals(2, scene.actions.acts.size)
+  }
+
   @Test
   fun `a member of a stack is drawn from its own pictures, never from the cover's`() {
     val stack = id("stack")

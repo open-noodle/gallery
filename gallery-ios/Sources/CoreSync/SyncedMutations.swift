@@ -128,6 +128,9 @@ public final class SyncedMutations: AssetMutations {
     case let .unstack(ids, stacks):
       await run.whole(ids) { try await $0.unstack(stacks) } patch: { try $0.patchUnstacked(stacks, at: $1) }
       return await run.result()
+    case let .setStackCover(id, stack):
+      await run.whole([id]) { try await $0.setStackCover(id, stack: stack) } patch: { try $0.patchStackCover(stack, id, at: $1) }
+      return await run.result()
     case let .removeCopies(copies): return await onDevice(copies) { await $0.remove(await $0.check($1)) }
     case let .deleteDevicePhotos(copies): return await onDevice(copies) { await $0.deleteEverywhere($1) }
     }

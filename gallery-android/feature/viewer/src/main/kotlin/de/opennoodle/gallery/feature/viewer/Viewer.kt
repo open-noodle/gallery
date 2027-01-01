@@ -24,7 +24,6 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -260,7 +259,7 @@ private fun Viewer(stage: ViewerStage, opened: OpenPhoto, onCovers: (Boolean) ->
     session.onList = { next ->
       val page = pager.currentPage
       val open = session.snapshot?.takeIf { page < it.size }?.key(page)
-      val to = if (open == null || pager.isScrollInProgress) null else follow(next, open, page) as? Follow.At
+      val to = if (open == null || pager.isScrollInProgress) null else follow(next, open, page, session.stackShown[open]?.ref?.row) as? Follow.At
       if (to != null && to.position != page) pager.requestScrollToPage(to.position)
     }
     onDispose { session.onList = {} }
@@ -321,11 +320,12 @@ private fun ViewerContent(
   LaunchedEffect(Unit) { if (firstRow != opened.row) stage.moved(firstRow) }
   // The list changed under it: it follows its photo, and closes when nothing is left.
   LaunchedEffect(snapshot) {
-    when (val next = follow(snapshot, row, pager.currentPage)) {
+    when (val next = follow(snapshot, row, pager.currentPage, session.stackShown[row]?.ref?.row)) {
       Follow.Close -> close(stage, m, scope, policy, visit, row, Offset.Zero)
       is Follow.At -> {
         if (next.position != pager.currentPage) pager.scrollToPage(next.position)
         if (next.row != row) {
+          session.stackShown.remove(row)
           row = next.row
           stage.moved(next.row)
         }
@@ -368,8 +368,7 @@ private fun ViewerContent(
   // The motion of a motion photo plays once, and then it is the photo again.
   LaunchedEffect(player) { snapshotFlow { player.ended }.collect { if (it) motionPlaying = false } }
   val note = remember { PictureNote() }
-  // The picture of a stack that is shown instead of its cover.
-  val stackShown = remember { mutableStateMapOf<RowKey, AssetDetails>() }
+  val stackShown = session.stackShown
 
   // ---- Spatial Scene and people's moments in videos
   val spatial = remember { SpatialState(stage.extras, scope) }
@@ -598,6 +597,7 @@ private fun ViewerContent(
         onCast = { castOpen = true },
         told = told,
         onTold = { told = null },
+        onTop = session::readAgain,
       )
       LaunchedEffect(row, current.stack) { session.needStack(row, current) }
       DetailsBars(m) { showDetails(false) }

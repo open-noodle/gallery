@@ -19,6 +19,8 @@ public enum Mutation: Hashable, Sendable {
   /// The first becomes the cover.
   case stack([RemoteId])
   case unstack([RemoteId], stacks: [RemoteId])
+  /// Another photo of a stack becomes the one it is shown by.
+  case setStackCover(RemoteId, stack: RemoteId)
   /// Copies on this device alone: those the server has, or photos that are nowhere else.
   case removeCopies([DeviceKey])
   case deleteDevicePhotos([DeviceKey])
@@ -28,6 +30,7 @@ public enum Mutation: Hashable, Sendable {
     switch self {
     case let .favorite(ids, _), let .trash(ids, _), let .restore(ids), let .deleteForGood(ids, _), let .archive(ids),
          let .unarchive(ids), let .lock(ids, _), let .unlock(ids), let .stack(ids), let .unstack(ids, _): ids
+    case let .setStackCover(id, _): [id]
     case .removeCopies, .deleteDevicePhotos: []
     }
   }

@@ -36,7 +36,14 @@ struct ViewerBarsTests {
     ]
     let menu: [ViewerItemID] = [.edit, .spatialScene] + rest.map { .action($0) }
     // A space's cover and a person's picture stand beside an album's cover; whoever registers it says whether it shows.
-    #expect(b.menu == menu.flatMap { $0 == .action(.setAlbumCover) ? [$0, .spaceCover, .personPicture] : [$0] })
+    // Putting a photo on top of its stack is beside taking the stack apart.
+    #expect(b.menu == menu.flatMap {
+      switch $0 {
+      case .action(.setAlbumCover): [$0, .spaceCover, .personPicture]
+      case .action(.unstack): [.putOnTop, $0]
+      default: [$0]
+      }
+    })
   }
 
   @Test func nothingIsOfferedTwiceAndArchiveAndLockOnlyUnderAdd() {
@@ -99,8 +106,8 @@ struct ViewerBarsTests {
       let id = ViewerItemID.action(a)
       #expect(ViewerBars.inMenu.contains(id) != ViewerBars.underAdd.contains(id), "\(a)")
     }
-    // Edit, Spatial Scene, a space's cover and Add to.
-    #expect(ViewerBars.inMenu.count + ViewerBars.underAdd.count == ViewerAction.allCases.count + 5)
+    // Edit, Spatial Scene, a space's cover, a person's picture, Put on top and Add to.
+    #expect(ViewerBars.inMenu.count + ViewerBars.underAdd.count == ViewerAction.allCases.count + 6)
   }
 }
 

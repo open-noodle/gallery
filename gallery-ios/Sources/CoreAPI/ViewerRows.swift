@@ -26,6 +26,8 @@ public struct ViewerRow: Hashable, Sendable {
   public var isTrashed = false
   public var visibility = Visibility.timeline
   public var stack: RemoteId?
+  /// The photo its stack is shown by.
+  public var isStackTop = false
   public var thumbHash: Data?
   /// When it was taken, in milliseconds.
   public var createdAt: Int64

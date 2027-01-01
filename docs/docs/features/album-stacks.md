@@ -36,6 +36,10 @@ Open the album's **⋮** menu. Both settings are off by default and are remember
 
 With the strip setting on, the stack actions in the viewer (Unstack, Keep this, delete others…) still act on the **whole** stack.
 
+## Choosing the photo on top
+
+The primary photo is the one on top of the stack: the one the timeline shows. To choose another of your photos, open the stack and select the photo in the strip at the bottom. On the web, click **Put on top** next to the strip, or choose it in the viewer's **⋮** menu; in the iPhone and Android apps, choose it in the viewer's **⋯** or **⋮** menu.
+
 ## Stacking and unstacking in an album
 
 Select photos in an album and open the selection's **⋮** menu to **Stack** or **Unstack** them, as on the Photos page (or press `s` to stack). These appear when every selected photo is yours.
@@ -47,7 +51,7 @@ After any change to a stack, and after adding or removing a stacked photo, the a
 | Stack                    | One thumbnail for the selection. The first photo you selected becomes the primary.                |
 | Unstack                  | Every photo of the stack that the album holds shows on its own again.                             |
 | Remove from stack        | That photo shows on its own.                                                                      |
-| Set as primary           | It becomes the album's thumbnail if the album holds it; otherwise the album's photo stays.        |
+| Put on top               | It becomes the album's thumbnail if the album holds it; otherwise the album's photo stays.        |
 | Add uploads to stack     | The badge grows. The uploads join the stack but are not added to the album.                       |
 | Keep this, delete others | The other photos of the stack are deleted from your **library**, including ones not in the album. |
 

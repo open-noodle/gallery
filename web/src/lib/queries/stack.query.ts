@@ -25,7 +25,7 @@ export const updateStackMutation = () =>
       queryClient.setQueryData(getStackQuery(stack.id).queryKey, stack);
       eventManager.emit('StackUpdate', stack);
     },
-    meta: { error: { toast: 'errors.something_went_wrong' } },
+    meta: { success: { toast: 'stack_top_photo_updated' }, error: { toast: 'errors.something_went_wrong' } },
   });
 
 export const removeAssetFromStackMutation = () =>

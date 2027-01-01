@@ -106,6 +106,10 @@ final class AssetServerModel: Sendable {
     case ("POST", ["trash", "restore", "assets"]):
       return forAll(names(body, "ids"), isMine, .json(["count": J(names(body, "ids").count)])) { self.change($0, ["deletedAt": nil]) }
     case ("POST", ["stacks"]): return stack(names(body, "assetIds"))
+    case ("PUT", _) where path.count == 2 && path[0] == "stacks":
+      let cover = body["primaryAssetId"] ?? .null
+      put(stack: .text(path[1]), cover: cover)
+      return .json(["id": .text(path[1]), "primaryAssetId": cover])
     case ("DELETE", ["stacks"]): return unstack(names(body, "ids"))
     default: return .json(["message": J("Cannot \(method) /api/\(path.joined(separator: "/"))")], 404)
     }
@@ -145,10 +149,14 @@ final class AssetServerModel: Sendable {
     }
     let stack = "stack \(number)"
     name(stack)
-    let at: J = "2024-01-01T00:00:00.000Z"
-    model.put("StackV1", ["id": id(stack), "createdAt": at, "updatedAt": at, "ownerId": id(user), "primaryAssetId": id(cover)])
+    put(stack: id(stack), cover: id(cover))
     of.forEach { change($0, ["stackId": id(stack)]) }
     return .json(["id": id(stack), "primaryAssetId": id(cover), "assets": .list(of.map { ["id": id($0)] })], 201)
+  }
+
+  private func put(stack: J, cover: J) {
+    let at: J = "2024-01-01T00:00:00.000Z"
+    model.put("StackV1", ["id": stack, "createdAt": at, "updatedAt": at, "ownerId": id(user), "primaryAssetId": cover])
   }
 
   private func unstack(_ stacks: [String]) -> ModelAnswer {

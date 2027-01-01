@@ -10,6 +10,7 @@ import Foundation
 public let deletionTakes: Int64 = 10 * 60_000
 
 private let asset = "remote_asset"
+private let stack = "stack"
 private let deleted = "deleted"
 
 /// A value of a column, whatever it is.
@@ -142,6 +143,11 @@ extension Transaction {
     }
   }
 
+  public func patchStackCover(_ id: RemoteId, _ cover: RemoteId, at: Int64) throws {
+    guard try patched(stack, id, at, "primary_asset_id") else { return }
+    try execute("UPDATE stack SET primary_asset_id = ?2 WHERE id = ?1", id, cover)
+  }
+
   /// Remembers that `field` of a row was changed. False when there is no such row, and so nothing to change.
   private func patched(_ entity: String, _ id: RemoteId, _ at: Int64, _ field: String) throws -> Bool {
     guard try long("SELECT count(*) FROM \(entity) WHERE id = ?1", id) == 1 else { return false }
@@ -160,8 +166,8 @@ extension Transaction {
 
   // MARK: What a stream says about it
 
-  private func patches(of id: Data) throws -> [Patch] {
-    try query("\(Patch.columns) WHERE entity = ?1 AND id = ?2", asset, id, row: Patch.init)
+  private func patches(of id: Data, in entity: String = asset) throws -> [Patch] {
+    try query("\(Patch.columns) WHERE entity = ?1 AND id = ?2", entity, id, row: Patch.init)
   }
 
   private func hold(_ patch: Patch, _ value: StoredValue) throws {
@@ -226,6 +232,23 @@ extension Transaction {
     return false
   }
 
+  /// A stack as a stream brings it, with the cover that is here where the stream's may be from before a change.
+  public func putStack(_ id: RemoteId, _ created: Int64, _ updated: Int64, owner: RemoteId, cover: RemoteId) throws {
+    try upsert(.stack, id, created, updated, owner, coverAfterPatches(id, cover))
+  }
+
+  private func coverAfterPatches(_ id: RemoteId, _ cover: RemoteId) throws -> RemoteId {
+    guard try hasPatches(), let patch = try patches(of: id.bytes, in: stack).first else { return cover }
+    let isNewer = try stream() > patch.stream
+    let here = isNewer ? nil : try single("SELECT primary_asset_id FROM stack WHERE id = ?1", id) { $0.id(0) }
+    guard let here else {
+      try drop(patch)
+      return cover
+    }
+    try hold(patch, StoredValue(cover))
+    return here
+  }
+
   /// The row is gone, and what was changed about it.
   func forgetPatches(_ id: RemoteId) throws {
     if try hasPatches() { try execute("DELETE FROM patch WHERE entity = ?1 AND id = ?2", asset, id) }
@@ -239,7 +262,7 @@ extension Transaction {
       if patch.field == deleted, now - patch.at < deletionTakes { continue }
       if patch.held {
         let field = patch.field == deleted ? "visibility" : patch.field
-        try execute("UPDATE remote_asset SET \(field) = ?2 WHERE id = ?1", patch.id, patch.value)
+        try execute("UPDATE \(patch.entity) SET \(field) = ?2 WHERE id = ?1", patch.id, patch.value)
       }
       try drop(patch)
     }

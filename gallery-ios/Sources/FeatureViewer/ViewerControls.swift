@@ -63,8 +63,10 @@ enum Follow: Equatable {
   /// How far it looks for a neighbor that is still there.
   static let reach = 400
 
-  static func after(_ key: RowKey, _ old: TimelineIndex, _ new: TimelineIndex) -> Follow {
+  /// `shown`: the photo of its stack that is shown instead. The stack may be listed by that one now.
+  static func after(_ key: RowKey, _ old: TimelineIndex, _ new: TimelineIndex, shown: RowKey? = nil) -> Follow {
     if let i = new.find(key) { return .stay(i) }
+    if let shown, new.find(shown) != nil { return .turn(shown) }
     guard new.size > 0 else { return .close }
     guard let at = old.find(key) else { return .turn(new.key(0)) }
     for k in at..<min(old.size, at + reach) { if new.find(old.key(k)) != nil { return .turn(old.key(k)) } }

@@ -171,6 +171,22 @@ final class PhotoPage: UIView, UIScrollViewDelegate {
     load()
   }
 
+  /// The one chosen, as it was read again.
+  func renew(_ stack: [ViewerRow]) {
+    guard let new = stack.first(where: { $0.ref.row == chosen?.ref.row }), new != chosen else { return }
+    chosen = new
+    details?.model.show(shown)
+  }
+
+  /// Begins with what `other` shows, which is the same photo, so that nothing blinks.
+  func begin(as other: PhotoPage) {
+    guard let i = other.image.image else { return }
+    image.image = i
+    ratio = other.ratio
+    layoutStage()
+    onShape()
+  }
+
   private func shape() {
     let r = shown?.ratio ?? whole?.ratio ?? ratio
     guard r != ratio else { return }

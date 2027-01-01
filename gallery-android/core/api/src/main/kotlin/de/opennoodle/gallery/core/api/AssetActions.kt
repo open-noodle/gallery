@@ -99,6 +99,8 @@ class AssetFacts(
   val stack: RemoteId? = null,
   /** A still the server edits: not a live photo, a moving one, a GIF, an SVG or a panorama it knows by its name. */
   val isEditableStill: Boolean = false,
+  /** The photo its [stack] is shown by. */
+  val isStackTop: Boolean = false,
 ) {
   val isServerPhoto: Boolean get() = owner != null
   val isArchived: Boolean get() = visibility == AssetVisibility.Archive
@@ -106,10 +108,10 @@ class AssetFacts(
 
   internal fun isSame(other: AssetFacts) = ref == other.ref && ref.remote == other.ref.remote && ref.device == other.ref.device &&
     owner == other.owner && kind == other.kind && visibility == other.visibility && isTrashed == other.isTrashed &&
-    isFavorite == other.isFavorite && stack == other.stack && isEditableStill == other.isEditableStill
+    isFavorite == other.isFavorite && stack == other.stack && isEditableStill == other.isEditableStill && isStackTop == other.isStackTop
 }
 
-fun AssetDetails.facts() = AssetFacts(ref, owner, kind, visibility, deletedAt != null, isFavorite, stack, isEditableStill)
+fun AssetDetails.facts() = AssetFacts(ref, owner, kind, visibility, deletedAt != null, isFavorite, stack, isEditableStill, isStackTop)
 
 /** What the server's editor takes (`AssetService.editAsset`), as far as this phone can tell: an image that does not move. */
 val AssetDetails.isEditableStill: Boolean

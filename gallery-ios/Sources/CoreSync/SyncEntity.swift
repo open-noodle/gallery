@@ -125,7 +125,7 @@ enum SyncEntity: String, CaseIterable, Sendable {
     case .AssetFavoriteDeleteV1: try remove(p, "assetId") { try $0.setFavorite($1, false) }
     case .StackV1, .PartnerStackV1, .PartnerStackBackfillV1, .SharedSpaceStackV1, .SharedSpaceStackBackfillV1,
          .SharedSpaceStackAlbumBackfillV1, .SharedSpaceStackLibraryBackfillV1:
-      try put(.stack, p.id("id"), p.time("createdAt"), p.time("updatedAt"), p.id("ownerId"), p.id("primaryAssetId"))
+      try stack(p)
     case .StackDeleteV1, .PartnerStackDeleteV1, .SharedSpaceStackDeleteV1: try drop(p, .stack, "stackId")
 
     case .AlbumV1, .AlbumV2, .AlbumV3: try album(p)
@@ -213,6 +213,12 @@ enum SyncEntity: String, CaseIterable, Sendable {
 private let mobileMetadata = "mobile-app"
 
 private func put(_ table: RemoteTable, _ values: (any Bindable)?...) -> Change { .write { tx, _ in try tx.upsert(table, values) } }
+
+private func stack(_ p: Payload) throws -> Change {
+  let id = try p.id("id"), created = try p.time("createdAt"), updated = try p.time("updatedAt"), owner = try p.id("ownerId")
+  let cover = try p.id("primaryAssetId")
+  return .write { tx, _ in try tx.putStack(id, created, updated, owner: owner, cover: cover) }
+}
 
 private func deletion(_ table: RemoteTable, _ key: any Bindable...) -> Change { .write { tx, _ in try tx.delete(table, key: key) } }
 
