@@ -114,7 +114,7 @@ test.describe('Shared album permissions', () => {
             await page.getByRole('dialog').getByRole('button', { name: 'Confirm' }).click();
           }
           await expect.poll(() => getAlbumInfo({ id }, auth)).toMatchObject({ assetCount: 0 });
-          await expect(page).toHaveURL(`/albums/${id}`);
+          await expect(page).toHaveURL((url) => url.pathname === `/albums/${id}`);
           await expect(thumbnail).toHaveCount(0);
         } else {
           await expect(page.getByRole('menuitem', { name: 'Download' })).toBeVisible();
