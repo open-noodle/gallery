@@ -574,6 +574,32 @@ describe('files made while the bucket refuses writes', () => {
     }
   });
 
+  it.each([
+    ['a thumbnail job', thumbnailJob, editJob],
+    ['an edit job', editJob, thumbnailJob],
+  ])('reads the files of a photo again only after %s has saved its own', async (_name, first, second) => {
+    const { asset, mocks, paths, run } = setup(AssetType.Image);
+    isBucketWritable = true;
+    const read = mocks.assetJob.getForGenerateThumbnailJob.getMockImplementation()!;
+    const savedFiles: number[] = [];
+    mocks.assetJob.getForGenerateThumbnailJob.mockImplementation((id) => {
+      savedFiles.push(paths().length);
+      return read(id);
+    });
+    let other: Promise<unknown> | undefined;
+    beforePut = async () => {
+      other ??= run(second(asset.id));
+      // time for the other job to read the files, if nothing holds it
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    };
+
+    await run(first(asset.id));
+    await other;
+
+    expect(savedFiles).toEqual([0, expect.any(Number)]);
+    expect(savedFiles[1]).toBeGreaterThan(0);
+  });
+
   it.each(imageJobs)('makes %s while an upload or a move of the original holds its lock', async (...args) => {
     const [, type, job] = args;
     const { asset, mocks, paths, run } = setup(type);
