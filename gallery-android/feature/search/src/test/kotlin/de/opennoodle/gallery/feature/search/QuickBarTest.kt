@@ -18,16 +18,24 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.opennoodle.gallery.core.api.AppSettings
 import de.opennoodle.gallery.core.api.AppSettingsPort
 import de.opennoodle.gallery.core.api.SearchSettings
+import de.opennoodle.gallery.core.rest.search.CityOption
+import de.opennoodle.gallery.core.rest.search.CountryOption
 import de.opennoodle.gallery.core.rest.search.DateFilter
+import de.opennoodle.gallery.core.rest.search.OptionsPart
 import de.opennoodle.gallery.core.rest.search.PlacePick
+import de.opennoodle.gallery.core.rest.search.SearchDimension
+import de.opennoodle.gallery.core.rest.search.SearchParams
 import de.opennoodle.gallery.core.rest.search.SearchScope
+import de.opennoodle.gallery.core.rest.search.SearchServer
 import de.opennoodle.gallery.core.rest.search.SearchState
 import de.opennoodle.gallery.core.rest.search.SearchTiming
 import de.opennoodle.gallery.ui.design.strings.ProvideStrings
@@ -241,4 +249,22 @@ class QuickBarTest {
 
   private fun layout(vararg quick: String) =
     """{"hidden":[],"quick":[${quick.joinToString(",") { "\"$it\"" }}],"v":1,"widgets":[{"id":"people","size":"small"},{"id":"when","size":"small"},{"id":"places","size":"medium"},{"id":"favorites","size":"tile"},{"id":"mediaType","size":"strip"},{"id":"archived","size":"tile"},{"id":"rating","size":"row"},{"id":"tags","size":"strip"},{"id":"camera","size":"strip"},{"id":"text","size":"row"},{"id":"albums","size":"tile"},{"id":"untagged","size":"tile"}]}"""
+
+  @Test
+  @Config(fontScale = 2f)
+  fun `at the largest text no name in the Places list breaks inside a word`() {
+    val abroad = object : SearchServer by server {
+      override suspend fun options(params: SearchParams, dimensions: Set<SearchDimension>) =
+        if (dimensions.singleOrNull() != SearchDimension.Places) server.options(params, dimensions)
+        else OptionsPart(countries = listOf("Germany" to "Berlin", "Bosnia and Herzegovina" to "Mostar").map { (country, city) -> CountryOption(country, 1204, listOf(CityOption(city, 1204))) })
+    }
+    show(SearchModel(SearchScope.Photos(), abroad, scope, SearchState(), settings, "me", MutableStateFlow(true), today = { LocalDate.of(2026, 12, 6) }, timing = SearchTiming(0, 0)))
+    compose.onNodeWithTag("quick-places").performClick()
+    for ((name, lines) in listOf("Germany" to listOf("Germany"), "Bosnia and Herzegovina" to listOf("Bosnia and", "Herzegovina"))) {
+      val results = mutableListOf<TextLayoutResult>()
+      compose.onNodeWithText(name, useUnmergedTree = true).fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action!!(results)
+      assertEquals(lines, results.single().run { List(lineCount) { name.substring(getLineStart(it), getLineEnd(it)).trim() } })
+      compose.onNodeWithTag("cities-$name").assertExists()
+    }
+  }
 }

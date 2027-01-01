@@ -49,6 +49,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -57,7 +58,10 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -84,13 +88,14 @@ fun GroupHeading(text: String, modifier: Modifier = Modifier) {
 
 /**
  * Leads somewhere. One thing to read. [danger] when it removes something: red, last, after a divider. [selected] not null: one of
- * a list beside what it shows, as a tab. Without an [icon] it is a value of a list (search's pickers).
+ * a list beside what it shows, as a tab. Without an [icon] it is a value of a list (search's pickers). [keepsWords]: the [trailing]
+ * goes under the label where a word of it would not fit beside it, as at large text.
  */
 @Composable
 fun ActionRow(
   icon: ImageVector?, label: String, tag: String, modifier: Modifier = Modifier, sub: String? = null, enabled: Boolean = true, tint: Color = Color.Unspecified,
   danger: Boolean = false, selected: Boolean? = null, trailing: (@Composable () -> Unit)? = null, leading: (@Composable () -> Unit)? = null,
-  onClick: () -> Unit,
+  keepsWords: Boolean = false, onClick: () -> Unit,
 ) {
   val colors = MaterialTheme.colorScheme
   val ink = if (danger) colors.error else Color.Unspecified
@@ -107,13 +112,42 @@ fun ActionRow(
     if (leading != null) leading()
     else if (icon != null) Icon(icon, null, Modifier.size(24.dp), tint = if (danger) ink else if (tint == Color.Unspecified) colors.onSurfaceVariant else tint)
     // Without an icon, a value of a list: the label begins at the row's edge.
-    Column(Modifier.weight(1f).padding(start = if (leading != null) 14.dp else if (icon != null) 18.dp else 0.dp, end = 10.dp)) {
-      Text(label, color = ink, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
-      if (sub != null) Text(sub, color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+    val style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium)
+    val start = if (leading != null) 14.dp else if (icon != null) 18.dp else 0.dp
+    val texts: @Composable (Modifier) -> Unit = { at ->
+      Column(at.padding(start = start, end = GAP)) {
+        Text(label, color = ink, style = style)
+        if (sub != null) Text(sub, color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+      }
     }
-    trailing?.invoke()
+    if (keepsWords && trailing != null) {
+      val measurer = rememberTextMeasurer()
+      val word = remember(measurer, label, style) { label.split(' ').maxOf { measurer.measure(it, style, softWrap = false).size.width } }
+      BesideOrUnder({ word + (start + GAP).roundToPx() }, Modifier.weight(1f), { texts(Modifier) }, { Row(verticalAlignment = Alignment.CenterVertically) { trailing() } })
+    } else {
+      texts(Modifier.weight(1f))
+      trailing?.invoke()
+    }
   }
 }
+
+/** Between a row's texts and what stands at its end. */
+private val GAP = 10.dp
+
+/** [end] at the end of [texts], beside them; under them where that would leave them less than [needs]. */
+@Composable
+private fun BesideOrUnder(needs: Density.() -> Int, modifier: Modifier, texts: @Composable () -> Unit, end: @Composable () -> Unit) =
+  Layout(listOf(texts, end), modifier) { (first, second), constraints ->
+    val width = constraints.maxWidth
+    val last = second.single().measure(Constraints(maxWidth = width))
+    val isUnder = width - last.width < needs()
+    val name = first.single().measure(Constraints(maxWidth = if (isUnder) width else width - last.width))
+    val height = if (isUnder) name.height + last.height else maxOf(name.height, last.height)
+    layout(width, height) {
+      name.placeRelative(0, if (isUnder) 0 else (height - name.height) / 2)
+      last.placeRelative(width - last.width, if (isUnder) name.height else (height - last.height) / 2)
+    }
+  }
 
 /** Switched by a tap anywhere on it. Without an [icon] the label begins at the row's edge. */
 @Composable
