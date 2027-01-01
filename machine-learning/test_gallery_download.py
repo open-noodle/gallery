@@ -102,6 +102,8 @@ class TestSharedDownload:
 
         snapshot_download = mocker.patch("immich_ml.models.gallery_hosted.snapshot_download", side_effect=interrupted)
         mocker.patch("immich_ml.models.gallery_hosted.fold_chained_casts")
+        # a host with only a CPU takes `model_int8.onnx` instead
+        mocker.patch("immich_ml.models.depth_estimation.depth._cpu_only", return_value=False)
         with pytest.raises(ConnectionError):
             DepthEstimator("distill-any-depth-small", cache_dir=tmp_path).download()
         snapshot_download.side_effect = None
