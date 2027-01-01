@@ -64,6 +64,16 @@ class EditorSupportTest {
   }
 
   @Test
+  fun `a copy is offered where the server says it makes them, of a still photo alone`() {
+    val features = gallery.features!!.copy(editCopy = true)
+    val server = EditorServer.of(gallery.copy(features = features))
+    assertEquals(EditorServer(transforms = true, adjust = true, trim = true, copies = true), server)
+    assertEquals(EditTools(transforms = true, adjust = true, copies = true), EditTools.of(photo(), me, server))
+    assertEquals(EditTools(trim = true), EditTools.of(photo(AssetKind.Video, durationMs = 4_000), me, server))
+    assertEquals("one that says it does not", false, EditorServer.of(gallery.copy(features = features.copy(editCopy = false))).copies)
+  }
+
+  @Test
   fun `a single owned still is edited`() {
     assertEquals(EditTools(transforms = true), EditTools.of(photo(), me, EditorServer.of(stock)))
     assertEquals(EditTools(transforms = true, adjust = true), EditTools.of(photo(), me, EditorServer.of(gallery)))

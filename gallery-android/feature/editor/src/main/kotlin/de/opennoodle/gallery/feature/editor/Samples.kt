@@ -1,0 +1,70 @@
+package de.opennoodle.gallery.feature.editor
+
+import android.graphics.Bitmap
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.core.graphics.createBitmap
+import androidx.core.graphics.scale
+import de.opennoodle.gallery.core.rest.editor.Adjust
+import de.opennoodle.gallery.core.rest.editor.AdjustPixels
+import de.opennoodle.gallery.core.rest.editor.DepthMap
+import de.opennoodle.gallery.core.rest.editor.Portrait
+import de.opennoodle.gallery.core.rest.editor.PortraitAim
+import de.opennoodle.gallery.core.rest.editor.PortraitLight
+import de.opennoodle.gallery.core.rest.editor.PortraitWork
+import de.opennoodle.gallery.core.rest.editor.Straighten
+import kotlin.math.max
+import kotlin.math.roundToInt
+
+/** At most [longest] pixels on its longer side; itself where it is no larger. */
+internal fun Bitmap.shrunk(longest: Int): Bitmap {
+  val part = longest.toDouble() / max(width, height)
+  if (part >= 1) return this
+  val w = (width * part).roundToInt().coerceAtLeast(1)
+  val h = (height * part).roundToInt().coerceAtLeast(1)
+  // Halved while that is enough, so that every pixel counts: one large step would skip most of them.
+  var small = this
+  while (small.width >= 2 * w && small.height >= 2 * h) small = small.scale(small.width / 2, small.height / 2)
+  return if (small.width != w || small.height != h) small.scale(w, h) else small
+}
+
+/** A small copy of a photo as pixels. */
+internal class PixelSample(source: Bitmap, longest: Int) {
+  val width: Int
+  val height: Int
+  val pixels: IntArray
+
+  init {
+    val small = source.shrunk(longest)
+    width = small.width
+    height = small.height
+    pixels = IntArray(width * height).also { small.getPixels(it, 0, width, 0, 0, width, height) }
+  }
+
+  fun picture(adjust: Adjust): ImageBitmap {
+    val out = IntArray(pixels.size)
+    AdjustPixels(adjust, width, height).apply(pixels, out)
+    return imageOf(out)
+  }
+
+  /** The photo in each light, on what [aim] says it is of. */
+  fun lights(depth: DepthMap, aim: PortraitAim): Map<PortraitLight, ImageBitmap> {
+    val work = PortraitWork(pixels, width, height, depth, 0.0)
+    return PortraitLight.entries.associateWith { light ->
+      val out = pixels.copyOf()
+      if (light != PortraitLight.Natural) work.paint(Portrait.None.aimed(aim).lit(light), null, pixels, out)
+      imageOf(out)
+    }
+  }
+
+  private fun imageOf(out: IntArray) = createBitmap(width, height).also { it.setPixels(out, 0, width, 0, 0, width, height) }.asImageBitmap()
+}
+
+internal class Samples(source: Bitmap) {
+  /** For the pictures of the looks, and for Auto. */
+  val small = PixelSample(source, 200)
+  private val level = PixelSample(source, Straighten.SAMPLE)
+
+  /** The degrees that make the photo straight, or null when nothing in it says so. Off the main thread. */
+  fun findStraight(): Double? = Straighten.find(level.pixels, level.width, level.height)
+}

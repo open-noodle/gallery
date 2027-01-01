@@ -14,6 +14,7 @@
       "configFile": false,
       "dataSaverVideo": false,
       "duplicateDetection": false,
+      "editCopy": true,
       "email": false,
       "facialRecognition": false,
       "importFaces": false,

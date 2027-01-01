@@ -6,6 +6,7 @@ import { UploadFieldName } from 'src/dtos/asset-media.dto.js';
 import { AuthDto } from 'src/dtos/auth.dto.js';
 import { AssetEditActionItem } from 'src/dtos/editing.dto.js';
 import { AssetFileType, AssetType, AssetVisibility, Permission } from 'src/enum.js';
+import { unstraightenPoints } from 'src/gallery/utils/straighten.js';
 import { AuthRequest } from 'src/middleware/auth.guard.js';
 import { AccessRepository } from 'src/repositories/access.repository.js';
 import { AssetRepository } from 'src/repositories/asset.repository.js';
@@ -293,12 +294,14 @@ export const convertFaceBoxToOriginalImageSpace = (
   topLeft = { x: topLeft.x * scaleFactor, y: topLeft.y * scaleFactor };
   bottomRight = { x: bottomRight.x * scaleFactor, y: bottomRight.y * scaleFactor };
 
-  const [invertedTopLeft, invertedBottomRight] = transformPoints(
+  const originalDimensions = getDimensions(asset.exifInfo);
+  const { points } = transformPoints(
     [topLeft, bottomRight],
     edits,
     { width: asset.width, height: asset.height },
     { inverse: true },
-  ).points;
+  );
+  const [invertedTopLeft, invertedBottomRight] = unstraightenPoints(points, edits, originalDimensions);
 
   // make sure topLeft is top-left and bottomRight is bottom-right
   topLeft = {
@@ -311,6 +314,5 @@ export const convertFaceBoxToOriginalImageSpace = (
   };
 
   // now coordinates are in original image space
-  const originalDimensions = getDimensions(asset.exifInfo);
   return { topLeft, bottomRight, imageWidth: originalDimensions.width, imageHeight: originalDimensions.height };
 };

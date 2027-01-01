@@ -55,6 +55,8 @@ public struct ServerFeatures: Hashable, Codable, Sendable {
   public var dataSaverVideo: Bool?
   /// `POST /assets/raw`, which the upload extension needs. Absent on older Gallery servers and stock Immich: 9b uploads.
   public var rawUpload: Bool?
+  /// `POST /assets/{id}/edits/copy`. Absent on older Gallery servers and stock Immich: no copy is offered.
+  public var editCopy: Bool?
 
   public init(passwordLogin: Bool? = nil, oauth: Bool? = nil, syncRequestTypes: Set<String>? = nil) {
     self.passwordLogin = passwordLogin
@@ -76,6 +78,7 @@ public struct ServerFeatures: Hashable, Codable, Sendable {
     spatialScene = box.lenient(Bool.self, .spatialScene)
     dataSaverVideo = box.lenient(Bool.self, .dataSaverVideo)
     rawUpload = box.lenient(Bool.self, .rawUpload)
+    editCopy = box.lenient(Bool.self, .editCopy)
   }
 }
 

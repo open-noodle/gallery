@@ -46,12 +46,9 @@ const galleryFeatureMessageRelease = SemVer(major: 6, minor: 1, patch: 0);
 /// whether or not it holds anything, so a placeholder costs the same vertical space as a
 /// screenshot that actually shows the user what moved.
 const List<FeatureHighlight> galleryFeatureMessageHighlights = [
-  // A feature of the native apps, which show this batch too (Android's `WhatsNewTest` compares the two).
-  //
-  // ROLLING: upstream (immich-31038) turned FeatureHighlight into an ENUM, so a batch entry is an
-  // enum MEMBER rather than a `FeatureHighlight(...)` const construction, and the copy lives in the
-  // enum's title/body switch (`t.person_picture_title` / `_body`) instead of titleKey/bodyKey. The
-  // seam this file exists for is unchanged: the BATCH and the VERSION stay fork-owned here.
+  // An entry is a member of upstream's FeatureHighlight enum, whose title/body switches name its words; the batch and the
+  // version stay here. The native apps show the same batch: WhatsNew.swift and WhatsNew.kt.
+  FeatureHighlight.newPhotoEditor,
   FeatureHighlight.personPicture,
   FeatureHighlight.personSearch,
   FeatureHighlight.placeSearch,

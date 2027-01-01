@@ -1,5 +1,6 @@
 import { AssetEditAction } from 'src/dtos/editing.dto.js';
 import { AssetFileType, AssetType } from 'src/enum.js';
+import { NEUTRAL_IMAGE_ADJUST } from 'src/gallery/dtos/image-adjust.dto.js';
 import { MediaService } from 'src/services/media.service.js';
 import type { Bitmap } from 'src/types.js';
 import { AssetFactory } from 'test/factories/asset.factory.js';
@@ -24,7 +25,7 @@ describe('MediaService (image adjust)', () => {
     mocks.media.getImageMetadata.mockResolvedValue({ width: 100, height: 100 });
   });
 
-  const adjust = { exposure: 20, contrast: 0, saturation: 0, invert: true };
+  const adjust = { ...NEUTRAL_IMAGE_ADJUST, exposure: 20, invert: true, vignette: 30 };
 
   it('should generate the edited files for an image whose only edit is the adjustment', async () => {
     const asset = AssetFactory.from().exif().build();
@@ -58,6 +59,26 @@ describe('MediaService (image adjust)', () => {
       expect.objectContaining({ edits: [expect.objectContaining({ action: 'rotate' })], adjust }),
       expect.stringContaining('thumbnail_edited.webp'),
     );
+  });
+
+  it('should draw a straightened photo from the turned original, and free both', async () => {
+    const asset = AssetFactory.from().exif().build();
+    const turned = { ...rawBitmap, close: vi.fn() } as unknown as Bitmap;
+    const dispose = vi.fn();
+    const straightened = vi.fn().mockResolvedValue(turned);
+    mocks.media.decodeImage.mockResolvedValue(stubBitmap({ straightened, [Symbol.dispose]: dispose }));
+    mocks.assetJob.getForGenerateThumbnailJob.mockResolvedValue(getForGenerateThumbnail(asset));
+    mocks.imageAdjust.getForRender.mockResolvedValue({ ...NEUTRAL_IMAGE_ADJUST, straighten: -3 });
+
+    await sut.handleAssetEditThumbnailGeneration({ id: asset.id });
+
+    expect(straightened).toHaveBeenCalledExactlyOnceWith(-3);
+    expect(mocks.media.generateThumbnail).toHaveBeenCalledTimes(3);
+    for (const [bitmap] of mocks.media.generateThumbnail.mock.calls) {
+      expect(bitmap).toBe(turned);
+    }
+    expect(dispose).toHaveBeenCalledOnce();
+    expect(turned.close).toHaveBeenCalledOnce();
   });
 
   it('should read the adjustment through getForRender, which keeps the asset marked edited', async () => {

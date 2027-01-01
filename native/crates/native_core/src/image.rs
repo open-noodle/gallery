@@ -174,6 +174,15 @@ impl Bitmap {
         })
     }
 
+    /// Gallery: the same picture after `change`, its restored HDR included.
+    pub(crate) fn map(&self, change: impl Fn(Linear) -> Result<Linear>) -> Result<Self> {
+        Ok(Self {
+            linear: change(self.linear.clone())?,
+            restored: self.restored.clone().map(&change).transpose()?,
+            ..self.clone()
+        })
+    }
+
     pub fn width(&self) -> u32 {
         self.linear.image().get_width() as u32
     }

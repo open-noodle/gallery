@@ -113,7 +113,11 @@ fun AssetDetails.facts() = AssetFacts(ref, owner, kind, visibility, deletedAt !=
 
 /** What the server's editor takes (`AssetService.editAsset`), as far as this phone can tell: an image that does not move. */
 val AssetDetails.isEditableStill: Boolean
-  get() = kind == AssetKind.Image && !isMotion && !isAnimated && motionVideo == null && name.substringAfterLast('.', "").lowercase() !in NOT_EDITABLE
+  get() = hasEditableStill && !isMotion && motionVideo == null
+
+/** What this phone can draw an edited copy of: also a motion photo, as the still in it. */
+val AssetDetails.hasEditableStill: Boolean
+  get() = kind == AssetKind.Image && !isAnimated && name.substringAfterLast('.', "").lowercase() !in NOT_EDITABLE
 
 private val NOT_EDITABLE = setOf("gif", "svg", "insp")
 

@@ -14,6 +14,7 @@ enum FeatureHighlight {
   // gallery-fork: Gallery's own cards. Upstream's members above are kept as the
   // catalogue/type; the BATCH that actually renders is galleryFeatureMessageHighlights.
   spacesInNav(image: 'assets/feature_message/spaces_in_nav.webp'),
+  newPhotoEditor(image: 'assets/feature_message/new_photo_editor.webp'),
   personPicture(image: 'assets/feature_message/person_picture.webp'),
   personSearch(image: 'assets/feature_message/person_search.webp'),
   placeSearch(image: 'assets/feature_message/place_search.webp'),
@@ -37,6 +38,7 @@ enum FeatureHighlight {
     FeatureHighlight.openInImmich => t.open_in_immich_title,
     FeatureHighlight.uploadToAlbum => t.upload_to_album_title,
     FeatureHighlight.spacesInNav => t.spaces_in_nav_title,
+    FeatureHighlight.newPhotoEditor => t.new_photo_editor_title,
     FeatureHighlight.personPicture => t.person_picture_title,
     FeatureHighlight.personSearch => t.person_search_title,
     FeatureHighlight.placeSearch => t.place_search_title,
@@ -53,6 +55,7 @@ enum FeatureHighlight {
     FeatureHighlight.openInImmich => t.open_in_immich_body,
     FeatureHighlight.uploadToAlbum => t.upload_to_album_body,
     FeatureHighlight.spacesInNav => t.spaces_in_nav_body,
+    FeatureHighlight.newPhotoEditor => t.new_photo_editor_body,
     FeatureHighlight.personPicture => t.person_picture_body,
     FeatureHighlight.personSearch => t.person_search_body,
     FeatureHighlight.placeSearch => t.place_search_body,

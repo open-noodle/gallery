@@ -51,7 +51,6 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import de.opennoodle.gallery.core.rest.editor.Trim
-import de.opennoodle.gallery.ui.design.components.ActionRow
 import de.opennoodle.gallery.ui.design.components.RoundButton
 import de.opennoodle.gallery.ui.design.strings.S
 import de.opennoodle.gallery.ui.design.theme.OnPhoto
@@ -115,7 +114,6 @@ internal fun TrimPanel(
   onSettle: () -> Unit,
   onSeek: (Long) -> Unit,
   onPlay: () -> Unit,
-  onWhole: () -> Unit,
 ) {
   val current by rememberUpdatedState(trim)
   Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
@@ -207,6 +205,4 @@ internal fun TrimPanel(
     }
     Text("${tr(S.editor_trim_trimmed_duration)} ${clock(trim.keptMs)}", style = MaterialTheme.typography.bodyMedium)
   }
-  // Its reset, like every tool's: red, as it removes the trim.
-  ActionRow(EditorIcons.Reset, tr(S.editor_trim_reset_to_full_duration), "trim-whole", Modifier.padding(top = 4.dp), enabled = enabled && !trim.isWhole, danger = true, onClick = onWhole)
 }

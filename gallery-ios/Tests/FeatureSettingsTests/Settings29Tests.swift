@@ -297,7 +297,7 @@ struct WhatsNewTests {
     #expect(WhatsNew.highlights(on: Capabilities([.sharedSpaces], loaded: true)) == WhatsNew.highlights)
     for server in [Capabilities([.memories], loaded: true), .unknown] {
       let ids = WhatsNew.highlights(on: server).map(\.id)
-      #expect(ids == WhatsNew.highlights.map(\.id).filter { $0 != "person-picture" })
+      #expect(ids == WhatsNew.highlights.map(\.id).filter { !["new-photo-editor", "person-picture"].contains($0) })
     }
   }
 

@@ -1,5 +1,7 @@
 import { AssetFace } from 'src/database.js';
+import type { AssetEditActionItem } from 'src/dtos/editing.dto.js';
 import { AssetOcrResponseDto } from 'src/dtos/ocr.dto.js';
+import { straightenBox } from 'src/gallery/utils/straighten.js';
 import type { ImageDimensions } from 'src/types.js';
 
 type BoundingBox = {
@@ -35,6 +37,7 @@ export const checkFaceVisibility = (
   faces: AssetFace[],
   originalAssetDimensions: ImageDimensions,
   crop?: BoundingBox,
+  edits: AssetEditActionItem[] = [],
 ): { visible: AssetFace[]; hidden: AssetFace[] } => {
   if (!crop) {
     return {
@@ -55,7 +58,7 @@ export const checkFaceVisibility = (
       { width: face.imageWidth, height: face.imageHeight },
     );
 
-    const overlapPercentage = boundingBoxOverlap(scaledFace, crop);
+    const overlapPercentage = boundingBoxOverlap(straightenBox(scaledFace, edits, originalAssetDimensions), crop);
 
     return {
       face,
@@ -73,6 +76,7 @@ export const checkOcrVisibility = (
   ocrs: (AssetOcrResponseDto & { isVisible: boolean })[],
   originalAssetDimensions: ImageDimensions,
   crop?: BoundingBox,
+  edits: AssetEditActionItem[] = [],
 ): { visible: AssetOcrResponseDto[]; hidden: AssetOcrResponseDto[] } => {
   if (!crop) {
     return {
@@ -92,7 +96,7 @@ export const checkOcrVisibility = (
       originalAssetDimensions,
     );
 
-    const overlapPercentage = boundingBoxOverlap(ocrBox, crop);
+    const overlapPercentage = boundingBoxOverlap(straightenBox(ocrBox, edits, originalAssetDimensions), crop);
 
     return {
       ocr,

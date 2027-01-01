@@ -174,12 +174,31 @@ struct EditorTransformTests {
   }
 }
 
-/// The server's own cases for the colour adjustment (`image-adjust.spec.ts`), some measured in Chromium, so that the preview's
-/// reference is the server's arithmetic.
+/// The lines that lie over a crop.
+struct CropToolTests {
+  @Test func theChosenGuideIsKeptAsText() {
+    let choice = CropGuideChoice(.spiral, turn: 5)
+    #expect(choice.turn == 1 && CropGuideChoice(text: choice.text) == choice)
+    #expect(CropGuideChoice(text: nil) == CropGuideChoice() && CropGuideChoice(text: "of a later version") == CropGuideChoice())
+  }
+
+  @Test func squaresHelpWhileThePhotoIsStraightened() {
+    #expect(CropGuideChoice(.thirds).shown(isMoving: false, isStraightening: false) == .none)
+    #expect(CropGuideChoice(.thirds).shown(isMoving: true, isStraightening: false) == .thirds)
+    #expect(CropGuideChoice(.none).shown(isMoving: true, isStraightening: false) == .none)
+    #expect(CropGuideChoice(.none).shown(isMoving: false, isStraightening: true) == .squares)
+    #expect(CropGuideChoice(.golden).shown(isMoving: false, isStraightening: true) == .golden)
+  }
+}
+
+/// The server's own cases for the colour adjustment (`image-adjust.spec.ts`), some measured in Chromium; the shared fixture
+/// (`EditorFixtureTests`) holds the rest.
 struct ImageAdjustTests {
   static func px(_ a: ImageAdjust, _ rgb: (UInt8, UInt8, UInt8)) -> [UInt8] {
-    let (r, g, b) = a.render8(rgb.0, rgb.1, rgb.2)
-    return [r, g, b]
+    var pixel = [rgb.0, rgb.1, rgb.2, 77]
+    pixel.withUnsafeMutableBufferPointer { AdjustPainter(a, width: 1, height: 1).paint($0.baseAddress!, bytesPerRow: 4, rows: 0..<1) }
+    #expect(pixel[3] == 77, "alpha stays")
+    return Array(pixel.prefix(3))
   }
 
   @Test func theServersCases() {
@@ -201,6 +220,13 @@ struct ImageAdjustTests {
   @Test func valuesStayInTheServersRange() {
     #expect(ImageAdjust(exposure: 300, contrast: -.infinity, saturation: .nan) == ImageAdjust(exposure: 100))
     #expect(ImageAdjust.neutral.isNeutral && !ImageAdjust(invert: true).isNeutral)
+    #expect(ImageAdjust([.fade: -20, .warmth: -300], straighten: 90) == ImageAdjust([.warmth: -100], straighten: 45), "fade only adds")
+  }
+
+  @Test func coloursLeaveThePhotoAsStraightAsItIs() {
+    let level = ImageAdjust(exposure: 10, straighten: 3)
+    #expect(level.colours(of: Look.mono.adjust(strength: 100)) == ImageAdjust([.saturation: -100, .contrast: 10], straighten: 3))
+    #expect(!level.hasNeutralColours && ImageAdjust(straighten: 3).hasNeutralColours && !ImageAdjust(straighten: 3).isNeutral)
   }
 }
 

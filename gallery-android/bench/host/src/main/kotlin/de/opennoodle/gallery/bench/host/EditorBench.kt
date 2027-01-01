@@ -5,6 +5,7 @@ import de.opennoodle.gallery.bench.probe.ScenesBuilder
 import de.opennoodle.gallery.core.rest.editor.Adjust
 import de.opennoodle.gallery.core.rest.editor.CropBox
 import de.opennoodle.gallery.core.rest.editor.EditorState
+import de.opennoodle.gallery.feature.editor.EditorTool
 import kotlin.math.PI
 import kotlin.math.sin
 
@@ -31,7 +32,7 @@ class EditorBench(private val app: BenchApp) {
     }
     // A finger on a slider: a new amount every frame, as a drag gives them, and one step of undo at the end.
     step {
-      editor.opened!!.tool = 1
+      editor.opened!!.tool = EditorTool.Adjust
       pause(1000)
     }
     scene("editor colors", Kind.VIEWER) {
@@ -46,7 +47,7 @@ class EditorBench(private val app: BenchApp) {
       }
     }
     step {
-      editor.opened!!.tool = 0
+      editor.opened!!.tool = EditorTool.Crop
       pause(1000)
     }
     scene("editor crop", Kind.VIEWER) {

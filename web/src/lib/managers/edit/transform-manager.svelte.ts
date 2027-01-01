@@ -436,6 +436,13 @@ class TransformManager implements EditToolManager {
       this.unmeasured = null;
     }
 
+    // Gallery: this copy can load before the photo on screen, which has no size until then. The crop would be nothing.
+    if (this.cropAreaEl.clientWidth === 0) {
+      const shown = this.cropAreaEl.querySelector('img');
+      shown?.addEventListener('load', () => this.onImageLoad(edits), { once: true, passive: true });
+      return;
+    }
+
     this.cropImageSize = { width: img.width, height: img.height };
     const scale = this.calculateScale();
 

@@ -57,6 +57,7 @@ import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.core.model.Route
 import de.opennoodle.gallery.ui.design.strings.ProvideStrings
 import de.opennoodle.gallery.ui.design.strings.rememberStringsLoader
+import de.opennoodle.gallery.ui.design.strings.tr
 import de.opennoodle.gallery.ui.design.theme.ColorPreset
 import de.opennoodle.gallery.ui.design.theme.GalleryTheme
 import de.opennoodle.gallery.ui.design.theme.ThemeMode
@@ -560,26 +561,20 @@ class ScreensTest {
   @Test
   fun `what is new is shown and dismissed`() {
     var shown by mutableStateOf(true)
-    compose.setContent { Host { if (shown) WhatsNewDialog(WhatsNew.highlights) { shown = false } } }
+    var titles = emptyList<String>()
+    compose.setContent {
+      Host {
+        titles = WhatsNew.highlights.map { tr(it.title) }
+        if (shown) WhatsNewDialog(WhatsNew.highlights) { shown = false }
+      }
+    }
     compose.onNodeWithText("Version ${WhatsNew.RELEASE}").assertIsDisplayed()
-    compose.onNodeWithText("Choose a person's picture").assertIsDisplayed()
-    compose.onNodeWithTag("next").performClick()
-    compose.waitForIdle()
-    compose.onNodeWithText("Search a person's photos").assertIsDisplayed()
-    compose.onNodeWithTag("next").performClick()
-    compose.waitForIdle()
-    compose.onNodeWithText("Search a place's photos").assertIsDisplayed()
-    compose.onNodeWithTag("next").performClick()
-    compose.waitForIdle()
-    compose.onNodeWithText("See which photos are being backed up").assertIsDisplayed()
-    compose.onNodeWithTag("next").performClick()
-    compose.waitForIdle()
-    compose.onNodeWithText("Clean up many duplicates at once").assertIsDisplayed()
-    compose.onNodeWithTag("next").performClick()
-    compose.waitForIdle()
-    compose.onNodeWithText("Fixes in the Android app").assertIsDisplayed()
-    assertGone("skip")
-    compose.onNodeWithTag("next").performClick()
+    for (title in titles) {
+      compose.waitForIdle()
+      compose.onNodeWithText(title).assertIsDisplayed()
+      if (title == titles.last()) assertGone("skip")
+      compose.onNodeWithTag("next").performClick()
+    }
     assertGone("whats-new")
   }
 

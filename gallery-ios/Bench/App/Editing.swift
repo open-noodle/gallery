@@ -14,7 +14,7 @@ import UIMotion
 import UITimeline
 
 /// The editor over the bundled library, with a server that keeps edits in memory and answers as the launch arguments say:
-/// -latency 0.4 -refuse 1 -offline 1 -readOnly 1 -theirs 1 -server stock|5.8|5.10. `-page editor` opens it on the photo at
+/// -latency 0.4 -refuse 1 -offline 1 -away 1 (gone, which the app has not noticed, with the photo on this device) -readOnly 1 -theirs 1 -server stock|5.8|5.10. `-page editor` opens it on the photo at
 /// `-show` (or the fourth), `-page editor-video` on the first video.
 @MainActor final class Editing {
   let entry: EditorEntry
@@ -39,7 +39,9 @@ import UITimeline
       default: EditorSupport(version: (5, 10, 0, nil), declaredSyncTypes: ["AssetEditsV1"])
       }
     }
+    s.makesDepth = { support == "5.10" }
     s.isOffline = { o.offline }
+    if UserDefaults.standard.bool(forKey: "away") { s.device = BenchLibrary(server) }
     s.isReadOnly = { o.readOnly }
     s.feel = { Haptics.shared.play($0) }
     services = s
@@ -61,8 +63,25 @@ import UITimeline
 
   func model(_ row: ViewerRow) -> EditorModel? {
     guard let id = row.ref.remote else { return nil }
-    return EditorModel(services, id: id)
+    let here = PhotoHere(key: DeviceKey("bench/\(id.low)"), name: "IMG_1.HEIC", taken: .now, isOnServer: true)
+    return EditorModel(services, id: id, orHere: services.device == nil ? nil : here)
   }
+}
+
+/// The same photos as files of this device. What is saved goes nowhere.
+private struct BenchLibrary: DeviceEditing {
+  let server: BenchEditorServer
+  init(_ server: BenchEditorServer) { self.server = server }
+
+  func file(_ key: DeviceKey) async throws -> Data {
+    guard let low = UInt64(key.localIdentifier.dropFirst(6)) else { throw AppError.gone }
+    let picture = try await server.original(RemoteId(high: 0, low: low), longest: 2048)
+    guard let data = UIImage(cgImage: picture).jpegData(compressionQuality: 0.9) else { throw AppError.gone }
+    return data
+  }
+
+  func mayAdd() async -> Bool { true }
+  func add(_ jpeg: Data, name: String) async throws {}
 }
 
 /// Holds each photo's edits, adjustment and trim for as long as the bench runs; says the files are ready after the latency.
@@ -70,6 +89,7 @@ final class BenchEditorServer: EditorServer, EditReadiness, EditorPictures, @unc
   private struct State {
     var edits: [RemoteId: [AssetEdit]] = [:]
     var adjust: [RemoteId: ImageAdjust] = [:]
+    var markup: [RemoteId: [MarkupMark]] = [:]
     var trims: [RemoteId: TrimRead] = [:]
     var listeners: [AsyncStream<RemoteId>.Continuation] = []
   }
@@ -102,6 +122,7 @@ final class BenchEditorServer: EditorServer, EditReadiness, EditorPictures, @unc
 
   func asset(_ id: RemoteId) async throws -> EditableAsset {
     try await wait()
+    if UserDefaults.standard.bool(forKey: "away") { throw AppError.unreachable }
     let fx = Fixtures.photos[source(id)]
     let kind: EditorFacts.Kind = fx.motion ? .motion : fx.video ? .video : .image
     return EditableAsset(
@@ -123,19 +144,62 @@ final class BenchEditorServer: EditorServer, EditReadiness, EditorPictures, @unc
 
   func removeEdits(_ id: RemoteId) async throws { try await setEdits(id, []) }
 
-  func adjust(_ id: RemoteId) async throws -> ImageAdjust {
+  func adjust(_ id: RemoteId) async throws -> AdjustRead {
     try await wait()
-    return state.withLock { $0.adjust[id] ?? .neutral }
+    return AdjustRead(state.withLock { $0.adjust[id] ?? .neutral }, support: AdjustSupport(looks: true, straighten: true, portrait: true))
   }
 
-  func setAdjust(_ id: RemoteId, _ adjust: ImageAdjust) async throws {
+  func faces(_ id: RemoteId) async throws -> [UnitRect] { [] }
+
+  /// Nearer towards the bottom, with something round in the middle.
+  func depth(_ id: RemoteId) async throws -> CGImage {
+    try await wait()
+    let width = 160, height = 120
+    let near = (0..<width * height).map { i -> UInt8 in
+      let x = Double(i % width) / Double(width) - 0.5, y = Double(i / width) / Double(height) - 0.5
+      return x * x + y * y < 0.06 ? 220 : UInt8(60 + 80 * (y + 0.5))
+    }
+    guard let provider = CGDataProvider(data: Data(near) as CFData), let image = CGImage(
+      width: width, height: height, bitsPerComponent: 8, bitsPerPixel: 8, bytesPerRow: width, space: CGColorSpaceCreateDeviceGray(),
+      bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.none.rawValue), provider: provider, decode: nil, shouldInterpolate: true,
+      intent: .defaultIntent) else { throw AppError.gone }
+    return image
+  }
+
+  func setAdjust(_ id: RemoteId, _ adjust: ImageAdjust, _ support: AdjustSupport) async throws {
     try await wait()
     try refuse()
     state.withLock { $0.adjust[id] = adjust }
     done(id)
   }
 
-  func removeAdjust(_ id: RemoteId) async throws { try await setAdjust(id, .neutral) }
+  func removeAdjust(_ id: RemoteId) async throws { try await setAdjust(id, .neutral, AdjustSupport()) }
+
+  func markup(_ id: RemoteId) async throws -> MarkupRead? {
+    try await wait()
+    return MarkupRead(state.withLock { $0.markup[id] ?? [] })
+  }
+
+  func setMarkup(_ id: RemoteId, _ markup: MarkupUpload) async throws {
+    try await wait()
+    try refuse()
+    state.withLock { $0.markup[id] = markup.marks }
+    done(id)
+  }
+
+  func removeMarkup(_ id: RemoteId) async throws {
+    try await wait()
+    try refuse()
+    state.withLock { $0.markup[id] = nil }
+    done(id)
+  }
+
+  func saveCopy(_ id: RemoteId, _ edits: [AssetEdit], _ adjust: ImageAdjust?, _ support: AdjustSupport, _ markup: MarkupUpload?) async throws
+    -> EditCopy {
+    try await wait()
+    try refuse()
+    return EditCopy(id: RemoteId(high: id.high, low: id.low ^ 1), isStacked: !theirs)
+  }
 
   func trim(_ id: RemoteId) async throws -> TrimRead? {
     try await wait()

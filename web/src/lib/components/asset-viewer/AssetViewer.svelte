@@ -621,7 +621,8 @@
       data-testid="detail-panel"
       class={[
         'row-span-4 row-start-1 overflow-y-auto bg-light transition-all dark:border-l dark:border-s-immich-dark-gray',
-        showDetailPanel ? 'w-90' : 'w-100',
+        // Gallery: on a phone the editor takes the lower half, so the photo stays in view (CropArea, TrimArea).
+        showDetailPanel ? 'w-90' : 'w-100 max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:h-1/2 max-md:w-full',
       ]}
       translate="yes"
     >
