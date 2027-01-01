@@ -19,16 +19,12 @@ struct Highlight: Hashable, Identifiable, Sendable {
 public enum WhatsNew {
   /// The release the batch was written for. Bump it only with a new batch, never downward: a lower one is never shown to
   /// whoever saw a higher one.
-  public static let release = "6.1.0"
+  public static let release = "6.1.1"
 
   static let highlights = [
-    Highlight(id: "person-picture", title: S.person_picture_title, body: S.person_picture_body, symbol: "person.crop.circle", needs: .sharedSpaces),
-    Highlight(id: "person-search", title: S.person_search_title, body: S.person_search_body, symbol: "magnifyingglass"),
-    Highlight(id: "place-search", title: S.place_search_title, body: S.place_search_body, symbol: "mappin.and.ellipse"),
-    // Not on Android, whose library lists every frame of a burst.
-    Highlight(id: "burst-backup", title: S.burst_backup_title, body: S.burst_backup_body, symbol: "square.stack.3d.down.right"),
-    Highlight(id: "backup-pictures", title: S.backup_pictures_title, body: S.backup_pictures_body, symbol: "icloud.and.arrow.up"),
-    Highlight(id: "large-duplicates", title: S.large_duplicates_title, body: S.large_duplicates_body, symbol: "square.on.square"),
+    Highlight(id: "faster-map", title: S.faster_map_title, body: S.faster_map_body, symbol: "map"),
+    // Not on Android, which never had these problems.
+    Highlight(id: "ios-fixes", title: S.ios_fixes_title, body: S.ios_fixes_body, symbol: "wrench.and.screwdriver"),
   ]
 
   /// The cards of the dialog on this server; the page in settings lists them all, as on Android.
