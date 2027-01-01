@@ -33,7 +33,7 @@ import 'package:immich_mobile/utils/semver.dart';
 /// Content-defined: bump it only when publishing a NEW batch, never from the running app
 /// version, and never downward — `shouldShow()` compares it against what the user has already
 /// seen. Must stay above upstream's `SemVer(3, 0, 0)` for the same reason.
-const galleryFeatureMessageRelease = SemVer(major: 6, minor: 1, patch: 1);
+const galleryFeatureMessageRelease = SemVer(major: 6, minor: 1, patch: 0);
 
 /// Highlights for [galleryFeatureMessageRelease].
 ///
@@ -52,5 +52,12 @@ const List<FeatureHighlight> galleryFeatureMessageHighlights = [
   // enum MEMBER rather than a `FeatureHighlight(...)` const construction, and the copy lives in the
   // enum's title/body switch (`t.person_picture_title` / `_body`) instead of titleKey/bodyKey. The
   // seam this file exists for is unchanged: the BATCH and the VERSION stay fork-owned here.
+  FeatureHighlight.personPicture,
+  FeatureHighlight.personSearch,
+  FeatureHighlight.placeSearch,
+  FeatureHighlight.backupPictures,
+  FeatureHighlight.largeDuplicates,
   FeatureHighlight.fasterMap,
+  // Not on iOS: these are fixes of the Android app.
+  FeatureHighlight.androidFixes,
 ];
