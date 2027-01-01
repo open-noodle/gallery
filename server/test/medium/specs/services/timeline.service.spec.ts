@@ -483,6 +483,7 @@ describe(TimelineService.name, () => {
         isTrashed: [],
         livePhotoVideoId: [],
         fileCreatedAt: [],
+        hasDescription: [],
         localOffsetHours: [],
         ownerId: [],
         projectionType: [],
