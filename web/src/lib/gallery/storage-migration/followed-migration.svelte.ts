@@ -9,7 +9,7 @@ export type SeenMigration = {
   /** Not there either when the old copies are deleted: a rollback would need them. */
   batchId?: string;
   plan?: MigrationPlan;
-  /** Files were rolled back after it ended, its own or others. What is left no longer shows how it went. */
+  /** Files were rolled back after it ended, or may have been. What is left no longer shows how it went. */
   endedBeforeRollback?: boolean;
 };
 
@@ -63,12 +63,18 @@ export class FollowedMigration {
   /**
   After a rollback the page is no longer about the migration that ended. It only keeps the batch ID, until all files of
   that very migration are rolled back: the server knows the rest of them by this ID. One that runs is another one.
+  Without an `answer`, the server may have rolled back any of the files.
   */
-  afterRollback(batchId: string, failed: number) {
+  afterRollback(batchId: string, answer?: { total: number; failed: number }) {
     if (this.isRunning || !this.last) {
       return;
     }
-    const isUndone = this.last.batchId === batchId && failed === 0;
+    const isLast = this.last.batchId === batchId;
+    // The server knows no file under this ID. For the last migration, it means that they were rolled back before.
+    if (answer?.total === 0 && !isLast) {
+      return;
+    }
+    const isUndone = isLast && !!answer?.total && answer.failed === 0;
     this.last = this.last.batchId && !isUndone ? { ...this.last, endedBeforeRollback: true } : undefined;
   }
 }
