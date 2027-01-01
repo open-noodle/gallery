@@ -4,10 +4,11 @@ import { InjectKysely } from 'nestjs-kysely';
 import z from 'zod';
 import { DummyValue, GenerateSql } from 'src/decorators.js';
 import { AssetVisibility, VectorIndex } from 'src/enum.js';
+import { tooSmallToRecognize, type MinFaceSize } from 'src/gallery/utils/face-size.js';
 import { probes } from 'src/repositories/database.repository.js';
 import { SearchEmbeddingOptions } from 'src/repositories/search.repository.js';
 import { DB } from 'src/schema/index.js';
-import { anyUuid } from 'src/utils/database.js';
+import { anyUuid, asUuid } from 'src/utils/database.js';
 import { spaceAssetPathBranches, spaceVisibilityGate } from 'src/utils/shared-space-album-scope.js';
 
 // Owner- or Space-scoped face KNN for suggestions, face repair and space matching. Owner recognition runs
@@ -179,5 +180,17 @@ export class FaceSearchRepository {
         .where('cte.distance', '<=', maxDistance)
         .execute();
     });
+  }
+
+  /** Whether recognition must leave this face alone, for the `minFaceSize` setting (src/gallery/utils/face-size.ts). */
+  @GenerateSql({ params: [DummyValue.UUID, { width: 60, previewSize: 1440 }] })
+  async isTooSmallToRecognize(faceId: string, minimum: MinFaceSize): Promise<boolean> {
+    const row = await this.db
+      .selectFrom('asset_face')
+      .select('asset_face.id')
+      .where('asset_face.id', '=', asUuid(faceId))
+      .where((eb) => tooSmallToRecognize(eb, minimum))
+      .executeTakeFirst();
+    return !!row;
   }
 }

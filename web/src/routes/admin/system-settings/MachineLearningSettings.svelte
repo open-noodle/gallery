@@ -8,6 +8,7 @@
   import FormatMessage from '#lib/elements/FormatMessage.svelte';
   import SpatialSceneSettings from '#lib/gallery/admin/SpatialSceneSettings.svelte';
   import PersonCoverSettings from '#lib/gallery/components/admin/person-cover-settings.svelte';
+  import PersonFitSettings from '#lib/gallery/components/admin/person-fit-settings.svelte';
   import VideoFaceSettings from '#lib/gallery/components/admin/video-face-settings.svelte';
   import VideoPetSettings from '#lib/gallery/components/admin/video-pet-settings.svelte';
   import { createPreloadedQuery } from '#lib/queries/client.ts';
@@ -349,6 +350,7 @@
               config.machineLearning.facialRecognition.minFaces}
           />
 
+          <PersonFitSettings bind:configToEdit {config} />
           <VideoFaceSettings bind:configToEdit {config} />
           <PersonCoverSettings bind:configToEdit />
         </div>
