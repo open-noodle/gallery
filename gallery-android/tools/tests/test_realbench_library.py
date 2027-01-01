@@ -1,5 +1,7 @@
 import collections
+import os
 import pathlib
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -14,6 +16,19 @@ try:
     import pictures
 except ImportError:
     pictures = None
+
+
+class ServerTest(unittest.TestCase):
+    def of(self, **env):
+        say = 'import library; print(library.SET, library.PORT, library.PROJECT, library.COPY)'
+        return subprocess.check_output(
+            [sys.executable, '-c', say], cwd=pathlib.Path(library.__file__).parent, env={**os.environ, **env}, text=True).split()
+
+    def test_two_devices_at_once_have_a_server_each_from_the_same_copy(self):
+        one, two = self.of(REALBENCH_SERVER='1'), self.of(REALBENCH_SERVER='2')
+        self.assertEqual(['realbench', '28811', 'gna-testserver-realbench-gallery'], one[:3])
+        self.assertEqual(['realbench2', '28911', 'gna-testserver-realbench2-gallery'], two[:3])
+        self.assertEqual(one[3], two[3])
 
 
 class CopyTest(unittest.TestCase):

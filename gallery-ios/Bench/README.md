@@ -73,6 +73,7 @@ by touch over the 200,000 photos on a throwaway server that Android is measured 
 xcrun devicectl list devices                                          # the UDID
 ../gallery-android/tools/realbench/ios.py UDID v6.1.0                 # results in Bench/real-results
 ../gallery-android/tools/realbench/ios.py SIMULATOR HEAD --trial      # one pass: do the steps still work?
+../gallery-android/tools/realbench/ios.py UDID v6.1.0   # with REALBENCH_SERVER=2 in front: beside a run on another device
 ```
 
 - It **removes Gallery Preview from the device with its data** and never touches the store app. It answers iOS's question about the

@@ -54,7 +54,7 @@ class RealAppBenchmark {
     app.toTop()
     app.scrub(to = 1f, ms = 1_500, andBack = false)
     device.waitForIdle()
-    assertEquals("the oldest photos are there", RealApp.OLDEST, app.year(app.firstPhoto()))
+    assertEquals("the oldest photos are there", RealApp.OLDEST, app.yearOnceIn(RealApp.OLDEST))
     File(arguments.getString("additionalTestOutputDir")!!, "first-sync.json")
       .writeText(JSONObject(mapOf("syncMs" to synced - sent, "peakPssMb" to peak)).toString())
   }
@@ -145,7 +145,7 @@ class RealAppBenchmark {
       app.awaitOne(RealApp.PLACE)
     }
     repeat(2) { app.fling(down = true) }
-    repeat(2) { app.fling(down = false) }
+    app.toListTop(RealApp.PLACE)
     // Home, with half of all photos.
     val one = app.find(RealApp.PLACE, "Berlin")
     timed("place") {
@@ -165,7 +165,7 @@ class RealAppBenchmark {
       app.awaitOne(RealApp.PERSON)
     }
     repeat(3) { app.fling(down = true) }
-    repeat(3) { app.fling(down = false) }
+    app.toListTop(RealApp.PERSON)
     val one = app.find(RealApp.PERSON, "Person 001")
     timed("person") {
       app.tapAt(one)

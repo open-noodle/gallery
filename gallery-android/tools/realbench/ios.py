@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Measures builds of the real iOS app over the library that Android is measured with.
 
-  ios.py DEVICE REF [REF...] [--trial]
+  ios.py DEVICE REF [REF...] [--trial] [--resume PARTIAL]
 
 DEVICE is the UDID of an iPhone, an iPad or a simulator, a REF a tag or a commit. A simulator is only good for --trial, one pass of
 each journey: whether it works, not how fast it is. Results go to gallery-ios/Bench/real-results/DATE/MODEL/N-REF.json.
@@ -168,7 +168,8 @@ def app(ref, simulated):
 
 
 def driver(simulated):
-    data = IOS / 'build' / ('realapp-sim' if simulated else 'realapp')
+    # One for each server: a run beside this one would lose its driver to a new build.
+    data = IOS / 'build' / f"realapp{'-sim' if simulated else ''}{library.SERVER if library.SERVER > 1 else ''}"
     data.parent.mkdir(exist_ok=True)
     subprocess.run(['xcodegen', '-q'], cwd=IOS, check=True)
     xcodebuild(
@@ -313,19 +314,22 @@ def drive(udid, made, name, folder, env):
     return summary(metrics, timed), passes
 
 
-def measure(udid, device, ref, commit, bundle, made, out, folder, env):
+def measure(udid, device, ref, commit, bundle, made, out, folder, env, earlier=None):
     replace_app(udid, bundle, device['simulated'])
     result = {
         'ref': ref, 'commit': commit, 'image': library.IMAGE, 'photos': library.PHOTOS, 'seed': library.SEED, 'library': library.VERSION, 'device': device,
-        'load': [os.getloadavg()[0]], 'journeys': {}}
+        'load': [*(earlier or {}).get('load', []), os.getloadavg()[0]], 'journeys': {}}
     if 'PASSES' in env:
         result['trial'] = True
-    for name in JOURNEYS:
+
+    def measured(name):
         print(f'{ref} {name}', flush=True)
-        result['journeys'][name] = journey(udid, made, name, folder, env, device['simulated'])
+        kept = journey(udid, made, name, folder, env, device['simulated'])
         result['load'].append(round(os.getloadavg()[0], 2))
-    out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps(result, indent=1) + '\n')
+        return kept
+
+    library.journeys(result, JOURNEYS, measured, out, earlier)
+    library.keep(result, out)
 
 
 def main():
@@ -333,7 +337,10 @@ def main():
     parser.add_argument('device')
     parser.add_argument('refs', nargs='+', metavar='REF')
     parser.add_argument('--trial', action='store_true')
+    parser.add_argument('--resume', type=pathlib.Path, metavar='PARTIAL', help='go on from what a run that failed had measured')
     args = parser.parse_args()
+    if args.resume and len(args.refs) > 1:
+        parser.error('--resume goes with one REF')
     try:
         device = about(args.device)
         if device['simulated'] and not args.trial:
@@ -352,9 +359,10 @@ def main():
                 password = lock_accounts()
                 logs = scratch / str(number)
                 logs.mkdir()
+                out = args.resume.with_suffix('.json') if args.resume else folder / f'{len(list(folder.glob("*.json"))) + 1}-{ref[:11]}.json'
                 with door(host, DOOR_PORT, library.PORT) as port:
-                    measure(args.device, device, ref, commit, bundle, made, folder / f'{len(list(folder.glob("*.json"))) + 1}-{ref[:11]}.json', logs, {
-                        'URL': f'http://{host}:{port}', 'EMAIL': library.EMAIL, 'PASSWORD': password, **passes})
+                    measure(args.device, device, ref, commit, bundle, made, out, logs, {
+                        'URL': f'http://{host}:{port}', 'EMAIL': library.EMAIL, 'PASSWORD': password, **passes}, args.resume and library.earlier(args.resume, commit))
         finally:
             library.testserver('down')
         print(folder)

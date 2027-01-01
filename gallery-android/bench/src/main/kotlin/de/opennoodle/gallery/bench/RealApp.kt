@@ -89,6 +89,16 @@ class RealApp(private val device: UiDevice, private val port: Int) {
 
   fun year(photo: String): Int = Regex("\\b(?:19|20)\\d\\d\\b").find(photo)?.value?.toInt() ?: error("no year in \"$photo\"")
 
+  /** The year of the first photo, given time to become [wanted]: after a jump the screen catches up. */
+  fun yearOnceIn(wanted: Int): Int {
+    val end = SystemClock.uptimeMillis() + TIMEOUT
+    while (true) {
+      val year = year(firstPhoto())
+      if (year == wanted || SystemClock.uptimeMillis() > end) return year
+      SystemClock.sleep(200)
+    }
+  }
+
   fun launch() {
     shell("am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n $ACTIVITY")
   }
@@ -228,13 +238,23 @@ class RealApp(private val device: UiDevice, private val port: Int) {
     all.firstOrNull()?.let { Point(it.centerX(), it.centerY()) } ?: missing("${what.pattern()} in the middle")
   }
 
-  /** Where the one that says [name] stands: a little further up, where flings back have not quite come to the top, or down. */
+  /** Flings the list of [what] back until its first one stays where it is. */
+  fun toListTop(what: Pattern) {
+    fun first() = device.findObjects(By.res(what)).firstOrNull()?.let { it.resourceName to it.visibleBounds }
+    repeat(20) {
+      val before = steady { first() }
+      fling(down = false)
+      if (steady { first() } == before) return
+    }
+    fail("the list does not end")
+  }
+
+  /** Where the one that says [name] stands, further down or not. */
   fun find(what: Pattern, name: String): Point {
-    repeat(40) { turn ->
+    repeat(40) {
       val at = still { device.findObjects(By.res(what)).firstOrNull { name in all(it) }?.visibleBounds }
       if (at != null && clear(at)) return Point(at.centerX(), at.centerY())
-      val (from, to) = if (turn < 3) .4f to .7f else .7f to .4f
-      device.swipe(width / 2, (height * from).toInt(), width / 2, (height * to).toInt(), 15)
+      device.swipe(width / 2, (height * .7f).toInt(), width / 2, (height * .4f).toInt(), 15)
       device.waitForIdle()
     }
     missing(name)

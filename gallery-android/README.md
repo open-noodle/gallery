@@ -102,6 +102,7 @@ no upkeep for a new screen, only when a step it takes has moved. CI does not run
 ```bash
 uv run --with pillow --with piexif tools/realbench/library.py up          # once: makes the library, a few minutes
 tools/realbench/run.py SERIAL v6.0.1 HEAD v6.0.1                          # about ten minutes a build
+tools/realbench/run.py SERIAL v6.1.0   # with REALBENCH_SERVER=2 in front: beside a run on another device
 tools/realbench/report.py bench/real-results/DATE/MODEL                   # a table; add it to the pull request
 ```
 

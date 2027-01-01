@@ -170,7 +170,7 @@ import XCTest
       let row = app.cells.element(boundBy: 1)
       times.time("placesMs") { button("Places").tap() } until: { app.navigationBars["Places"].exists && row.exists }
       for _ in 0..<2 { fling(down: true) }
-      for _ in 0..<2 { fling(down: false) }
+      toListTop(app.cells)
       // Home, with half of all photos.
       let place = app.cells.containing(NSPredicate(format: "label BEGINSWITH 'Berlin'")).firstMatch
       reach(place, tries: 30)
@@ -186,7 +186,7 @@ import XCTest
       let people = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Person '"))
       times.time("peopleMs") { button("People").tap() } until: { app.navigationBars["People"].exists && people.firstMatch.exists }
       for _ in 0..<3 { fling(down: true) }
-      for _ in 0..<3 { fling(down: false) }
+      toListTop(people)
       let person = people.matching(NSPredicate(format: "label BEGINSWITH 'Person 001'")).firstMatch
       reach(person)
       times.time("personMs") { person.tap() } until: { photo.exists }
@@ -415,6 +415,18 @@ import XCTest
   }
 
   /// A page's row or button that may be further down, or above.
+  /// Flings a list back until its first row stays where it is.
+  private func toListTop(_ rows: XCUIElementQuery) {
+    func first() -> String { rows.firstMatch.exists ? "\(rows.firstMatch.label) \(rows.firstMatch.frame)" : "" }
+    for _ in 0..<20 {
+      let before = first()
+      fling(down: false)
+      rows.firstMatch.waitUntilStill()
+      if first() == before { return }
+    }
+    XCTFail("the list does not end")
+  }
+
   private func reach(_ element: XCUIElement, tries: Int = 12) {
     let inside = app.windows.firstMatch.frame.insetBy(dx: 0, dy: 130)
     for turn in 0..<tries where !(element.exists && element.isHittable && inside.contains(CGPoint(x: inside.midX, y: element.frame.midY))) {

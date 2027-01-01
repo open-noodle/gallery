@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """Measures builds of the real app over a large library, one after the other on one device.
 
-  run.py SERIAL REF [REF...] [--traces FOLDER] [--trial]
+  run.py SERIAL REF [REF...] [--traces FOLDER] [--trial] [--resume PARTIAL]
 
 A REF is a tag or a commit, measured in the order given. Name one twice, first and last: the difference between its two measurements
 is the noise that report.py holds the others to. Results go to bench/real-results/DATE/MODEL/N-REF.json.
 
 It replaces the app `de.opennoodle.gallery.preview` on the device and everything in it, and never touches the store app. Plug the
-device in, unlock it and leave it alone; about ten minutes a build. A run that is disturbed ends with an error and leaves no result.
+device in, unlock it and leave it alone; about ten minutes a build. A run that is disturbed ends with an error and leaves no result,
+but a .partial that --resume goes on from.
 """
 import argparse
 import datetime
@@ -102,7 +103,7 @@ def compile_with_profile(device):
         raise bench.Unusable(f'the app is not compiled with its profile: {status and status[1]}')
 
 
-def measure(device, build, out, traces, trial=False, sleep=time.sleep, now=time.monotonic):
+def measure(device, build, out, traces, trial=False, sleep=time.sleep, now=time.monotonic, earlier=None):
     bench.require_usable(device)
     if (photos := library.count()) != library.PHOTOS:
         raise bench.Unusable(f'the library has {photos} photos')
@@ -117,25 +118,30 @@ def measure(device, build, out, traces, trial=False, sleep=time.sleep, now=time.
     if trial:
         result['trial'] = True
     del result['device']['compile']  # not for speed here, but by its profile: compile_with_profile
-    for name in ['firstSync', *JOURNEYS]:
+
+    def measured(name):
         bench.cool(device, sleep, now)
         bench.require_usable(device)
         print(f'{build.ref} {name}', flush=True)
         journey(device, name, trial)
         if name == 'firstSync':
             first = json.loads(device.shell('cat', f'{OUT}/first-sync.json'))
-            result['journeys'][name] = {metric: [value] for metric, value in first.items()}
+            kept = {metric: [value] for metric, value in first.items()}
             compile_with_profile(device)
         else:
-            result['journeys'][name] = summary(json.loads(device.shell('cat', f'{OUT}/{DRIVER}-benchmarkData.json')))
+            kept = summary(json.loads(device.shell('cat', f'{OUT}/{DRIVER}-benchmarkData.json')))
             if traces:
                 device.adb('pull', OUT, str(traces / f'{out.stem}-{name}'))
         result['conditions'].append(bench.conditions(device, name))
+        return kept
+
+    if earlier:
+        result['conditions'] = earlier['conditions'] + result['conditions']
+    library.journeys(result, ['firstSync', *JOURNEYS], measured, out, earlier)
     # The driver may not have measured another app than the one that was installed.
     if installed_hash(device) != build.sha256:
         raise bench.Unusable('the app was replaced during the run')
-    out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps(result, indent=1) + '\n')
+    library.keep(result, out)
 
 
 def main():
@@ -144,7 +150,10 @@ def main():
     parser.add_argument('refs', nargs='+', metavar='REF')
     parser.add_argument('--traces', type=pathlib.Path, help='keep the Perfetto traces here (large)')
     parser.add_argument('--trial', action='store_true', help='one pass of each, on an emulator too: whether it works, not how fast it is')
+    parser.add_argument('--resume', type=pathlib.Path, metavar='PARTIAL', help='go on from what a run that failed had measured')
     args = parser.parse_args()
+    if args.resume and len(args.refs) > 1:
+        parser.error('--resume goes with one REF')
     device = Device(args.serial)
     try:
         bench.require_usable(device)
@@ -159,7 +168,8 @@ def main():
         for build in made:
             # The same server for each: as it was made, with nothing of the build before.
             library.up()
-            measure(device, build, folder / f'{len(list(folder.glob("*.json"))) + 1}-{build.ref[:11]}.json', args.traces, args.trial)
+            out = args.resume.with_suffix('.json') if args.resume else folder / f'{len(list(folder.glob("*.json"))) + 1}-{build.ref[:11]}.json'
+            measure(device, build, out, args.traces, args.trial, earlier=args.resume and library.earlier(args.resume, build.commit))
         device.shell('pm', 'clear', APP)
         print(f'report.py {folder}')
     except (bench.Unusable, subprocess.SubprocessError) as problem:

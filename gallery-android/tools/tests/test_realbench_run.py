@@ -66,9 +66,9 @@ class RunTest(unittest.TestCase):
             self.addCleanup(patch.stop)
         self.up = True
 
-    def measure(self, device):
+    def measure(self, device, **more):
         with contextlib.redirect_stdout(io.StringIO()):
-            run.measure(device, self.BUILD, self.out, traces=None, sleep=lambda s: None)
+            run.measure(device, self.BUILD, self.out, traces=None, sleep=lambda s: None, **more)
         return json.loads(self.out.read_text())
 
     def test_every_journey_is_kept_with_what_was_measured(self):
@@ -117,6 +117,34 @@ class RunTest(unittest.TestCase):
 
     def test_a_journey_that_failed_is_no_result(self):
         self.refused(FakeDevice(**{'am instrument': 'java.lang.AssertionError: no viewer\nFAILURES!!!\nTests run: 1,  Failures: 1'}), 'no viewer')
+
+    def test_a_run_that_failed_goes_on_from_what_it_had(self):
+        with mock.patch.object(run, 'journey', side_effect=self.failing_at('place')):
+            self.refused(FakeDevice(), 'place')
+        partial = self.out.with_suffix('.partial')
+        self.assertNotIn('place', json.loads(partial.read_text())['journeys'])
+        ran, real = [], run.journey
+        with mock.patch.object(run, 'journey', side_effect=lambda device, name, trial: (ran.append(name), real(device, name, trial))):
+            result = self.measure(FakeDevice(), earlier=run.library.earlier(partial, 'c0ffee'))
+        self.assertEqual(['firstSync', *run.JOURNEYS[run.JOURNEYS.index('place'):]], ran)
+        self.assertEqual(['firstSync', *run.JOURNEYS], list(result['journeys']))
+        self.assertEqual('place', result['resumedAt'])
+        self.assertFalse(partial.exists())
+
+    def test_only_the_same_build_and_library_go_on(self):
+        partial = self.out.with_suffix('.partial')
+        partial.write_text(json.dumps({'commit': 'another', 'library': run.library.VERSION, 'journeys': {}}))
+        with self.assertRaisesRegex(SystemExit, 'another'):
+            run.library.earlier(partial, 'c0ffee')
+
+    def failing_at(self, broken):
+        real = run.journey
+
+        def journey(device, name, trial):
+            if name == broken:
+                raise bench.Unusable(name)
+            real(device, name, trial)
+        return journey
 
     def test_a_journey_that_was_skipped_is_no_result(self):
         self.refused(FakeDevice(**{'am instrument': 'INSTRUMENTATION_STATUS_CODE: -4\n\nOK (1 test)\n'}), 'skipped')

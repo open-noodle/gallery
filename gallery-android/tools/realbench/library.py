@@ -33,13 +33,16 @@ ALBUMS, BIG_ALBUM = 60, 10_000
 SPACES, BIG_SPACE = 10, 20_000
 MEMORIES = 6
 TRIP = 150  # photos in a row from one place
-PORT = 28811  # far from the ones other sets of testserver.sh take
+# Two devices measured at once have a server each: REALBENCH_SERVER=2 for the second.
+SERVER = int(os.environ.get('REALBENCH_SERVER', 1))
+SET = 'realbench' + (str(SERVER) if SERVER > 1 else '')
+PORT = 28711 + 100 * SERVER  # far from the ones other sets of testserver.sh take
 IMAGE = 'ghcr.io/open-noodle/gallery-server:v6.0.1'
 EMAIL, PASSWORD = 'alice@test.local', 'password'
 CACHE = pathlib.Path.home() / '.cache' / 'gallery-realbench'
 VERSION = 2  # of what is in the library: raise it with a change here, or the old copy is used
 COPY = CACHE / f"{IMAGE.rpartition(':')[2]}-{SEED}-{VERSION}"
-PROJECT = 'gna-testserver-realbench-gallery'
+PROJECT = f'gna-testserver-{SET}-gallery'
 VOLUMES = ('data', 'postgres')
 TAR_IMAGE = 'node:24-alpine'  # the test server's own, so nothing else is pulled
 TESTSERVER = pathlib.Path(__file__).resolve().parents[1] / 'testserver.sh'
@@ -130,7 +133,7 @@ def ping() -> bool:
 
 def testserver(action):
     subprocess.run([TESTSERVER, action, 'gallery'], check=True, env={
-        **os.environ, 'GNA_SET': 'realbench', 'GNA_PORT_OFFSET': str(PORT - 24811), 'GNA_GALLERY_IMAGE': IMAGE})
+        **os.environ, 'GNA_SET': SET, 'GNA_PORT_OFFSET': str(PORT - 24811), 'GNA_GALLERY_IMAGE': IMAGE})
 
 
 class Api:
@@ -305,6 +308,33 @@ def up():
     if (now := count()) != PHOTOS:
         raise SystemExit(f'the library has {now} photos, not {PHOTOS}')
     print(f'{PHOTOS} photos at http://127.0.0.1:{PORT}')
+
+
+def journeys(result, names, measured, out, before=None):
+    """Measures `names` one after the other into `out`. If one fails, what was measured by then stays beside it as `.partial`, and a
+    run given that as `before` signs in again (the first name) and goes on from there."""
+    done = (before or {}).get('journeys', {})
+    partial = out.with_suffix('.partial')
+    partial.parent.mkdir(parents=True, exist_ok=True)
+    if done:
+        result['resumedAt'] = next((name for name in names if name not in done), None)
+    for name in names:
+        new = None if name in done and name != names[0] else measured(name)
+        result['journeys'][name] = done.get(name, new)
+        partial.write_text(json.dumps({**result, 'journeys': {**done, **result['journeys']}}, indent=1) + '\n')
+    result['journeys'] = {name: result['journeys'][name] for name in names}
+
+
+def keep(result, out):
+    out.write_text(json.dumps(result, indent=1) + '\n')
+    out.with_suffix('.partial').unlink(missing_ok=True)
+
+
+def earlier(partial, commit):
+    before = json.loads(pathlib.Path(partial).read_text())
+    if (before['commit'], before['library']) != (commit, VERSION):
+        raise SystemExit(f"{partial} is of {before['commit']} and library {before['library']}, not {commit} and {VERSION}")
+    return before
 
 
 if __name__ == '__main__':
