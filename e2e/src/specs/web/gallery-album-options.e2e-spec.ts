@@ -87,7 +87,16 @@ test.describe('Shared album permissions', () => {
         }
 
         await utils.setAuthCookies(context, accessToken);
-        await page.goto(`/albums/${id}`);
+        const [spaces] = await Promise.all([
+          page.waitForResponse((response) => new URL(response.url()).pathname === '/api/shared-spaces'),
+          page.goto(`/albums/${id}`),
+        ]);
+        expect(await spaces.json()).toContainEqual(
+          expect.objectContaining({
+            id: space.id,
+            members: expect.arrayContaining([expect.objectContaining({ userId, role: spaceRole })]),
+          }),
+        );
         const thumbnail = thumbnailUtils.withAssetId(page, asset.id);
         if (menu === 'photo') {
           await thumbnail.click();
@@ -101,8 +110,12 @@ test.describe('Shared album permissions', () => {
         const remove = page.getByRole('menuitem', { name: 'Remove from album' });
         if (canRemove) {
           await remove.click();
-          await page.getByRole('dialog').getByRole('button', { name: 'Confirm' }).click();
+          if (menu === 'selection') {
+            await page.getByRole('dialog').getByRole('button', { name: 'Confirm' }).click();
+          }
           await expect.poll(() => getAlbumInfo({ id }, auth)).toMatchObject({ assetCount: 0 });
+          await expect(page).toHaveURL(`/albums/${id}`);
+          await expect(thumbnail).toHaveCount(0);
         } else {
           await expect(page.getByRole('menuitem', { name: 'Download' })).toBeVisible();
           await expect(remove).toHaveCount(0);
