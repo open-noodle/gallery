@@ -147,6 +147,7 @@ import de.opennoodle.gallery.feature.search.LocalSearchFaces
 import de.opennoodle.gallery.feature.search.PageSearch
 import de.opennoodle.gallery.feature.search.PageSearchChrome
 import de.opennoodle.gallery.feature.search.PageSearchCount
+import de.opennoodle.gallery.feature.search.PhotoPutsKeyboardAway
 import de.opennoodle.gallery.feature.search.SearchModel
 import de.opennoodle.gallery.feature.search.SearchSession
 import de.opennoodle.gallery.feature.sharing.sharingRows
@@ -180,6 +181,7 @@ import de.opennoodle.gallery.ui.timeline.Levels
 import de.opennoodle.gallery.ui.timeline.LocalFrameHooks
 import de.opennoodle.gallery.ui.timeline.LocalGridPlace
 import de.opennoodle.gallery.ui.timeline.TimelineView
+import de.opennoodle.gallery.ui.timeline.overview.LocalTimelineDrag
 import de.opennoodle.gallery.ui.timeline.overview.OverviewState
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -504,7 +506,7 @@ class BenchApp(private val activity: ComponentActivity, val core: FakeCore, val 
         }
       }
       val searchPage = de.opennoodle.gallery.feature.shell.SearchPage(
-        start = ::startSearch,
+        start = PageSearch.typing(search.typing, ::startSearch),
         chrome = { close ->
           CompositionLocalProvider(LocalSearchFaces provides faces, LocalSearchCovers provides covers) {
             PageSearchChrome(search, close, filtersOpened = filtersAtStart, filtersEditing = filtersAtStart)
@@ -533,9 +535,10 @@ class BenchApp(private val activity: ComponentActivity, val core: FakeCore, val 
         override fun toggleReadOnly() = Unit
       }
     }
+    PhotoPutsKeyboardAway(search.typing) { viewer.opened != null }
     val hub by cleanup.collectAsStateWithLifecycle()
     val hasCleanup = hub?.support?.collectAsStateWithLifecycle()?.value is Support.Supported
-    CompositionLocalProvider(LocalMemoryStage provides memories) {
+    CompositionLocalProvider(LocalMemoryStage provides memories, LocalTimelineDrag provides search.typing::scrolled) {
       Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
         Shell(
           ShellState(

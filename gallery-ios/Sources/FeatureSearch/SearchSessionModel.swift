@@ -52,16 +52,24 @@ public final class SearchSessionModel {
   @ObservationIgnored public var recentPeople: () -> [String] = { [] }
   /// Typing in the field: its text, the panel's list, the recent searches.
   public let typing = TypingModel()
-  /// The keyboard is up: the typing panel stands where the quick filter bar was.
+  /// The keyboard is up: the typing panel shows, on the quick filter bar until something is typed, then in its place.
   public var isTyping = false {
     didSet {
-      if isTyping, !oldValue { typing.opened() }
+      if isTyping, !oldValue {
+        typesOn = false
+        typing.opened()
+      }
       if !isTyping, oldValue {
+        // What is typed into a picker goes with the picker.
+        let keeps = keepsText && typing.panel == nil
         typing.closePanel()
-        typing.closed()
+        typing.closed(keepsText: keeps)
       }
     }
   }
+  @ObservationIgnored private var keepsText = false
+  /// The keyboard was up when a picker or the Filters page put it away: it comes back once they are closed.
+  @ObservationIgnored private var typesOn = false
   /// Albums' and spaces' covers, lent by App; without them a cover is its colour.
   @ObservationIgnored public var thumbs: Thumbs?
   /// The reader is offline or in read-only mode, for the actions typing offers.
@@ -110,6 +118,9 @@ public final class SearchSessionModel {
   /// there are dimmed, and no count is given of them.
   public var showsOther: Bool { isBusy || isFailed && results?.hasAnswer != true }
 
+  /// The keyboard is up with nothing asked, typed or selected: ✕ leaves search in one tap instead of hiding the keyboard.
+  public var leavesAtOnce: Bool { typing.isUntouched && session?.state.isEmpty != false && selectedCount == 0 }
+
   /// Photos are selected in the grid searched.
   public var selectedCount: Int { grid?.selected ?? 0 }
 
@@ -120,6 +131,7 @@ public final class SearchSessionModel {
     if was != now { typing.follow(from: was, to: now) }
     guard let now else {
       isTyping = false
+      typesOn = false
       // ✕, back, another tab: the page's own photos, where they stood before.
       forget()
       options.stop()
@@ -133,6 +145,7 @@ public final class SearchSessionModel {
     let moved = was.map { $0.place != now.place || $0.depth != now.depth } ?? false
     if moved {
       isTyping = false
+      typesOn = false
       typing.text = ""
     }
     loadOptions(now)
@@ -156,6 +169,12 @@ public final class SearchSessionModel {
     grid.searchHeader = { [weak self] spot in
       guard let self else { return AnyView(EmptyView()) }
       return AnyView(SearchCount(model: self, grid: grid, spot: spot))
+    }
+    grid.onDrag = { [weak self] in self?.scrolled() }
+    grid.onOpening = { [weak self] in
+      guard let self, isTyping else { return false }
+      scrolled()
+      return true
     }
     // Results are selectable on every page (C4), lists included.
     if wasSelectable == nil {
@@ -230,6 +249,8 @@ public final class SearchSessionModel {
     results = nil
     if let shown {
       shown.grid.searchHeader = nil
+      shown.grid.onDrag = {}
+      shown.grid.onOpening = { false }
       // What was selected among the results goes with them; a selection that flowed in and never met
       // results stays.
       if !keepsPage { shown.grid.view?.clearSelection() }
@@ -306,6 +327,27 @@ public final class SearchSessionModel {
     change { session in
       if let token { session.state.remove(token) } else { session.state.clearQuery() }
     }
+  }
+
+  /// A finger scrolls the photos: the keyboard makes way for them. What is typed stays in the field, as do the filters: nobody
+  /// asked for it to go, and a tap on the field goes on from there.
+  func scrolled() {
+    guard isTyping else { return }
+    keepsText = true
+    isTyping = false
+    keepsText = false
+  }
+
+  /// A picker or the Filters page opens: the keyboard makes way for it. One opened from another keeps what the first found.
+  func filtersOpened() {
+    typesOn = typesOn || isTyping
+    isTyping = false
+  }
+
+  /// The last of them closed, by its button or by a pull down: the keyboard comes back where it was up, to type on.
+  func filtersClosed() {
+    if typesOn, session != nil { isTyping = true }
+    typesOn = false
   }
 
   public func sort(_ sort: SearchSort) { change { $0.state.setSort(sort) } }

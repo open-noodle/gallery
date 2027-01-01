@@ -58,6 +58,7 @@ struct BenchShell: View {
         let search = SearchSessionModel(SearchFeature(ports))
         search.change = { [model] change in model.changeSearch(change) }
         search.close = { [model] in model.endSearch() }
+        model.searchStarted = { [weak search] in search?.isTyping = true }
         search.name = { if case .person = $0 { "Anna" } else { nil } }
         // `-searchLayout '{"v":1,…}'` is a stored layout of the Filters page;
         // `-searchQuick people,when,favorites` only arranges the quick filters of the first-run layout.
@@ -295,7 +296,11 @@ struct BenchShell: View {
     let viewing = acting?.viewing, model = model, remembering = remembering
     reach.openViewer = { key, rect in viewing?.show(key, rect) }
     reach.viewer = { viewing?.open }
-    reach.startSearch = { model.startSearch() }
+    // Without the keyboard, which the app opens with it: the scenes measure what they measured before, and typing on its own.
+    reach.startSearch = {
+      model.startSearch()
+      searching.isTyping = false
+    }
     reach.endSearch = { model.endSearch() }
     reach.changeSearch = { change in model.changeSearch { change(&$0.state) } }
     reach.typing = { searching.isTyping = $0 }

@@ -300,8 +300,9 @@ private struct CardScroll<V: View>: View {
     owner.rtl = rtl
     owner.yearly = mode == .years
     owner.go = { pos.scrollTo(y: CGFloat($0)) }
-    owner.hold = { [held = $held] on in
+    owner.hold = { [held = $held, s] on in
       if held.wrappedValue != on { held.wrappedValue = on }
+      if on { s.onDrag() }
     }
   }
 
@@ -354,6 +355,7 @@ private struct CardScroll<V: View>: View {
     // Only a finger moves the place the three views share; opening a view never does.
     .onScrollPhaseChange { _, p in
       byHand = p == .tracking || p == .interacting || p == .decelerating
+      if p == .interacting, s.mode == mode { s.onDrag() }
       if p == .idle, s.mode == mode { s.scrollEnded() }
     }
     // The tab bar opens on the way back up here as over the grid.

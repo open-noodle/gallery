@@ -139,7 +139,7 @@ val LocalSearchCovers = staticCompositionLocalOf<(String, Int) -> FacePicture?> 
  */
 @Stable
 internal class TypingUi(val model: TypingModel) {
-  /** The field has the focus: the panel stands where the quick bar was, and ✕ hides the keyboard. */
+  /** The field has the focus: the panel shows, on the quick bar until something is typed, then in its place. */
   var isOpen by mutableStateOf(false)
 
   /**

@@ -40,13 +40,13 @@ public struct ListSearchLayer: View {
         .frame(maxWidth: Approved.Selection.barWidth)
         .padding(.horizontal, 20)
         .padding(.bottom, Approved.Search.bottom)
-        .transition(policy.reduced ? .opacity : .move(edge: .bottom).combined(with: .opacity))
+        .transition(policy.searchField)
         // Toasts stand above the field (6.7.1).
         .onAppear { shell.isSearching = true }
         .onDisappear { shell.isSearching = false }
       }
     }
-    .animation(policy.move(Motion.snappy), value: model.isShown)
+    .animation(policy.searchField(shown: model.isShown), value: model.isShown)
   }
 
   private func field(_ placeholder: StringKey) -> some View {

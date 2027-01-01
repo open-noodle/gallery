@@ -186,7 +186,7 @@ fun ListSearchBar(search: ListSearch, people: List<ListPerson>?, onClose: () -> 
   Box(modifier.fillMaxSize()) {
     Column(
       Modifier.align(Alignment.BottomCenter).fillMaxHeight().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top)).padding(top = 74.dp)
-        .widthIn(max = 512.dp).fillMaxWidth(),
+        .widthIn(max = 512.dp).fillMaxWidth().rising(),
       Arrangement.Bottom,
     ) {
       AnimatedVisibility(

@@ -27,6 +27,8 @@ extension Features {
     }
     searchSession.change = { [weak nav] change in nav?.changeSearch(change) }
     searchSession.close = { [weak nav] in nav?.endSearch() }
+    // The bar's Search opens with the keyboard, as the lists' own searches do.
+    nav.searchStarted = { [weak searchSession] in searchSession?.isTyping = true }
     // People lend their pictures of faces and who was updated last.
     searchSession.faces = people.faces
     // The Filters page's layout and the quick filters, one per device.

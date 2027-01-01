@@ -1,6 +1,8 @@
 package de.opennoodle.gallery.ui.timeline.overview
 
 import android.view.View
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
@@ -16,7 +18,9 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
 import de.opennoodle.gallery.ui.timeline.LocalFrameHooks
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
@@ -64,6 +68,33 @@ interface OverviewListener {
 }
 
 private object NoListener : OverviewListener
+
+/**
+ * Told when a finger begins to scroll the photos, or their months or years, by hand. Never told of a tap, a long press that selects,
+ * or a scroll the app makes. App lends it: while a page is searched the keyboard makes way.
+ */
+val LocalTimelineDrag = staticCompositionLocalOf<() -> Unit> { {} }
+
+/** Watches the finger without taking anything from what lies under it. */
+@Composable
+private fun Modifier.toldOfDrags(): Modifier {
+  val told by rememberUpdatedState(LocalTimelineDrag.current)
+  return pointerInput(Unit) {
+    awaitEachGesture {
+      val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+      while (true) {
+        val changes = awaitPointerEvent(PointerEventPass.Initial).changes
+        val finger = changes.firstOrNull { it.id == down.id } ?: break
+        // Two fingers zoom, and one held still selects.
+        if (!finger.pressed || changes.size > 1 || finger.uptimeMillis - down.uptimeMillis > viewConfiguration.longPressTimeoutMillis) break
+        if (abs(finger.position.y - down.position.y) > viewConfiguration.touchSlop) {
+          told()
+          break
+        }
+      }
+    }
+  }
+}
 
 /** Months and years of [snapshot], made off the main thread. The last one stays until the next is there. */
 @Composable
@@ -119,7 +150,7 @@ fun TimelineLayers(
   }
   val isMoving by remember(state) { derivedStateOf { state.depth.value != state.depth.targetValue || state.depth.value != state.depthOf(state.current) } }
   val isAllCovered by remember(state) { derivedStateOf { state.depth.value <= state.depthOf(Grouping.All) - 1 + UNSEEN } }
-  Box(modifier) {
+  Box(modifier.toldOfDrags()) {
     Layer(state, Grouping.All, policy, isMoving, !isAllCovered) { all(isAllCovered) }
     for (grouping in listOf(Grouping.Months, Grouping.Years)) key(grouping) {
       val isSeen by remember(state) { derivedStateOf { abs(state.depth.value - state.depthOf(grouping)) < 1 - UNSEEN && !(state.isDirect && grouping == Grouping.Months) || state.current == grouping } }

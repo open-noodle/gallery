@@ -46,6 +46,19 @@ struct TypingModelTests {
     #expect(session.state.filters.favoritesOnly && session.state.query == .none, "the filters stay and nothing ran")
   }
 
+  /// Given "kyo" typed, when the photos are scrolled, then the text stays, to go on from.
+  @Test func scrollingThePhotosKeepsTheText() {
+    let typing = TypingModel()
+    typing.opened()
+    typing.text = "kyo"
+    typing.closed(keepsText: true)
+    #expect(typing.text == "kyo")
+    typing.opened()
+    #expect(typing.text == "kyo")
+    typing.closed()
+    #expect(typing.text == "", "hidden by its button, the text goes as before")
+  }
+
   /// Given the field opened and closed again and again, then the albums and spaces typing moves to are followed while it is
   /// open, once, and let go when it closes (each opening once left both lists followed for ever, and every
   /// leftover read each album and space again at every change, slowing every page opened after it).

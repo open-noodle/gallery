@@ -76,6 +76,7 @@ import de.opennoodle.gallery.feature.memories.MemoryPlayer
 import de.opennoodle.gallery.feature.people.PeopleModel
 import de.opennoodle.gallery.feature.people.PeoplePage
 import de.opennoodle.gallery.feature.search.PageSearch
+import de.opennoodle.gallery.feature.search.PhotoPutsKeyboardAway
 import de.opennoodle.gallery.feature.people.PersonModel
 import de.opennoodle.gallery.feature.people.PersonPage
 import de.opennoodle.gallery.feature.settings.AdvancedActions
@@ -122,6 +123,7 @@ import de.opennoodle.gallery.ui.design.shell.BackLayer
 import de.opennoodle.gallery.ui.design.shell.OnBack
 import de.opennoodle.gallery.ui.motion.Duration
 import de.opennoodle.gallery.ui.motion.LocalMotionPolicy
+import de.opennoodle.gallery.ui.timeline.overview.LocalTimelineDrag
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
@@ -220,6 +222,7 @@ private fun SignedIn(
   val covering = remember { Covering() }
   val search = rememberSearchSession(core, session, model)
   WireSearchActions(core, search, model)
+  PhotoPutsKeyboardAway(search.typing) { viewer.opened != null }
   // The selection bar's Search, on every page with a selection bar, those drawing their own too.
   val selectionSearch = remember(core, model, search, settings.readOnly) {
     if (settings.readOnly) null else searchWithSelection(model::navigate, { now -> startSearch(core, now, Policy(readOnly = core.appSettings.state.value.readOnly)) }, search.typing)
@@ -268,7 +271,7 @@ private fun SignedIn(
     CompositionLocalProvider(LocalDevicePictures provides pictures) { Arrival(modifier) { Introduction(graph, core, model, activity) } }
     return
   }
-  CompositionLocalProvider(LocalDevicePictures provides pictures, LocalMemoryStage provides stage, LocalSelectionSearch provides selectionSearch, LocalSearchSession provides search) { Arrival(modifier) { Shell(
+  CompositionLocalProvider(LocalDevicePictures provides pictures, LocalMemoryStage provides stage, LocalSelectionSearch provides selectionSearch, LocalSearchSession provides search, LocalTimelineDrag provides search.typing::scrolled) { Arrival(modifier) { Shell(
     ShellState(
       navigation, capabilities, policy, Connection.of(link), syncing,
       AccountMark(name, color, picture, backup, hasNotice = notice != null),

@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -69,7 +70,8 @@ fun PlaceScreen(
         )
       }
       Box(Modifier.weight(1f)) {
-        val bottom = WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom).asPaddingValues().calculateBottomPadding()
+        // Without the keyboard: it goes as a finger throws the photos, and a grid whose room changes stops.
+        val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
         when (photos) {
           PhotosState.Loading -> Box(Modifier.fillMaxSize().testTag("photos-loading"))
           is PhotosState.Failed -> Note(Icons.Warning, tr(S.failed_to_load_assets), "photos-failed", onRetry = photos.retry)

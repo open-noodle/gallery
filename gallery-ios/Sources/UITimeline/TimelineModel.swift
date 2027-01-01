@@ -242,6 +242,13 @@ public enum TimelineMode: Int, CaseIterable, Codable, Sendable { case years, mon
   /// Search shows its results here: the grid is search's, and the page's own loading, empty and failed states give way to
   /// search's, which says when nothing matches.
   public var isSearching: Bool { searchHeader != nil }
+  /// A finger scrolls what is shown, photos, Months or Years: while searching, the keyboard makes way. Never told of a scroll
+  /// the app makes, as to the top for a new answer.
+  @ObservationIgnored public var onDrag: () -> Void = {}
+  /// A photo is about to open: true while searching with the keyboard up, which then makes way for it and is not back with the page.
+  @ObservationIgnored public var onOpening: () -> Bool = { false }
+  /// How long the keyboard and search's field go down before the photo opens over them.
+  private static let keyboardLead = 0.12
   /// The answer for what is asked now is still to come: the grid shows the last one, dimmed.
   public var isDimmed = false
 
@@ -314,6 +321,7 @@ public enum TimelineMode: Int, CaseIterable, Codable, Sendable { case years, mon
       scrolled(to: y, byHand: byHand, atEnd: v?.pastEnd ?? false)
     }
     v.onScrollEnd = { [weak self] in self?.scrollEnded() }
+    v.onDrag = { [weak self] in self?.onDrag() }
     // A pinch at the top: the title goes to the dates as the rows go up under it, not once the fingers lift.
     v.onPinchScroll = { [weak self] y in
       guard let self else { return }
@@ -323,7 +331,14 @@ public enum TimelineMode: Int, CaseIterable, Codable, Sendable { case years, mon
         withAnimation(MotionPolicy.grid.fade(Motion.base)) { self.photosUnderTitle = y > 1 }
       }
     }
-    v.onOpen = { [weak self] k, r in self?.onOpen(k, r) }
+    v.onOpen = { [weak self, weak v] k, r in
+      guard let self else { return }
+      guard onOpening() else { return onOpen(k, r) }
+      // The keyboard goes before the photo's page is presented, or UIKit brings it back with the page. And a moment before: the
+      // field goes down with the keyboard only until something is presented over it, and would stop halfway.
+      v?.window?.endEditing(true)
+      DispatchQueue.main.asyncAfter(deadline: .now() + Self.keyboardLead) { [weak self] in self?.onOpen(k, r) }
+    }
     v.onVanished = { [weak self] in self?.onVanished($0) }
     v.badges = badges
     v.badgeRules = badgeRules
