@@ -2,6 +2,7 @@
   import type { ComboBoxOption } from '#lib/components/shared-components/Combobox.svelte';
   import SettingsLanguageSelector from '#lib/components/shared-components/settings/SettingsLanguageSelector.svelte';
   import { fallbackLocale, locales } from '#lib/constants.ts';
+  import DescriptionBadgeSetting from '#lib/gallery/description-badge/DescriptionBadgeSetting.svelte';
   import FilterPanelSetting from '#lib/gallery/filter-panel/FilterPanelSetting.svelte';
   import SpaceBadgeSetting from '#lib/gallery/space-badge/SpaceBadgeSetting.svelte';
   import { cropFacesFromAsset } from '#lib/gallery/stores/preferences.store.ts';
@@ -104,6 +105,8 @@
       </Field>
 
       <SpaceBadgeSetting />
+
+      <DescriptionBadgeSetting />
 
       <FilterPanelSetting />
 

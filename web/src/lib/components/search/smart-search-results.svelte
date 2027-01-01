@@ -97,6 +97,7 @@
           ...buildSmartSearchParams({ query, queryAssetId, filters, spaceId, albumIds, withSharedSpaces, language }),
           page,
           size: 100,
+          withExif: true, // the description badge
         },
       });
 

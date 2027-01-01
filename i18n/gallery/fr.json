@@ -2125,6 +2125,8 @@
   "sharing_page_description": "Créez des albums partagés pour partager des photos et des vidéos avec les personnes de votre réseau.",
   "shortcut_cycle_search_mode": "Faire défiler les modes de recherche",
   "shortcut_open_global_search": "Ouvrir la recherche globale",
+  "show_description_badges": "Afficher les icônes de description sur les photos",
+  "show_description_badges_description": "Signale par une icône de texte les photos qui ont une description.",
   "show_faces_from_photo": "Afficher les visages de cette photo",
   "show_more": "Afficher plus",
   "show_profile_faces": "Afficher les visages de profil",
