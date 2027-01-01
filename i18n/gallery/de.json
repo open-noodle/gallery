@@ -1496,6 +1496,8 @@
   "filter_panel_starts_closed": "Filterleiste beim Öffnen immer geschlossen",
   "filter_panel_starts_closed_description": "Jede Seite mit Filtern öffnet sich mit geschlossener Filterleiste. Ausgeschaltet bleibt die Leiste so, wie du sie verlassen hast.",
   "filter_people_by": "Personen filtern nach",
+  "filter_place_body": "Wenn du weit unten in deinen Fotos einen Filter hinzufügst, siehst du jetzt den zeitlich nächsten Treffer statt des neuesten. Entfernst du ihn, bist du wieder dort, wo du warst.",
+  "filter_place_title": "Filter behalten deine Position",
   "filter_remove_chip": "Filter {label} entfernen",
   "filter_result_count": "{count, plural, one {# Ergebnis} other {# Ergebnisse}}",
   "filter_search_locations": "Standorte suchen...",

@@ -92,6 +92,7 @@ class SearchSessionTest {
 
   private class Grid : GridPlace {
     val shown = mutableListOf<TimelineAnchor>()
+    override val wasMoved = false
     override fun position() = TimelineAnchor(RowKey(0, 3), 7, 0)
     override fun show(anchor: TimelineAnchor) {
       shown += anchor
@@ -150,7 +151,7 @@ class SearchSessionTest {
     advanceUntilIdle()
     assertEquals("the page's own photos", 3, album.size())
     assertEquals("where its grid stood when the first filter took its place", TimelineAnchor(RowKey(0, 3), 7, 0), grid.shown.last())
-    assertEquals("each answer from its top: Japan, Chile", 2, grid.shown.size - 1)
+    assertEquals("each answer opens somewhere: Japan, Chile", 2, grid.shown.size - 1)
     assertNull(session.model.value)
     work.cancel()
   }
@@ -238,7 +239,8 @@ class SearchSessionTest {
     server.japan.complete(Unit)
     advanceUntilIdle()
     assertEquals("Japan's answer", 1, album.size())
-    assertEquals(1, grid.shown.size)
+    val nearest = TimelineAnchor(RowKey(0x7000, 0), LocalDate.of(2024, 6, 3).toEpochDay().toInt(), TimelineAnchor.UNDER_HEADER)
+    assertEquals("opened at its photo closest to where the page stood", listOf(nearest), grid.shown)
 
     // Everything cleared: the page's photos, where the grid stood when the filter came.
     model.update { SearchState() }

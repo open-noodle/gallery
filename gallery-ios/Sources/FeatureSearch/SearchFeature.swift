@@ -28,9 +28,11 @@ public final class SearchFeature {
     return now
   }
 
-  /// The results of `state` in `scope`, for the grid of the page whose timeline is `page`.
-  public func timeline(_ scope: SearchScope, _ state: SearchState, on server: SearchServer, beside page: TimelineScope) -> SearchTimeline {
-    SearchTimeline(SearchPlan(scope, state, on: server, clock: clock), beside: page, ports)
+  /// The results of `state` in `scope`, for the grid of the page whose timeline is `page`, read around `near` first.
+  public func timeline(
+    _ scope: SearchScope, _ state: SearchState, on server: SearchServer, beside page: TimelineScope, near: SearchNear? = nil
+  ) -> SearchTimeline {
+    SearchTimeline(SearchPlan(scope, state, on: server, clock: clock), beside: page, ports, near: near)
   }
 
   // MARK: Warm-up

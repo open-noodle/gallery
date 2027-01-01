@@ -62,6 +62,9 @@ interface GridListener {
   /** It moved by [by] pixels and is [offset] from the top. Only what the user did. */
   fun onScrolled(by: Float, offset: Float, atEnd: Boolean) = Unit
 
+  /** The user took it to another place: a scroll, the scrubber, a photo or month chosen elsewhere. */
+  fun onTaken() = Unit
+
   /** The first and the last photo on screen. */
   fun onRange(first: Int, last: Int) = Unit
 
@@ -476,6 +479,7 @@ class TimelineView(context: Context, private val fontScale: Float = context.reso
     scroller.abortAnimation()
     painter.finishReflow()
     model.jumpTo(position)
+    listener.onTaken()
     scrolledBySelf()
   }
 
@@ -577,6 +581,7 @@ class TimelineView(context: Context, private val fontScale: Float = context.reso
   private fun moveTo(y: Double, byUser: Boolean) {
     val by = model.scrollTo(y)
     if (by != 0.0) {
+      listener.onTaken()
       scrubber.moved(clock())
       pictures?.pages?.prepare(emptyList())
       reportEdge()

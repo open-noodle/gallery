@@ -10,7 +10,12 @@ import java.time.YearMonth
  * neighborhood when the photo is gone and nothing else is known, as after the process was killed.
  */
 @Serializable
-data class TimelineAnchor(val row: RowKey, val day: Int, val offset: Int)
+data class TimelineAnchor(val row: RowKey, val day: Int, val offset: Int) {
+  companion object {
+    /** An offset: just under the header, whatever its height. A grid at its very top stands at its first photo there. */
+    const val UNDER_HEADER = Int.MIN_VALUE
+  }
+}
 
 /** What a screen keeps to come back. The index itself is built again. [density] is the grid's own number. */
 @Serializable

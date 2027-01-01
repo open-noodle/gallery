@@ -1507,6 +1507,8 @@
   "filter_panel_starts_closed": "一律以收合篩選面板的狀態開啟",
   "filter_panel_starts_closed_description": "每個具有篩選功能的頁面開啟時，篩選面板皆為收合狀態。關閉此項後，面板會保持您上次離開時的狀態。",
   "filter_people_by": "篩選人物依據",
+  "filter_place_body": "在相片中向下捲動較遠時加入篩選條件，現在會顯示時間上最接近的結果，而不是最新的結果。移除後即可回到原來的位置。",
+  "filter_place_title": "篩選時保留你的位置",
   "filter_remove_chip": "移除「{label}」篩選條件",
   "filter_result_count": "{count, plural, one {# 個結果} other {# 個結果}}",
   "filter_search_locations": "搜尋位置...",

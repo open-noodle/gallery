@@ -8,8 +8,17 @@ export type AssetApiGetTimeBucketRequest = Parameters<typeof import('@immich/sdk
 
 export type TimelineGrouping = 'year' | 'month' | 'day';
 export const DEFAULT_TIMELINE_GROUPING: TimelineGrouping = 'day';
-/** `assetId` narrows it to one photo; `mark` points the month out once it is in view. */
-export type TimelineTemporalAnchor = { year: number; month?: number; assetId?: string; mark?: boolean };
+/**
+`assetId` narrows it to one photo; `mark` points the month out once it is in view. With `nearest` the closest match in
+time will do, and a photo goes to `offset` from the top of the view.
+*/
+export type TimelineTemporalAnchor = {
+  year: number;
+  month?: number;
+  assetId?: string;
+  mark?: boolean;
+  nearest?: { date?: TimelineDateTime; offset?: number };
+};
 
 export type TimelineManagerOptions = Omit<AssetApiGetTimeBucketsRequest, 'bucketSize' | 'size'> & {
   grouping?: TimelineGrouping;

@@ -1494,6 +1494,8 @@
   "filter_panel_starts_closed": "Apri sempre con il pannello dei filtri chiuso",
   "filter_panel_starts_closed_description": "Ogni pagina con filtri si apre con il pannello chiuso. Se disattivato, il pannello resta come lo hai lasciato.",
   "filter_people_by": "Filtra persone per",
+  "filter_place_body": "Se aggiungi un filtro mentre sei più in basso tra le tue foto, ora vedi il risultato più vicino nel tempo e non il più recente. Se lo rimuovi, torni dove eri.",
+  "filter_place_title": "I filtri mantengono la tua posizione",
   "filter_remove_chip": "Rimuovi il filtro {label}",
   "filter_result_count": "{count, plural, one {# risultato} other {# risultati}}",
   "filter_search_locations": "Cerca posizioni...",

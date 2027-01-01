@@ -1,7 +1,9 @@
 import { reactivePageMock as mockPage } from '#lib/gallery/__mocks__/reactive-page.mock.svelte.ts';
 import { sdkMock } from '#lib/gallery/__mocks__/sdk.mock.ts';
+import { authManager } from '#lib/managers/auth-manager.svelte.ts';
 import { globalSearchManager } from '#lib/managers/global-search-manager.svelte.ts';
 import type { TimelineManager } from '#lib/managers/timeline-manager/timeline-manager.svelte.ts';
+import { factory } from '#test/unit/factories.ts';
 import { AssetVisibility } from '@immich/sdk';
 import { flushSync } from 'svelte';
 import type { FilteredTimelineController } from './filtered-timeline-controller.svelte';
@@ -169,6 +171,7 @@ it.each([
 });
 
 it('Photos hands its filters to the search', () => {
+  authManager.setUser(factory.user({ id: 'me' }));
   mockPage.reset('https://gallery.test/photos');
   const controller = create(() => createPhotosTimeline(getTimelineManager));
   controller.onFiltersChange({ ...controller.filters, rating: 4 });

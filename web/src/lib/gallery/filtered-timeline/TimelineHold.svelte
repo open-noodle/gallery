@@ -10,10 +10,12 @@
     scope: string;
     /** The view is still filling in. */
     loading: boolean;
+    /** The view is not yet scrolled to where it opens. */
+    returning?: boolean;
     children: Snippet;
   }
 
-  let { changeKey, scope, loading, children }: Props = $props();
+  let { changeKey, scope, loading, returning = false, children }: Props = $props();
 
   /** A reload that never ends must not leave old photos on screen. */
   const MAX_HOLD_MS = 4000;
@@ -73,7 +75,7 @@
 
   $effect(() => {
     const copy = held;
-    if (!copy || loading) {
+    if (!copy || loading || returning) {
       return;
     }
     let superseded = false;

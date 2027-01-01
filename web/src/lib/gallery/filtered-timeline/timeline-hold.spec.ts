@@ -40,6 +40,18 @@ describe('TimelineHold', () => {
     await vi.waitFor(() => expect(ghosts()).toHaveLength(0));
   });
 
+  it('keeps the old view up until the new one is scrolled to its place', async () => {
+    const { screen, ghosts } = await setup();
+
+    // Both change at once: the wait for the place must not pass for a view that is still filling in.
+    await screen.rerender({ changeKey: 'italy', returning: true });
+    await frames();
+    expect(ghosts()).toHaveLength(1);
+
+    await screen.rerender({ returning: false });
+    await vi.waitFor(() => expect(ghosts()).toHaveLength(0));
+  });
+
   it('hides the copy from queries and the keyboard', async () => {
     const { screen, ghosts } = await setup();
 

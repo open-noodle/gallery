@@ -1,10 +1,10 @@
 import type { TimelineManager } from '#lib/managers/timeline-manager/timeline-manager.svelte.ts';
 import type { TimelineBucketDate, TimelineTemporalAnchor } from '#lib/managers/timeline-manager/types.ts';
+import { clamp } from 'lodash-es';
+import { tick } from 'svelte';
+import { PHOTO_MARGIN, findNearestLoaded, nearestBucketDate } from './nearest-photo';
 import { HEADING_HEIGHT } from './overview/overview-layout';
 import { ringMonth, ringPhoto } from './overview/ring';
-
-/** Keeps the day title above a photo in view. */
-const PHOTO_MARGIN = 72;
 
 type TimelineTemporalAnchorTarget = {
   top: number;
@@ -136,6 +136,52 @@ const scrollTimelineToPhoto = async (
   return true;
 };
 
+/** Goes to the photo, or period, closest to the anchor. False when the photos are not there yet. */
+const scrollToNearest = async (
+  timelineManager: TimelineManager,
+  anchor: TimelineTemporalAnchor,
+  isCancelled: () => boolean,
+): Promise<boolean> => {
+  const { date, offset = PHOTO_MARGIN } = anchor.nearest ?? {};
+  const bucket = nearestBucketDate(timelineManager.timelineBuckets, date ?? anchor);
+  if (!bucket) {
+    // Nothing matches: there is nowhere to go until the filters change again.
+    return true;
+  }
+  const { year, month } = bucket;
+  if (!scrollTimelineToTemporalAnchor(timelineManager, { year, month })) {
+    return false;
+  }
+  if (timelineManager.grouping !== 'day' || month === undefined || !date) {
+    return true;
+  }
+  await timelineManager.loadTimelineMonth({ year, month }, { cancelable: false });
+  if (isCancelled()) {
+    return false;
+  }
+  const asset = findNearestLoaded(timelineManager, date, anchor.assetId);
+  if (!asset) {
+    return true;
+  }
+  const go = () => {
+    const position = timelineManager.getTimelineMonthByAssetId(asset.id)?.findAssetAbsolutePosition(asset.id);
+    if (position) {
+      // The photo itself goes back to its height on screen. Another one is shown whole, under its day title.
+      const lowest = Math.max(PHOTO_MARGIN, timelineManager.viewportHeight - position.height);
+      const at = asset.id === anchor.assetId ? offset : clamp(offset, PHOTO_MARGIN, lowest);
+      timelineManager.scrollTo(clamp(position.top - at, 0, Math.max(0, timelineManager.maxScroll)));
+    }
+  };
+  go();
+  // The page may only now have the height that the loaded month gives it, which cut the scroll short.
+  await tick();
+  if (isCancelled()) {
+    return false;
+  }
+  go();
+  return true;
+};
+
 /**
 Scrolls to the anchor, and points out the photo or month the user clicked in the view before. False while the target
 is not laid out yet, or when it was cancelled. A photo that is no longer there leaves the timeline at its month.
@@ -146,6 +192,9 @@ export async function resolveTemporalAnchor(
   scope: ParentNode | undefined,
   isCancelled: () => boolean,
 ): Promise<boolean> {
+  if (anchor.nearest) {
+    return scrollToNearest(timelineManager, anchor, isCancelled);
+  }
   if (!scrollTimelineToTemporalAnchor(timelineManager, anchor)) {
     return false;
   }

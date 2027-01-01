@@ -19,6 +19,7 @@ enum FeatureHighlight {
   placeSearch(image: 'assets/feature_message/place_search.webp'),
   backupPictures(image: 'assets/feature_message/backup_pictures.webp'),
   largeDuplicates(image: 'assets/feature_message/large_duplicates.webp'),
+  filterPlace(image: 'assets/feature_message/filter_place.webp'),
   androidFixes(image: 'assets/feature_message/android_fixes.webp');
 
   /// Asset path of the feature screenshot, or null to show a placeholder.
@@ -42,6 +43,7 @@ enum FeatureHighlight {
     FeatureHighlight.placeSearch => t.place_search_title,
     FeatureHighlight.backupPictures => t.backup_pictures_title,
     FeatureHighlight.largeDuplicates => t.large_duplicates_title,
+    FeatureHighlight.filterPlace => t.filter_place_title,
     FeatureHighlight.androidFixes => t.android_fixes_title,
   };
 
@@ -58,6 +60,7 @@ enum FeatureHighlight {
     FeatureHighlight.placeSearch => t.place_search_body,
     FeatureHighlight.backupPictures => t.backup_pictures_body,
     FeatureHighlight.largeDuplicates => t.large_duplicates_body,
+    FeatureHighlight.filterPlace => t.filter_place_body,
     FeatureHighlight.androidFixes => t.android_fixes_body,
   };
 }

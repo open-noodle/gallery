@@ -1495,6 +1495,8 @@
   "filter_panel_starts_closed": "Always start with the filter panel closed",
   "filter_panel_starts_closed_description": "Each page with filters opens with its panel closed. Off, the panel stays as you left it.",
   "filter_people_by": "Filter people by",
+  "filter_place_body": "Add a filter while you are far down in your photos and you now see the closest match in time, not the newest one. Remove it and you are back where you were.",
+  "filter_place_title": "Filters keep your place",
   "filter_remove_chip": "Remove {label} filter",
   "filter_result_count": "{count, plural, one {# result} other {# results}}",
   "filter_search_locations": "Search locations...",

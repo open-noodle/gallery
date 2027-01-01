@@ -14,14 +14,35 @@ import UITimeline
   private var headings: Bool?
   /// What the page showed, Years or Months, before relevance put it in All; it comes back with dates.
   private var shown: TimelineMode?
+  /// Where the user is, nil at the very top: kept from one answer to the next until they scroll, so a filter that shows another
+  /// moment, or nothing, does not lose it.
+  private var place: Stand?
+  /// Where the results shown opened; nil while the page's own photos are shown.
+  private var opened: Opened?
+  private struct Opened { let at: Stand? }
 
   public init(_ grid: TimelineModel) { self.grid = grid }
 
-  /// Shows `source`'s results from when they are read; those of the source before stay until then.
+  /// Where the next results are to open, and how much of them to read first. Nil: from their top.
+  func near() -> SearchNear? {
+    if let opened {
+      let now = grid.stand
+      let isUntouched = grid.index.size == 0 || (now.map { $0.isAt(opened.at) } ?? (opened.at == nil))
+      if !isUntouched { place = now }
+    } else {
+      place = grid.stand
+    }
+    return place.map { SearchNear(day: $0.day, photos: grid.screenful, months: grid.mode == .all ? 1 : grid.mode == .months ? 12 : .max) }
+  }
+
+  /// Shows `source`'s results from when they are read, where `near` said; those of the source before stay until then.
   public func show(_ source: SearchTimeline) {
     running?.cancel()
     let results = SearchResults(source)
-    results.onIndex = { [grid] index, isOther in grid.cover(index, fresh: isOther) }
+    results.onIndex = { [weak self, grid] index, isOther in
+      grid.cover(index, fresh: isOther, at: isOther && source.opensNear ? self?.place : nil)
+      if isOther { self?.opened = Opened(at: grid.stand) }
+    }
     grid.onReach = { [weak results] in results?.reach($0) }
     self.results = results
     running = Task { await results.run() }
@@ -33,6 +54,8 @@ import UITimeline
     running?.cancel()
     running = nil
     results = nil
+    self.place = nil
+    opened = nil
     grid.onReach = nil
     flows(false)
     grid.uncover(at: place)

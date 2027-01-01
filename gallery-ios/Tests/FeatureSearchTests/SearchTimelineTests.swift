@@ -165,6 +165,69 @@ struct SearchTimelineTests {
     #expect(source.answer.value.total == 3 && source.answer.value.months.map(\.count) == [2, 1])
   }
 
+  /// Given 24 months and a user in the thirteenth, when the results open there, then the months around it are read before any is
+  /// shown, the first list has them all, and every later one has the earlier one's rows together, in the end all in order.
+  @Test func aLongAnswerIsReadFromWhereTheUserIs() async throws {
+    let months = (0..<24).map { SearchMonth("\(2024 - $0 / 12)-\(12 - $0 % 12)", 3) }
+    var rows: [String: [ServerResult]] = [:]
+    for (i, m) in months.enumerated() {
+      let day = "\(m.year)-\(m.month)-"
+      rows["\(m.year)-\(m.month)"] = [25, 15, 5].enumerated().map { result(i * 3 + $0.offset, day + "\($0.element)") }
+    }
+    let calls = FakeResults(months: months, rows: rows)
+    let day = CalendarDay(year: 2023, month: 12, day: 15).number
+    let source = SearchTimeline(plan(), beside: .main(.both), ports(calls), near: SearchNear(day: day, photos: 4))
+    #expect(source.opensNear)
+    let reader = Reader(source)
+    await reader.until { $0.last?.count == 72 && source.answer.value.isComplete }
+    // One month on both sides of the closest three, and one more for four photos.
+    #expect(Set(calls.asked.withLock { $0.month }.prefix(7)) == Set(months[9...15].map(FakeResults.key)))
+    let shown = reader.all.compactMap { if case let .ready(s) = $0 { s } else { nil } }
+    let first = try #require(shown.first)
+    #expect(first.count >= 21 && days(first).contains("2023-12-15"))
+    let all = (0..<72).map { RowKey(server: asset($0)).low }
+    #expect(shown.last?.keysLow == all, "in order, whatever came first")
+    for s in shown {
+      let from = try #require(all.firstIndex(of: s.keysLow[0]))
+      #expect(Array(all[from..<from + s.count]) == s.keysLow, "no hole in between")
+    }
+  }
+
+  @Test func theMonthsReadFirst() {
+    let months = (0..<24).map { SearchMonth("\(2024 - $0 / 12)-\(12 - $0 % 12)", 3) }
+    func range(_ year: Int, _ month: Int, _ photos: Int, _ least: Int = 1) -> Range<Int> {
+      SearchNear(day: CalendarDay(year: year, month: month, day: 5).number, photos: photos, months: least).range(months)
+    }
+    #expect(range(2023, 12, 1) == 10..<15)
+    #expect(range(2023, 12, 1, 5) == 7..<18)
+    #expect(range(2023, 12, 1, .max) == 0..<24)
+    #expect(range(2023, 12, 10_000) == 0..<24)
+    #expect(range(2030, 1, 1) == 0..<3, "newer than all of it")
+    #expect(range(2010, 1, 1).upperBound == 24)
+    #expect(SearchNear(day: 0, photos: 1).range([]) == 0..<0)
+  }
+
+  /// Given pages that have no months, when the results open where the user is, then the pages down to there are read before any is
+  /// shown; one too far down opens at its top, and so does relevance.
+  @Test func pagesAreReadDownToWhereTheUserIs() async throws {
+    let pages = (0..<15).map { p in (0..<100).map { result(p * 100 + $0, "2024-01-\(28 - p)") } }
+    func open(_ day: Int, _ text: String? = nil) async -> (SearchTimeline, Int) {
+      let p = plan(on: text == nil ? .stock : gallery) { if let text { $0.submit(text) } }
+      let near = SearchNear(day: CalendarDay(year: 2024, month: 1, day: day).number, photos: 10)
+      let source = SearchTimeline(p, beside: .main(.both), ports(FakeResults(pages: pages, total: 1500)), near: near)
+      let reader = Reader(source)
+      await reader.until { $0.last != nil }
+      let first = reader.all.lazy.compactMap { if case let .ready(s) = $0 { s.count } else { nil } }.first
+      return (source, first ?? 0)
+    }
+    let (near, read) = await open(24)
+    #expect(near.opensNear && read == 600)
+    let (far, most) = await open(2)
+    #expect(!far.opensNear && most == SearchTimeline.far * 100)
+    let (ranked, one) = await open(24, "dog")
+    #expect(!ranked.opensNear && one == 100)
+  }
+
   /// Given stock Immich, whose pages have no months, then rows stand in the order of their days, newest first or oldest first,
   /// the months are counted from them, and the total is asked for.
   @Test(arguments: [SearchSort.newest, .oldest])

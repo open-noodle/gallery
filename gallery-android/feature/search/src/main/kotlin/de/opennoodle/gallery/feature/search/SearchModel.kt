@@ -1,6 +1,7 @@
 package de.opennoodle.gallery.feature.search
 
 import de.opennoodle.gallery.core.api.AppSettingsPort
+import de.opennoodle.gallery.core.api.PagePlace
 import de.opennoodle.gallery.core.api.SearchSettings
 import de.opennoodle.gallery.core.api.TimelineScope
 import de.opennoodle.gallery.core.rest.search.Options
@@ -20,6 +21,7 @@ import de.opennoodle.gallery.core.rest.search.SearchServer
 import de.opennoodle.gallery.core.rest.search.SearchState
 import de.opennoodle.gallery.core.rest.search.SearchTiming
 import de.opennoodle.gallery.core.rest.search.Section
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
@@ -27,6 +29,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -104,13 +107,24 @@ class SearchModel(
 
   val prefs: StateFlow<SearchSettings> = settings.state.map { it.search }.stateIn(work, SharingStarted.Eagerly, settings.state.value.search)
 
+  /** Where the user is in the page searched: the next answer opens there. */
+  var place: suspend () -> PagePlace? = { null }
+
   init {
     work.launch {
-      core.results.collect { results ->
-        if (results.loading || results.source == null || results.forState != core.state.value) return@collect
+      core.results.collectLatest { results ->
+        if (results.loading || results.source == null || results.forState != core.state.value) return@collectLatest
         val now = _index.value
-        if (now != null && now.results.round == results.round && now.results.forState == results.forState) return@collect
-        _index.value = ResultsIndex(results, work, beside, zone, page = { number -> core.page(number, results) }) { month -> core.bucket(month, results) }
+        if (now != null && now.results.round == results.round && now.results.forState == results.forState) return@collectLatest
+        val next = ResultsIndex(results, work, beside, zone, page = { number -> core.page(number, results) }) { month -> core.bucket(month, results) }
+        try {
+          place()?.let { next.open(it) }
+        } catch (asked: CancellationException) {
+          // Another question meanwhile.
+          next.close()
+          throw asked
+        }
+        _index.value = next
         now?.close()
       }
     }

@@ -51,7 +51,8 @@ export const galleryTimeBucketHandlers = (data: MockData): Handlers => ({
       const key = bucketKey(asset.fileCreatedAt, size);
       counts.set(key, (counts.get(key) ?? 0) + 1);
     }
-    return { json: Array.from(counts, ([key, count]) => ({ timeBucket: `${key}T00:00:00.000Z`, count })) };
+    // A plain date, as the server sends it.
+    return { json: Array.from(counts, ([timeBucket, count]) => ({ timeBucket, count })) };
   },
 
   getTimeBucket: ({ params }) => {

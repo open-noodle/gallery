@@ -1,12 +1,18 @@
 package de.opennoodle.gallery.feature.search
 
+import de.opennoodle.gallery.core.api.AssetDetails
+import de.opennoodle.gallery.core.api.AssetKind
+import de.opennoodle.gallery.core.api.PagePlace
 import de.opennoodle.gallery.core.api.TileFlags
+import de.opennoodle.gallery.core.api.TimelineAnchor
 import de.opennoodle.gallery.core.api.TimelineCapability
 import de.opennoodle.gallery.core.api.TimelineOrder
 import de.opennoodle.gallery.core.api.TimelineState
 import de.opennoodle.gallery.core.api.thumbhashColor
 import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.core.model.AppException
+import de.opennoodle.gallery.core.model.AssetRef
+import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.core.model.RowKey
 import de.opennoodle.gallery.core.rest.search.Results
 import de.opennoodle.gallery.core.rest.search.ResultsSource
@@ -29,6 +35,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
@@ -347,5 +354,80 @@ class ResultsIndexTest {
     assertEquals(TimelineOrder.OldestFirst, oldest.snapshot!!.order)
     val added = ResultsIndex(browse.copy(byUpload = true, buckets = emptyList()), work()) { emptyList() }
     assertEquals(TimelineOrder.LastAddedFirst, added.snapshot!!.order)
+  }
+
+  /** Where the user is: a photo of the page, which the answer may have. */
+  private fun place(day: String, id: Int? = null, offset: Int = 33, hour: Int = 12): PagePlace {
+    val row = RowKey(0, 77)
+    val time = day(day).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli() + hour * 3_600_000L
+    val remote = RemoteId(0x1000L + (id ?: 0xFFF), (id ?: 0xFFF).toLong())
+    val photo = AssetDetails(
+      AssetRef(row, remote), null, AssetKind.Image, "", time, time, null, null, null, false, false, null, false, false, null, null, null, null, null, null, null, 0,
+    )
+    return PagePlace(TimelineAnchor(row, day(day).toEpochDay().toInt(), offset), photo)
+  }
+
+  /** Two years of months of three photos each: the 5th, the 15th and the 25th. */
+  private val long = (0 until 24).map { LocalDate.of(2024, 12, 1).minusMonths(it.toLong()) }
+  private fun longMonth(text: String): List<SearchHit> {
+    val m = long.indexOf(day(text))
+    return listOf(25, 15, 5).mapIndexed { i, d -> hit(m * 3 + i, long[m].withDayOfMonth(d)) }
+  }
+  private val longAnswer = browse.copy(buckets = long.map { SearchBucket("$it", 3) }, total = 72)
+
+  /**
+   * Given an answer of 24 months, when it opens where the user is, then only the months around that day are read first, and it opens at the
+   * same photo, at its height, or else at the closest in time, also in the month before or after.
+   */
+  @Test
+  fun `an answer opens at the photo the user is at, or the closest in time, with only the months around it read`() = runTest {
+    val asked = mutableListOf<String>()
+    suspend fun openAt(place: PagePlace, answer: Results = longAnswer): TimelineAnchor? {
+      asked.clear()
+      val index = ResultsIndex(answer, work()) { month -> asked += month; longMonth(month) }
+      index.open(place)
+      return index.opensAt
+    }
+    val m = long.indexOf(day("2023-10-01"))
+    val same = openAt(place("2023-10-15", id = m * 3 + 1))!!
+    assertEquals(TimelineAnchor(ResultsIndex.keyOf(longMonth("2023-10-01")[1])!!, day("2023-10-15").toEpochDay().toInt(), 33), same)
+    assertEquals(setOf("2023-09-01", "2023-10-01", "2023-11-01", "2024-11-01", "2024-12-01"), asked.toSet())
+    val other = openAt(place("2023-10-18"))!!
+    assertEquals(day("2023-10-15").toEpochDay().toInt() to TimelineAnchor.UNDER_HEADER, other.day to other.offset)
+    assertEquals("over the end of the month", day("2023-11-05").toEpochDay().toInt(), openAt(place("2023-10-31"))!!.day)
+    val gap = longAnswer.copy(buckets = longAnswer.buckets!!.filter { it.month != "2023-10-01" })
+    assertEquals("a month without any", day("2023-09-25").toEpochDay().toInt(), openAt(place("2023-10-10"), gap)!!.day)
+    assertNull("nothing matches", openAt(place("2023-10-10"), longAnswer.copy(buckets = emptyList(), total = 0)))
+    assertEquals("older than all of it: its last", day("2023-01-05").toEpochDay().toInt(), openAt(place("2019-10-10"))!!.day)
+  }
+
+  @Test
+  fun `within the closest day the photo closest in time`() = runTest {
+    val noon = hit(1, day("2024-06-03"))
+    val late = SearchHit(UUID(0x3000L, 1).toString(), null, false, noon.localTime!! + 7 * 3_600_000L, false, null, null, null, "timeline", null)
+    val index = ResultsIndex(browse, work()) { month -> if (month == "2024-06-01") listOf(late, noon) else emptyList() }
+    index.open(place("2024-06-03", hour = 18))
+    assertEquals(ResultsIndex.keyOf(late), index.opensAt!!.row)
+    val again = ResultsIndex(browse, work()) { month -> if (month == "2024-06-01") listOf(late, noon) else emptyList() }
+    again.open(place("2024-06-03", hour = 9))
+    assertEquals(ResultsIndex.keyOf(noon), again.opensAt!!.row)
+  }
+
+  @Test
+  fun `pages are read down to where the user is, not without end, and relevance opens at its top`() = runTest {
+    val pages = Pages((0 until 15).map { p -> (0 until 100).map { hit(p * 100 + it, LocalDate.of(2024, 12, 28).minusDays(p.toLong())) } })
+    suspend fun openAt(day: String, order: SearchOrder = SearchOrder.Newest): TimelineAnchor? {
+      pages.asked.clear()
+      val index = ResultsIndex(pages.first(order, if (order == SearchOrder.Relevance) ResultsSource.Smart else ResultsSource.Metadata), work(), page = pages.read) { error("no months") }
+      index.open(place(day))
+      return index.opensAt
+    }
+    assertEquals(day("2024-12-24").toEpochDay().toInt(), openAt("2024-12-24")!!.day)
+    assertTrue("${pages.asked}", 6 in pages.asked)
+    assertNull("too far down: from the top", openAt("2020-01-01"))
+    assertTrue("${pages.asked}", pages.asked.max() <= ResultsIndex.FAR + ResultsIndex.AHEAD)
+    assertNull(openAt("2024-12-24", SearchOrder.Relevance))
+    pages.failing = true
+    assertNull("a page that fails does not hold the answer back", openAt("2024-12-24"))
   }
 }

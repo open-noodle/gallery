@@ -132,7 +132,11 @@ class TimelineState internal constructor(level: Int?, private var anchor: Timeli
   /** Puts [anchor]'s photo where it stood, its offset kept, once the next list is shown. */
   fun showNext(anchor: TimelineAnchor) {
     wanted = anchor
+    wasMoved = false
   }
+
+  /** The user took it elsewhere since [showNext]. */
+  internal var wasMoved = false
 
   /** Where the grid stands to the pixel, to be put back there by [showNext]: at the very top, its first photo under the header. */
   fun standing(): TimelineAnchor? {
@@ -313,6 +317,7 @@ fun Timeline(
       object : GridPlace {
         override fun position() = state.standing()
         override fun show(anchor: TimelineAnchor) = state.showNext(anchor)
+        override val wasMoved get() = state.wasMoved
       },
     )
     onDispose { held.close() }
@@ -336,6 +341,11 @@ private class Relay(private val to: GridListener, private val state: TimelineSta
     state.first = first
     state.last = last
     to.onRange(first, last)
+  }
+
+  override fun onTaken() {
+    state.wasMoved = true
+    to.onTaken()
   }
 
   override fun onLevel(level: Int) {
