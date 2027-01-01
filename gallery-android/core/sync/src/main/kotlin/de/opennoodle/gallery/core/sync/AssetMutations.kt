@@ -46,6 +46,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -74,6 +77,10 @@ class AssetMutations(
 
   private val lock = Any()
   private val running = ArrayList<Running>()
+
+  // Room for many, so that nobody who listens holds a change up.
+  private val _favorites = MutableSharedFlow<Mutation.SetFavorite>(extraBufferCapacity = 64)
+  override val favorites: Flow<Mutation.SetFavorite> = _favorites.asSharedFlow()
 
   override fun start(mutation: Mutation): Deferred<MutationResult> {
     // The session that asked, even if it is over by the time this runs.
@@ -111,6 +118,7 @@ class AssetMutations(
       }
       task.end(cancelled = result.declined)
       if (result.done.isNotEmpty() || result.isSuccess) onChanged()
+      if (mutation is Mutation.SetFavorite && result.done.isNotEmpty()) _favorites.emit(Mutation.SetFavorite(result.done, mutation.favorite))
       return result
     } catch (e: CancellationException) {
       task.end(cancelled = true)
