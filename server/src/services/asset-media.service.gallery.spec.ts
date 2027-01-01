@@ -1,10 +1,14 @@
+import type { Readable } from 'node:stream';
 import { DiskStorageBackend } from 'src/backends/disk-storage.backend.js';
+import { AssetMediaStatus } from 'src/dtos/asset-media-response.dto.js';
 import { AssetMediaCreateDto } from 'src/dtos/asset-media.dto.js';
 import { MapAsset } from 'src/dtos/asset-response.dto.js';
 import { AssetFileType, JobName } from 'src/enum.js';
 import { storageBackends } from 'src/gallery/utils/storage-backends.js';
 import { StorageRepository } from 'src/repositories/storage.repository.js';
 import { AssetMediaService } from 'src/services/asset-media.service.js';
+import { ASSET_CHECKSUM_CONSTRAINT } from 'src/utils/database.js';
+import { AuthFactory } from 'test/factories/auth.factory.js';
 import { authStub } from 'test/fixtures/auth.stub.js';
 import { ServiceMocks, newTestService } from 'test/utils.js';
 
@@ -19,13 +23,14 @@ const assetEntity = Object.freeze({ id: 'id_1', ownerId: authStub.user1.user.id 
   isFavorite: boolean;
 };
 
+// /dev/null reads as an empty file
 const newFile = () => ({
   uuid: 'random-uuid',
   originalPath: '/dev/null',
   mimeType: 'image/heic',
   checksum: Buffer.from('file hash', 'utf8'),
   originalName: 'asset_1.HEIC',
-  size: 42,
+  size: 0,
 });
 
 const newSidecarFile = () => ({
@@ -68,6 +73,10 @@ describe('AssetMediaService.uploadAsset on an S3 write backend', () => {
     (storageBackends as any).writeBackendType = previousWriteBackendType;
   });
 
+  /** What this server is about to delete, on its disk or in the bucket. */
+  const queuedForDeletion = () =>
+    mocks.job.queue.mock.calls.flatMap(([job]) => (job.name === JobName.FileDelete ? job.data.files : []));
+
   it('uploads the original, points the asset at its key and deletes the local file', async () => {
     const file = newFile();
 
@@ -85,77 +94,131 @@ describe('AssetMediaService.uploadAsset on an S3 write backend', () => {
     expect(s3Backend.delete).not.toHaveBeenCalled();
   });
 
-  it('queues the uploaded S3 original for deletion when post-upload processing fails', async () => {
-    const file = newFile();
-    const error = new Error('failed after s3 upload');
-    mocks.event.emit.mockRejectedValue(error);
+  // The asset exists while its file is sent to the bucket, which can take minutes. Any other upload of the same file is
+  // answered as a duplicate of it meanwhile, and a client may delete its own copy on that answer (the CLI's --delete).
+  it('keeps an asset that a duplicate was answered with when the bucket then refuses its file', async () => {
+    const put = Promise.withResolvers<void>();
+    s3Backend.put.mockReturnValueOnce(put.promise);
+    mocks.asset.create
+      .mockResolvedValueOnce(assetEntity)
+      .mockRejectedValueOnce(
+        Object.assign(new Error('unique key violation'), { constraint_name: ASSET_CHECKSUM_CONSTRAINT }),
+      );
+    mocks.asset.getUploadAssetIdByChecksum.mockResolvedValue(assetEntity.id);
 
-    await expect(sut.uploadAsset(authStub.user1, createDto, file)).rejects.toThrow(error);
-
-    expect(s3Backend.put).toHaveBeenCalledWith(expectedKey, expect.anything(), {
-      contentType: 'application/octet-stream',
+    const first = sut.uploadAsset(authStub.user1, createDto, newFile());
+    await vi.waitFor(() => expect(s3Backend.put).toHaveBeenCalled());
+    const second = { ...newFile(), originalPath: 'fake_path/second.heic' };
+    await expect(sut.uploadAsset(authStub.user1, createDto, second)).resolves.toEqual({
+      id: assetEntity.id,
+      status: AssetMediaStatus.DUPLICATE,
     });
-    expect(mocks.galleryAsset.saveUploadMove).toHaveBeenCalledWith(
-      { id: assetEntity.id, from: '/dev/null', to: expectedKey },
-      undefined,
-    );
-    expect(mocks.asset.remove).toHaveBeenCalledWith({ id: assetEntity.id });
-    // FileDelete routes a relative key to the S3 backend (StorageService.handleDeleteFiles)
+    put.reject(new Error('s3 put failed'));
+    await Promise.allSettled([first]);
+
+    expect(mocks.asset.remove).not.toHaveBeenCalled();
+    expect(queuedForDeletion()).toEqual([second.originalPath, undefined]);
+    expect(mocks.storage.unlink).not.toHaveBeenCalled();
+    await expect(first).resolves.toEqual({ id: assetEntity.id, status: AssetMediaStatus.CREATED });
     expect(mocks.job.queue).toHaveBeenCalledWith({
-      name: JobName.FileDelete,
-      data: { files: [expectedKey, undefined] },
+      name: JobName.AssetExtractMetadata,
+      data: { id: assetEntity.id, source: 'upload' },
     });
-    expect(mocks.user.updateUsage).not.toHaveBeenCalled();
+    expect(mocks.event.emit).toHaveBeenCalledWith('AssetCreate', expect.objectContaining({ asset: assetEntity }));
   });
 
-  it('keeps the uploaded S3 objects when removing the incomplete asset row fails', async () => {
-    const error = new Error('failed after s3 upload');
-    mocks.event.emit.mockRejectedValue(error);
-    mocks.asset.remove.mockRejectedValue(new Error('remove failed'));
+  describe.each([
+    { where: 'in the bucket', move: () => s3Backend.put.mockResolvedValue(void 0) },
+    {
+      where: 'on disk, where a failed move left it',
+      move: () => s3Backend.put.mockRejectedValue(new Error('s3 put failed')),
+    },
+  ])('when a step after the move fails and the file is $where', ({ move }) => {
+    it.each([
+      {
+        step: 'queuing the metadata job',
+        fail: (error: Error) =>
+          mocks.job.queue.mockImplementation(({ name }) =>
+            name === JobName.AssetExtractMetadata ? Promise.reject(error) : Promise.resolve(),
+          ),
+      },
+      {
+        step: 'adding the asset to the shared link',
+        fail: (error: Error) => mocks.sharedLink.addAssets.mockRejectedValue(error),
+      },
+      { step: 'the AssetCreate event', fail: (error: Error) => mocks.event.emit.mockRejectedValue(error) },
+    ])('keeps the asset and its files, and reports the failure ($step)', async ({ fail }) => {
+      const auth = AuthFactory.from(authStub.user1.user).sharedLink({ allowUpload: true }).build();
+      const error = new Error('failed after the move');
+      move();
+      mocks.sharedLink.addAssets.mockResolvedValue([]);
+      fail(error);
 
-    await expect(sut.uploadAsset(authStub.user1, createDto, newFile(), newSidecarFile())).rejects.toThrow();
+      await expect(sut.uploadAsset(auth, createDto, newFile(), newSidecarFile())).rejects.toThrow(error);
+
+      expect(mocks.asset.remove).not.toHaveBeenCalled();
+      expect(queuedForDeletion()).toEqual([]);
+    });
+  });
+
+  it('fails the upload and removes the asset when the server cannot read the file it received', async () => {
+    const file = { ...newFile(), originalPath: 'fake_path/unreadable.heic' };
+    // the real one reads the file while it sends it
+    s3Backend.put = vi.fn(async (_key: string, stream: Readable) => {
+      await stream.toArray();
+    });
+    mocks.asset.getById.mockResolvedValue({ ...assetEntity, originalPath: file.originalPath, files: [] } as any);
+
+    await expect(sut.uploadAsset(authStub.user1, createDto, file)).rejects.toThrow('ENOENT');
 
     expect(mocks.asset.remove).toHaveBeenCalledWith({ id: assetEntity.id });
-    expect(mocks.job.queue).not.toHaveBeenCalledWith({
-      name: JobName.FileDelete,
-      data: { files: [expectedKey, expectedSidecarKey] },
-    });
-    expect(s3Backend.delete).not.toHaveBeenCalled();
+    expect(queuedForDeletion()).toEqual([file.originalPath, undefined]);
+    expect(mocks.job.queue).not.toHaveBeenCalledWith(expect.objectContaining({ name: JobName.AssetExtractMetadata }));
   });
 
-  it('keeps the uploaded S3 objects and removes the asset when the save has an unknown outcome', async () => {
-    const error = new Error('connection lost during COMMIT');
-    mocks.galleryAsset.saveUploadMove.mockRejectedValue(error);
+  it('removes the asset and its files when a step before the move fails, as on disk', async () => {
+    const error = new Error('failed after asset create');
+    mocks.asset.upsertExif.mockRejectedValue(error);
 
     await expect(sut.uploadAsset(authStub.user1, createDto, newFile(), newSidecarFile())).rejects.toThrow(error);
 
+    expect(s3Backend.put).not.toHaveBeenCalled();
+    expect(mocks.asset.remove).toHaveBeenCalledWith({ id: assetEntity.id });
+    expect(queuedForDeletion()).toEqual(['/dev/null', '/dev/null']);
+  });
+
+  it('accepts the upload and deletes nothing when the save has an unknown outcome', async () => {
+    mocks.galleryAsset.saveUploadMove.mockRejectedValue(new Error('connection lost during COMMIT'));
+
+    await expect(sut.uploadAsset(authStub.user1, createDto, newFile(), newSidecarFile())).resolves.toEqual({
+      id: assetEntity.id,
+      status: AssetMediaStatus.CREATED,
+    });
+
     expect(s3Backend.delete).not.toHaveBeenCalled();
     expect(mocks.storage.unlink).not.toHaveBeenCalled();
-    expect(mocks.asset.remove).toHaveBeenCalledWith({ id: assetEntity.id });
-    // the caller's cleanup of the local files, which the move left in place
-    expect(mocks.job.queue).toHaveBeenCalledWith({
-      name: JobName.FileDelete,
-      data: { files: ['/dev/null', '/dev/null'] },
-    });
-    expect(mocks.user.updateUsage).not.toHaveBeenCalled();
+    expect(mocks.asset.remove).not.toHaveBeenCalled();
+    expect(queuedForDeletion()).toEqual([]);
   });
 
-  it('preserves the original upload error when deleting an unsaved S3 object fails', async () => {
-    const error = new Error('s3 put failed');
-    s3Backend.put.mockRejectedValue(error);
+  it('accepts the upload and logs both errors when deleting an unsaved S3 object fails', async () => {
+    s3Backend.put.mockRejectedValue(new Error('s3 put failed'));
     s3Backend.delete.mockRejectedValue(new Error('s3 delete failed'));
 
-    await expect(sut.uploadAsset(authStub.user1, createDto, newFile())).rejects.toThrow(error);
+    await expect(sut.uploadAsset(authStub.user1, createDto, newFile())).resolves.toEqual({
+      id: assetEntity.id,
+      status: AssetMediaStatus.CREATED,
+    });
 
     expect(mocks.galleryAsset.saveUploadMove).not.toHaveBeenCalled();
-    expect(mocks.asset.remove).toHaveBeenCalledWith({ id: assetEntity.id });
+    expect(mocks.asset.remove).not.toHaveBeenCalled();
     expect(s3Backend.delete).toHaveBeenCalledWith(expectedKey);
-    expect(mocks.user.updateUsage).not.toHaveBeenCalled();
+    expect(mocks.logger.error).toHaveBeenCalledWith(expect.stringContaining('s3 delete failed'));
+    expect(mocks.logger.error).toHaveBeenCalledWith(expect.stringContaining('s3 put failed'), expect.anything());
   });
 
-  it('deletes the uploaded S3 objects that no row names when the sidecar upload fails', async () => {
-    const error = new Error('s3 sidecar put failed');
-    s3Backend.put.mockResolvedValueOnce(void 0).mockRejectedValueOnce(error);
+  it('keeps both files on disk and deletes the S3 objects that no row names when the sidecar upload fails', async () => {
+    s3Backend.put.mockResolvedValueOnce(void 0).mockRejectedValueOnce(new Error('s3 sidecar put failed'));
     // the asset's rows still name the local files, as the caller saved them
     mocks.asset.getById.mockResolvedValue({
       ...assetEntity,
@@ -163,30 +226,35 @@ describe('AssetMediaService.uploadAsset on an S3 write backend', () => {
       files: [{ type: AssetFileType.Sidecar, isEdited: false, path: '/dev/null' }],
     } as any);
 
-    await expect(sut.uploadAsset(authStub.user1, createDto, newFile(), newSidecarFile())).rejects.toThrow(error);
+    await sut.uploadAsset(authStub.user1, createDto, newFile(), newSidecarFile());
 
     expect(s3Backend.put).toHaveBeenCalledWith(expectedKey, expect.anything(), {
       contentType: 'application/octet-stream',
     });
     expect(s3Backend.put).toHaveBeenCalledWith(expectedSidecarKey, expect.anything());
     expect(mocks.galleryAsset.saveUploadMove).not.toHaveBeenCalled();
-    expect(mocks.asset.remove).toHaveBeenCalledWith({ id: assetEntity.id });
+    expect(mocks.asset.remove).not.toHaveBeenCalled();
+    expect(mocks.storage.unlink).not.toHaveBeenCalled();
+    expect(queuedForDeletion()).toEqual([]);
     expect(s3Backend.delete).toHaveBeenCalledWith(expectedKey);
     expect(s3Backend.delete).toHaveBeenCalledWith(expectedSidecarKey);
-    expect(mocks.user.updateUsage).not.toHaveBeenCalled();
   });
 
   it('keeps an uploaded S3 object that a row names when another writer saved first', async () => {
     mocks.galleryAsset.saveUploadMove.mockResolvedValue(false);
     mocks.asset.getById.mockResolvedValue({ ...assetEntity, originalPath: expectedKey, files: [] } as any);
 
-    await expect(sut.uploadAsset(authStub.user1, createDto, newFile(), newSidecarFile())).rejects.toThrow(
-      'was changed by another writer',
-    );
+    await sut.uploadAsset(authStub.user1, createDto, newFile(), newSidecarFile());
 
+    expect(mocks.logger.error).toHaveBeenCalledWith(
+      expect.stringContaining('was changed by another writer'),
+      expect.anything(),
+    );
+    expect(mocks.asset.remove).not.toHaveBeenCalled();
     expect(s3Backend.delete).not.toHaveBeenCalledWith(expectedKey);
     expect(s3Backend.delete).toHaveBeenCalledWith(expectedSidecarKey);
     expect(mocks.storage.unlink).not.toHaveBeenCalled();
+    expect(queuedForDeletion()).toEqual([]);
   });
 
   it('points the sidecar row at its key after a successful upload', async () => {

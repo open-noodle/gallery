@@ -137,6 +137,7 @@ export class AssetMediaService extends BaseService {
     sidecarFile?: UploadFile,
   ): Promise<AssetMediaResponseDto> {
     let asset: Asset | undefined;
+    let keepAsset = false;
     try {
       await this.requireAccess({
         auth,
@@ -192,7 +193,7 @@ export class AssetMediaService extends BaseService {
         exif: { assetId: asset.id, fileSizeInByte: file.size },
         lockedPropertiesBehavior: 'override',
       });
-      await this.backendMedia.moveUploadToBackend(asset, file, sidecarFile);
+      keepAsset = await this.backendMedia.moveUploadToBackend(asset, file, sidecarFile);
 
       await this.jobRepository.queue({ name: JobName.AssetExtractMetadata, data: { id: asset.id, source: 'upload' } });
 
@@ -204,6 +205,12 @@ export class AssetMediaService extends BaseService {
 
       return { id: asset.id, status: AssetMediaStatus.CREATED };
     } catch (error: any) {
+      // another upload may have been answered "duplicate" with this asset while its file went to S3: keep both
+      if (keepAsset) {
+        this.logger.error(`Upload ${asset?.id} is stored, but a later step failed: ${error}`, error?.stack);
+        throw error;
+      }
+
       // clean up the asset row if one was created, before its files: a failed remove keeps them (#569)
       if (asset) {
         await this.assetRepository.remove({ id: asset.id });
