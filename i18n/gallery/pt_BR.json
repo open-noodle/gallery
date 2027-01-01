@@ -761,7 +761,7 @@
   "backup_paused_until": "Backup pausado até {time}",
   "backup_photos": "{count, plural, one {# foto} other {# fotos}}",
   "backup_pick_one": "Escolha pelo menos um álbum",
-  "backup_pictures_body": "A página Backup mostra uma imagem pequena e a data de cada foto que está sendo enviada, além do mês que o backup está processando. As listas de fotos em espera e com falha também têm imagens.",
+  "backup_pictures_body": "O backup mostra o mês em andamento e miniaturas dos envios, inclusive das fotos na fila e das que falharam. No iPhone, mantenha pressionada uma foto de um álbum em “Neste dispositivo”, selecione mais fotos e toque em “Enviar”.",
   "backup_pictures_title": "Veja quais fotos estão indo para o backup",
   "backup_point_cloud": "As fotos no iCloud também contam",
   "backup_point_cloud_text": "As que estão só no iCloud são baixadas uma a uma.",
