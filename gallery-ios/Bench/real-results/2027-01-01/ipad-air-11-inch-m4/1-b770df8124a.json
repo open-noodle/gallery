@@ -1,0 +1,1400 @@
+{
+ "ref": "b770df8124a",
+ "commit": "b770df8124a996461f76072488cdd61f742020d4",
+ "image": "ghcr.io/open-noodle/gallery-server:v6.0.1",
+ "photos": 200000,
+ "seed": 20261231,
+ "library": 2,
+ "driver": "974ebd672909",
+ "device": {
+  "model": "iPad Air 11-inch (M4)",
+  "product": "iPad16,8",
+  "simulated": false,
+  "system": "27.3.1"
+ },
+ "load": [
+  1.89990234375,
+  3.01,
+  2.63,
+  2.36,
+  7.17,
+  5.71,
+  7.42,
+  3.21,
+  3.86,
+  50.93,
+  5.55,
+  6.86,
+  16.04,
+  8.78,
+  8.84
+ ],
+ "states": [
+  {
+   "at": "FirstSync",
+   "lowPower": false,
+   "thermal": 0
+  },
+  {
+   "at": "ColdStart",
+   "thermal": 0,
+   "lowPower": false
+  },
+  {
+   "at": "TimelineFling",
+   "thermal": 0,
+   "lowPower": false
+  },
+  {
+   "at": "TimelineScrub",
+   "thermal": 0,
+   "lowPower": false
+  },
+  {
+   "at": "PhotoAndDetails",
+   "lowPower": false,
+   "thermal": 0
+  },
+  {
+   "at": "SearchFilter",
+   "lowPower": false,
+   "thermal": 0
+  },
+  {
+   "at": "SearchName",
+   "lowPower": false,
+   "thermal": 0
+  },
+  {
+   "at": "Map",
+   "lowPower": false,
+   "thermal": 0
+  },
+  {
+   "at": "Place",
+   "thermal": 0,
+   "lowPower": false
+  },
+  {
+   "at": "People",
+   "thermal": 0,
+   "lowPower": false
+  },
+  {
+   "at": "Album",
+   "thermal": 0,
+   "lowPower": false
+  },
+  {
+   "at": "Space",
+   "thermal": 0,
+   "lowPower": false
+  },
+  {
+   "at": "Memories",
+   "thermal": 0,
+   "lowPower": false
+  },
+  {
+   "at": "LibraryPages",
+   "thermal": 0,
+   "lowPower": false
+  }
+ ],
+ "journeys": {
+  "FirstSync": {
+   "syncMs": {
+    "unit": "ms",
+    "values": [
+     36709.100008010864
+    ]
+   }
+  },
+  "ColdStart": {
+   "com.apple.dt.XCTMetric_ApplicationLaunch-AppLaunch.duration": {
+    "unit": "s",
+    "values": [
+     0.0967265,
+     0.097547333,
+     0.096409375,
+     0.098775291,
+     0.09910575,
+     0.09778945800000001,
+     0.09761620800000001,
+     0.097088459,
+     0.09480962500000001,
+     0.09903270800000001
+    ]
+   }
+  },
+  "TimelineFling": {
+   "com.apple.dt.XCTMetric_CPU-de.opennoodle.gallery.preview.instructions_retired": {
+    "unit": "kI",
+    "values": [
+     538566144.779,
+     536726303.577,
+     547464355.814,
+     545988454.782,
+     533351167.287
+    ]
+   },
+   "com.apple.dt.XCTMetric_Memory-de.opennoodle.gallery.preview.physical_peak": {
+    "unit": "kB",
+    "values": [
+     598083,
+     603653.584,
+     625919.392,
+     604751.336,
+     601163.192
+    ]
+   },
+   "com.apple.dt.XCTMetric_Memory-de.opennoodle.gallery.preview.physical": {
+    "unit": "kB",
+    "values": [
+     351864.944,
+     356059.176,
+     363481.128,
+     356583.488,
+     353306.664
+    ]
+   },
+   "com.apple.dt.XCTMetric_CPU-de.opennoodle.gallery.preview.cycles": {
+    "unit": "kC",
+    "values": [
+     162310368.295,
+     162180247.919,
+     165170036.504,
+     164715635.322,
+     161432390.591
+    ]
+   },
+   "com.apple.dt.XCTMetric_Memory-de.opennoodle.gallery.preview.physical_absolute": {
+    "unit": "kB",
+    "values": [
+     351864.944,
+     356059.176,
+     363481.128,
+     356583.488,
+     353306.664
+    ]
+   },
+   "com.apple.dt.XCTMetric_CPU-de.opennoodle.gallery.preview.time": {
+    "unit": "s",
+    "values": [
+     49.265087787000006,
+     48.842595866,
+     49.555607801,
+     49.281860805,
+     48.832925524000004
+    ]
+   },
+   "lateFrames": {
+    "unit": "frames",
+    "values": [
+     0,
+     1,
+     0,
+     0,
+     0
+    ]
+   },
+   "lateMsPerS": {
+    "unit": "ms per s",
+    "values": [
+     0.0,
+     0.979,
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "latestFrameMs": {
+    "unit": "ms",
+    "values": [
+     0,
+     33.33,
+     0,
+     0,
+     0
+    ]
+   }
+  },
+  "TimelineScrub": {
+   "com.apple.dt.XCTMetric_CPU-de.opennoodle.gallery.preview.instructions_retired": {
+    "unit": "kI",
+    "values": [
+     190491174.268,
+     189784495.433,
+     188148805.223,
+     190596172.157,
+     188817413.366
+    ]
+   },
+   "com.apple.dt.XCTMetric_Memory-de.opennoodle.gallery.preview.physical_peak": {
+    "unit": "kB",
+    "values": [
+     597181.832,
+     599475.616,
+     593724.784,
+     603080.072,
+     608896.416
+    ]
+   },
+   "com.apple.dt.XCTMetric_Memory-de.opennoodle.gallery.preview.physical": {
+    "unit": "kB",
+    "values": [
+     296568.536,
+     300992.24,
+     289621.72,
+     287999.704,
+     285656.816
+    ]
+   },
+   "com.apple.dt.XCTMetric_CPU-de.opennoodle.gallery.preview.cycles": {
+    "unit": "kC",
+    "values": [
+     60075604.669,
+     59861933.766,
+     58071420.976,
+     59910779.342,
+     58778415.446
+    ]
+   },
+   "com.apple.dt.XCTMetric_Memory-de.opennoodle.gallery.preview.physical_absolute": {
+    "unit": "kB",
+    "values": [
+     296568.536,
+     300992.24,
+     289621.72,
+     287999.704,
+     285656.816
+    ]
+   },
+   "com.apple.dt.XCTMetric_CPU-de.opennoodle.gallery.preview.time": {
+    "unit": "s",
+    "values": [
+     18.202778692000003,
+     18.336857548,
+     17.69783696,
+     18.302028581000002,
+     17.98271767
+    ]
+   },
+   "lateFrames": {
+    "unit": "frames",
+    "values": [
+     1,
+     2,
+     2,
+     3,
+     2
+    ]
+   },
+   "lateMsPerS": {
+    "unit": "ms per s",
+    "values": [
+     1.409,
+     2.766,
+     2.807,
+     4.226,
+     2.811
+    ]
+   },
+   "latestFrameMs": {
+    "unit": "ms",
+    "values": [
+     16.666,
+     16.666,
+     16.666,
+     16.666,
+     16.666
+    ]
+   }
+  },
+  "PhotoAndDetails": {
+   "com.apple.dt.XCTMetric_CPU-de.opennoodle.gallery.preview.instructions_retired": {
+    "unit": "kI",
+    "values": [
+     107378129.822,
+     104995024.687,
+     104132449.961,
+     85690579.186,
+     83003316.483
+    ]
+   },
+   "com.apple.dt.XCTMetric_Memory-de.opennoodle.gallery.preview.physical_peak": {
+    "unit": "kB",
+    "values": [
+     555075.024,
+     560743.888,
+     562988.448,
+     571393.512,
+     552273.36
+    ]
+   },
+   "com.apple.dt.XCTMetric_Memory-de.opennoodle.gallery.preview.physical": {
+    "unit": "kB",
+    "values": [
+     265962.84,
+     263783.84,
+     261571.976,
+     208422.304,
+     209028.44
+    ]
+   },
+   "com.apple.dt.XCTMetric_CPU-de.opennoodle.gallery.preview.cycles": {
+    "unit": "kC",
+    "values": [
+     37587814.755,
+     36272081.232,
+     36172484.808,
+     26528366.681,
+     25284265.171
+    ]
+   },
+   "com.apple.dt.XCTMetric_Memory-de.opennoodle.gallery.preview.physical_absolute": {
+    "unit": "kB",
+    "values": [
+     265962.84,
+     263783.84,
+     261571.976,
+     208422.304,
+     209028.44
+    ]
+   },
+   "com.apple.dt.XCTMetric_CPU-de.opennoodle.gallery.preview.time": {
+    "unit": "s",
+    "values": [
+     12.830979028000002,
+     12.341337594,
+     12.387595475000001,
+     8.648463986000001,
+     8.217322541
+    ]
+   },
+   "lateFrames": {
+    "unit": "frames",
+    "values": [
+     0,
+     0,
+     0,
+     0,
+     0
+    ]
+   },
+   "lateMsPerS": {
+    "unit": "ms per s",
+    "values": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "latestFrameMs": {
+    "unit": "ms",
+    "values": [
+     0,
+     0,
+     0,
+     0,
+     0
+    ]
+   }
+  },
+  "SearchFilter": {
+   "com.apple.dt.XCTMetric_CPU-de.opennoodle.gallery.preview.instructions_retired": {
+    "unit": "kI",
+    "values": [
+     373535117.449,
+     361873587.272,
+     357182258.391,
+     363075921.281,
+     363876941.302
+    ]
+   },
+   "com.apple.dt.XCTMetric_Memory-de.opennoodle.gallery.preview.physical_peak": {
+    "unit": "kB",
+    "values": [
+     524682.68,
+     535119.24,
+     532383.136,
+     534381.984,
+     555943.352
+    ]
+   },
+   "com.apple.dt.XCTMetric_Memory-de.opennoodle.gallery.preview.physical": {
+    "unit": "kB",
+    "values": [
+     352340.032,
+     349718.568,
+     340576.272,
+     348932.136,
+     351864.872
+    ]
+   },
+   "com.apple.dt.XCTMetric_CPU-de.opennoodle.gallery.preview.cycles": {
+    "unit": "kC",
+    "values": [
+     101563654.547,
+     97953908.759,
+     95814973.815,
+     97363460.065,
+     97810266.153
+    ]
+   },
+   "com.apple.dt.XCTMetric_Memory-de.opennoodle.gallery.preview.physical_absolute": {
+    "unit": "kB",
+    "values": [
+     352340.032,
+     349718.568,
+     340576.272,
+     348932.136,
+     351864.872
+    ]
+   },
+   "com.apple.dt.XCTMetric_CPU-de.opennoodle.gallery.preview.time": {
+    "unit": "s",
+    "values": [
+     29.744625716,
+     28.756345152,
+     28.274535374000003,
+     28.578931797000003,
+     28.697919783000003
+    ]
+   },
+   "resultsMs": {
+    "unit": "ms",
+    "values": [
+     526.8350839614868,
+     554.8059940338135,
+     524.5109796524048,
+     523.1059789657593,
+     589.900016784668
+    ],
+    "first": 546.5840101242065
+   },
+   "lateFrames": {
+    "unit": "frames",
+    "values": [
+     0,
+     0,
+     0,
+     0,
+     0
+    ]
+   },
+   "lateMsPerS": {
+    "unit": "ms per s",
+    "values": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "latestFrameMs": {
+    "unit": "ms",
+    "values": [
+     0,
+     0,
+     0,
+     0,
+     0
+    ]
+   }
+  },
+  "SearchName": {
+   "com.apple.dt.XCTMetric_CPU-de.opennoodle.gallery.preview.instructions_retired": {
+    "unit": "kI",
+    "values": [
+     137752504.457,
+     144718305.516,
+     143153954.229,
+     145371736.875,
+     139792886.665
+    ]
+   },
+   "com.apple.dt.XCTMetric_Memory-de.opennoodle.gallery.preview.physical_peak": {
+    "unit": "kB",
+    "values": [
+     539215.288,
+     520947.104,
+     519374.216,
+     524666.224,
+     534021.56
+    ]
+   },
+   "com.apple.dt.XCTMetric_Memory-de.opennoodle.gallery.preview.physical": {
+    "unit": "kB",
+    "values": [
+     321832.376,
+     338118.168,
+     334398.976,
+     345163.312,
+     327091.664
+    ]
+   },
+   "com.apple.dt.XCTMetric_CPU-de.opennoodle.gallery.preview.cycles": {
+    "unit": "kC",
+    "values": [
+     41127510.844,
+     42803279.178,
+     42436950.208,
+     42939031.131,
+     41489687.591
+    ]
+   },
+   "com.apple.dt.XCTMetric_Memory-de.opennoodle.gallery.preview.physical_absolute": {
+    "unit": "kB",
+    "values": [
+     321832.376,
+     338118.168,
+     334398.976,
+     345163.312,
+     327091.664
+    ]
+   },
+   "com.apple.dt.XCTMetric_CPU-de.opennoodle.gallery.preview.time": {
+    "unit": "s",
+    "values": [
+     13.340186564000001,
+     13.754273813000001,
+     13.633321722000002,
+     13.766228019000001,
+     13.526640993000001
+    ]
+   },
+   "resultsMs": {
+    "unit": "ms",
+    "values": [
+     586.3230228424072,
+     540.3879880905151,
+     584.1559171676636,
+     626.8969774246216,
+     686.7380142211914
+    ],
+    "first": 519.5280313491821
+   },
+   "lateFrames": {
+    "unit": "frames",
+    "values": [
+     0,
+     0,
+     0,
+     0,
+     0
+    ]
+   },
+   "lateMsPerS": {
+    "unit": "ms per s",
+    "values": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "latestFrameMs": {
+    "unit": "ms",
+    "values": [
+     0,
+     0,
+     0,
+     0,
+     0
+    ]
+   }
+  },
+  "Map": {
+   "com.apple.dt.XCTMetric_CPU-de.opennoodle.gallery.preview.instructions_retired": {
+    "unit": "kI",
+    "values": [
+     121422362.621,
+     124613651.787,
+     124886293.216,
+     122551159.866,
+     125222791.672
+    ]
+   },
+   "com.apple.dt.XCTMetric_Memory-de.opennoodle.gallery.preview.physical_peak": {
+    "unit": "kB",
+    "values": [
+     597362.344,
+     531498.4,
+     556156.344,
+     531629.76,
+     529204.688
+    ]
+   },
+   "com.apple.dt.XCTMetric_Memory-de.opennoodle.gallery.preview.physical": {
+    "unit": "kB",
+    "values": [
+     282445.408,
+     284067.448,
+     287442.552,
+     293324.384,
+     287032.904
+    ]
+   },
+   "com.apple.dt.XCTMetric_CPU-de.opennoodle.gallery.preview.cycles": {
+    "unit": "kC",
+    "values": [
+     39365115.784,
+     40095175.79,
+     40098888.198,
+     39666069.628,
+     40310401.245
+    ]
+   },
+   "com.apple.dt.XCTMetric_Memory-de.opennoodle.gallery.preview.physical_absolute": {
+    "unit": "kB",
+    "values": [
+     282445.408,
+     284067.448,
+     287442.552,
+     293324.384,
+     287032.904
+    ]
+   },
+   "com.apple.dt.XCTMetric_CPU-de.opennoodle.gallery.preview.time": {
+    "unit": "s",
+    "values": [
+     11.991774382000001,
+     12.2139328,
+     12.144324148,
+     12.071283017,
+     12.249598946
+    ]
+   },
+   "mapMs": {
+    "unit": "ms",
+    "values": [
+     1128.4500360488892,
+     1348.5710620880127,
+     1366.0920858383179,
+     1128.154993057251,
+     1378.446102142334
+    ],
+    "first": 1695.0809955596924
+   },
+   "lateFrames": {
+    "unit": "frames",
+    "values": [
+     0,
+     0,
+     0,
+     0,
+     0
+    ]
+   },
+   "lateMsPerS": {
+    "unit": "ms per s",
+    "values": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "latestFrameMs": {
+    "unit": "ms",
+    "values": [
+     0,
+     0,
+     0,
+     0,
+     0
+    ]
+   }
+  },
+  "Place": {
+   "com.apple.dt.XCTMetric_CPU-de.opennoodle.gallery.preview.instructions_retired": {
+    "unit": "kI",
+    "values": [
+     239593269.954,
+     232172592.598,
+     232194344.259,
+     232182832.86,
+     227689600.855
+    ]
+   },
+   "com.apple.dt.XCTMetric_Memory-de.opennoodle.gallery.preview.physical_peak": {
+    "unit": "kB",
+    "values": [
+     544146.824,
+     541115.832,
+     543802.808,
+     555730.36,
+     553829.792
+    ]
+   },
+   "com.apple.dt.XCTMetric_Memory-de.opennoodle.gallery.preview.physical": {
+    "unit": "kB",
+    "values": [
+     287475.056,
+     288261.512,
+     285148.552,
+     288327.072,
+     286573.984
+    ]
+   },
+   "com.apple.dt.XCTMetric_CPU-de.opennoodle.gallery.preview.cycles": {
+    "unit": "kC",
+    "values": [
+     72155342.868,
+     70445282.368,
+     70164182.967,
+     70332353.486,
+     68738652.031
+    ]
+   },
+   "com.apple.dt.XCTMetric_Memory-de.opennoodle.gallery.preview.physical_absolute": {
+    "unit": "kB",
+    "values": [
+     287475.056,
+     288261.512,
+     285148.552,
+     288327.072,
+     286573.984
+    ]
+   },
+   "com.apple.dt.XCTMetric_CPU-de.opennoodle.gallery.preview.time": {
+    "unit": "s",
+    "values": [
+     25.823666443,
+     25.428884905,
+     25.290888786,
+     25.524867791000002,
+     24.591576796000002
+    ]
+   },
+   "placesMs": {
+    "unit": "ms",
+    "values": [
+     574.023962020874,
+     567.2570466995239,
+     567.0439004898071,
+     561.5429878234863,
+     572.3919868469238
+    ],
+    "first": 569.2099332809448
+   },
+   "placeMs": {
+    "unit": "ms",
+    "values": [
+     599.1959571838379,
+     469.0539836883545,
+     473.2578992843628,
+     468.8650369644165,
+     468.8659906387329
+    ],
+    "first": 463.6819362640381
+   },
+   "lateFrames": {
+    "unit": "frames",
+    "values": [
+     0,
+     0,
+     0,
+     0,
+     0
+    ]
+   },
+   "lateMsPerS": {
+    "unit": "ms per s",
+    "values": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "latestFrameMs": {
+    "unit": "ms",
+    "values": [
+     0,
+     0,
+     0,
+     0,
+     0
+    ]
+   }
+  },
+  "People": {
+   "com.apple.dt.XCTMetric_CPU-de.opennoodle.gallery.preview.instructions_retired": {
+    "unit": "kI",
+    "values": [
+     228613941.424,
+     232619577.517,
+     229381035.57,
+     232772342.181,
+     234026573.665
+    ]
+   },
+   "com.apple.dt.XCTMetric_Memory-de.opennoodle.gallery.preview.physical_peak": {
+    "unit": "kB",
+    "values": [
+     536266.168,
+     537118.136,
+     550077.88,
+     539805.088,
+     531088.824
+    ]
+   },
+   "com.apple.dt.XCTMetric_Memory-de.opennoodle.gallery.preview.physical": {
+    "unit": "kB",
+    "values": [
+     302958.032,
+     304170.4,
+     305300.896,
+     305497.504,
+     301434.296
+    ]
+   },
+   "com.apple.dt.XCTMetric_CPU-de.opennoodle.gallery.preview.cycles": {
+    "unit": "kC",
+    "values": [
+     67840901.116,
+     68777187.186,
+     68252430.648,
+     68933345.105,
+     69472106.029
+    ]
+   },
+   "com.apple.dt.XCTMetric_Memory-de.opennoodle.gallery.preview.physical_absolute": {
+    "unit": "kB",
+    "values": [
+     302958.032,
+     304170.4,
+     305300.896,
+     305497.504,
+     301434.296
+    ]
+   },
+   "com.apple.dt.XCTMetric_CPU-de.opennoodle.gallery.preview.time": {
+    "unit": "s",
+    "values": [
+     23.413233229000003,
+     23.621745207,
+     23.441999075000002,
+     23.59408837,
+     23.728758036000002
+    ]
+   },
+   "personMs": {
+    "unit": "ms",
+    "values": [
+     488.165020942688,
+     495.50092220306396,
+     499.18508529663086,
+     488.76893520355225,
+     496.32203578948975
+    ],
+    "first": 494.920015335083
+   },
+   "peopleMs": {
+    "unit": "ms",
+    "values": [
+     586.7589712142944,
+     585.36696434021,
+     579.3930292129517,
+     587.224006652832,
+     578.2860517501831
+    ],
+    "first": 580.1870822906494
+   },
+   "lateFrames": {
+    "unit": "frames",
+    "values": [
+     0,
+     0,
+     0,
+     0,
+     0
+    ]
+   },
+   "lateMsPerS": {
+    "unit": "ms per s",
+    "values": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "latestFrameMs": {
+    "unit": "ms",
+    "values": [
+     0,
+     0,
+     0,
+     0,
+     0
+    ]
+   }
+  },
+  "Album": {
+   "com.apple.dt.XCTMetric_CPU-de.opennoodle.gallery.preview.instructions_retired": {
+    "unit": "kI",
+    "values": [
+     299991241.687,
+     295108426.634,
+     299777187.473,
+     299476599.847,
+     297999735.962
+    ]
+   },
+   "com.apple.dt.XCTMetric_Memory-de.opennoodle.gallery.preview.physical_peak": {
+    "unit": "kB",
+    "values": [
+     539821.472,
+     542852.512,
+     533595.552,
+     537413,
+     533661.088
+    ]
+   },
+   "com.apple.dt.XCTMetric_Memory-de.opennoodle.gallery.preview.physical": {
+    "unit": "kB",
+    "values": [
+     322602.4,
+     336299.424,
+     313673.12,
+     327763.336,
+     316720.544
+    ]
+   },
+   "com.apple.dt.XCTMetric_CPU-de.opennoodle.gallery.preview.cycles": {
+    "unit": "kC",
+    "values": [
+     87142744.148,
+     85876997.778,
+     86047787.413,
+     87118964.114,
+     85764723.508
+    ]
+   },
+   "com.apple.dt.XCTMetric_Memory-de.opennoodle.gallery.preview.physical_absolute": {
+    "unit": "kB",
+    "values": [
+     322602.4,
+     336299.424,
+     313673.12,
+     327763.336,
+     316720.544
+    ]
+   },
+   "com.apple.dt.XCTMetric_CPU-de.opennoodle.gallery.preview.time": {
+    "unit": "s",
+    "values": [
+     28.338229407,
+     27.789237726000003,
+     27.875600823000003,
+     28.311207086000003,
+     27.605100453000002
+    ]
+   },
+   "albumsMs": {
+    "unit": "ms",
+    "values": [
+     443.1720972061157,
+     411.1219644546509,
+     457.03697204589844,
+     465.412974357605,
+     414.59906101226807
+    ],
+    "first": 402.6728868484497
+   },
+   "albumMs": {
+    "unit": "ms",
+    "values": [
+     507.18390941619873,
+     523.589015007019,
+     514.9099826812744,
+     519.3870067596436,
+     654.2259454727173
+    ],
+    "first": 518.589973449707
+   },
+   "lateFrames": {
+    "unit": "frames",
+    "values": [
+     0,
+     0,
+     0,
+     0,
+     0
+    ]
+   },
+   "lateMsPerS": {
+    "unit": "ms per s",
+    "values": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "latestFrameMs": {
+    "unit": "ms",
+    "values": [
+     0,
+     0,
+     0,
+     0,
+     0
+    ]
+   }
+  },
+  "Space": {
+   "com.apple.dt.XCTMetric_CPU-de.opennoodle.gallery.preview.instructions_retired": {
+    "unit": "kI",
+    "values": [
+     293770562.089,
+     295145872.87,
+     298257014.451,
+     299983390.99,
+     293896498.986
+    ]
+   },
+   "com.apple.dt.XCTMetric_Memory-de.opennoodle.gallery.preview.physical_peak": {
+    "unit": "kB",
+    "values": [
+     615024.08,
+     623248.896,
+     579667.432,
+     583484.904,
+     541296.08
+    ]
+   },
+   "com.apple.dt.XCTMetric_Memory-de.opennoodle.gallery.preview.physical": {
+    "unit": "kB",
+    "values": [
+     306152.888,
+     294405.584,
+     297190.864,
+     309020.112,
+     298157.472
+    ]
+   },
+   "com.apple.dt.XCTMetric_CPU-de.opennoodle.gallery.preview.cycles": {
+    "unit": "kC",
+    "values": [
+     83611615.707,
+     84743189.95,
+     85277062.701,
+     85451495.832,
+     83471112.5
+    ]
+   },
+   "com.apple.dt.XCTMetric_Memory-de.opennoodle.gallery.preview.physical_absolute": {
+    "unit": "kB",
+    "values": [
+     306152.888,
+     294405.584,
+     297190.864,
+     309020.112,
+     298157.472
+    ]
+   },
+   "com.apple.dt.XCTMetric_CPU-de.opennoodle.gallery.preview.time": {
+    "unit": "s",
+    "values": [
+     26.830048999000002,
+     27.082240655000003,
+     27.084824147000003,
+     27.36836879,
+     26.752810206000003
+    ]
+   },
+   "spaceMs": {
+    "unit": "ms",
+    "values": [
+     491.1329746246338,
+     500.38111209869385,
+     492.9460287094116,
+     498.3600378036499,
+     493.9749240875244
+    ],
+    "first": 497.93708324432373
+   },
+   "spacesMs": {
+    "unit": "ms",
+    "values": [
+     395.38097381591797,
+     408.7190628051758,
+     393.7339782714844,
+     384.6179246902466,
+     392.57097244262695
+    ],
+    "first": 386.23201847076416
+   },
+   "lateFrames": {
+    "unit": "frames",
+    "values": [
+     0,
+     0,
+     0,
+     0,
+     0
+    ]
+   },
+   "lateMsPerS": {
+    "unit": "ms per s",
+    "values": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "latestFrameMs": {
+    "unit": "ms",
+    "values": [
+     0,
+     0,
+     0,
+     0,
+     0
+    ]
+   }
+  },
+  "Memories": {
+   "com.apple.dt.XCTMetric_CPU-de.opennoodle.gallery.preview.instructions_retired": {
+    "unit": "kI",
+    "values": [
+     79504515.044,
+     77884669.602,
+     77911730.353,
+     83946803.675,
+     77040873.872
+    ]
+   },
+   "com.apple.dt.XCTMetric_Memory-de.opennoodle.gallery.preview.physical_peak": {
+    "unit": "kB",
+    "values": [
+     547243.4,
+     558941.576,
+     559007.088,
+     550716.88,
+     580273.568
+    ]
+   },
+   "com.apple.dt.XCTMetric_Memory-de.opennoodle.gallery.preview.physical": {
+    "unit": "kB",
+    "values": [
+     191890.8,
+     188974.4,
+     192103.768,
+     188564.776,
+     190907.736
+    ]
+   },
+   "com.apple.dt.XCTMetric_CPU-de.opennoodle.gallery.preview.cycles": {
+    "unit": "kC",
+    "values": [
+     23596740.702,
+     23185299.406,
+     23145215.683,
+     24666934.412,
+     23144479.904
+    ]
+   },
+   "com.apple.dt.XCTMetric_Memory-de.opennoodle.gallery.preview.physical_absolute": {
+    "unit": "kB",
+    "values": [
+     191890.8,
+     188974.4,
+     192103.768,
+     188564.776,
+     190907.736
+    ]
+   },
+   "com.apple.dt.XCTMetric_CPU-de.opennoodle.gallery.preview.time": {
+    "unit": "s",
+    "values": [
+     7.559269384,
+     7.385076538000001,
+     7.377242053000001,
+     7.762768497000001,
+     7.424971383000001
+    ]
+   },
+   "memoryMs": {
+    "unit": "ms",
+    "values": [
+     468.94705295562744,
+     423.5619306564331,
+     446.8369483947754,
+     407.58299827575684,
+     465.1520252227783
+    ],
+    "first": 396.1290121078491
+   },
+   "lateFrames": {
+    "unit": "frames",
+    "values": [
+     0,
+     0,
+     0,
+     0,
+     0
+    ]
+   },
+   "lateMsPerS": {
+    "unit": "ms per s",
+    "values": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "latestFrameMs": {
+    "unit": "ms",
+    "values": [
+     0,
+     0,
+     0,
+     0,
+     0
+    ]
+   }
+  },
+  "LibraryPages": {
+   "com.apple.dt.XCTMetric_CPU-de.opennoodle.gallery.preview.instructions_retired": {
+    "unit": "kI",
+    "values": [
+     345554832.373,
+     340585741.908,
+     337196847.686,
+     339331552.213,
+     335702632.315
+    ]
+   },
+   "com.apple.dt.XCTMetric_Memory-de.opennoodle.gallery.preview.physical_peak": {
+    "unit": "kB",
+    "values": [
+     541967.776,
+     572310.992,
+     538363.32,
+     535430.56,
+     540034.488
+    ]
+   },
+   "com.apple.dt.XCTMetric_Memory-de.opennoodle.gallery.preview.physical": {
+    "unit": "kB",
+    "values": [
+     331515.296,
+     326698.424,
+     328320.44,
+     329975.2,
+     324306.36
+    ]
+   },
+   "com.apple.dt.XCTMetric_CPU-de.opennoodle.gallery.preview.cycles": {
+    "unit": "kC",
+    "values": [
+     95931596.528,
+     94797578.081,
+     93909672.65,
+     94413447.182,
+     93504552.127
+    ]
+   },
+   "com.apple.dt.XCTMetric_Memory-de.opennoodle.gallery.preview.physical_absolute": {
+    "unit": "kB",
+    "values": [
+     331515.296,
+     326698.424,
+     328320.44,
+     329975.2,
+     324306.36
+    ]
+   },
+   "com.apple.dt.XCTMetric_CPU-de.opennoodle.gallery.preview.time": {
+    "unit": "s",
+    "values": [
+     31.861624677000002,
+     31.436619456000003,
+     31.297536509,
+     31.345314137000003,
+     31.147517960000002
+    ]
+   },
+   "favoritesMs": {
+    "unit": "ms",
+    "values": [
+     476.4789342880249,
+     477.35595703125,
+     470.95608711242676,
+     471.9120264053345,
+     472.99695014953613
+    ],
+    "first": 477.5789976119995
+   },
+   "trashMs": {
+    "unit": "ms",
+    "values": [
+     476.3540029525757,
+     472.07796573638916,
+     481.2570810317993,
+     481.4870357513428,
+     475.1439094543457
+    ],
+    "first": 479.26294803619385
+   },
+   "foldersMs": {
+    "unit": "ms",
+    "values": [
+     825.7399797439575,
+     872.4009990692139,
+     835.5060815811157,
+     778.8369655609131,
+     775.3380537033081
+    ],
+    "first": 833.2580327987671
+   },
+   "lateFrames": {
+    "unit": "frames",
+    "values": [
+     0,
+     0,
+     0,
+     0,
+     0
+    ]
+   },
+   "lateMsPerS": {
+    "unit": "ms per s",
+    "values": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "latestFrameMs": {
+    "unit": "ms",
+    "values": [
+     0,
+     0,
+     0,
+     0,
+     0
+    ]
+   }
+  }
+ }
+}
