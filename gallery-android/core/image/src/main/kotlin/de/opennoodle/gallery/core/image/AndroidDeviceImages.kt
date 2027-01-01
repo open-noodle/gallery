@@ -50,11 +50,11 @@ internal class AndroidDeviceImages(private val context: Context, private val dis
     if (version(key.volume) != key.storeVersion) throw ImageError.Missing()
     val uri = ContentUris.withAppendedId(collection(location), key.id)
     val wide = side * 4 / 3
-    val bitmap = if (location.isVideo || wide <= THUMBNAILS_REACH) {
-      // The size is that of the longer side: most photos are four by three.
-      resolver.loadThumbnail(uri, Size(wide, wide), signal)
-    } else {
-      AndroidDecode.decode(ImageDecoder.createSource(resolver, uri), side, isSquare)
+    val bitmap = when {
+      location.isVideo -> resolver.loadThumbnail(uri, Size(wide, wide), signal)
+      wide <= THUMBNAILS_REACH -> thumbnail(uri, wide, side, isSquare, signal)
+      isJxl(uri) -> decodeBytes(uri, side, isSquare)
+      else -> AndroidDecode.decode(ImageDecoder.createSource(resolver, uri), side, isSquare)
     }
     if (location.isRaw) AndroidDecode.upright(bitmap) { resolver.openInputStream(uri) } else bitmap
   } catch (e: OperationCanceledException) {
@@ -71,6 +71,26 @@ internal class AndroidDeviceImages(private val context: Context, private val dis
     throw ImageError.Unavailable(e)
   } catch (e: IOException) {
     throw if (isThere(location)) ImageError.Undecodable(null, e) else ImageError.Missing(e)
+  }
+
+  /** The size is that of the longer side: most photos are four by three. */
+  private fun thumbnail(uri: Uri, wide: Int, side: Int, isSquare: Boolean, signal: CancellationSignal): Bitmap =
+    try {
+      resolver.loadThumbnail(uri, Size(wide, wide), signal)
+    } catch (e: OperationCanceledException) {
+      throw e
+    } catch (e: Exception) {
+      if (isJxl(uri)) decodeBytes(uri, side, isSquare) else throw e
+    }
+
+  private fun decodeBytes(uri: Uri, side: Int, isSquare: Boolean): Bitmap =
+    resolver.openInputStream(uri)?.use { AndroidDecode.decode(it.readBytes(), side, isSquare) }
+      ?: throw ImageError.Missing()
+
+  private fun isJxl(uri: Uri): Boolean = try {
+    resolver.openInputStream(uri)?.use { formatOf(it) == "image/jxl" } ?: false
+  } catch (_: IOException) {
+    false
   }
 
   private fun isThere(location: ImageLocation.Device) = try {

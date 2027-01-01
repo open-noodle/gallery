@@ -141,9 +141,18 @@ class DeviceImagesTest {
   }
 
   @Test
+  fun aJxlPhotoFromItsThumbnailAndFromItsFile() {
+    val key = add("quad.jxl", "image/jxl")
+    assertQuad(soft(load(key)), "thumbnail")
+    val whole = load(key, side = 2_000)
+    assertEquals(120 to 80, whole.width to whole.height)
+    assertQuad(soft(whole), "file")
+  }
+
+  @Test
   fun bytesNobodyCanDecode() {
-    val error = fails(add("quad.jxl", "image/jpeg"), side = 2_000)
-    assertTrue("$error", error is ImageError.Undecodable)
+    val key = add("garbage.bin", "image/jpeg") { it.write(ByteArray(100) { 3 }) }
+    for (side in listOf(40, 2_000)) fails(key, side).let { assertTrue("$side $it", it is ImageError.Undecodable) }
   }
 
   @Test

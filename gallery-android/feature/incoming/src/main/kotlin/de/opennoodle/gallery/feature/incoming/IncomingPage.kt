@@ -38,6 +38,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import de.opennoodle.gallery.core.image.AndroidDecode
 import de.opennoodle.gallery.ui.design.components.ChoiceSheet
 import de.opennoodle.gallery.ui.design.components.FormPage
 import de.opennoodle.gallery.ui.design.components.Icons
@@ -212,16 +213,19 @@ internal fun sizeText(bytes: Long): String {
 
 /** A small picture of a copy. Null for what the system cannot decode. */
 internal fun thumbnailOf(file: File, isVideo: Boolean, side: Int): ImageBitmap? = try {
-  val bitmap: Bitmap = if (isVideo) ThumbnailUtils.createVideoThumbnail(file, Size(side, side), null)
-  else ImageDecoder.decodeBitmap(ImageDecoder.createSource(file)) { decoder, info, _ ->
-    val scale = maxOf(1, minOf(info.size.width, info.size.height) / side)
-    decoder.setTargetSize(maxOf(1, info.size.width / scale), maxOf(1, info.size.height / scale))
-    decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+  val bitmap: Bitmap = when {
+    isVideo -> ThumbnailUtils.createVideoThumbnail(file, Size(side, side), null)
+    isJxl(file) -> AndroidDecode.decode(file.readBytes(), side, isSquare = false)
+    else -> ImageDecoder.decodeBitmap(ImageDecoder.createSource(file)) { decoder, info, _ ->
+      val scale = maxOf(1, minOf(info.size.width, info.size.height) / side)
+      decoder.setTargetSize(maxOf(1, info.size.width / scale), maxOf(1, info.size.height / scale))
+      decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+    }
   }
   bitmap.asImageBitmap()
 } catch (_: IOException) {
   null
-} catch (_: RuntimeException) {
+} catch (_: Exception) {
   null
 }
 

@@ -4,7 +4,7 @@ import java.io.ByteArrayInputStream
 import java.io.InputStream
 
 /** The format by its first bytes: to say what it was that could not be shown, and to tell raw files from others. */
-internal fun formatOf(bytes: ByteArray): String? {
+fun formatOf(bytes: ByteArray): String? {
   fun at(offset: Int, text: String) = bytes.size >= offset + text.length && text.indices.all { bytes[offset + it] == text[it].code.toByte() }
   return when {
     bytes.size > 2 && bytes[0] == 0xff.toByte() && bytes[1] == 0xd8.toByte() -> "image/jpeg"
@@ -24,6 +24,17 @@ internal fun formatOf(bytes: ByteArray): String? {
     at(0, "BM") -> "image/bmp"
     else -> null
   }
+}
+
+fun formatOf(input: InputStream): String? {
+  val head = ByteArray(12)
+  var read = 0
+  while (read < head.size) {
+    val more = input.read(head, read, head.size - read)
+    if (more < 0) break
+    read += more
+  }
+  return formatOf(if (read == head.size) head else head.copyOf(read))
 }
 
 internal fun isRaw(bytes: ByteArray) = formatOf(bytes)?.startsWith("image/x-") == true

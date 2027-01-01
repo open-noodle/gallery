@@ -138,6 +138,7 @@ com.squareup.okhttp3:okhttp	5.4.0	The Apache Software License, Version 2.0	https
 com.squareup.okhttp3:okhttp-android	5.4.0	The Apache Software License, Version 2.0	https://www.apache.org/licenses/LICENSE-2.0.txt
 com.squareup.okio:okio	3.17.0	The Apache Software License, Version 2.0	http://www.apache.org/licenses/LICENSE-2.0.txt
 com.squareup.okio:okio-jvm	3.17.0	The Apache Software License, Version 2.0	http://www.apache.org/licenses/LICENSE-2.0.txt
+io.github.awxkee:jxl-coder	3.0.0-alpha12	The Apache License, Version 2.0 / The 3-Clause BSD License	http://www.apache.org/licenses/LICENSE-2.0.txt
 org.jetbrains.kotlin:kotlin-stdlib	2.4.21	Apache-2.0	http://www.apache.org/licenses/LICENSE-2.0.txt
 org.jetbrains.kotlinx:kotlinx-coroutines-android	1.11.0	Apache-2.0	https://www.apache.org/licenses/LICENSE-2.0.txt
 org.jetbrains.kotlinx:kotlinx-coroutines-core	1.11.0	Apache-2.0	https://www.apache.org/licenses/LICENSE-2.0.txt

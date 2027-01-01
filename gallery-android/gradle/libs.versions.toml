@@ -1,5 +1,6 @@
-# compileSdk is 36. Compose 1.12, lifecycle 2.11, OkHttp 5.5 and
-# core 1.19 need compileSdk 37, so these stay one line behind until the target moves.
+# compileSdk is 37 (targetSdk stays 36): jxl-coder 3.x declares minCompileSdk 37.
+# Compose 1.12, lifecycle 2.11, OkHttp 5.5 and core 1.19 need compileSdk 37 too, so
+# these stay one line behind until the target moves.
 [versions]
 agp = "9.5.3"
 kotlin = "2.4.21"
@@ -19,6 +20,7 @@ glance = "1.2.0"
 media3 = "1.10.0"
 work = "2.11.2"
 icu4j = "79.1"
+jxlCoder = "3.0.0-alpha12"
 animalSniffer = "1.29.2"
 androidSignatures = "0.16.0"
 junit = "4.13.2"
@@ -56,6 +58,7 @@ androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "core" }
 androidx-browser = { module = "androidx.browser:browser", version.ref = "browser" }
 androidx-customview = { module = "androidx.customview:customview", version.ref = "customview" }
 androidx-exifinterface = { module = "androidx.exifinterface:exifinterface", version.ref = "exif" }
+jxl-coder = { module = "io.github.awxkee:jxl-coder", version.ref = "jxlCoder" }
 glance-appwidget = { module = "androidx.glance:glance-appwidget", version.ref = "glance" }
 glance-material3 = { module = "androidx.glance:glance-material3", version.ref = "glance" }
 glance-appwidget-testing = { module = "androidx.glance:glance-appwidget-testing", version.ref = "glance" }

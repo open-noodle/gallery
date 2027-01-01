@@ -11,6 +11,7 @@ import android.provider.MediaStore
 import android.provider.OpenableColumns
 import android.webkit.MimeTypeMap
 import androidx.core.content.IntentCompat
+import de.opennoodle.gallery.core.image.formatOf
 import de.opennoodle.gallery.feature.incoming.Batch
 import de.opennoodle.gallery.feature.incoming.BatchStore
 import de.opennoodle.gallery.feature.incoming.Extensions
@@ -35,8 +36,8 @@ class Received(val purpose: Purpose, val addresses: List<Uri>, val declared: Str
 class IncomingReader(private val context: Context, private val store: BatchStore) {
   private val resolver: ContentResolver get() = context.contentResolver
   private val extensions = Extensions(
-    { MimeTypeMap.getSingleton().getExtensionFromMimeType(it) },
-    { MimeTypeMap.getSingleton().getMimeTypeFromExtension(it) },
+    { type -> if (type == "image/jxl") "jxl" else MimeTypeMap.getSingleton().getExtensionFromMimeType(type) },
+    { extension -> if (extension.equals("jxl", ignoreCase = true)) "image/jxl" else MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension) },
   )
 
   /** The authorities of this app's own providers, which no other app may make it read. */
@@ -91,7 +92,9 @@ class IncomingReader(private val context: Context, private val store: BatchStore
     } catch (_: RuntimeException) {
       null
     }
-    val type = IncomingRules.typeOf(provided, declared)
+    val declaredType = IncomingRules.typeOf(provided, declared)
+    val sniffed = if (declaredType == null || declaredType == "image/*") sniffedType(address) else null
+    val type = sniffed ?: declaredType
       ?: return IncomingFile(index, IncomingRules.nameOf(about.name, "", index, extensions), "", about.size, Problem.NotMedia, modifiedAt = about.modifiedAt)
     val name = IncomingRules.nameOf(about.name, type, index, extensions)
     val file = IncomingFile(index, name, type, about.size, modifiedAt = about.modifiedAt)
@@ -143,6 +146,15 @@ class IncomingReader(private val context: Context, private val store: BatchStore
     storage.getAllocatableBytes(storage.getUuidForPath(folder))
   } catch (_: IOException) {
     0
+  }
+
+  /** JPEG XL by its first bytes, where neither the provider nor the sender said more than a wildcard. */
+  private fun sniffedType(address: Uri): String? = try {
+    resolver.openInputStream(address)?.use { if (formatOf(it) == "image/jxl") "image/jxl" else null }
+  } catch (_: IOException) {
+    null
+  } catch (_: RuntimeException) {
+    null
   }
 
   private class About(val name: String?, val size: Long?, val modifiedAt: Long?)

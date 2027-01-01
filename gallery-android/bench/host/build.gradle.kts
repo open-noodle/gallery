@@ -8,7 +8,7 @@ plugins {
 
 android {
   namespace = "de.opennoodle.gallery.bench.host"
-  compileSdk = 36
+  compileSdk = 37
   defaultConfig {
     applicationId = "de.opennoodle.gallery.bench.host"
     minSdk = 30

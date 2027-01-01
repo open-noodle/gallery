@@ -20,7 +20,7 @@ android {
   namespace = "de.opennoodle.gallery.app"
   // Compose on the JVM, for tests across the seams only App sees (the shell, search and the lists).
   testOptions { unitTests.isIncludeAndroidResources = true }
-  compileSdk = 36
+  compileSdk = 37
   defaultConfig {
     // The preview installs beside the Flutter app; the native release workflow builds the store app's id instead.
     applicationId = env("GALLERY_ANDROID_APPLICATION_ID").orElse("de.opennoodle.gallery.preview").get()
@@ -119,6 +119,7 @@ androidComponents.onVariants { variant ->
     val shipped = variant.runtimeConfiguration.incoming.resolutionResult.rootComponent.map { root -> reachableModules(root) }
     val poms = configurations.detachedConfiguration().apply {
       isTransitive = false
+      attributes.attribute(com.android.build.api.attributes.BuildTypeAttr.ATTRIBUTE, objects.named<com.android.build.api.attributes.BuildTypeAttr>("release"))
       dependencies.addAllLater(shipped.map { modules -> modules.map { project.dependencies.create("$it@pom") } })
     }
     fun licenses(name: String, records: Boolean) = tasks.register<LicenseList>(name) {

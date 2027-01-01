@@ -5,7 +5,7 @@ plugins {
 
 android {
   namespace = "de.opennoodle.gallery" + path.replace(':', '.').replace('-', '.')
-  compileSdk = 36
+  compileSdk = 37
   defaultConfig {
     minSdk = 30
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
