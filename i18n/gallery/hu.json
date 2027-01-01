@@ -761,7 +761,7 @@
   "backup_paused_until": "A biztonsági mentés szünetel eddig: {time}",
   "backup_photos": "{count, plural, one {# fotó} other {# fotó}}",
   "backup_pick_one": "Válassz ki legalább egy albumot",
-  "backup_pictures_body": "A biztonsági mentés oldalán minden épp feltöltődő fotónak látszik a kis képe és a dátuma, valamint az, hogy a mentés melyik hónapnál tart. A várakozó és a sikertelen fotók listájában is vannak képek.",
+  "backup_pictures_body": "A biztonsági mentés oldalán látszik, melyik hónapnál tart a mentés, és bélyegkép mutatja a feltöltődő, a várakozó és a sikertelen fotókat. iPhone-on tartsd az ujjad egy fotón az „Ezen az eszközön” rész egyik albumában, jelölj ki további fotókat, majd koppints a „Feltöltés” gombra.",
   "backup_pictures_title": "Lásd, mely fotók mentése zajlik",
   "backup_point_cloud": "Az iCloudban lévő fotók is számítanak",
   "backup_point_cloud_text": "Amelyek csak az iCloudban vannak, egyenként töltődnek le.",
