@@ -201,6 +201,16 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
         PRODUCT_BUNDLE_IDENTIFIER: de.opennoodle.gallery.bench.drive
         TEST_TARGET_NAME: GalleryBench
+  # The app that is installed, from outside: tools/realbench.py. It is no dependency, so any build can be measured.
+  RealAppDrive:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [Bench/RealApp, Bench/Drive/Drive.swift]
+    settings:
+      base:
+        SWIFT_VERSION: "5.0"
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: de.opennoodle.gallery.bench.realapp
   Widgets:
     type: app-extension
     platform: iOS
@@ -347,5 +357,9 @@ schemes:
     build: { targets: { GalleryBench: all, BenchTests: [test], BenchDrive: [test] } }
     run: { config: Release }
     test: { config: Debug, targets: [BenchTests, BenchDrive] }
+  RealAppDrive:
+    build: { targets: { RealAppDrive: [test] } }
+    # Without the film Xcode makes of every UI test, which the device would record while it is measured.
+    test: { config: Release, targets: [RealAppDrive], captureScreenshotsAutomatically: false }
   Extensions:
     build: { targets: { Widgets: all, Share: all, BackgroundUpload: all } }

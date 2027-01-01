@@ -93,6 +93,32 @@ tools/compare.py ci --base main         # whether the branch has the results its
 - JankStats logs one line per visit to an activity under `gallery-jank`, in debug builds and in
   `:app:installBenchmarkRelease -Pgallery.probe`. Nothing is stored or sent, and no release contains it.
 
+## The real app over a large library
+
+`tools/bench.py` above says which drawing change made something slower, in an app put together for it. This one says what a user
+gets: the build that ships, driven by touch, over 200,000 photos on a throwaway server. It compares any builds since v6.0.1 and needs
+no upkeep for a new screen, only when a step it takes has moved. CI does not run it. **How to run it, step by step:
+`tools/realbench/README.md`.**
+
+```bash
+uv run --with pillow --with piexif tools/realbench/library.py up          # once: makes the library, a few minutes
+tools/realbench/run.py SERIAL v6.0.1 HEAD v6.0.1                          # about half an hour a build
+tools/realbench/run.py SERIAL v6.1.0   # with REALBENCH_SERVER=2 in front: beside a run on another device
+tools/realbench/report.py bench/real-results/DATE/MODEL                   # a table; add it to the pull request
+```
+
+- It installs `de.opennoodle.gallery.preview` over what is there and **clears its data**. The store app is never touched. The device is
+  plugged in, unlocked and left alone, and the computer does nothing else: the server runs on it.
+- Name the build to compare with twice, first and last. How far its two measurements are apart is the noise; less than 5 % is never
+  called a difference.
+- First sync, cold start, fling, scrub, a photo with its details, a filter, a file name, the map, a place, a person, an album of
+  10,000, a space of 20,000, a memory, and favorites, trash and folders: `bench/src/…/RealAppBenchmark.kt`. Each checks what it reached and fails with the tags it saw instead. It uses only tags that v6.0.1 has too, or older builds cannot be measured.
+- `--trial` takes one pass, on an emulator too, to see whether a changed step works; `--traces FOLDER` keeps the Perfetto traces.
+- The library comes from a seed and is kept in `~/.cache/gallery-realbench` with the builds. Raise its `VERSION` with a change
+  to `library.py` or `pictures.py`: results of two versions cannot be compared. `library.py down` removes the server.
+- Xiaomi's Android asks on the screen before each install over USB, and gives up after a few seconds: accept both, the app and the driver.
+- iOS is measured over the same library: `../gallery-ios/Bench/README.md`.
+
 ## Rules the build enforces
 
 - **Modules** (`moduleGraphCheck`): the edges between modules, listed in `build-logic`'s `ModuleGraph`. `core:model`, `core:api`,
