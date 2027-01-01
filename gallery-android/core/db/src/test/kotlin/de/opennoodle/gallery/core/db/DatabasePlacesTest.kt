@@ -5,12 +5,17 @@ import de.opennoodle.gallery.core.api.MapMarkers
 import de.opennoodle.gallery.core.api.Place
 import de.opennoodle.gallery.core.api.TimelineScope
 import de.opennoodle.gallery.core.model.AccountKey
+import de.opennoodle.gallery.core.model.GeoBounds
 import de.opennoodle.gallery.core.model.GeoPoint
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -142,5 +147,54 @@ class DatabasePlacesTest {
     asset("other")
     taken("other", 1.0, 2.0, "Paris")
     assertEquals(listOf("Berlin"), read.places(session.account).first().map { it.city })
+  }
+
+  /** Measured with 200,000 photos: reading by photo takes about 0.3 s however few there are, by place as long as there are many. */
+  @Test
+  fun `a map of most photos is read by photo, any other by place`() = world {
+    for (i in 1..12) asset("photo $i")
+    for (i in 1..5) taken("photo $i", 50.0, 10.0)
+    suspend fun isFull(filter: MapFilter = MapFilter(), within: GeoBounds = GeoBounds.World) = db.read { isMapFull(filter, within) }
+    assertFalse("five of twelve", isFull())
+    taken("photo 6", -10.0, 179.0)
+    assertTrue("half", isFull())
+    assertFalse("the archive is not in the timeline's index", isFull(MapFilter(archived = true)))
+    assertFalse("part of the map", isFull(within = GeoBounds(40.0, 0.0, 60.0, 20.0)))
+    for (i in 7..12) taken("photo $i", -10.0, -179.0)
+    assertTrue("across the date line", isFull(within = GeoBounds(-20.0, 170.0, 0.0, -170.0)))
+    assertFalse("only one of them lies here", isFull(within = GeoBounds(-20.0, 170.0, 0.0, -179.5)))
+    assertFalse("and not the other way around", isFull(within = GeoBounds(-20.0, -170.0, 0.0, 170.0)))
+  }
+
+  @Test
+  fun `a map that is open follows what is synced, whichever way it is read`() = world {
+    for (i in 1..6) asset("photo $i")
+    taken("photo 1", 50.0, 10.0)
+    suspend fun becomes(size: Int, change: suspend () -> Unit) = coroutineScope {
+      val seen = Channel<Int>(Channel.UNLIMITED)
+      val open = launch(Dispatchers.Default) { read.markers(session.account, MapFilter()) { 0 }.collect { seen.send(it.size) } }
+      withTimeout(10_000) {
+        seen.receive()
+        change()
+        while (seen.receive() != size) { /* not yet */ }
+      }
+      open.cancel()
+    }
+    becomes(5) { for (i in 2..5) taken("photo $i", 50.0, 10.0) }
+    assertTrue(db.read { isMapFull(MapFilter(), GeoBounds.World) })
+    becomes(6) { taken("photo 6", 50.0, 10.0) }
+    becomes(1) { for (i in 2..6) asset("photo $i", visibility = "archive") }
+  }
+
+  @Test
+  fun `read by photo, a map follows the timeline's index and looks places up, and its list is not sorted`() = world {
+    suspend fun plan(sql: String) = db.read { query("EXPLAIN QUERY PLAN $sql") { it.text(3) } }
+    for (sql in listOf(MAP_BY_PHOTO, MARKERS_BY_PHOTO)) {
+      val plan = plan(sql)
+      assertEquals("SCAN r USING INDEX remote_asset_timeline", plan.first())
+      assertTrue("$plan", plan.any { it == "SEARCH e USING INDEX sqlite_autoindex_remote_exif_1 (asset_id=?)" })
+    }
+    assertTrue(plan(MAP_BY_PHOTO).none { "TEMP B-TREE" in it })
+    assertTrue(plan(MAP_BY_PLACE).any { it == "SEARCH e USING INDEX remote_exif_place (latitude>? AND latitude<?)" })
   }
 }

@@ -27,6 +27,7 @@ import de.opennoodle.gallery.core.api.SyncedMemory
 import de.opennoodle.gallery.core.api.spaceRole
 import de.opennoodle.gallery.core.model.AccountKey
 import de.opennoodle.gallery.core.model.AlbumRole
+import de.opennoodle.gallery.core.model.GeoBounds
 import de.opennoodle.gallery.core.model.GeoPoint
 import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.core.model.RowKey
@@ -123,10 +124,10 @@ class DatabaseCollections internal constructor(private val db: CoreDatabase, pri
     cities.mapNotNull { (city, found) -> covers[found.row]?.let { Place(city, photos[city] ?: 0, it, found.at, found.country) } }
   }
 
-  fun markers(account: AccountKey, filter: MapFilter, now: () -> Long): Flow<MapMarkers> = observe(listOf(MARKERS, HOLDS)) {
+  fun markers(account: AccountKey, filter: MapFilter, now: () -> Long): Flow<MapMarkers> = observe(listOf(MARKERS_BY_PLACE, HOLDS)) {
     if (!holds(account)) return@observe MapMarkers.None
     val out = MarkerBuilder()
-    use(MARKERS, mapArguments(account, filter, now()).toTypedArray()) {
+    use(if (isMapFull(filter, GeoBounds.World)) MARKERS_BY_PHOTO else MARKERS_BY_PLACE, mapArguments(account, filter, now()).toTypedArray()) {
       while (step()) {
         if (out.size and 0xfff == 0) coroutineContext.ensureActive()
         out.add(getLong(0), getDouble(1), getDouble(2), getLong(3) != 0L, if (isNull(4)) null else getText(4), if (isNull(5)) null else getText(5))
@@ -500,11 +501,15 @@ SELECT e.city, count(*) FROM remote_exif e CROSS JOIN remote_asset r ON r.id = e
 WHERE e.city IS NOT NULL AND $IN_TIMELINE AND $VISIBLE_TO_VIEWER
 GROUP BY e.city"""
 
+private const val MARKER = "r.row_key, e.latitude, e.longitude, r.owner_id = ?1, e.city, e.country"
+
 // A server may say anything.
-private const val MARKERS = """
-SELECT r.row_key, e.latitude, e.longitude, r.owner_id = ?1, e.city, e.country FROM remote_exif e CROSS JOIN remote_asset r ON r.id = e.asset_id
+private const val MARKED = """
 WHERE e.latitude BETWEEN -90 AND 90 AND e.longitude BETWEEN -180 AND 180 AND $ON_MAP
 ORDER BY r.created_at DESC, r.row_key DESC"""
+
+internal const val MARKERS_BY_PLACE = "SELECT $MARKER $PHOTOS_BY_PLACE $MARKED"
+internal const val MARKERS_BY_PHOTO = "SELECT $MARKER $PLACES_BY_PHOTO $MARKED"
 
 /** Growing arrays: there may be as many as photos. */
 private class MarkerBuilder {
