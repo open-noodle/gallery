@@ -117,8 +117,8 @@ class TakeoutImportManager {
 
   #queue: TakeoutMediaItem[] = [];
   #assetIds = new Map<TakeoutMediaItem, string>();
-  /** The photos each album was given by this import. */
-  #filled = new Map<string, Set<string>>();
+  /** The photos this import gave each album, and which album that was: it may be deleted or replaced meanwhile. */
+  #filled = new Map<string, { albumId: string; assetIds: Set<string> }>();
   /** Uploaded by this import, but failed afterwards. A retry finds them on the server as duplicates. */
   #uploadedBefore = new Set<TakeoutMediaItem>();
   #rate = new TransferRate();
@@ -442,20 +442,19 @@ class TakeoutImportManager {
   */
   async #fillAlbumsSoFar(run: symbol): Promise<boolean> {
     const photos = groupByAlbum(this.#assetIds, this.selectedAlbums);
-    const outdated = [...photos].filter(([name, ids]) => this.#unfilled(name, ids).length > 0);
-    if (outdated.length === 0) {
-      return photos.size > 0;
+    if (photos.size === 0) {
+      return false;
     }
 
     let isUpToDate = true;
     try {
       const existing = await getOwnAlbumsByName();
-      for (const [name, ids] of outdated) {
+      for (const [name, ids] of photos) {
         if (this.#run !== run) {
           return false;
         }
         try {
-          const refused = await this.#fillAlbum(name, ids, existing.get(name));
+          const refused = await this.#fillAlbum(run, name, ids, existing.get(name));
           isUpToDate &&= refused === 0;
         } catch (error) {
           console.warn(`Could not fill the album "${name}" yet:`, error);
@@ -473,10 +472,9 @@ class TakeoutImportManager {
   /** Safe to repeat: an album that exists is added to, and photos already in it stay as they are. */
   async #fillAlbums(run: symbol) {
     const photos = groupByAlbum(this.#assetIds, this.selectedAlbums);
+    this.albumsDone = 0;
     this.albumFailures.clear();
-    const outdated = [...photos].filter(([name, ids]) => this.#unfilled(name, ids).length > 0);
-    this.albumsDone = photos.size - outdated.length;
-    if (outdated.length === 0) {
+    if (photos.size === 0) {
       return;
     }
 
@@ -485,50 +483,59 @@ class TakeoutImportManager {
     try {
       existing = await getOwnAlbumsByName();
     } catch (error) {
+      if (this.#run !== run) {
+        return;
+      }
       // Creating them blind could leave a second copy of every album.
-      for (const [name] of outdated) {
+      for (const name of photos.keys()) {
         this.albumFailures.set(name, describeImportError(translate, error));
       }
       return;
     }
 
-    for (const [name, ids] of outdated) {
+    for (const [name, ids] of photos) {
       if (this.#run !== run) {
         return;
       }
       this.currentAlbum = name;
       try {
-        const refused = await this.#fillAlbum(name, ids, existing.get(name));
+        const refused = await this.#fillAlbum(run, name, ids, existing.get(name));
+        if (this.#run !== run) {
+          return;
+        }
         if (refused > 0) {
           this.albumFailures.set(name, translate('import_album_partial', { values: { count: refused } }));
         } else {
           this.albumsDone++;
         }
       } catch (error) {
+        if (this.#run !== run) {
+          return;
+        }
         this.albumFailures.set(name, describeImportError(translate, error));
       }
     }
   }
 
-  /** The photos of an album that this import has not given it yet. */
-  #unfilled(name: string, ids: Set<string>): string[] {
+  /**
+  Give an album the photos it was not given yet. One that is not the album filled earlier gets them all. Resolves how
+  many photos the server refused. All of them are sent again then, since it is not known which.
+  */
+  async #fillAlbum(run: symbol, name: string, ids: Set<string>, album?: AlbumResponseDto): Promise<number> {
     const filled = this.#filled.get(name);
-    return filled ? [...ids.difference(filled)] : [...ids];
-  }
-
-  /** Resolves how many photos the server refused. All of them are sent again then, since it is not known which. */
-  async #fillAlbum(name: string, ids: Set<string>, album?: AlbumResponseDto): Promise<number> {
-    if (album) {
-      const refused = await addToTakeoutAlbum(album.id, this.#unfilled(name, ids));
-      if (refused > 0) {
-        return refused;
-      }
-    } else {
-      // All photos, not only the new ones: an album filled earlier may have been renamed or deleted since.
-      await createTakeoutAlbum(name, [...ids]);
+    const given = album && filled?.albumId === album.id ? filled.assetIds : new Set<string>();
+    // eslint-disable-next-line unicorn/prefer-set-methods -- Chrome 109 has no Set.difference()
+    const missing = [...ids].filter((id) => !given.has(id));
+    if (missing.length === 0) {
+      return 0;
     }
-    this.#filled.set(name, new Set(ids));
-    return 0;
+
+    const refused = album ? await addToTakeoutAlbum(album.id, missing) : 0;
+    const { id: albumId } = album ?? (await createTakeoutAlbum(name, missing));
+    if (refused === 0 && this.#run === run) {
+      this.#filled.set(name, { albumId, assetIds: new Set(ids) });
+    }
+    return refused;
   }
 
   #save() {

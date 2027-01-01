@@ -380,6 +380,119 @@ test.describe('filling albums before the end', () => {
     expect(manager.hasProblems).toBe(false);
   });
 
+  test('gives all photos to an album that took the place of the one filled before', async ({ api, data }) => {
+    const finish = holdUploads();
+    await begin();
+    await finish({ assetId: 'a', status: 'imported' });
+    await vi.waitFor(() => expect(manager.imported).toBe(1));
+    manager.stop();
+    await finish({ assetId: 'b', status: 'imported' });
+    await reached('stopped');
+    expect(api.createAlbum).toHaveBeenCalledWith({ body: { albumName: 'Trip', assetIds: ['a', 'b'] } });
+
+    data.deleteAlbum(data.albumList().find(({ albumName }) => albumName === 'Trip')!.id);
+    const other = factory.album({ albumName: 'Trip' });
+    data.addAlbums(other);
+    manager.continue();
+    await finish({ assetId: 'c', status: 'imported' });
+    await reached('done');
+    expect(api.addAssetsToAlbum).toHaveBeenCalledWith({
+      params: expect.objectContaining({ id: other.id }),
+      body: { ids: ['a', 'b', 'c'] },
+    });
+    expect(api.createAlbum.calls).toHaveLength(1);
+  });
+
+  test('makes an album again that was deleted after its last photo', async ({ api, data }) => {
+    const finish = holdUploads();
+    await begin(
+      folder('Takeout', [...photo('Trip', '1.jpg'), ...photo('Family', '2.jpg'), ...photo('Family', '3.jpg')]),
+    );
+    await finish({ assetId: 'a', status: 'imported' });
+    await vi.waitFor(() => expect(manager.imported).toBe(1));
+    manager.stop();
+    await finish({ assetId: 'b', status: 'imported' });
+    await reached('stopped');
+    expect(api.createAlbum.calls).toHaveLength(2);
+
+    data.deleteAlbum(data.albumList().find(({ albumName }) => albumName === 'Trip')!.id);
+    manager.continue();
+    await finish({ assetId: 'c', status: 'imported' });
+    await reached('done');
+    expect(api.createAlbum).toHaveBeenCalledWith({ body: { albumName: 'Trip', assetIds: ['a'] } });
+    expect(api.createAlbum).toHaveBeenCalledWith({ body: { albumName: 'Family', assetIds: ['b'] } });
+    expect(api.createAlbum.calls).toHaveLength(3);
+    expect(api.addAssetsToAlbum).toHaveBeenCalledWith({ params: expect.anything(), body: { ids: ['c'] } });
+    expect(manager.albumsDone).toBe(2);
+  });
+
+  test('adds a retried photo to the album that has the others', async ({ api }) => {
+    upload.mockResolvedValueOnce({ assetId: '', status: 'error', error: new Error('damaged') });
+    await begin();
+    await reached('done');
+    expect(api.createAlbum).toHaveBeenCalledWith({
+      body: { albumName: 'Trip', assetIds: ['asset-2.jpg', 'asset-3.jpg'] },
+    });
+    manager.retry();
+    await vi.waitFor(() => expect(manager.imported).toBe(3));
+    await reached('done');
+    expect(api.addAssetsToAlbum).toHaveBeenCalledWith({
+      params: expect.anything(),
+      body: { ids: ['asset-1.jpg'] },
+    });
+    expect(api.createAlbum.calls).toHaveLength(1);
+  });
+
+  test('forgets an album request that is answered after logging out', async ({ api, data }) => {
+    let answer = () => {};
+    const answered = new Promise<void>((resolve) => (answer = resolve));
+    const made = factory.album({ albumName: 'Trip' });
+    api.on({
+      createAlbum: async () => {
+        await answered;
+        return { status: 201, json: made };
+      },
+    });
+    await begin();
+    await vi.waitFor(() => expect(api.createAlbum.calls).toHaveLength(1));
+    eventManager.emit('AuthLogout');
+    answer();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(manager.phase).toBe('idle');
+    expect(manager.albumsDone).toBe(0);
+
+    // The same album and photos once more: nothing of the import before counts as done.
+    data.addAlbums(made);
+    authManager.setUser(data.user);
+    authManager.setPreferences(factory.preferences());
+    await begin();
+    await reached('done');
+    expect(api.createAlbum).toHaveBeenCalled();
+    expect(api.addAssetsToAlbum.calls).toHaveLength(1);
+    expect(api.addAssetsToAlbum).toHaveBeenCalledWith({
+      params: expect.objectContaining({ id: made.id }),
+      body: { ids: ['asset-1.jpg', 'asset-2.jpg', 'asset-3.jpg'] },
+    });
+  });
+
+  test('shows no album failure that arrives after logging out', async ({ api }) => {
+    let answer = () => {};
+    const answered = new Promise<void>((resolve) => (answer = resolve));
+    await begin();
+    api.on({
+      createAlbum: async () => {
+        await answered;
+        return { status: 500, json: { message: 'busy' } };
+      },
+    });
+    await vi.waitFor(() => expect(api.createAlbum.calls).toHaveLength(1));
+    eventManager.emit('AuthLogout');
+    answer();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(api.createAlbum).toHaveBeenCalled();
+    expect(manager.albumFailures.size).toBe(0);
+  });
+
   test('makes up for a failed checkpoint without reporting it', async ({ api }) => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     let calls = 0;
