@@ -1,10 +1,11 @@
-import { factory as mockFactory } from '#test/common/factories.ts';
+import { adminUserId, factory as mockFactory } from '#test/common/factories.ts';
 import {
   AssetOrder,
   UserAvatarColor,
   type PersonResponseDto,
   type SharedSpaceLinkedAlbumDto,
   type SharedSpaceResponseDto,
+  type TagResponseDto,
   type UserResponseDto,
 } from '@immich/sdk';
 
@@ -69,6 +70,12 @@ const sharedSpaceLinkedAlbum = (overrides: Partial<SharedSpaceLinkedAlbumDto> = 
 const person = (overrides: Partial<PersonResponseDto> = {}): PersonResponseDto =>
   mockFactory.person({ type: 'person', ...overrides });
 
+// A Gallery DTO field upstream's tag builder does not set: the signed-in user owns the tag unless a test says otherwise.
+const tag = (overrides: Partial<TagResponseDto> = {}): TagResponseDto => ({
+  ownerId: adminUserId,
+  ...mockFactory.tag(overrides),
+});
+
 let userSummaryIndex = 0;
 
 /** A plain `UserResponseDto` (album members, space members), not the admin shape `factory.user` builds. */
@@ -85,4 +92,4 @@ const userSummary = (overrides: Partial<UserResponseDto> = {}): UserResponseDto 
   };
 };
 
-export const galleryFactory = { sharedSpace, sharedSpaceLinkedAlbum, person, userSummary };
+export const galleryFactory = { sharedSpace, sharedSpaceLinkedAlbum, person, tag, userSummary };

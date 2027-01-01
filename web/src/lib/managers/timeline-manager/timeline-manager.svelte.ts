@@ -1,5 +1,6 @@
 import { AlbumStackReload } from '#lib/gallery/stack/album-stack-reload.ts';
 import { TimelineBucket, TimelineBucketLayout } from '#lib/gallery/timeline/timeline-bucket.svelte.ts';
+import { carriesAnyTag } from '#lib/gallery/utils/tag-explorer.ts';
 import { VirtualScrollManager } from '#lib/managers/VirtualScrollManager/VirtualScrollManager.svelte.ts';
 import { authManager } from '#lib/managers/auth-manager.svelte.ts';
 import { eventManager } from '#lib/managers/event-manager.svelte.ts';
@@ -790,7 +791,7 @@ export class TimelineManager extends VirtualScrollManager {
       // Gallery: with shared favorites the server already filtered; a member's shared heart is not `asset.isFavorite`.
       (!this.#options.withSharedFavorites && isMismatched(this.#options.isFavorite, asset.isFavorite)) ||
       isMismatched(this.#options.isTrashed, asset.isTrashed) ||
-      (this.#options.tagId && asset.tags && !asset.tags.includes(this.#options.tagId)) ||
+      (this.#options.tagId && asset.tags && !carriesAnyTag(asset.tags, this.#options)) ||
       (this.#options.assetFilter !== undefined && !this.#options.assetFilter.has(asset.id))
     );
   }

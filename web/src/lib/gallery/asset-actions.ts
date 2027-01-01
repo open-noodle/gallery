@@ -184,6 +184,7 @@ type UpstreamAssetActions = Record<
   | 'Unfavorite'
   | 'Rate'
   | 'AddToAlbum'
+  | 'Tag'
   | 'Edit'
   | 'RefreshFacesJob'
   | 'RefreshMetadataJob'
@@ -257,6 +258,13 @@ export const getGalleryAssetActions = <T extends UpstreamAssetActions>(
     onAction: () => modalManager.show(AssetAddToCollectionModal, { assetIds: [asset.id] }),
   };
 
+  // The detail panel shows its add-tag button only on an editable photo; the same action also answers the `t` shortcut
+  // and the command palette, so it carries the same condition (specs/2026-12-12-tag-picker-own-tag-design.md).
+  const Tag: ActionItem = {
+    ...upstream.Tag,
+    $if: () => !!authUser && isEditable() && authManager.preferences.tags.enabled,
+  };
+
   const canEditImage = () =>
     !sharedLink &&
     isEditable() &&
@@ -315,6 +323,7 @@ export const getGalleryAssetActions = <T extends UpstreamAssetActions>(
     Unfavorite,
     Rate,
     AddToAlbum,
+    Tag,
     Edit,
     RotateRight,
     RotateLeft,

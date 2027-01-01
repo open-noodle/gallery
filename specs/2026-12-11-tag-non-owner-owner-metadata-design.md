@@ -1,7 +1,7 @@
 # A tag change by someone other than the asset owner leaves the owner's metadata alone
 
-Status: design, 2026-12-11. Base: `main` at `bc906bc646f`; every path and line below refers to that commit. Upstream
-reference: Immich `v3.4.2` (`branding/config.json` `upstream.version`), diffs measured against the tag `v3.4.2`.
+Status: implemented; design of 2026-12-11. Base: `main` at `bc906bc646f`; every path and line below refers to that
+commit, except under "Upstream impact", which was measured again after the move to Immich `v4.0.1`.
 
 ## Summary
 
@@ -54,7 +54,7 @@ Goals:
 1. A tag operation by anyone other than the asset owner leaves that asset's `asset_exif.tags` and `lockedProperties`
    unchanged and writes no file into the library folder.
 2. Covered operations: `PUT /tags/assets`, `PUT /tags/{id}/assets`, `DELETE /tags/{id}/assets`, `PUT /tags/{id}` (a
-   name change), `DELETE /tags/{id}`.
+   name change), `DELETE /tags/{id}`, and `DELETE /tags/assets`, which came with Immich v4.
 3. The asset owner's own tag operations behave exactly as today, sidecar included.
 4. Every listener of `AssetTag` and `AssetUntag` keeps receiving the event, in particular the workflow trigger
    (`server/src/services/workflow-execution.service.ts:326-327`).
@@ -221,26 +221,25 @@ this change, wherever the actor's action reached O's photo.
 
 ## Upstream impact
 
-Measured with `git diff --shortstat refs/upstream/v3.4.2 bc906bc -- <file>`, before this change:
+Measured with `git diff --numstat` against the tag `v4.0.1`.
 
-- `server/src/services/tag.service.ts`: +4 / −2.
-- `server/src/services/tag.service.spec.ts`: +20 / −2.
+| File                                      | Before   | With this change | Change   |
+| ----------------------------------------- | -------- | ---------------- | -------- |
+| `server/src/services/tag.service.ts`      | +5 / −3  | +24 / −12        | +19 / −9 |
+| `server/src/services/tag.service.spec.ts` | +24 / −4 | +27 / −4         | +3 / −0  |
 
-Planned change (counted from the design, measured on the implementation branch and stated in the PR):
-
-- `server/src/services/tag.service.ts`, hooks on `bc906bc`: one import of the fork helper; one added line before the
-  loops in `bulkTagAssets` (`:108-111`), `addAssets` (`:125-133`) and `removeAssets` (`:146-154`), and the existing
-  `updateTags` call in each changed to pass the set; `updateTags` (`:169-175`) with a changed signature and one early
-  return; `syncAssetTags` (`:177-187`) with a changed signature, one added line and the changed `updateTags` call; its
-  two callers (`:78`, `:92`) changed to pass `auth`.
-- `server/src/services/tag.service.spec.ts`: three added lines, one each in "should update a tag" (`:121`), "should
-  remove a tag" (`:203`) and "should accept accept ids that are tagged and reject the rest" (`:348`):
+- `tag.service.ts`: one import of the fork helper; one added line before the loops in `bulkTagAssets`,
+  `bulkUntagAssets`, `addAssets` and `removeAssets`, and the existing `updateTags` call in each changed to pass the set;
+  `updateTags` with a changed signature and one early return; `syncAssetTags` with a changed signature, one added line
+  and the changed `updateTags` call; its two callers changed to pass `auth`.
+- `tag.service.spec.ts`: three added lines, one each in "should update a tag", "should remove a tag" and "should accept
+  accept ids that are tagged and reject the rest":
   `mocks.access.asset.checkOwnerAccess.mockResolvedValue(new Set(['asset-1']))`. Why: these cases run `updateTags` for
   `asset-1` but never state who owns `asset-1`; with option A the default empty owner set would make the code skip the
   write. The first two assert the exif write and would fail without the line; the third asserts only the removal and
-  gets the line so that it still exercises the owner's path. No existing assertion changes. The other cases already state ownership
-  (`:235`, `:250`, `:309`) or never reach `updateTags`. The fork test `server/src/gallery/utils/tag-bulk-feedback.spec.ts`
-  states ownership in every case.
+  gets the line so that it still exercises the owner's path. No existing assertion changes. The other cases already
+  state ownership or never reach `updateTags`. The fork test `server/src/gallery/utils/tag-bulk-feedback.spec.ts` states
+  ownership in every case.
 
 A smaller footprint in `tag.service.ts` is possible by moving the loops into a fork helper that takes `updateTags` as a
 callback, but that moves upstream's loop bodies out of the file, which the project avoids for rebase safety.
@@ -275,8 +274,9 @@ Nothing is stored. A stock Immich server writes the sidecar again on every tag o
   (CI does not write new snapshots). Mutation-checked once in CI with the ownership check in `TagService.updateTags`
   removed: the 27 non-owner cells that reach O's photo and the grid failed, each finding `tags` locked, the sidecar
   job `success` and a sidecar file; O's cells and the shared link cells stayed green.
-- Unit: the fork helper; the three upstream cases with their added ownership line; a fork unit test that a non-owner's
-  `removeAssets` and rename skip `upsertExif` but still emit `AssetUntag` and queue `SidecarWrite`.
+- Unit: the fork helper; the three upstream cases with their added ownership line; fork unit tests that a non-owner's
+  `removeAssets`, `bulkUntagAssets` and rename skip `upsertExif` but still emit `AssetUntag` or queue `SidecarWrite`.
+  The medium matrix does not run `bulkUntagAssets`; it shares `updateTags` and the owned set with `removeAssets`.
 - Unchanged and green: the upstream medium test "should sync renamed tags and descendants to the exif table"
   (`server/test/medium/specs/services/tag.service.spec.ts:61-88`), the #1344 matrix, the access and RBAC oracles.
 
