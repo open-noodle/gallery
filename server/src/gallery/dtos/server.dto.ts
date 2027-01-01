@@ -14,6 +14,7 @@ export const GalleryServerConfigExtension = {
 
 /** ServerFeaturesSchema */
 export const GalleryServerFeaturesExtension = {
+  spacePersonAutoAdd: z.boolean().optional().describe('Whether personal photo sharing rules are supported'),
   smartSearchHasCutoff: z.boolean().describe('Whether smart search has an active relevance cutoff (clip.maxDistance)'),
   peopleStatistics: z.boolean().describe('Whether the people face statistics UI is enabled'),
   // Deliberately plain strings, not the SyncRequestType enum: a client must be able to

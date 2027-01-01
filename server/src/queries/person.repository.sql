@@ -419,6 +419,7 @@ select
   "asset_face"."assetId",
   "asset_face"."personGroupId",
   "asset_face"."sourceType",
+  "asset_face"."updateId",
   (
     select
       to_json(obj)

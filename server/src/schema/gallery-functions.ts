@@ -735,3 +735,45 @@ export const library_user_delete_after_audit = registerFunction({
       RETURN NULL;
     END`,
 });
+
+export const space_person_profile_invalidated = registerFunction({
+  name: 'space_person_profile_invalidated',
+  returnType: 'TRIGGER',
+  language: 'PLPGSQL',
+  body: `
+    BEGIN
+      IF TG_OP = 'DELETE' OR NEW."isHidden" OR OLD."ownerId" IS DISTINCT FROM NEW."ownerId"
+          OR OLD."personGroupId" IS DISTINCT FROM NEW."personGroupId" THEN
+        UPDATE space_person_rule
+           SET state = 'needsSelection', "personGroupId" = NULL, revision = uuid_generate_v4(), "updatedAt" = clock_timestamp()
+         WHERE "userId" = OLD."ownerId" AND "personGroupId" = OLD."personGroupId";
+      END IF;
+      RETURN NULL;
+    END`,
+});
+
+export const space_person_pet_invalidated = registerFunction({
+  name: 'space_person_pet_invalidated',
+  returnType: 'TRIGGER',
+  language: 'PLPGSQL',
+  body: `
+    BEGIN
+      UPDATE space_person_rule
+         SET state = 'needsSelection', "personGroupId" = NULL, revision = uuid_generate_v4(), "updatedAt" = clock_timestamp()
+       WHERE "personGroupId" = NEW."personGroupId";
+      RETURN NULL;
+    END`,
+});
+
+export const space_person_role_revoked = registerFunction({
+  name: 'space_person_role_revoked',
+  returnType: 'TRIGGER',
+  language: 'PLPGSQL',
+  body: `
+    BEGIN
+      UPDATE space_person_rule
+         SET state = 'paused', revision = uuid_generate_v4(), "updatedAt" = clock_timestamp()
+       WHERE "spaceId" = NEW."spaceId" AND "userId" = NEW."userId" AND state = 'active';
+      RETURN NULL;
+    END`,
+});

@@ -46,6 +46,8 @@ public struct ServerFeatures: Hashable, Codable, Sendable {
   public var trash: Bool?
   public var map: Bool?
   public var smartSearch: Bool?
+  public var spacePersonAutoAdd: Bool?
+  public var facialRecognition: Bool?
   public var ocr: Bool?
   /// Absent is not empty: a server that does not declare its types is asked by version.
   public var syncRequestTypes: Set<String>?
@@ -69,6 +71,8 @@ public struct ServerFeatures: Hashable, Codable, Sendable {
     trash = box.lenient(Bool.self, .trash)
     map = box.lenient(Bool.self, .map)
     smartSearch = box.lenient(Bool.self, .smartSearch)
+    spacePersonAutoAdd = box.lenient(Bool.self, .spacePersonAutoAdd)
+    facialRecognition = box.lenient(Bool.self, .facialRecognition)
     ocr = box.lenient(Bool.self, .ocr)
     syncRequestTypes = box.lenient(Set<String>.self, .syncRequestTypes).map { Set($0.filter { $0.utf8.count <= 100 }.sorted().prefix(500)) }
     localTakenRange = box.lenient(Bool.self, .localTakenRange)
@@ -152,6 +156,8 @@ public struct ServerFacts: Hashable, Codable, Sendable {
     if features.trash == true { available.insert(.trash) }
     if features.map == true { available.insert(.map) }
     if features.smartSearch == true { available.insert(.smartSearch) }
+    if features.spacePersonAutoAdd == true { available.insert(.spacePersonAutoAdd) }
+    if features.facialRecognition == true { available.insert(.facialRecognition) }
     if features.syncRequestTypes != nil { available.insert(.declaredSyncTypes) }
     // The endpoint and the stream came together.
     if features.syncRequestTypes?.contains("AssetFavoritesV1") == true { available.insert(.viewerFavorites) }

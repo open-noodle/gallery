@@ -28,6 +28,8 @@ import de.opennoodle.gallery.core.api.TimelineScope
 import de.opennoodle.gallery.core.api.AssetFacts
 import de.opennoodle.gallery.core.api.CollectionContext
 import de.opennoodle.gallery.core.rest.links.LinkDraft
+import de.opennoodle.gallery.core.rest.ApiCaller
+import de.opennoodle.gallery.core.rest.collections.SpacePersonRuleCalls
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -58,6 +60,8 @@ fun collectionHooks(core: AppCore, scope: CoroutineScope, spaceAlbum: Route.Spac
   open = { route -> navigate { it.push(route) } },
   openPhoto = { id: RemoteId, album: RemoteId? -> navigate { it.push(photoRoute(id, album, spaceAlbum)) } }.takeIf { Registry.canOpen(Route.Asset(RemoteId(0, 0))) },
   spacePick = { core.appSettings.state.value.spacePick },
+  personRules = core.session?.let { SpacePersonRuleCalls(ApiCaller(core.connection.transport(it))) },
+  onPersonRuleChanged = { core.sync.request() },
   canOpen = Registry::canOpen,
   linkPhotos = { facts: List<AssetFacts>, space: RemoteId? ->
     val viewer = core.accountKey()?.userId
@@ -83,7 +87,7 @@ fun CollectionsDestination(route: Route, id: Int, core: AppCore, model: MainView
   val scope = rememberCoroutineScope()
   // The dock's Search searches these pages: they have no search button of their own.
   val spaceAlbum = route as? Route.SpaceAlbum
-  val hooks = remember(core, model, scope, spaceAlbum) { collectionHooks(core, scope, spaceAlbum, model::navigate) }
+  val hooks = remember(core, model, scope, spaceAlbum, context.viewer) { collectionHooks(core, scope, spaceAlbum, model::navigate) }
   val port = pagePort(core)
   val pictures = core.collectionPictures
   @Composable

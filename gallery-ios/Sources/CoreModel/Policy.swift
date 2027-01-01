@@ -9,6 +9,7 @@ public enum Capability: CaseIterable, Sendable {
   case spaceAlbumFolders
   /// A member hides one album of a space from their own timeline.
   case spaceAlbumHiding
+  case spacePersonAutoAdd, facialRecognition
   /// Photos that only a PIN shows, from Immich 1.133 on.
   case lockedFolder
   /// An album's owner pins it, and pinned albums are listed first: Immich 4's feature level 4 (`ServerFeatureLevel.albumPinning`).

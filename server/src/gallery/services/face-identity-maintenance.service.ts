@@ -10,6 +10,9 @@ import {
   QueueName,
   SystemMetadataKey,
 } from 'src/enum.js';
+import type { RecognizedFace } from 'src/gallery/repositories/space-person-delivery.repository.js';
+import { isSpacePersonAutoAddEnabled } from 'src/gallery/utils/space-person-auto-add.js';
+import { dispatchSpacePersonEvents } from 'src/gallery/utils/space-person-delivery.js';
 import type { ArgOf } from 'src/repositories/event.repository.js';
 import type { SharedSpaceFaceMatchBackfillTarget } from 'src/repositories/face-identity.repository.js';
 import { BaseService } from 'src/services/base.service.js';
@@ -37,6 +40,22 @@ export class FaceIdentityMaintenanceService extends BaseService {
     const service = BaseService.create(FaceIdentityMaintenanceService, ctx);
     service.logger.setContext(ctx.constructor.name);
     return service;
+  }
+
+  async assignRecognizedFace(face: RecognizedFace): Promise<boolean> {
+    if (!isSpacePersonAutoAddEnabled()) {
+      await this.personRepository.reassignFaces({ faceIds: [face.id], newPersonGroupId: face.personGroupId });
+      return true;
+    }
+
+    const events = await this.spacePersonDeliveryRepository.assign(face);
+    if (!events) {
+      return false;
+    }
+    if (events.length > 0) {
+      void dispatchSpacePersonEvents(this.spacePersonDeliveryRepository, this.jobRepository, this.logger, events);
+    }
+    return true;
   }
 
   @OnEvent({ name: 'AppBootstrap', workers: [ImmichWorker.Microservices] })

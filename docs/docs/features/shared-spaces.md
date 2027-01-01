@@ -122,6 +122,23 @@ Editors and Owners can add photos from their personal library into a shared spac
 
 Photos are linked by reference. They stay in your personal library and also show up in the space for every member. Removing a photo from a space does not delete it from your library.
 
+## Auto-add by person
+
+Owners and editors can each choose one person from their own library per space.
+
+- **iOS and Android** — Open the space, tap the three-dot menu and choose **Auto-add by person**.
+- **Web** — Choose **Auto-add by person** next to **Add photos**. On a small screen, use the person icon with an arrow.
+
+1. Choose the person.
+2. Keep **New photos only** to start with photos uploaded after you enable the rule. Or choose **Existing and new photos** to include all eligible matches in your library now. You can close the window while Gallery adds them.
+3. Choose **Enable** and confirm the space you want to share with. Current and future space members can see each entire photo, including Live Photo motion. Recognition can make mistakes.
+
+Both options automatically share new uploads when the server recognizes the person. The upload date matters even if you took the photo years ago. Existing matches can include faces you assigned manually. Gallery skips stacks, videos, external libraries, archived, hidden, locked, offline and deleted photos.
+
+To include earlier uploads later, open the same button, choose **Edit**, then **Existing and new photos** and **Save**. Pausing or deleting stops pending work. Photos already shared stay in the space. Resuming starts with new uploads. Removing a photo from the space keeps the original in your library. The rule will not add a previously published or declined photo again.
+
+Administrators can enable the feature by setting `GALLERY_SPACE_PERSON_AUTO_ADD=true` on all API and microservices processes after upgrading them together. Server face recognition is required for new matches. The space's own face recognition setting controls only the processing of photos already shared. Turning off the feature and restarting microservices pauses active rules. Users must resume them explicitly.
+
 ## Got a Lot of Photos?
 
 If you want to share a large part of your library with a space, there are two approaches:

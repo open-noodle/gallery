@@ -294,11 +294,20 @@ struct WhatsNewTests {
 
   /// A stock Immich server has no picture of a person to choose; one that has not answered yet is not promised it either.
   @Test func theDialogLeavesOutWhatTheServerLacks() {
-    #expect(WhatsNew.highlights(on: Capabilities([.sharedSpaces], loaded: true)) == WhatsNew.highlights)
+    let supported = Capabilities([.sharedSpaces, .spacePersonAutoAdd], loaded: true)
+    #expect(WhatsNew.highlights(on: supported) == WhatsNew.highlights)
     for server in [Capabilities([.memories], loaded: true), .unknown] {
       let ids = WhatsNew.highlights(on: server).map(\.id)
-      #expect(ids == WhatsNew.highlights.map(\.id).filter { $0 != "person-picture" })
+      #expect(ids == WhatsNew.highlights.map(\.id).filter { $0 != "person-picture" && $0 != "person-auto-add" })
     }
+  }
+
+  @Test func personAutoAddIsAnnouncedOnlyWhenTheServerSupportsIt() {
+    let spaces = Capabilities([.sharedSpaces], loaded: true)
+    let supported = Capabilities([.sharedSpaces, .spacePersonAutoAdd], loaded: true)
+    let cards = WhatsNew.highlights(on: supported)
+    #expect(cards.filter { $0.id == "person-auto-add" }.count == 1)
+    #expect(WhatsNew.highlights(on: spaces) == cards.filter { $0.id != "person-auto-add" })
   }
 
   @Test func theBatchHasWordsInEveryLanguage() {

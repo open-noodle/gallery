@@ -634,6 +634,7 @@ DROP TRIGGER IF EXISTS "album_soft_delete_shared_space_album" ON "album";
 -- track as a dependency: section 2's DROP TABLE asset_favorite CASCADE leaves it in place, and every
 -- asset write on stock Immich would then fail with "relation asset_favorite does not exist".
 DROP TRIGGER IF EXISTS "asset_is_favorite_after_write" ON "asset";
+DROP TRIGGER IF EXISTS "space_person_profile_invalidated" ON "person";
 
 -- -----------------------------------------------------------------------------
 -- 1b. Restore upstream columns Gallery removed.
@@ -674,6 +675,15 @@ END $$;
 -- any sequences owned by serial columns. The order within the list does not
 -- matter because of CASCADE, but we group related tables for readability.
 -- -----------------------------------------------------------------------------
+
+-- Space person auto-add, including its downgrade archive
+DROP TABLE IF EXISTS "space_person_outbox" CASCADE;
+DROP TABLE IF EXISTS "space_person_decision" CASCADE;
+DROP TABLE IF EXISTS "space_person_rule" CASCADE;
+DROP TABLE IF EXISTS gallery_person_auto_add_archive_v1.manifest;
+DROP TABLE IF EXISTS gallery_person_auto_add_archive_v1.decisions;
+DROP TABLE IF EXISTS gallery_person_auto_add_archive_v1.rules;
+DROP SCHEMA IF EXISTS gallery_person_auto_add_archive_v1;
 
 -- Library sync / audit
 DROP TABLE IF EXISTS "library_user" CASCADE;
@@ -786,6 +796,9 @@ DROP TABLE IF EXISTS "asset_face_video_frame" CASCADE;
 -- Gallery-installed trigger slipped through.
 -- -----------------------------------------------------------------------------
 DROP FUNCTION IF EXISTS library_after_insert() CASCADE;
+DROP FUNCTION IF EXISTS space_person_profile_invalidated();
+DROP FUNCTION IF EXISTS space_person_pet_invalidated();
+DROP FUNCTION IF EXISTS space_person_role_revoked();
 DROP FUNCTION IF EXISTS library_user_delete_after_audit() CASCADE;
 DROP FUNCTION IF EXISTS user_has_library_path(uuid, uuid, uuid) CASCADE;
 DROP FUNCTION IF EXISTS asset_library_delete_audit() CASCADE;
@@ -940,6 +953,16 @@ DELETE FROM "migration_overrides"
    'trigger_person_identity_delete_audit',
    'trigger_person_identity_update_audit',
    'trigger_person_identity_bump_update_id',
+   'index_space_person_rule_active_idx',
+   'index_space_person_decision_pending_idx',
+   'index_space_person_outbox_evaluate_idx',
+   'index_space_person_outbox_match_idx',
+   'function_space_person_profile_invalidated',
+   'trigger_space_person_profile_invalidated',
+   'function_space_person_pet_invalidated',
+   'trigger_space_person_pet_invalidated',
+   'function_space_person_role_revoked',
+   'trigger_space_person_role_revoked',
    'function_asset_library_delete_audit',
    'function_library_after_insert',
    'function_library_user_delete_after_audit',
@@ -1309,6 +1332,7 @@ DELETE FROM "kysely_migrations"
   '1799900000000-AddAssetDataSaverVideoTable',
   '1800000000000-AddAssetFaceVideoFrameTable',
   '1800100000000-AddVideoPetsSampledAt',
+  '1800300000000-AddSpacePersonAutoAdd',
   '1800800000000-AddAssetAspectClassIndex',
   '1801000000000-AddAssetSpatialSceneOfferTable',
   '1801100000000-AddFaceIdentityFavoriteTable',
@@ -1320,6 +1344,7 @@ DELETE FROM "kysely_migrations"
   '1802000000000-RaiseAspectClassPanoramaThreshold',
   '1802300000000-AddSharedSpaceWithheldNames',
   '1802800000000-AddShareFavoritesToSharedSpaceMember',
+  '1803000000000-AddSpacePersonBackfill',
   -- Pre-rename name, recorded by builds from before the ledger split: this migration was
   -- renumbered off 1793000000000 when fork PR #1060 took that timestamp, but rolling RC instances
   -- had already recorded the pre-rename name. Drop that row too, or upstream's migrator aborts
@@ -1441,6 +1466,7 @@ BEGIN
        'person_pet',
        'person_group_split', 'person_group_split_share', 'person_group_split_person',
        'cleanup_decision', 'cleanup_day_review', 'asset_quality',
+       'space_person_rule', 'space_person_decision', 'space_person_outbox',
        'gallery_migrations', 'gallery_migrations_lock'
      );
   IF fork_tables_left > 0 THEN
@@ -1450,7 +1476,7 @@ BEGIN
   SELECT count(*) INTO fork_triggers_left
     FROM pg_trigger
    WHERE tgname IN (
-       'asset_library_delete_audit', 'asset_is_favorite_after_write',
+       'asset_library_delete_audit', 'asset_is_favorite_after_write', 'space_person_profile_invalidated',
        'library_after_insert', 'album_soft_delete_shared_space_album'
      );
   IF fork_triggers_left > 0 THEN

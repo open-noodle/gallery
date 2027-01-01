@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import {
   ExpressionBuilder,
   Insertable,
@@ -288,13 +288,8 @@ export class SharedSpaceRepository {
   }
 
   @GenerateSql({ params: [DummyValue.UUID, { name: 'Updated Space' }] })
-  update(id: string, values: Updateable<SharedSpaceTable>) {
-    return this.db
-      .updateTable('shared_space')
-      .set(values)
-      .where('id', '=', id)
-      .returningAll()
-      .executeTakeFirstOrThrow();
+  update(id: string, values: Updateable<SharedSpaceTable>, db: Kysely<DB> = this.db) {
+    return db.updateTable('shared_space').set(values).where('id', '=', id).returningAll().executeTakeFirstOrThrow();
   }
 
   @GenerateSql({ params: [DummyValue.UUID] })
@@ -859,13 +854,55 @@ export class SharedSpaceRepository {
     return Number(result?.numInsertedOrUpdatedRows ?? 0);
   }
 
+  async withAssetWrite<T>(
+    spaceId: string,
+    userId: string,
+    write: (
+      spaces: Pick<
+        SharedSpaceRepository,
+        | 'addAssets'
+        | 'update'
+        | 'logActivity'
+        | 'getById'
+        | 'getDirectAssetIds'
+        | 'getStackedAssetIds'
+        | 'removeAssets'
+        | 'getLastAssetAddedAt'
+      >,
+    ) => Promise<T>,
+  ): Promise<T> {
+    return this.db.transaction().execute(async (trx) => {
+      const space = await trx
+        .selectFrom('shared_space')
+        .select('id')
+        .where('id', '=', spaceId)
+        .forUpdate()
+        .executeTakeFirst();
+      if (!space) {
+        throw new NotFoundException('Space not found');
+      }
+      const member = await trx
+        .selectFrom('shared_space_member')
+        .select('role')
+        .where('userId', '=', userId)
+        .where('spaceId', '=', spaceId)
+        .where('role', 'in', [SharedSpaceRole.Owner, SharedSpaceRole.Editor])
+        .forShare()
+        .executeTakeFirst();
+      if (!member) {
+        throw new ForbiddenException('Insufficient role');
+      }
+      return write(new SharedSpaceRepository(trx));
+    });
+  }
+
   @ChunkedArray({ chunkSize: DATABASE_PARAMETER_CHUNK_SIZE / 5 })
-  addAssets(values: Insertable<SharedSpaceAssetTable>[]) {
+  addAssets(values: Insertable<SharedSpaceAssetTable>[], db: Kysely<DB> = this.db) {
     if (values.length === 0) {
       return Promise.resolve([]);
     }
 
-    return this.db
+    return db
       .insertInto('shared_space_asset')
       .values(values)
       .onConflict((oc) => oc.doNothing())

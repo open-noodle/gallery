@@ -57,6 +57,8 @@ public struct SpaceContext: Hashable, Sendable {
   public var hasSpaceAlbums: Bool
   public var hasAlbumFolders: Bool
   public var hasAlbumHiding: Bool
+  public var hasPersonAutoAdd: Bool
+  public var hasFacialRecognition: Bool
   public var readOnly: Bool
   public var isOnline: Bool
 
@@ -65,6 +67,8 @@ public struct SpaceContext: Hashable, Sendable {
     hasSpaceAlbums = capabilities.contains(.spaceAlbums)
     hasAlbumFolders = hasSpaceAlbums && capabilities.contains(.spaceAlbumFolders)
     hasAlbumHiding = hasSpaceAlbums && capabilities.contains(.spaceAlbumHiding)
+    hasPersonAutoAdd = hasSpaces && capabilities.contains(.spacePersonAutoAdd)
+    hasFacialRecognition = capabilities.contains(.facialRecognition)
     self.readOnly = readOnly
     self.isOnline = isOnline
   }

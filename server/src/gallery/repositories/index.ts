@@ -15,6 +15,8 @@ import { PetFaceRepository } from 'src/gallery/repositories/pet-face.repository.
 import { QueueMaintenanceRepository } from 'src/gallery/repositories/queue-maintenance.repository.js';
 import { SmartFacetRepository } from 'src/gallery/repositories/smart-facet.repository.js';
 import { SpaceAlbumRepository } from 'src/gallery/repositories/space-album.repository.js';
+import { SpacePersonDeliveryRepository } from 'src/gallery/repositories/space-person-delivery.repository.js';
+import { SpacePersonRuleRepository } from 'src/gallery/repositories/space-person-rule.repository.js';
 import { SpatialSceneRepository } from 'src/gallery/repositories/spatial-scene.repository.js';
 import { StorageUsageRepository } from 'src/gallery/repositories/storage-usage.repository.js';
 import { VideoFaceRepository } from 'src/gallery/repositories/video-face.repository.js';
@@ -64,6 +66,8 @@ export const GALLERY_REPOSITORY_DEPENDENCIES = [
   DataSaverVideoRepository,
   VideoFaceRepository,
   PersonCoverRepository,
+  SpacePersonDeliveryRepository,
+  SpacePersonRuleRepository,
 ] as const;
 
 // Every fork repository a service needs, injected into upstream's BaseService as one constructor parameter.
@@ -101,5 +105,7 @@ export class GalleryRepositories {
     public dataSaverVideoRepository: DataSaverVideoRepository,
     public videoFaceRepository: VideoFaceRepository,
     public personCoverRepository: PersonCoverRepository,
+    public spacePersonDeliveryRepository: SpacePersonDeliveryRepository,
+    public spacePersonRuleRepository: SpacePersonRuleRepository,
   ) {}
 }

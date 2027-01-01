@@ -91,6 +91,8 @@ interface CollectionPictures {
   /** [version] changes with the picture. */
   suspend fun avatar(user: RemoteId, version: Long): ImageBitmap?
 
+  suspend fun face(person: RemoteId): ImageBitmap? = null
+
   object None : CollectionPictures {
     override suspend fun photo(asset: RemoteId, side: Int): ImageBitmap? = null
     override suspend fun avatar(user: RemoteId, version: Long): ImageBitmap? = null

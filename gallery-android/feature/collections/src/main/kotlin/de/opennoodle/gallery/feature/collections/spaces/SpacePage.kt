@@ -53,6 +53,7 @@ import de.opennoodle.gallery.core.api.CollectionsPort
 import de.opennoodle.gallery.core.api.Space
 import de.opennoodle.gallery.core.api.SpaceAlbum
 import de.opennoodle.gallery.core.api.SpaceOperation
+import de.opennoodle.gallery.core.model.Capability
 import de.opennoodle.gallery.core.api.SpaceRemovalMessage
 import de.opennoodle.gallery.core.api.message
 import de.opennoodle.gallery.core.model.RemoteId
@@ -116,6 +117,8 @@ fun SpacePage(model: SpaceModel, collections: CollectionsPort, grid: PhotoGrid, 
   var dialog by rememberSaveable { mutableStateOf<SpaceDialog?>(null) }
   var adding by rememberSaveable { mutableStateOf(false) }
   var choosingCover by rememberSaveable { mutableStateOf(false) }
+  var editingRule by remember(model, state.context.viewer) { mutableStateOf(false) }
+  val rules = hooks.personRules?.takeIf { Capability.SpacePersonAutoAdd in state.context.capabilities }
   LaunchedEffect(model) { model.visit() }
   fun say(text: String) {
     scope.launch { messages.showSnackbar(text) }
@@ -164,6 +167,7 @@ fun SpacePage(model: SpaceModel, collections: CollectionsPort, grid: PhotoGrid, 
         DropdownMenu(menu, { menu = false }, ResourceIds) {
           fun pick(then: () -> Unit) = { menu = false; then() }
           MenuEntry(tr(S.spaces_your_preferences), Icons.Tune, "menu-preferences", access(SpaceOperation.SetPreferences), pick { hooks.open(Route.SpacePreferences(space.id)) })
+          if (rules != null) MenuEntry(tr(S.space_auto_add), Icons.Person, "menu-person-rule", add, pick { editingRule = true })
           MenuEntry(tr(S.members), CollectionIcons.Group, "menu-members", access(SpaceOperation.ViewMembers), pick { hooks.open(Route.SpaceMembers(space.id)) })
           if (!headerShown) MenuEntry(tr(S.people), Icons.Person, "menu-people", people, pick(openPeople))
           MenuEntry(tr(S.space_albums_page_title), CollectionIcons.Folder, "menu-albums", access(SpaceOperation.ViewAlbums), pick { hooks.open(Route.SpaceAlbums(space.id)) })
@@ -237,6 +241,11 @@ fun SpacePage(model: SpaceModel, collections: CollectionsPort, grid: PhotoGrid, 
     if (space != null) Header(space, state, pictures, hooks)
   }
 
+  if (space != null && editingRule && rules != null && access(SpaceOperation.AddPhotos) == CollectionAccess.Allowed) {
+    PersonRuleSheet(space, rules, pictures, Capability.FacialRecognition in state.context.capabilities, hooks.onPersonRuleChanged) {
+      editingRule = false
+    }
+  }
   if (space != null) when (dialog) {
     SpaceDialog.Edit -> SpaceEditDialog(space, { name, description, color ->
       val done = model.edit(name, description, color).await()

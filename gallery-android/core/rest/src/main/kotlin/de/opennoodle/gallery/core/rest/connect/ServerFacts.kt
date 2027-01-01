@@ -74,6 +74,8 @@ data class ServerFeatures(
   val peopleStatistics: Boolean? = null,
   /** Of Immich from 3.0 on, and of Gallery from 5.0 on. */
   val realtimeTranscoding: Boolean? = null,
+  val spacePersonAutoAdd: Boolean? = null,
+  val facialRecognition: Boolean? = null,
 )
 
 @Serializable
@@ -124,6 +126,8 @@ data class ServerFacts(
       if (features.trash == true) add(Capability.Trash)
       if (features.map == true) add(Capability.Map)
       if (features.smartSearch == true) add(Capability.SmartSearch)
+      if (features.spacePersonAutoAdd == true) add(Capability.SpacePersonAutoAdd)
+      if (features.facialRecognition == true) add(Capability.FacialRecognition)
       if (declared != null) add(Capability.DeclaredSyncTypes)
       // The endpoint and the stream came together; a version says nothing (release candidates carry others).
       if (declared != null && "AssetFavoritesV1" in declared) add(Capability.ViewerFavorites)

@@ -59,6 +59,14 @@ class WhatsNewTest {
   }
 
   @Test
+  fun `person auto-add is announced only when the server supports it`() {
+    val supported = Capabilities(setOf(Capability.SharedSpaces, Capability.SpacePersonAutoAdd), loaded = true)
+    val cards = WhatsNew.of(supported, WhatsNew.highlights)
+    assertEquals(1, cards.count { it == Highlight.PersonAutoAdd })
+    assertEquals(cards - Highlight.PersonAutoAdd, WhatsNew.of(gallery, WhatsNew.highlights))
+  }
+
+  @Test
   fun `not before it is known what the server can do, nor about what it cannot`() {
     assertFalse(WhatsNew.isDue("", Capabilities(setOf(Capability.SharedSpaces), loaded = false)))
     val stock = Capabilities(emptySet(), loaded = true)

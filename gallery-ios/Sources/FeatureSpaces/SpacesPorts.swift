@@ -40,6 +40,8 @@ public struct SpacesPorts: Sendable {
   public let portrait: @Sendable (AlbumUser) async -> CGImage?
   /// The albums of a space and their folders. Without them, nothing leads to them.
   public let spaceAlbums: (any SpaceAlbumsPort)?
+  public var personRules: SpacePersonRuleCalls?
+  public var face: @Sendable (RemoteId) async -> CGImage? = { _ in nil }
 
   public init(
     spaces: any SpacesPort, timelines: any TimelinePort, uploads: any CollectionUploads = NoCollectionUploads(), settings: AppSettingsPort,
@@ -62,7 +64,8 @@ public struct SpacesPorts: Sendable {
   public init(
     spaces: any SpacesPort, timelines: any TimelinePort, uploads: any CollectionUploads = NoCollectionUploads(), settings: AppSettingsPort,
     session: LiveValue<SessionState>, link: LiveValue<ServerLink?>, facts: LiveValue<ServerFacts>, sync: any SyncStatusPort,
-    portrait: @escaping @Sendable (AlbumUser) async -> CGImage? = { _ in nil }, spaceAlbums: (any SpaceAlbumsPort)? = nil
+    portrait: @escaping @Sendable (AlbumUser) async -> CGImage? = { _ in nil }, spaceAlbums: (any SpaceAlbumsPort)? = nil,
+    personRules: SpacePersonRuleCalls? = nil, face: @escaping @Sendable (RemoteId) async -> CGImage? = { _ in nil }
   ) {
     self.init(
       spaces: spaces, timelines: timelines, uploads: uploads, settings: settings,
@@ -70,6 +73,8 @@ public struct SpacesPorts: Sendable {
       status: { Self.status(link, facts, settings.state, sync.status) }, sync: { _ = await sync.sync() }, portrait: portrait,
       spaceAlbums: spaceAlbums
     )
+    self.personRules = personRules
+    self.face = face
   }
 
   static func status(

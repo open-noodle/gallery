@@ -49,6 +49,7 @@ import de.opennoodle.gallery.core.api.TimelineScope
 import de.opennoodle.gallery.core.api.linkAccess
 import de.opennoodle.gallery.core.model.LinkSource
 import de.opennoodle.gallery.core.model.RemoteId
+import de.opennoodle.gallery.core.rest.collections.SpacePersonRules
 import de.opennoodle.gallery.core.model.Route
 import de.opennoodle.gallery.feature.collections.BarButton
 import de.opennoodle.gallery.feature.collections.BarIcon
@@ -105,6 +106,8 @@ class CollectionHooks(
   val slideshow: ((TimelineScope) -> Unit)? = null,
   /** A photo of a space's page, among the space's photos. Null where they open alone, through [openPhoto]. */
   val openSpacePhoto: ((RemoteId, space: RemoteId) -> Unit)? = null,
+  val personRules: SpacePersonRules? = null,
+  val onPersonRuleChanged: () -> Unit = {},
 )
 
 /** An album: its photos, and what its owner and members may do with it. */
