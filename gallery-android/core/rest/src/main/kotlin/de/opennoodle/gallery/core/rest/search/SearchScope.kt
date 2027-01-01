@@ -7,7 +7,7 @@ import java.time.ZoneId
 import java.time.ZoneOffset
 
 /** A section a screen fixes: neither a chip nor a part of the filters. */
-enum class Section { People, When, Places, Tags, Favorites, MediaType, Rating, Camera, Albums, Text, Archived, Untagged }
+enum class Section { People, When, Places, Tags, Favorites, MediaType, Rating, Camera, Albums, Text, Archived, Untagged, UnidentifiedPeople }
 
 /**
  * What a screen holds, and what its search can never leave (`search_scope.dart`, one case per row of the scope table of
@@ -161,6 +161,7 @@ fun paramsOf(scope: SearchScope, state: SearchState, capabilities: SearchCapabil
     withSharedFavorites = true.takeIf { open(Section.Favorites) && scope.offersSharedFavorites && filters.favorites == FavoritesFilter.Shared },
     isInAlbum = if (open(Section.Albums) && filters.album == AlbumFilter.InAlbum) true else null,
     isNotInAlbum = if (open(Section.Albums) && filters.album == AlbumFilter.NotInAlbum) true else null,
+    hasUnidentifiedPeople = if (filters.unidentifiedPeople && capabilities.unidentifiedPeople) true else null,
     ocr = text.ocr.blankless(),
     // Smart search has neither filter, so a query leaves both out of options and results alike.
     description = if (query) null else text.description.blankless(),

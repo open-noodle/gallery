@@ -8,7 +8,8 @@ Naming people starts on the People page, one person at a time. Nothing answers t
 have somebody on them I have not named? A face that recognition grouped with nobody is on no person's page at all, so
 the only way to meet it is to open its photo by chance.
 
-"Unidentified people" is a choice in the People section of the web filter panel. It narrows the current view to the
+"Unidentified people" is a choice in the People section of the web filter panel, and a card on the Filters page of the
+iPhone and Android apps. It narrows the current view to the
 photos and videos with at least one unidentified face.
 
 ## Definition
@@ -57,10 +58,16 @@ facets, filter suggestions, and the filtered map. The web panel sends it on Phot
 added and search. It combines with every other filter by AND, and lives in the address as `unidentified=true`, so it
 survives a reload and a shared address. The People page links to `/photos?unidentified=true`.
 
-It is not on the statistics, random and large-assets searches, nor on `POST /search/options`, which only the phone apps
-use. Upstream's structured `filter` (V3) has no such field, so both together are refused rather than answered too widely.
+The phone apps ask `POST /search/options` for their filter lists and the timeline buckets, metadata search or smart
+search for the photos. All four take the field, so the apps decide nothing on the device, and hidden people, removed
+faces and names of other members follow the definition above. The card is on every page that has the Filters page: the
+Library, albums, spaces and their albums, a person, a place, Favorites, the Archive, Videos, Recently added and Recently
+taken. It is a card of its own, not a row in the People sheet: a card can be a quick filter, be moved or be hidden, and
+the sheet's rows are people with a count. The People pages of the apps have no menu of actions, so they do not link to it.
 
-The two responses that describe the panel gain an optional `hasUnidentifiedPeople`: whether the set the other filters
+It is not on the statistics, random and large-assets searches. Upstream's structured `filter` (V3) has no such field, so both together are refused rather than answered too widely.
+
+The responses that describe the panel (filter suggestions, smart search facets, search options availability) gain an optional `hasUnidentifiedPeople`: whether the set the other filters
 leave has such a photo. The choice is hidden when it is false, and stays while it is selected so it can be cleared.
 
 ## Query
@@ -94,20 +101,21 @@ happens when the plan is cached and the library has a single camera make, becaus
 
 ## Versions
 
-| Pairing                               | Result                                                                          |
-| ------------------------------------- | ------------------------------------------------------------------------------- |
-| Older Gallery app, newer server       | Nothing changes: it does not send the field and ignores the new response field. |
-| Newer web app, older server           | The response field is absent, so the choice is hidden.                          |
-| Stock Immich app, Gallery server      | Nothing changes.                                                                |
-| Stock Immich server, Gallery database | Nothing changes: no schema.                                                     |
+| Pairing                               | Result                                                                                                    |
+| ------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| Older Gallery app, newer server       | Nothing changes: it does not send the field and ignores the new response field.                           |
+| Newer web app, older server           | The response field is absent, so the choice is hidden.                                                    |
+| Newer phone app, older server         | `unidentifiedPeople` is not in `GET /server/features`, so the card is hidden and the field is never sent. |
+| Stock Immich app, Gallery server      | Nothing changes.                                                                                          |
+| Stock Immich server, Gallery database | Nothing changes: no schema.                                                                               |
+
+The phone apps need the feature flag because an older server ignores a query parameter it does not know and would answer
+with every photo, and because a filter can be restored before the availability answer is there.
 
 ## Not done
 
 - What an album search covers without the filter. A photo that a member contributed to the album through a space off the
   viewer's timeline, or that is also in such a space directly, is in the album's grid but not in its search
   (`albumConfinedToViewer`, on purpose) nor, when contributed, on its map. The filter narrows those sets as they are.
-- The phone apps. They read the timeline from their own database and ask `POST /search/options` for the filter lists.
-  They need the request field and the availability flag on that endpoint, the field on the results request, a choice in
-  the People section, and to hide it when the server does not send the flag.
 - A photo that is both in a space and shared by its owner as a partner or in an album still counts when only the owner
   has named the person, even though the partner view shows that name.

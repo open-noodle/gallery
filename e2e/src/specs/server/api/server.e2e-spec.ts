@@ -148,6 +148,7 @@ describe('/server', () => {
         localTakenRange: true,
         searchOptions: true,
         searchFavoritesAcrossSpaces: true,
+        unidentifiedPeople: true,
       });
     });
   });

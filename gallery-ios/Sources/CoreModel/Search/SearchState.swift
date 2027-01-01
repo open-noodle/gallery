@@ -156,6 +156,8 @@ public struct SearchFilters: Hashable, Sendable {
   public var album = SearchAlbumFilter.any
   /// Shared favorites live on the timeline, which this leaves: of the two, the one chosen last holds.
   public var archivedOnly = false { didSet { if archivedOnly { sharedFavorites = false } } }
+  /// Photos with a face the viewer has no name for.
+  public var unidentifiedPeople = false
   public var text = SearchText()
   public var date: SearchDate?
 
@@ -313,7 +315,7 @@ extension KeyedDecodingContainer {
 
 extension SearchFilters: Codable {
   private enum Keys: String, CodingKey {
-    case people, tags, untagged, place, camera, minRating, mediaType, favoritesOnly, sharedFavorites, album, archivedOnly, text, date
+    case people, tags, untagged, place, camera, minRating, mediaType, favoritesOnly, sharedFavorites, album, archivedOnly, unidentifiedPeople, text, date
   }
 
   public init(from decoder: any Decoder) throws {
@@ -331,6 +333,7 @@ extension SearchFilters: Codable {
     album = box.lenient(SearchAlbumFilter.self, .album) ?? .any
     archivedOnly = box.lenient(Bool.self, .archivedOnly) ?? false
     if favoritesOnly, !archivedOnly { sharedFavorites = box.lenient(Bool.self, .sharedFavorites) ?? false }
+    unidentifiedPeople = box.lenient(Bool.self, .unidentifiedPeople) ?? false
     text = box.lenient(SearchText.self, .text) ?? SearchText()
     date = box.lenient(SearchDate.self, .date)
   }
@@ -349,6 +352,7 @@ extension SearchFilters: Codable {
     if sharedFavorites { try box.encode(true, forKey: .sharedFavorites) }
     try box.encode(album, forKey: .album)
     try box.encode(archivedOnly, forKey: .archivedOnly)
+    try box.encode(unidentifiedPeople, forKey: .unidentifiedPeople)
     try box.encode(text, forKey: .text)
     try box.encodeIfPresent(date, forKey: .date)
   }

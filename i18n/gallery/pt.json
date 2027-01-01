@@ -2512,6 +2512,8 @@
   "unable_to_load_face_statistics": "Não foi possível carregar as estatísticas de rostos",
   "unassign_face": "Remover atribuição do rosto",
   "unassigned": "Sem atribuição",
+  "unidentified_people_body": "Em Pesquisar, toque em Filtros e depois em Pessoas não identificadas para ver as fotos e os vídeos com pelo menos um rosto a que ainda não deu nome. O filtro aparece quando o seu servidor também estiver atualizado.",
+  "unidentified_people_title": "Encontre pessoas a que ainda não deu nome",
   "unlink_album_from_space": "Desligar álbum de {space}",
   "unlink_album_from_space_confirmation": "Remover este álbum de \"{space}\"? Os ficheiros deste álbum deixam de aparecer nesse espaço.",
   "upstream_project": "Projeto original",

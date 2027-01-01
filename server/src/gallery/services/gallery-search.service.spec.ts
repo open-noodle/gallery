@@ -27,6 +27,7 @@ const emptyOptions: SearchOptionsResult = {
     hasSharedFavorites: false,
     hasAssetsInAlbum: false,
     hasAssetsNotInAlbum: false,
+    hasUnidentifiedPeople: false,
   },
 };
 

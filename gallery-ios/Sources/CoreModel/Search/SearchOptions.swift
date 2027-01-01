@@ -21,10 +21,13 @@ public struct SearchAvailability: Hashable, Sendable {
   public var hasAssetsNotInAlbum: Bool
   /// Whether a favourite another member shares with a space matches; false from a server that does not say.
   public var hasSharedFavorites: Bool
+  /// False from a server that does not say.
+  public var hasUnidentifiedPeople: Bool
 
   public init(
     hasAssets: Bool, hasPeople: Bool, hasTags: Bool, hasPlaces: Bool, hasCameras: Bool, hasRatings: Bool, hasImages: Bool,
-    hasVideos: Bool, hasFavorites: Bool, hasAssetsInAlbum: Bool, hasAssetsNotInAlbum: Bool, hasSharedFavorites: Bool = false
+    hasVideos: Bool, hasFavorites: Bool, hasAssetsInAlbum: Bool, hasAssetsNotInAlbum: Bool, hasSharedFavorites: Bool = false,
+    hasUnidentifiedPeople: Bool = false
   ) {
     self.hasAssets = hasAssets
     self.hasPeople = hasPeople
@@ -38,6 +41,7 @@ public struct SearchAvailability: Hashable, Sendable {
     self.hasAssetsInAlbum = hasAssetsInAlbum
     self.hasAssetsNotInAlbum = hasAssetsNotInAlbum
     self.hasSharedFavorites = hasSharedFavorites
+    self.hasUnidentifiedPeople = hasUnidentifiedPeople
   }
 }
 

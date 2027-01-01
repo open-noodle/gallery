@@ -40,6 +40,7 @@
         "hasRatings": true,
         "hasSharedFavorites": false,
         "hasTags": false,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false
       },
       "cameraMakes": [

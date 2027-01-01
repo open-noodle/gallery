@@ -14,7 +14,7 @@ import java.time.LocalDate
 /** The widget catalogue (iOS `SearchWidgetsTests`): the catalogue can't ship a widget that breaks the rules everything else relies on. */
 class SearchWidgetsTest {
   companion object {
-    val everything = SearchAvailability(true, true, true, true, true, true, true, true, true, true, true)
+    val everything = SearchAvailability(true, true, true, true, true, true, true, true, true, true, true, hasUnidentifiedPeople = true)
 
     fun availability(change: (SearchAvailability) -> SearchAvailability) = change(everything)
 
@@ -23,7 +23,7 @@ class SearchWidgetsTest {
       SearchState().togglePerson(PersonPick("person:a", "Anna", "a", "user-person")).togglePerson(PersonPick("person:b", "Ben"))
         .toggleTag(TagPick("t1", "beach")).toggleTag(TagPick("t2", "food")).place(PlacePick("Japan", city = "Kyoto"))
         .camera(CameraPick("Sony", "A7")).minRating(3).media(MediaFilter.Videos).favoritesOnly(true).album(AlbumFilter.NotInAlbum)
-        .archivedOnly(true).text(TextFilters(ocr = "menu", fileName = "IMG", description = "dinner")).date(DateFilter.Year(2024)).filters,
+        .archivedOnly(true).text(TextFilters(ocr = "menu", fileName = "IMG", description = "dinner")).unidentifiedPeople(true).date(DateFilter.Year(2024)).filters,
       SearchState().untagged(true).media(MediaFilter.Photos).album(AlbumFilter.InAlbum).favorites(FavoritesFilter.Shared)
         .date(DateFilter.Custom(from = LocalDate.of(2026, 12, 6).toEpochDay())).filters,
     )
@@ -44,7 +44,7 @@ class SearchWidgetsTest {
       mediaTypes = listOf(MediaTypeOption(SearchKind.Image, 6), MediaTypeOption(SearchKind.Video, 3)),
     )
 
-    val gallery = SearchCapabilities(isGallery = true, searchOptions = true, localTakenRange = true)
+    val gallery = SearchCapabilities(isGallery = true, searchOptions = true, localTakenRange = true, features = setOf(SearchCapabilities.UNIDENTIFIED_PEOPLE))
 
     private val fields = Filters::class.java.declaredFields.filter { !Modifier.isStatic(it.modifiers) }.onEach { it.isAccessible = true }
 
@@ -53,7 +53,7 @@ class SearchWidgetsTest {
 
   @Test
   fun `ids are unique and stable, and each descriptor is its own`() {
-    val stored = listOf("people", "when", "places", "favorites", "mediaType", "archived", "rating", "tags", "camera", "text", "albums", "untagged")
+    val stored = listOf("people", "when", "places", "favorites", "mediaType", "archived", "rating", "tags", "camera", "text", "albums", "untagged", "unidentifiedPeople")
     assertEquals(stored, SearchWidgetId.entries.map { it.wire })
     for (id in SearchWidgetId.entries) assertEquals(id, id.descriptor.id)
     assertEquals(SearchWidgetId.entries, SearchWidgetId.entries.map { SearchWidgetId.of(it.wire) })
@@ -85,14 +85,14 @@ class SearchWidgetsTest {
   fun `every symbol is from the list search draws`() {
     assertEquals(
       listOf(
-        "Person", "Pets", "CalendarToday", "LocationOn", "Sell", "LabelOff", "PhotoCamera", "Star", "StarFilled", "Favorite", "FavoriteFilled",
+        "Person", "PersonQuestion", "Pets", "CalendarToday", "LocationOn", "Sell", "LabelOff", "PhotoCamera", "Star", "StarFilled", "Favorite", "FavoriteFilled",
         "Archive", "Image", "Videocam", "PhotoAlbum", "Spaces", "DocumentScanner",
       ),
       SearchSymbol.entries.map { it.name },
     )
     assertEquals(
       listOf(SearchSymbol.Person, SearchSymbol.CalendarToday, SearchSymbol.LocationOn, SearchSymbol.Favorite, SearchSymbol.Image, SearchSymbol.Archive,
-        SearchSymbol.Star, SearchSymbol.Sell, SearchSymbol.PhotoCamera, SearchSymbol.DocumentScanner, SearchSymbol.PhotoAlbum, SearchSymbol.LabelOff),
+        SearchSymbol.Star, SearchSymbol.Sell, SearchSymbol.PhotoCamera, SearchSymbol.DocumentScanner, SearchSymbol.PhotoAlbum, SearchSymbol.LabelOff, SearchSymbol.PersonQuestion),
       SearchWidget.all.map { it.symbol },
     )
   }
@@ -123,7 +123,7 @@ class SearchWidgetsTest {
     val empty = children(Filters())
     val labels = empty.keys
     assertEquals(
-      setOf("people", "tags", "untagged", "place", "camera", "minRating", "media", "favoritesOnly", "sharedFavorites", "album", "archivedOnly", "text", "date"),
+      setOf("people", "tags", "untagged", "place", "camera", "minRating", "media", "favoritesOnly", "sharedFavorites", "album", "archivedOnly", "text", "date", "unidentifiedPeople"),
       labels,
     )
     // The samples set every property, so a new one fails here until it is added to them.
@@ -254,7 +254,7 @@ class SearchWidgetsTest {
         WidgetText.Verbatim("Anna"), WidgetText.Verbatim("Ben"), WidgetText.Date(DateFilter.Year(2024)), WidgetText.Verbatim("Kyoto"),
         WidgetText.Key("favorites"), WidgetText.Key("filter_sheet_media_videos"), WidgetText.Key("archived"), WidgetText.Stars(3),
         WidgetText.Verbatim("#beach"), WidgetText.Verbatim("#food"), WidgetText.Verbatim("A7"), WidgetText.Verbatim("“menu”"),
-        WidgetText.Verbatim("“IMG”"), WidgetText.Verbatim("“dinner”"), WidgetText.Key("filter_has_no_album"),
+        WidgetText.Verbatim("“IMG”"), WidgetText.Verbatim("“dinner”"), WidgetText.Key("filter_has_no_album"), WidgetText.Key("filter_unidentified_people"),
       ),
       tokens.map { it.text },
     )
@@ -283,7 +283,7 @@ class SearchWidgetsTest {
 
   @Test
   fun `the count without is only what a list can tell`() {
-    assertEquals(listOf(null, 9, null, null, 9, null, null, null, null, null, null, null), SearchWidget.all.map { it.countWithout(loaded) })
+    assertEquals(listOf(null, 9, null, null, 9, null, null, null, null, null, null, null, null), SearchWidget.all.map { it.countWithout(loaded) })
     assertTrue(SearchWidget.all.all { it.countWithout(Options()) == null })
     // A type the server did not count: it cannot tell.
     assertNull(SearchWidgetId.MediaType.descriptor.countWithout(loaded.copy(mediaTypes = listOf(MediaTypeOption(SearchKind.Image, null)))))
@@ -335,8 +335,29 @@ class SearchWidgetsTest {
       listOf(SearchWidgetId.Favorites, SearchWidgetId.MediaType, SearchWidgetId.Archived, SearchWidgetId.Rating, SearchWidgetId.Text, SearchWidgetId.Untagged),
       SearchState().widgets(scope = SearchScope.Photos(), capabilities = SearchCapabilities.Stock, options = Options.Unsupported, wholeScope = null).map { it.id },
     )
-    // An older Gallery (no searchOptions) still has its lists, and Albums.
-    assertEquals(SearchWidgetId.entries, SearchState().widgets(scope = SearchScope.Photos(), capabilities = gallery.copy(searchOptions = false), options = Options(), wholeScope = null).map { it.id })
+    // An older Gallery (no searchOptions) still has its lists, and Albums; unidentified people wait for a server that has them.
+    assertEquals(SearchWidgetId.entries - SearchWidgetId.UnidentifiedPeople, SearchState().widgets(scope = SearchScope.Photos(), capabilities = gallery.copy(searchOptions = false, features = emptySet()), options = Options(), wholeScope = null).map { it.id })
+  }
+
+  @Test
+  fun `unidentified people show where the server has them and a photo of the scope has one, on every page with a search`() {
+    val widget = SearchWidgetId.UnidentifiedPeople.descriptor
+    val none = availability { it.copy(hasUnidentifiedPeople = false) }
+    val older = gallery.copy(features = emptySet())
+    val pages = listOf(
+      SearchScope.Photos(), SearchScope.Album("a"), SearchScope.SpaceAlbum("a"), SearchScope.Space("s"), SearchScope.PersonalPerson("p"),
+      SearchScope.SpacePerson("s", "p"), SearchScope.Place("Kyoto"), SearchScope.Favorites, SearchScope.Archive("me"), SearchScope.Videos,
+      SearchScope.RecentlyAdded("me"), SearchScope.RecentlyTaken("me"),
+    )
+    for (scope in pages) {
+      val chosen = SearchState().unidentifiedPeople(true)
+      assertEquals(true, paramsOf(scope, chosen, gallery, LocalDate.of(2026, 12, 27)).hasUnidentifiedPeople)
+      assertEquals(null, paramsOf(scope, chosen, older, LocalDate.of(2026, 12, 27)).hasUnidentifiedPeople)
+      assertEquals(WidgetAvailability.Available, widget.availability(Filters(), scope, gallery, everything, null))
+      assertEquals(WidgetAvailability.Hidden, widget.availability(Filters(), scope, gallery, none, null))
+      assertEquals(WidgetAvailability.Greyed, widget.availability(Filters(), scope, gallery, everything, none))
+      assertEquals(WidgetAvailability.Hidden, widget.availability(Filters(), scope, older, null, null))
+    }
   }
 
   @Test

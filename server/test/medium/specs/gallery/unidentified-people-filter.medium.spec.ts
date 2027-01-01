@@ -16,6 +16,7 @@ import { FilterSuggestionRepository } from 'src/gallery/repositories/filter-sugg
 import { GalleryAssetRepository } from 'src/gallery/repositories/gallery-asset.repository.js';
 import { GalleryPersonRepository } from 'src/gallery/repositories/gallery-person.repository.js';
 import { SmartFacetRepository } from 'src/gallery/repositories/smart-facet.repository.js';
+import { GallerySearchService } from 'src/gallery/services/gallery-search.service.js';
 import { AccessRepository } from 'src/repositories/access.repository.js';
 import { AssetRepository } from 'src/repositories/asset.repository.js';
 import { ConfigRepository } from 'src/repositories/config.repository.js';
@@ -343,6 +344,14 @@ const timeline = async (auth: Auth, scope: Scope, filter: Filter) => {
 /** The search endpoints take the album in a list. */
 const searchScope = ({ albumId, ...scope }: Scope) => ({ ...scope, ...(albumId && { albumIds: [albumId] }) });
 
+const optionPlaces = async (auth: Auth, scope: Scope, filter: Filter & { queryAssetId?: string }) => {
+  const { total, countries } = await world.ctx
+    .getService(GallerySearchService)
+    .getSearchOptions(auth, { ...searchScope(scope), ...filter, dimensions: ['total', 'places'] });
+  expect(total).toBe(countries!.length);
+  return fromCountries(countries!.map(({ country }) => country));
+};
+
 const surfaces = {
   timeline,
   searchMetadata: async (auth: Auth, scope: Scope, filter: Filter) => {
@@ -369,6 +378,10 @@ const surfaces = {
     expect(result.total).toBe(result.countries.length);
     return fromCountries(result.countries);
   },
+  // What the phone apps ask, once beside the timeline and once beside smart search.
+  searchOptions: async (auth: Auth, scope: Scope, filter: Filter) => optionPlaces(auth, scope, filter),
+  searchOptionsSmart: async (auth: Auth, scope: Scope, filter: Filter) =>
+    optionPlaces(auth, scope, { queryAssetId: queryAsset(auth), ...filter }),
   map: async (auth: Auth, scope: Scope, filter: Filter) => {
     const markers = await world.ctx.getService(SharedSpaceService).getFilteredMapMarkers(auth, { ...scope, ...filter });
     return toLabels(markers.map(({ id }) => id));
@@ -499,6 +512,12 @@ const offered = async (user: User, scope: Scope, filter: Filter = {}) => {
     ...filter,
   });
   expect(facets.hasUnidentifiedPeople).toBe(suggestions.hasUnidentifiedPeople);
+  for (const query of [{}, { queryAssetId: queryAsset(auth) }]) {
+    const { availability } = await world.ctx
+      .getService(GallerySearchService)
+      .getSearchOptions(auth, { ...query, ...searchScope(scope), ...filter });
+    expect(availability!.hasUnidentifiedPeople).toBe(suggestions.hasUnidentifiedPeople);
+  }
   return suggestions.hasUnidentifiedPeople;
 };
 

@@ -1157,6 +1157,7 @@ describe('POST /search/options (GallerySearchService.getSearchOptions)', () => {
           hasSharedFavorites: false,
           hasAssetsInAlbum: false,
           hasAssetsNotInAlbum: false,
+          hasUnidentifiedPeople: false,
         },
       });
     });
@@ -1304,7 +1305,7 @@ describe('POST /search/options (GallerySearchService.getSearchOptions)', () => {
         };
         expect({ request, ...result.availability }).toMatchObject({ request, ...lists });
       }
-      expect(inline).toHaveBeenCalledTimes((requests.length - 1) * 12);
+      expect(inline).toHaveBeenCalledTimes((requests.length - 1) * 13);
     });
   });
 

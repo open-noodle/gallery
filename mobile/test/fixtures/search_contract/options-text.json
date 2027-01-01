@@ -44,6 +44,7 @@
         "hasRatings": false,
         "hasSharedFavorites": false,
         "hasTags": true,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false
       },
       "cameraMakes": [],

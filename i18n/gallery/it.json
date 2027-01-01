@@ -2509,6 +2509,8 @@
   "unable_to_load_face_statistics": "Impossibile caricare le statistiche sui volti",
   "unassign_face": "Annulla assegnazione viso",
   "unassigned": "Non assegnati",
+  "unidentified_people_body": "Nella ricerca tocca Filtri e poi Persone non identificate per vedere le foto e i video con almeno un volto a cui non hai dato un nome. Il filtro compare quando anche il tuo server è aggiornato.",
+  "unidentified_people_title": "Trova le persone senza nome",
   "unlink_album_from_space": "Scollega album da {space}",
   "unlink_album_from_space_confirmation": "Rimuovere questo album da \"{space}\"? I file di questo album non appariranno più in quello Space.",
   "upstream_project": "Progetto originale",

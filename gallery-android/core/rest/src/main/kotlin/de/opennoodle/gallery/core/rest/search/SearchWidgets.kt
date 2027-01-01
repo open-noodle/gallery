@@ -23,6 +23,7 @@ enum class SearchWidgetId(val wire: String) {
   Text("text"),
   Albums("albums"),
   Untagged("untagged"),
+  UnidentifiedPeople("unidentifiedPeople"),
   ;
 
   val descriptor: SearchWidget
@@ -39,6 +40,7 @@ enum class SearchWidgetId(val wire: String) {
       Text -> Catalogue.text
       Albums -> Catalogue.albums
       Untagged -> Catalogue.untagged
+      UnidentifiedPeople -> Catalogue.unidentifiedPeople
     }
 
   companion object {
@@ -90,7 +92,7 @@ enum class WidgetSize(val wire: String, val columns: Int, val rows: Int) {
 
 /** The symbols search draws, by `ui/design`'s `Icons.kt`. A descriptor names only these. */
 enum class SearchSymbol {
-  Person, Pets, CalendarToday, LocationOn, Sell, LabelOff, PhotoCamera, Star, StarFilled, Favorite, FavoriteFilled, Archive, Image,
+  Person, PersonQuestion, Pets, CalendarToday, LocationOn, Sell, LabelOff, PhotoCamera, Star, StarFilled, Favorite, FavoriteFilled, Archive, Image,
   Videocam, PhotoAlbum, Spaces, DocumentScanner,
 }
 
@@ -681,6 +683,16 @@ private object Catalogue {
     isOn = { it.untagged }, set = { f, on -> SearchState(filters = f).untagged(on).filters }, has = { a, whole -> !whole || a.hasTags },
   )
 
+  /**
+   * Photos with a face the viewer has no name for: whose faces and names count is the server's to say. As wide as the
+   * page, or a tile: beside the switch of a strip its name is cut short.
+   */
+  val unidentifiedPeople = toggle(
+    SearchWidgetId.UnidentifiedPeople, "filter_unidentified_people", SearchSymbol.PersonQuestion, null, Section.UnidentifiedPeople, "unidentifiedPeople",
+    sizes = listOf(WidgetSize.Tile, WidgetSize.Row), defaultSize = WidgetSize.Row,
+    isOn = { it.unidentifiedPeople }, set = { f, on -> f.copy(unidentifiedPeople = on) }, needs = { it.unidentifiedPeople }, has = { a, _ -> a.hasUnidentifiedPeople },
+  )
+
   /** Toggles are alike: one option, a tile or a strip, their name as their token. */
   private fun toggle(
     id: SearchWidgetId,
@@ -689,18 +701,22 @@ private object Catalogue {
     activeSymbol: SearchSymbol?,
     section: Section,
     binds: String,
+    sizes: List<WidgetSize> = listOf(WidgetSize.Tile, WidgetSize.Strip),
+    defaultSize: WidgetSize = WidgetSize.Tile,
     isOn: (Filters) -> Boolean,
     set: (Filters, Boolean) -> Filters,
+    needs: (SearchCapabilities) -> Boolean = { true },
     has: (SearchAvailability, Boolean) -> Boolean?,
   ) = SearchWidget(
     id, name = name, symbol = symbol, kind = SearchWidget.Kind.Toggle, section = section, binds = setOf(binds),
-    sizes = listOf(WidgetSize.Tile, WidgetSize.Strip), defaultSize = WidgetSize.Tile,
+    sizes = sizes, defaultSize = defaultSize,
     active = isOn, clearing = { set(it, false) },
     tokening = { f -> if (isOn(f)) listOf(FieldToken(id, ON, WidgetText.Key(name))) else emptyList() },
     listing = { listOf(WidgetOption(ON, WidgetText.Key(name))) },
     choosing = { f -> if (isOn(f)) setOf(ON) else emptySet() },
     selecting = { _, f -> set(f, !isOn(f)) },
     activeSymbol = { activeSymbol },
+    needs = needs,
     has = has,
   )
 }

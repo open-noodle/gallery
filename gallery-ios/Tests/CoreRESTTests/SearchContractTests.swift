@@ -322,6 +322,7 @@ struct SearchContractTests {
         "hasRatings": a.hasRatings, "hasImages": a.hasImages, "hasVideos": a.hasVideos, "hasFavorites": a.hasFavorites,
         "hasAssetsInAlbum": a.hasAssetsInAlbum, "hasAssetsNotInAlbum": a.hasAssetsNotInAlbum,
         "hasSharedFavorites": a.hasSharedFavorites,
+        "hasUnidentifiedPeople": a.hasUnidentifiedPeople,
       ]
     }
     out["total"] = part.total

@@ -193,9 +193,10 @@ Map<String, dynamic> body(String fixture) => contractResponseBody(fixture)! as M
 
 /// The loaded options equal the recorded per-dimension responses of [prefix].
 void expectOptionsEqualFixtures(SearchOptions options, String prefix) {
-  // `hasSharedFavorites` is for the native apps: this app does not read it.
+  // The native apps' filters; this app does not read them.
   final availability = {...body('$prefix-availability')['availability'] as Map<String, dynamic>}
-    ..remove('hasSharedFavorites');
+    ..remove('hasSharedFavorites')
+    ..remove('hasUnidentifiedPeople');
   final a = options.availability!;
   expect(
     {

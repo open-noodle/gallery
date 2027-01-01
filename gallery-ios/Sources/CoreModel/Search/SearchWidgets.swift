@@ -12,7 +12,7 @@
 
 /// The names `searchLayout` stores. Its only exhaustive switch is `descriptor`; the order is the first-run layout.
 public enum SearchWidgetID: String, CaseIterable, Codable, Sendable {
-  case people, when, places, favorites, mediaType, archived, rating, tags, camera, text, albums, untagged
+  case people, when, places, favorites, mediaType, archived, rating, tags, camera, text, albums, untagged, unidentifiedPeople
 
   public var descriptor: SearchWidget {
     switch self {
@@ -28,6 +28,7 @@ public enum SearchWidgetID: String, CaseIterable, Codable, Sendable {
     case .text: .text
     case .albums: .albums
     case .untagged: .untagged
+    case .unidentifiedPeople: .unidentifiedPeople
     }
   }
 }
@@ -681,21 +682,32 @@ extension SearchWidget {
     .untagged, name: "untagged", icon: "tag.slash", section: .untagged, binds: ["untagged"], isOn: \.untagged,
     set: { $0.setUntagged($1) }, has: { a, whole in !whole || a.hasTags })
 
+  /// Photos with a face the viewer has no name for: whose faces and names count is the server's to say. As wide as the
+  /// page, or a tile: beside the switch of a strip its name is cut short.
+  static let unidentifiedPeople = toggle(
+    .unidentifiedPeople, name: "filter_unidentified_people", icon: "person.crop.circle.badge.questionmark",
+    section: .unidentifiedPeople, binds: ["unidentifiedPeople"], sizes: [.tile, .row], defaultSize: .row,
+    isOn: \.unidentifiedPeople,
+    set: { $0.unidentifiedPeople = $1 }, has: { a, _ in a.hasUnidentifiedPeople }, requires: { $0.hasUnidentifiedPeople })
+
   /// Toggles are alike: one option, a tile or a strip, their name as their token.
   private static func toggle(
     _ id: SearchWidgetID, name: String, icon: String, activeIcon: String? = nil, section: SearchSection, binds: Set<String>,
+    sizes: [WidgetSize] = [.tile, .strip], defaultSize: WidgetSize = .tile,
     isOn: KeyPath<SearchFilters, Bool> & Sendable, set: @escaping @Sendable (inout SearchFilters, Bool) -> Void,
-    has: @escaping @Sendable (SearchAvailability, Bool) -> Bool?
+    has: @escaping @Sendable (SearchAvailability, Bool) -> Bool?,
+    requires: @escaping @Sendable (SearchServer) -> Bool = { _ in true }
   ) -> SearchWidget {
     SearchWidget(
-      id, name: name, icon: icon, kind: .toggle, section: section, binds: binds, sizes: [.tile, .strip], defaultSize: .tile,
+      id, name: name, icon: icon, kind: .toggle, section: section, binds: binds, sizes: sizes, defaultSize: defaultSize,
       isActive: { $0[keyPath: isOn] }, clear: { set(&$0, false) },
       tokens: { $0[keyPath: isOn] ? [FieldToken(id, id: on, text: .key(name))] : [] },
       options: { _ in [WidgetOption(id: on, label: .key(name))] },
       selected: { $0[keyPath: isOn] ? [on] : [] },
       select: { _, filters in set(&filters, !filters[keyPath: isOn]) },
       activeIcon: { _ in activeIcon },
-      has: has
+      has: has,
+      requires: requires
     )
   }
 

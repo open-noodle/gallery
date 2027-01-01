@@ -8344,6 +8344,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasRatings": false,
         "hasSharedFavorites": false,
         "hasTags": false,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [],
@@ -8365,6 +8366,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasRatings": false,
         "hasSharedFavorites": false,
         "hasTags": false,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [],
@@ -8386,6 +8388,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasRatings": false,
         "hasSharedFavorites": false,
         "hasTags": true,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [
@@ -8417,6 +8420,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasRatings": false,
         "hasSharedFavorites": false,
         "hasTags": false,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [],
@@ -8438,6 +8442,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasRatings": false,
         "hasSharedFavorites": false,
         "hasTags": false,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [],
@@ -8459,6 +8464,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasRatings": false,
         "hasSharedFavorites": false,
         "hasTags": false,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [],
@@ -8480,6 +8486,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasRatings": false,
         "hasSharedFavorites": false,
         "hasTags": false,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [],
@@ -8516,6 +8523,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasRatings": false,
         "hasSharedFavorites": false,
         "hasTags": false,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [],
@@ -8537,6 +8545,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasRatings": false,
         "hasSharedFavorites": false,
         "hasTags": false,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [],
@@ -8558,6 +8567,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasRatings": false,
         "hasSharedFavorites": false,
         "hasTags": true,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [
@@ -8589,6 +8599,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasRatings": false,
         "hasSharedFavorites": false,
         "hasTags": false,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [],
@@ -8610,6 +8621,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasRatings": false,
         "hasSharedFavorites": false,
         "hasTags": false,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [],
@@ -8631,6 +8643,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasRatings": false,
         "hasSharedFavorites": false,
         "hasTags": false,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [],
@@ -8652,6 +8665,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasRatings": false,
         "hasSharedFavorites": false,
         "hasTags": false,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [],
@@ -8688,6 +8702,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasRatings": false,
         "hasSharedFavorites": false,
         "hasTags": false,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [
@@ -8715,6 +8730,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasRatings": false,
         "hasSharedFavorites": false,
         "hasTags": true,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [
@@ -8753,6 +8769,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasRatings": false,
         "hasSharedFavorites": false,
         "hasTags": true,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [
@@ -8784,6 +8801,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasRatings": false,
         "hasSharedFavorites": false,
         "hasTags": false,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [
@@ -8811,6 +8829,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasRatings": false,
         "hasSharedFavorites": false,
         "hasTags": true,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [
@@ -8862,6 +8881,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasRatings": false,
         "hasSharedFavorites": false,
         "hasTags": true,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [
@@ -8917,6 +8937,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasRatings": false,
         "hasSharedFavorites": false,
         "hasTags": true,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [
@@ -8958,6 +8979,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasRatings": false,
         "hasSharedFavorites": false,
         "hasTags": true,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [
@@ -9000,6 +9022,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasRatings": false,
         "hasSharedFavorites": false,
         "hasTags": false,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [
@@ -9029,6 +9052,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasRatings": false,
         "hasSharedFavorites": false,
         "hasTags": false,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [
@@ -9056,6 +9080,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasRatings": false,
         "hasSharedFavorites": false,
         "hasTags": true,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [
@@ -9094,6 +9119,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasRatings": false,
         "hasSharedFavorites": false,
         "hasTags": true,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [
@@ -9125,6 +9151,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasRatings": false,
         "hasSharedFavorites": false,
         "hasTags": false,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [
@@ -9152,6 +9179,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasRatings": false,
         "hasSharedFavorites": false,
         "hasTags": true,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [
@@ -9203,6 +9231,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasRatings": false,
         "hasSharedFavorites": false,
         "hasTags": true,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [
@@ -9258,6 +9287,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasRatings": false,
         "hasSharedFavorites": false,
         "hasTags": true,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [
@@ -9299,6 +9329,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasRatings": false,
         "hasSharedFavorites": false,
         "hasTags": true,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [
@@ -9341,6 +9372,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasRatings": false,
         "hasSharedFavorites": false,
         "hasTags": false,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [
@@ -9370,6 +9402,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasRatings": false,
         "hasSharedFavorites": false,
         "hasTags": false,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [],
@@ -9391,6 +9424,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasRatings": false,
         "hasSharedFavorites": false,
         "hasTags": false,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [],
@@ -9413,6 +9447,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasRatings": false,
         "hasSharedFavorites": false,
         "hasTags": false,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [],
@@ -9434,6 +9469,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasRatings": false,
         "hasSharedFavorites": false,
         "hasTags": true,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [
@@ -9481,6 +9517,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasRatings": false,
         "hasSharedFavorites": false,
         "hasTags": false,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [],
@@ -9502,6 +9539,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasRatings": false,
         "hasSharedFavorites": false,
         "hasTags": false,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [],
@@ -9538,6 +9576,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasRatings": false,
         "hasSharedFavorites": false,
         "hasTags": false,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [],
@@ -9559,6 +9598,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasRatings": false,
         "hasSharedFavorites": false,
         "hasTags": true,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [
@@ -9589,6 +9629,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasRatings": false,
         "hasSharedFavorites": false,
         "hasTags": false,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [],
@@ -9610,6 +9651,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasRatings": false,
         "hasSharedFavorites": false,
         "hasTags": true,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [
@@ -9648,6 +9690,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasRatings": false,
         "hasSharedFavorites": false,
         "hasTags": true,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [
@@ -9686,6 +9729,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasRatings": false,
         "hasSharedFavorites": false,
         "hasTags": true,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [
@@ -9720,6 +9764,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasRatings": false,
         "hasSharedFavorites": false,
         "hasTags": true,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [
@@ -9762,6 +9807,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasRatings": false,
         "hasSharedFavorites": false,
         "hasTags": false,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [
@@ -9802,6 +9848,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasRatings": false,
         "hasSharedFavorites": false,
         "hasTags": false,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [],
@@ -9823,6 +9870,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasRatings": false,
         "hasSharedFavorites": false,
         "hasTags": false,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [],
@@ -9845,6 +9893,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasRatings": false,
         "hasSharedFavorites": false,
         "hasTags": false,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [],
@@ -9866,6 +9915,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasRatings": false,
         "hasSharedFavorites": false,
         "hasTags": true,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [
@@ -9906,6 +9956,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasRatings": false,
         "hasSharedFavorites": false,
         "hasTags": true,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [
@@ -9946,6 +9997,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasRatings": false,
         "hasSharedFavorites": false,
         "hasTags": true,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [
@@ -9979,6 +10031,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasRatings": false,
         "hasSharedFavorites": false,
         "hasTags": true,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [
@@ -10021,6 +10074,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasRatings": false,
         "hasSharedFavorites": false,
         "hasTags": false,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [
@@ -10050,6 +10104,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasRatings": false,
         "hasSharedFavorites": false,
         "hasTags": false,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [],
@@ -10071,6 +10126,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasRatings": false,
         "hasSharedFavorites": false,
         "hasTags": false,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [],
@@ -10093,6 +10149,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasRatings": false,
         "hasSharedFavorites": false,
         "hasTags": false,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [],
@@ -10114,6 +10171,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasRatings": false,
         "hasSharedFavorites": false,
         "hasTags": false,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [],
@@ -10135,6 +10193,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasRatings": false,
         "hasSharedFavorites": false,
         "hasTags": false,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [],
@@ -10156,6 +10215,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasRatings": false,
         "hasSharedFavorites": false,
         "hasTags": true,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [
@@ -10185,6 +10245,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasRatings": false,
         "hasSharedFavorites": false,
         "hasTags": true,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [
@@ -10227,6 +10288,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasRatings": false,
         "hasSharedFavorites": false,
         "hasTags": false,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [
@@ -10256,6 +10318,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasRatings": false,
         "hasSharedFavorites": false,
         "hasTags": false,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [
@@ -10283,6 +10346,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasRatings": false,
         "hasSharedFavorites": false,
         "hasTags": true,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [
@@ -10321,6 +10385,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasRatings": false,
         "hasSharedFavorites": false,
         "hasTags": true,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [
@@ -10352,6 +10417,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasRatings": false,
         "hasSharedFavorites": false,
         "hasTags": false,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [
@@ -10379,6 +10445,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasRatings": false,
         "hasSharedFavorites": false,
         "hasTags": true,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [
@@ -10430,6 +10497,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasRatings": false,
         "hasSharedFavorites": false,
         "hasTags": true,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [
@@ -10485,6 +10553,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasRatings": false,
         "hasSharedFavorites": false,
         "hasTags": true,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [
@@ -10526,6 +10595,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasRatings": false,
         "hasSharedFavorites": false,
         "hasTags": true,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [
@@ -10568,6 +10638,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasRatings": false,
         "hasSharedFavorites": false,
         "hasTags": false,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [
@@ -10597,6 +10668,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasRatings": false,
         "hasSharedFavorites": false,
         "hasTags": false,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [],
@@ -10618,6 +10690,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasRatings": false,
         "hasSharedFavorites": false,
         "hasTags": false,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [
@@ -10646,6 +10719,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasRatings": false,
         "hasSharedFavorites": false,
         "hasTags": false,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [],
@@ -10667,6 +10741,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasRatings": false,
         "hasSharedFavorites": false,
         "hasTags": false,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [
@@ -10694,6 +10769,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasRatings": false,
         "hasSharedFavorites": false,
         "hasTags": false,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [
@@ -10721,6 +10797,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "hasRatings": false,
         "hasSharedFavorites": false,
         "hasTags": false,
+        "hasUnidentifiedPeople": false,
         "hasVideos": false,
       },
       "cameraMakes": [

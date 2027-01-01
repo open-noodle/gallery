@@ -70,6 +70,7 @@ import kotlinx.coroutines.delay
 /** A widget's symbol, drawn by `ui/design`. */
 internal fun SearchSymbol.icon(): ImageVector = when (this) {
   SearchSymbol.Person -> Icons.Person
+  SearchSymbol.PersonQuestion -> Icons.PersonQuestion
   SearchSymbol.Pets -> Icons.Pets
   SearchSymbol.CalendarToday -> Icons.CalendarToday
   SearchSymbol.LocationOn -> Icons.LocationOn

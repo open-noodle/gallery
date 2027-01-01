@@ -2521,6 +2521,8 @@
   "unable_to_load_face_statistics": "無法載入臉孔統計資料",
   "unassign_face": "取消臉孔指派",
   "unassigned": "未指派",
+  "unidentified_people_body": "在搜尋中點按「篩選器」，再點按「未識別的人物」，即可查看至少有一張未命名臉孔的相片和影片。伺服器也更新後，此篩選器才會出現。",
+  "unidentified_people_title": "尋找尚未命名的人物",
   "unlink_album_from_space": "取消相簿與 {space} 的連結",
   "unlink_album_from_space_confirmation": "要將此相簿從「{space}」中移除嗎？該相簿中的項目將不再顯示於該 Space。",
   "upstream_project": "上游專案",

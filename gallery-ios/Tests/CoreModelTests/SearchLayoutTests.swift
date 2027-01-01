@@ -16,7 +16,7 @@ struct SearchLayoutTests {
   @Test func theFirstRunLayoutPacksAsTheMockup() {
     #expect(places(SearchWidget.defaultLayout) == [
       "people 0,0 2×2", "when 0,2 2×2", "places 2,0 4×2", "favorites 4,0 1×1", "mediaType 4,1 2×1", "archived 4,3 1×1",
-      "rating 5,0 4×1", "tags 6,0 2×1", "camera 6,2 2×1", "text 7,0 4×1", "albums 8,0 1×1", "untagged 8,1 1×1",
+      "rating 5,0 4×1", "tags 6,0 2×1", "camera 6,2 2×1", "text 7,0 4×1", "albums 8,0 1×1", "untagged 8,1 1×1", "unidentifiedPeople 9,0 4×1",
     ])
   }
 
@@ -181,7 +181,7 @@ struct SearchLayoutTests {
     #expect(hiding.hiddenIds(here) == [.tags])
     // People stays first though When now packs where it stood and the tiles fill beside it; Albums stays after Text.
     #expect(layout.inPackedOrder(here).widgets.map(\.id) == [
-      "people", "when", "favorites", "archived", "mediaType", "places", "rating", "tags", "camera", "text", "albums", "untagged",
+      "people", "when", "favorites", "archived", "mediaType", "places", "rating", "tags", "camera", "text", "albums", "untagged", "unidentifiedPeople",
     ])
   }
 

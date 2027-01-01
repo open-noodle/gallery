@@ -179,7 +179,7 @@ extension SearchFilters {
       case .favorites: (kept.favoritesOnly, dropped.favoritesOnly) = (false, favoritesOnly)
       case .archived: (kept.archivedOnly, dropped.archivedOnly) = (false, archivedOnly)
       case .mediaType: (kept.mediaType, dropped.mediaType) = (.all, mediaType)
-      case .people, .when, .tags, .rating, .camera, .text, .untagged: break
+      case .people, .when, .tags, .rating, .camera, .text, .untagged, .unidentifiedPeople: break
       }
     }
     return (kept, dropped)

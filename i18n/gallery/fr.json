@@ -2511,6 +2511,8 @@
   "unable_to_load_face_statistics": "Impossible de charger les statistiques des Visages",
   "unassign_face": "Dissocier le visage",
   "unassigned": "Non attribué",
+  "unidentified_people_body": "Dans la recherche, touchez Filtres, puis Personnes non identifiées pour voir les photos et vidéos avec au moins un visage que vous n’avez pas nommé. Le filtre apparaît dès que votre serveur est lui aussi à jour.",
+  "unidentified_people_title": "Trouver les personnes sans nom",
   "unlink_album_from_space": "Délier l'album de {space}",
   "unlink_album_from_space_confirmation": "Retirer cet album de \"{space}\" ? Les fichiers de cet album n'apparaîtront plus dans cet espace.",
   "upstream_project": "Projet en amont",

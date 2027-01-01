@@ -1,9 +1,19 @@
 import { CompiledQuery, Kysely, KyselyPlugin, RootOperationNode, sql } from 'kysely';
 import { FilterSuggestionRepository } from 'src/gallery/repositories/filter-suggestion.repository.js';
+import { SmartFacetRepository } from 'src/gallery/repositories/smart-facet.repository.js';
+import { GallerySearchService } from 'src/gallery/services/gallery-search.service.js';
+import { AccessRepository } from 'src/repositories/access.repository.js';
+import { ConfigRepository } from 'src/repositories/config.repository.js';
 import { LoggingRepository } from 'src/repositories/logging.repository.js';
+import { PartnerRepository } from 'src/repositories/partner.repository.js';
+import { SearchRepository } from 'src/repositories/search.repository.js';
+import { SharedSpaceRepository } from 'src/repositories/shared-space.repository.js';
+import { SystemMetadataRepository } from 'src/repositories/system-metadata.repository.js';
+import { UserRepository } from 'src/repositories/user.repository.js';
 import { DB } from 'src/schema/index.js';
 import { BaseService } from 'src/services/base.service.js';
 import { newMediumService } from 'test/medium.factory.js';
+import { factory } from 'test/small.factory.js';
 import { getKyselyDB } from 'test/utils.js';
 
 // The photos of unidentified people are collected once per statement and probed per photo. Once a plan is cached, the
@@ -80,6 +90,37 @@ describe('unidentified people query cost', () => {
       .getFilterSuggestions([viewerId], { hasUnidentifiedPeople: true });
     expect(result).toMatchObject({ cameraMakes: ['Canon'], hasUnidentifiedPeople: true });
 
+    await expectCollectedOnce(recorder);
+  });
+
+  it('collects them once for every list of the phone apps, with a cached plan too', async () => {
+    const recorder = new StatementRecorder();
+    const { ctx } = newMediumService(BaseService, {
+      database: db.withPlugin(recorder),
+      real: [
+        AccessRepository,
+        ConfigRepository,
+        PartnerRepository,
+        SearchRepository,
+        SharedSpaceRepository,
+        SmartFacetRepository,
+        SystemMetadataRepository,
+        UserRepository,
+      ],
+      mock: [LoggingRepository],
+    });
+    const auth = factory.auth({ user: { id: viewerId } });
+    const service = ctx.getService(GallerySearchService);
+    const result = await service.getSearchOptions(auth, {
+      hasUnidentifiedPeople: true,
+      dimensions: ['availability', 'total', 'time', 'people', 'tags', 'places', 'cameras', 'ratings', 'mediaTypes'],
+    });
+    expect(result).toMatchObject({ total: PHOTOS, availability: { hasUnidentifiedPeople: true, hasCameras: true } });
+
+    await expectCollectedOnce(recorder);
+  });
+
+  const expectCollectedOnce = async (recorder: StatementRecorder) => {
     const statements = recorder.statements
       .map((node) => db.getExecutor().compileQuery(node, { queryId: 'explain' }))
       .filter((statement) => statement.sql.includes('unnest(ARRAY('));
@@ -97,10 +138,11 @@ describe('unidentified people query cost', () => {
           expect(collectedRowsRead(rows[0]['QUERY PLAN'][0].Plan), text).toBeLessThanOrEqual(PHOTOS);
         }
       } finally {
+        await sql`DEALLOCATE ALL`.execute(connection);
         await sql`RESET plan_cache_mode`.execute(connection);
       }
     });
-  });
+  };
 });
 
 const toLiteral = (value: unknown) => (Array.isArray(value) ? `{${value.join(',')}}` : value);

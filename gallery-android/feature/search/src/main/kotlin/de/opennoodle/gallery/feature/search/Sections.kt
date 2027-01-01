@@ -35,6 +35,7 @@ fun isSet(section: Section, state: SearchState): Boolean {
     Section.Text -> !f.text.isEmpty
     Section.Archived -> f.archivedOnly
     Section.Untagged -> f.untagged
+    Section.UnidentifiedPeople -> f.unidentifiedPeople
     Section.People -> f.people.isNotEmpty()
     Section.When -> f.date != null
     Section.Places -> f.place != null
@@ -50,6 +51,7 @@ private fun has(section: Section, a: SearchAvailability, wholeScope: Boolean): B
   Section.Camera -> a.hasCameras
   Section.Albums -> a.hasAssetsInAlbum && a.hasAssetsNotInAlbum
   Section.Untagged -> !wholeScope || a.hasTags
+  Section.UnidentifiedPeople -> a.hasUnidentifiedPeople
   Section.People -> a.hasPeople
   Section.When -> a.hasAssets
   Section.Places -> a.hasPlaces
@@ -58,7 +60,7 @@ private fun has(section: Section, a: SearchAvailability, wholeScope: Boolean): B
 }
 
 /** The filters beyond People, When, Places and Tags, each a chip of its own with a cross. */
-enum class Extra { Favorites, MediaType, Rating, Camera, Album, Text, DateRange, Archived, Untagged }
+enum class Extra { Favorites, MediaType, Rating, Camera, Album, Text, DateRange, Archived, Untagged, UnidentifiedPeople }
 
 fun extras(state: SearchState, scope: SearchScope): List<Extra> {
   val f = state.filters
@@ -73,6 +75,7 @@ fun extras(state: SearchState, scope: SearchScope): List<Extra> {
     if (f.date is DateFilter.Custom) add(Extra.DateRange)
     if (f.archivedOnly && open(Section.Archived)) add(Extra.Archived)
     if (f.untagged && f.tags.isEmpty()) add(Extra.Untagged)
+    if (f.unidentifiedPeople) add(Extra.UnidentifiedPeople)
   }
 }
 
@@ -86,6 +89,7 @@ fun SearchState.without(extra: Extra): SearchState = when (extra) {
   Extra.DateRange -> date(null)
   Extra.Archived -> archivedOnly(false)
   Extra.Untagged -> untagged(false)
+  Extra.UnidentifiedPeople -> unidentifiedPeople(false)
 }
 
 /** Filters set, the query too: Clear all shows from two. A custom range is an extra, not When. */
