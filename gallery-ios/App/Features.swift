@@ -211,7 +211,8 @@ import UITimeline
     spaces = SpacesFeature(
       SpacesPorts(
         spaces: spacesPort, timelines: timelines, uploads: uploads, settings: settings, session: core.sessions.state, link: link,
-        facts: facts, sync: sync, portrait: portrait, spaceAlbums: spaceAlbums
+        facts: facts, sync: sync, portrait: portrait, spaceAlbums: spaceAlbums, personRules: SpacePersonRuleCalls(caller),
+        face: { id in await Self.picture(connection, session, ["people", id.description, "thumbnail"], side: 128) }
       ),
       main.pictures, strings: strings
     )

@@ -1834,6 +1834,8 @@
   "people_offline_since": "Offline · stan na {date}",
   "people_offline_unfiltered": "Offline · twoje osoby, bez filtra",
   "people_server_unreachable": "Serwer jest nieosiągalny",
+  "person_auto_add_body": "W menu przestrzeni wybierz „Automatyczne dodawanie według osoby”. Wskaż osobę i udostępniaj tylko nowe zdjęcia lub dodaj też wszystkie jej dotychczasowe zdjęcia z biblioteki.",
+  "person_auto_add_title": "Automatyczne dodawanie zdjęć wybranej osoby",
   "person_in_videos": "W wideo",
   "person_photos_missing": "Nie udało się wczytać zdjęć",
   "person_picker_photo_count": {

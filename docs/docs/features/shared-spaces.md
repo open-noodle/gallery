@@ -124,11 +124,14 @@ Photos are linked by reference. They stay in your personal library and also show
 
 ## Auto-add by person
 
-In the web app, open a space and choose **Auto-add by person** next to **Add photos**. On a small screen, use the person icon with an arrow. Owners and editors can each choose one person from their own library per space.
+Owners and editors can each choose one person from their own library per space.
+
+- **iOS and Android** — Open the space, tap the three-dot menu and choose **Auto-add by person**.
+- **Web** — Choose **Auto-add by person** next to **Add photos**. On a small screen, use the person icon with an arrow.
 
 1. Choose the person.
 2. Keep **New photos only** to start with photos uploaded after you enable the rule. Or choose **Existing and new photos** to include all eligible matches in your library now. You can close the window while Gallery adds them.
-3. Choose **Enable**. Current and future space members can see each entire photo, including Live Photo motion. Recognition can make mistakes.
+3. Choose **Enable** and confirm the space you want to share with. Current and future space members can see each entire photo, including Live Photo motion. Recognition can make mistakes.
 
 Both options automatically share new uploads when the server recognizes the person. The upload date matters even if you took the photo years ago. Existing matches can include faces you assigned manually. Gallery skips stacks, videos, external libraries, archived, hidden, locked, offline and deleted photos.
 

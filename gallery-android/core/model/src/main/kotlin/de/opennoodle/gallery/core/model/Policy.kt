@@ -14,6 +14,7 @@ enum class Capability {
 
   /** A member may keep an album of a space out of their own timeline. */
   SpaceAlbumHiding,
+  SpacePersonAutoAdd, FacialRecognition,
 
   /** A link made from a space covers what other members brought. */
   SpaceLinks,

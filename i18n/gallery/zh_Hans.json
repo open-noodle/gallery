@@ -1849,6 +1849,8 @@
   "people_offline_since": "离线 · 截至 {date}",
   "people_offline_unfiltered": "离线 · 你自己的人物，未筛选",
   "people_server_unreachable": "无法连接服务器",
+  "person_auto_add_body": "在空间菜单中选择“按人物自动添加”。选定某人后，你可以只分享新照片，也可以一并添加图库中已有的所有包含此人的照片。",
+  "person_auto_add_title": "按人物自动添加照片",
   "person_in_videos": "视频中",
   "person_photos_missing": "无法加载照片",
   "person_picker_photo_count": {

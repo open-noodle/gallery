@@ -1831,6 +1831,8 @@
   "people_offline_since": "Offline · aggiornato al {date}",
   "people_offline_unfiltered": "Offline · le tue persone, senza filtro",
   "people_server_unreachable": "Il server non è raggiungibile",
+  "person_auto_add_body": "Nel menu di uno spazio, tocca «Aggiunta automatica per persona». Scegli una persona e condividi solo le foto nuove o includi anche tutte le sue foto già presenti nella libreria.",
+  "person_auto_add_title": "Aggiungi automaticamente le foto di una persona",
   "person_in_videos": "Nei video",
   "person_photos_missing": "Impossibile caricare le foto",
   "person_picker_photo_count": {

@@ -1833,6 +1833,8 @@
   "people_offline_since": "Hors ligne · état du {date}",
   "people_offline_unfiltered": "Hors ligne · vos propres personnes, sans le filtre",
   "people_server_unreachable": "Le serveur est injoignable",
+  "person_auto_add_body": "Dans le menu d’un espace, touchez « Ajout automatique par personne ». Choisissez une personne et partagez uniquement les nouvelles photos ou ajoutez aussi toutes ses photos de votre photothèque.",
+  "person_auto_add_title": "Ajout automatique de photos par personne",
   "person_in_videos": "Dans des vidéos",
   "person_photos_missing": "Les photos n'ont pas pu être chargées",
   "person_picker_photo_count": {

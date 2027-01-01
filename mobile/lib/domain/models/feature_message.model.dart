@@ -19,7 +19,8 @@ enum FeatureHighlight {
   placeSearch(image: 'assets/feature_message/place_search.webp'),
   backupPictures(image: 'assets/feature_message/backup_pictures.webp'),
   largeDuplicates(image: 'assets/feature_message/large_duplicates.webp'),
-  androidFixes(image: 'assets/feature_message/android_fixes.webp');
+  androidFixes(image: 'assets/feature_message/android_fixes.webp'),
+  personAutoAdd(image: 'assets/feature_message/spaces_in_nav.webp');
 
   /// Asset path of the feature screenshot, or null to show a placeholder.
   final String? image;
@@ -43,6 +44,7 @@ enum FeatureHighlight {
     FeatureHighlight.backupPictures => t.backup_pictures_title,
     FeatureHighlight.largeDuplicates => t.large_duplicates_title,
     FeatureHighlight.androidFixes => t.android_fixes_title,
+    FeatureHighlight.personAutoAdd => t.person_auto_add_title,
   };
 
   String body(Translations t) => switch (this) {
@@ -59,6 +61,7 @@ enum FeatureHighlight {
     FeatureHighlight.backupPictures => t.backup_pictures_body,
     FeatureHighlight.largeDuplicates => t.large_duplicates_body,
     FeatureHighlight.androidFixes => t.android_fixes_body,
+    FeatureHighlight.personAutoAdd => t.person_auto_add_body,
   };
 }
 

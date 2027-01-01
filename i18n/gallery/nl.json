@@ -1833,6 +1833,8 @@
   "people_offline_since": "Offline · stand van {date}",
   "people_offline_unfiltered": "Offline · je eigen mensen, zonder filter",
   "people_server_unreachable": "De server is niet bereikbaar",
+  "person_auto_add_body": "Kies ‘Automatisch toevoegen per persoon’ in het menu van een ruimte. Kies iemand en deel alleen nieuwe foto’s of voeg ook alle bestaande foto’s van die persoon uit je bibliotheek toe.",
+  "person_auto_add_title": "Automatisch foto’s toevoegen per persoon",
   "person_in_videos": "In video's",
   "person_photos_missing": "De foto's konden niet worden geladen",
   "person_picker_photo_count": {

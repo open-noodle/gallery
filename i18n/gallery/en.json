@@ -1837,6 +1837,8 @@
   "people_offline_since": "Offline · as of {date}",
   "people_offline_unfiltered": "Offline · your own people, without the filter",
   "people_server_unreachable": "The server cannot be reached",
+  "person_auto_add_body": "In a space’s menu, choose Auto-add by person. Pick someone and share only new photos, or include all existing matches from your library.",
+  "person_auto_add_title": "Auto-add photos by person",
   "person_in_videos": "In videos",
   "person_photos_missing": "The photos could not be loaded",
   "person_picker_photo_count": {

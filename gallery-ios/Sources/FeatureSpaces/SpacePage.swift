@@ -36,7 +36,7 @@ private struct ZoomIn: ViewModifier {
 }
 
 private enum SpaceSheet: Identifiable {
-  case edit(Space), members, link, preferences
+  case edit(Space), members, link, preferences, personRule
   var id: String { String(describing: self).prefix { $0 != "(" }.description }
 }
 
@@ -352,6 +352,9 @@ private struct SpacePageContentView: View {
   private var menu: some View {
     Menu {
       button(.setPreferences, S.spaces_your_preferences, "slider.horizontal.3") { sheet = .preferences }
+      if model.status.context.hasPersonAutoAdd, spaces.ports.personRules != nil {
+        button(.addPhotos, S.space_auto_add, "person.crop.circle.badge.plus") { sheet = .personRule }
+      }
       if !showsPeopleOnBar { peopleButton.accessibilityIdentifier("menu-people") }
       button(.viewMembers, S.members, "person.2") { sheet = .members }
       if let share = spaces.hooks.shareLink { button(.edit, S.create_shared_link, "link") { share(model.id) } }
@@ -437,6 +440,10 @@ private struct SpacePageContentView: View {
     case .members:
       MembersScreen(spaces, MembersModel(model.id, spaces.ports)) { await leaveSpace() }
     case .preferences: PreferencesScreen(PreferencesModel(model.id, spaces.ports))
+    case .personRule:
+      if let calls = spaces.ports.personRules {
+        PersonRuleSheet(model: model, calls: calls)
+      }
     }
   }
 

@@ -173,6 +173,8 @@ import de.opennoodle.gallery.feature.memories.LoadedMemoryPictures
 import de.opennoodle.gallery.feature.memories.LocalMemoryStage
 import de.opennoodle.gallery.feature.memories.MemoryLane
 import de.opennoodle.gallery.feature.people.LoadedFaces
+import de.opennoodle.gallery.feature.people.FaceKey
+import de.opennoodle.gallery.core.api.PersonRef
 import de.opennoodle.gallery.feature.photos.PhotosHooks
 import de.opennoodle.gallery.feature.photos.PhotosModel
 import de.opennoodle.gallery.feature.photos.PhotosPictures
@@ -752,6 +754,7 @@ class AppCore(
   val collectionPictures: CollectionPictures = object : CollectionPictures {
     override suspend fun photo(asset: RemoteId, side: Int) = sharingPictures.photo(asset, side)
     override suspend fun avatar(user: RemoteId, version: Long) = sharingPictures.avatar(user, version)
+    override suspend fun face(person: RemoteId) = faces.load(FaceKey(PersonRef(person), null, 128))
   }
   /** A density settled on in an album or a space is where the next start opens, as on iOS. */
   val photoGrid: PhotoGrid by lazy { TimelineGrid(images, photos.grid) { level -> photos.change { it.copy(density = level) } } }

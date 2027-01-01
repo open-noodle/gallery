@@ -59,4 +59,5 @@ const List<FeatureHighlight> galleryFeatureMessageHighlights = [
   FeatureHighlight.largeDuplicates,
   // Not on iOS: these are fixes of the Android app.
   FeatureHighlight.androidFixes,
+  FeatureHighlight.personAutoAdd,
 ];
