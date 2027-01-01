@@ -53,6 +53,11 @@
         "5ec2c666-2090-4b1d-8ade-27503d58745c",
         "d2a45c4a-c8ae-4fa7-8df6-8994f69819a0"
       ],
+      "isAiStarred": [
+        false,
+        false,
+        false
+      ],
       "isFavorite": [
         false,
         false,

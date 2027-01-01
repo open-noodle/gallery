@@ -15,6 +15,7 @@ import {
   UserStatus,
 } from 'src/enum.js';
 import { galleryColumns } from 'src/gallery/database.js';
+import { syncAiStar } from 'src/gallery/utils/ai-star.js';
 import { projectedDuration } from 'src/gallery/utils/projected-duration.js';
 import { DB } from 'src/schema/index.js';
 import { AlbumTable } from 'src/schema/tables/album.table.js';
@@ -485,6 +486,7 @@ export const columns = {
     'asset.width',
     'asset.height',
     'asset.isEdited',
+    syncAiStar,
   ],
   syncAlbumAsset: [
     'asset.id',
@@ -506,6 +508,7 @@ export const columns = {
     'asset.width',
     'asset.height',
     'asset.isEdited',
+    syncAiStar,
   ],
   syncPartnerAsset: [
     'asset.id',
@@ -527,6 +530,7 @@ export const columns = {
     'asset.width',
     'asset.height',
     'asset.isEdited',
+    syncAiStar,
   ],
   ...galleryColumns,
   syncAlbumUser: ['album_user.albumId as albumId', 'album_user.userId as userId', 'album_user.role'],

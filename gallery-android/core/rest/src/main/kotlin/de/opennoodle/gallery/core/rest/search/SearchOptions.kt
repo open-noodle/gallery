@@ -18,6 +18,7 @@ data class SearchAvailability(
   val hasFavorites: Boolean,
   val hasAssetsInAlbum: Boolean,
   val hasAssetsNotInAlbum: Boolean,
+  val hasAiStars: Boolean = false,
   /** Whether a favourite another member shares with a space matches; false from a server that does not say. */
   val hasSharedFavorites: Boolean = false,
 )
@@ -95,7 +96,11 @@ data class SearchCapabilities(
    */
   val features: Set<String> = emptySet(),
 ) {
+  /** Photos can have AI stars. A server from before them would ignore the filter and show every photo. */
+  val aiStars: Boolean get() = isGallery && AI_STARS in features
+
   companion object {
+    const val AI_STARS = "aiStars"
     val Stock = SearchCapabilities(isGallery = false, searchOptions = false, localTakenRange = false, viewerFavorites = false)
   }
 }
@@ -122,6 +127,7 @@ class SearchHit(
   val name: String? = null,
   val takenAt: Long? = null,
   val uploadedAt: Long? = null,
+  val isAiStarred: Boolean = false,
 )
 
 class SearchPage(val hits: List<SearchHit>, val nextPage: Int?)

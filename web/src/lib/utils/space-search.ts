@@ -1,4 +1,5 @@
 import { buildFilterContext, type FilterState } from '#lib/components/filter-panel/filter-panel.ts';
+import { applyAiStar } from '#lib/gallery/filter-panel/ai-star.ts';
 import { applyAspectClasses } from '#lib/gallery/filter-panel/aspect-class.ts';
 import { applyUnidentifiedPeople } from '#lib/gallery/filter-panel/unidentified-people.ts';
 import { isSharedFavoritesFilter } from '#lib/gallery/shared-favorites.ts';
@@ -64,6 +65,7 @@ export const QUERY_MODE_FILTER_HANDLING = {
   isNotInAlbum: 'sent',
   isInAlbum: 'sent',
   aspectClasses: 'sent',
+  isAiStarred: 'sent',
   hasUnidentifiedPeople: 'sent',
   sortOrder: 'sent',
   // SmartSearchDto exposes neither field. Both are unindexed leading-wildcard `ilike` scans that
@@ -147,6 +149,7 @@ export function buildSmartSearchParams(args: SmartSearchParamsArgs): SmartSearch
     params.isInAlbum = true;
   }
   applyAspectClasses(params, filters.aspectClasses);
+  applyAiStar(params, filters.isAiStarred);
   applyUnidentifiedPeople(params, filters.hasUnidentifiedPeople);
   const context = buildFilterContext(filters);
   if (context?.takenAfter) {
@@ -219,6 +222,7 @@ export function mapSmartSearchFacetsToFilterSuggestions(
     hasAssetsInAlbum: facets.hasAssetsInAlbum,
     hasAssetsNotInAlbum: facets.hasAssetsNotInAlbum,
     aspectClasses: facets.aspectClasses,
+    hasAiStars: facets.hasAiStars,
     hasUnidentifiedPeople: facets.hasUnidentifiedPeople,
   };
 }

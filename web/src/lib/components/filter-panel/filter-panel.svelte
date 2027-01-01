@@ -1,4 +1,5 @@
 <script lang="ts">
+  import AiStarFilter from '#lib/gallery/filter-panel/ai-star-filter.svelte';
   import AspectFilter from '#lib/gallery/filter-panel/aspect-filter.svelte';
   import UnidentifiedPeopleFilter from '#lib/gallery/filter-panel/unidentified-people-filter.svelte';
   import { Icon } from '@immich/ui';
@@ -143,6 +144,7 @@
       isNotInAlbum: filters.isNotInAlbum,
       isInAlbum: filters.isInAlbum,
       aspectClasses: filters.aspectClasses,
+      isAiStarred: filters.isAiStarred,
       hasUnidentifiedPeople: filters.hasUnidentifiedPeople,
       sortOrder: filters.sortOrder,
       dateAfter: filters.dateAfter,
@@ -811,6 +813,11 @@
 
         <div class="pt-4">
           {@render top?.()}
+          <AiStarFilter
+            selected={filters.isAiStarred === true}
+            available={currentSuggestions?.hasAiStars}
+            onChange={(isAiStarred) => updateFilters({ ...filters, isAiStarred })}
+          />
           {#each renderableSections as section (section)}
             {#if visibleSections.has(section)}
               <!-- The "(0)" / disable gate answers "has a CROSS-SECTION filter narrowed the panel?",

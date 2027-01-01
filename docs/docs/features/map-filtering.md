@@ -12,6 +12,7 @@ Open the map from the sidebar, or from a Space's map button. The filter panel si
 - Tags: narrow to photos with specific tags
 - Rating: minimum star rating
 - Favorites: toggle between all photos and favorites only
+- AI stars: only photos with an [AI star](/features/ai-stars), when there are any
 - Media type: photos, videos, or both
 - Albums: restrict to photos that are, or are not, in any album
 - Text: match on description, original file name, or text recognised in the image (OCR)

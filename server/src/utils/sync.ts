@@ -45,19 +45,21 @@ export type CheckpointMap = Partial<Record<SyncEntityType, SyncAck>>;
 // boolean representation Kysely can't narrow further than SqlBool — same reason
 // asset-response.dto.ts's MapAsset.isFavoriteForUser is typed SqlBool. Coerced to a strict
 // boolean below, in mapSyncAssetV2, mirroring that DTO's `!!entity.isFavoriteForUser`.
-export type AssetLike = Omit<SyncAssetV2, 'checksum' | 'thumbhash' | 'isFavorite'> & {
+export type AssetLike = Omit<SyncAssetV2, 'checksum' | 'thumbhash' | 'isFavorite' | 'isAiStarred'> & {
   checksum: Buffer<ArrayBufferLike>;
   thumbhash: Buffer<ArrayBufferLike> | null;
   isFavorite: SqlBool;
+  isAiStarred: SqlBool;
 };
 
 export const COMPLETE_ID = 'complete';
 
-export const mapSyncAssetV2 = ({ checksum, thumbhash, isFavorite, ...data }: AssetLike): SyncAssetV2 => ({
+export const mapSyncAssetV2 = ({ checksum, thumbhash, isFavorite, isAiStarred, ...data }: AssetLike): SyncAssetV2 => ({
   ...data,
   checksum: hexOrBufferToBase64(checksum),
   thumbhash: thumbhash ? hexOrBufferToBase64(thumbhash) : null,
   isFavorite: !!isFavorite,
+  isAiStarred: !!isAiStarred,
 });
 
 export const mapSyncAssetV1 = (data: AssetLike): SyncAssetV1 => {

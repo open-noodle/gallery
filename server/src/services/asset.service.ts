@@ -104,6 +104,7 @@ export class AssetService extends BaseService {
     await applyAssetResponseOverlay(
       {
         access: this.accessRepository,
+        aiStar: this.aiStarRepository,
         faceIdentity: this.faceIdentityRepository,
         sharedSpace: this.sharedSpaceRepository,
         spatialScene: this.spatialSceneRepository,

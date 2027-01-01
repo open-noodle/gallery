@@ -725,6 +725,7 @@ DROP TABLE IF EXISTS "face_repair_scan" CASCADE;
 DROP TABLE IF EXISTS "face_identity_favorite" CASCADE;
 DROP TABLE IF EXISTS "face_identity_face" CASCADE;
 DROP TABLE IF EXISTS "asset_face_creator" CASCADE;
+DROP TABLE IF EXISTS "asset_ai_star" CASCADE;
 DROP TABLE IF EXISTS "face_identity" CASCADE;
 
 -- Pet recognition embeddings
@@ -1319,6 +1320,7 @@ DELETE FROM "kysely_migrations"
   '1801650000000-RestoreSpacePersonMetadataAuthors',
   '1802000000000-RaiseAspectClassPanoramaThreshold',
   '1802300000000-AddSharedSpaceWithheldNames',
+  '1802700000000-AddAssetAiStar',
   '1802800000000-AddShareFavoritesToSharedSpaceMember',
   -- Pre-rename name, recorded by builds from before the ledger split: this migration was
   -- renumbered off 1793000000000 when fork PR #1060 took that timestamp, but rolling RC instances
@@ -1420,6 +1422,7 @@ BEGIN
        'shared_space_album_folder_audit',
        'album_space_asset_audit', 'album_space_asset',
        'face_identity_face', 'face_identity_favorite', 'face_identity', 'asset_face_creator',
+       'asset_ai_star',
        'shared_link_space',
        'shared_space', 'user_group_member', 'user_group',
        'classification_prompt_embedding', 'classification_category',

@@ -68,6 +68,9 @@ export function handleRemoveFilter(filters: FilterState, type: string, id?: stri
       // One chip per class: the id names the class, and no id clears the whole section.
       return { ...filters, aspectClasses: id ? (filters.aspectClasses ?? []).filter((c) => c !== id) : [] };
     }
+    case 'aiStar': {
+      return { ...filters, isAiStarred: undefined };
+    }
     case 'unidentifiedPeople': {
       return { ...filters, hasUnidentifiedPeople: undefined };
     }

@@ -62,6 +62,7 @@ const emptySuggestions = () => ({
   hasAssetsInAlbum: false,
   hasAssetsNotInAlbum: false,
   aspectClasses: [],
+  hasAiStars: false,
   hasUnidentifiedPeople: false,
 });
 

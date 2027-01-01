@@ -8,6 +8,7 @@ import android.graphics.Paint
 import androidx.compose.ui.graphics.asAndroidPath
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.core.graphics.createBitmap
+import de.opennoodle.gallery.ui.design.components.AiStarMark
 
 /** The marks of tiles as small bitmaps with their own soft shadow: one draw each, and no blur while drawing. */
 internal class Glyphs private constructor(val size: Float, dp: Float) {
@@ -26,11 +27,16 @@ internal class Glyphs private constructor(val size: Float, dp: Float) {
     return bitmap
   }
 
-  private fun path(data: String) = make { c, p -> c.drawPath(PathParser().parsePathString(data).toPath().asAndroidPath(), p) }
+  private fun path(data: String, color: Int = Color.WHITE) = make { c, p ->
+    p.color = color
+    c.drawPath(PathParser().parsePathString(data).toPath().asAndroidPath(), p)
+  }
 
   val heart = path(
     "M12 20.8l-1.3-1.2C5.6 15 2.6 12.2 2.6 8.7 2.6 5.9 4.8 3.7 7.6 3.7c1.7 0 3.4.8 4.4 2.1 1-1.3 2.7-2.1 4.4-2.1 2.8 0 5 2.2 5 5 0 3.5-3 6.3-8.1 10.9L12 20.8z",
   )
+  /** Orange, so that it is no other mark of the user's own: a model set it. */
+  val aiStar = path(AiStarMark.PATH, AiStarMark.COLOR)
   val notBackedUp = path(
     "M19.35 10.04C18.67 6.59 15.64 4 12 4c-1.48 0-2.85.43-4.01 1.17l1.46 1.46C10.21 6.23 11.08 6 12 6c3.04 0 5.5 2.46 5.5 5.5v.5H19c1.66 0 3 1.34 3 3 0 1.13-.64 2.11-1.56 2.62l1.45 1.45" +
       "C23.16 18.16 24 16.68 24 15c0-2.64-2.05-4.78-4.65-4.96zM3 5.27l2.75 2.74C2.56 8.15 0 10.77 0 14c0 3.31 2.69 6 6 6h11.73l2 2L21 20.73 4.27 4 3 5.27zM7.73 10l8 8H6c-2.21 0-4-1.79-4-4s1.79-4 4-4h1.73z",

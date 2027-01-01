@@ -74,6 +74,7 @@ import de.opennoodle.gallery.core.api.viewerMenu
 import de.opennoodle.gallery.core.image.ImagePurpose
 import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.core.model.RowKey
+import de.opennoodle.gallery.ui.design.components.AiStarMark
 import de.opennoodle.gallery.ui.design.components.Confirm
 import de.opennoodle.gallery.ui.design.components.RoundButton
 import de.opennoodle.gallery.ui.design.components.ToastHost
@@ -252,6 +253,11 @@ private fun TopBar(
         Text(time, color = OnPhoto.content.copy(.78f), style = MaterialTheme.typography.bodySmall, maxLines = 1)
       }
       if (!online) Note(tr(S.offline), small = true)
+      if (photo.isAiStarred) {
+        Icon(
+          de.opennoodle.gallery.ui.design.components.Icons.AiStar, tr(S.ai_star), Modifier.padding(horizontal = 8.dp).size(22.dp).testTag("viewer-ai-star"), tint = Color(AiStarMark.COLOR),
+        )
+      }
       // In the locked folder only the menu, and nothing while somebody else has the phone.
       val open = !context.isInLockedFolder && !context.readOnly
       if (open && photo.isMotion) {

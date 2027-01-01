@@ -303,6 +303,7 @@ class MainTimelineTest {
     asset("video", type = "video", at = "2024-01-08T12:00:00Z")
     asset("motion", livePhoto = "movie", at = "2024-01-07T12:00:00Z")
     asset("favorite", favorite = true, at = "2024-01-06T12:00:00Z")
+    asset("starred", aiStar = true, thumbHash = java.util.Base64.getDecoder().decode("1QcSHQRnh493V4dIh4eXh1h4kJUI"), at = "2024-01-05T18:00:00Z")
     asset("stacked", stack = "s", at = "2024-01-05T12:00:00Z")
     asset("merged", checksum = "m", at = "2024-01-04T12:00:00Z")
     album("camera", camera = true)
@@ -317,6 +318,7 @@ class MainTimelineTest {
         "video" to (TileFlags.ON_SERVER or TileFlags.VIDEO),
         "motion" to (TileFlags.ON_SERVER or TileFlags.MOTION),
         "favorite" to (TileFlags.ON_SERVER or TileFlags.FAVORITE),
+        "starred" to (TileFlags.ON_SERVER or TileFlags.AI_STAR),
         "stacked" to (TileFlags.ON_SERVER or TileFlags.STACK),
         "merged" to (TileFlags.ON_SERVER or TileFlags.ON_DEVICE),
         "device" to TileFlags.ON_DEVICE,

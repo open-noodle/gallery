@@ -28,6 +28,7 @@ import {
   CalendarHeatmapType,
   TimeBucketSize,
 } from 'src/enum.js';
+import { aiStarColumn } from 'src/gallery/utils/ai-star.js';
 import { albumStackBadge } from 'src/gallery/utils/album-stack-collapse.js';
 import type { TimelineScopeOptions } from 'src/gallery/utils/library-view.js';
 import { projectedDuration } from 'src/gallery/utils/projected-duration.js';
@@ -1052,6 +1053,7 @@ export class AssetRepository {
             auth.sharedLink
               ? sql<boolean>`false`.as('isFavorite')
               : favoriteExistsFor(eb as unknown as ExpressionBuilder<DB, keyof DB>, auth.user.id).as('isFavorite'),
+            aiStarColumn(auth),
             sql`asset.type = 'IMAGE'`.as('isImage'),
             sql`asset."deletedAt" is not null`.as('isTrashed'),
             'asset.livePhotoVideoId',
@@ -1115,6 +1117,7 @@ export class AssetRepository {
             eb.fn.coalesce(eb.fn('array_agg', ['id']), sql.lit('{}')).as('id'),
             eb.fn.coalesce(eb.fn('array_agg', ['visibility']), sql.lit('{}')).as('visibility'),
             eb.fn.coalesce(eb.fn('array_agg', ['isFavorite']), sql.lit('{}')).as('isFavorite'),
+            eb.fn.coalesce(eb.fn('array_agg', ['isAiStarred']), sql.lit('{}')).as('isAiStarred'),
             eb.fn.coalesce(eb.fn('array_agg', ['isImage']), sql.lit('{}')).as('isImage'),
             // TODO: isTrashed is redundant as it will always be all true or false depending on the options
             eb.fn.coalesce(eb.fn('array_agg', ['isTrashed']), sql.lit('{}')).as('isTrashed'),

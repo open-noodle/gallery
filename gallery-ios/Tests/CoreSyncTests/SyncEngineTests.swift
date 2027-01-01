@@ -88,6 +88,30 @@ struct SyncEngineTests {
     }
   }
 
+  // MARK: AI stars
+
+  @Test func aStarComesAndGoesWithTheAssetAndAServerThatDoesNotSayLeavesIt() async throws {
+    for (type, name) in [("AssetV2", "mine"), ("PartnerAssetV2", "theirs"), ("SharedSpaceAssetCreateV1", "shared")] {
+      try await rig { server, rig in
+        func body(_ star: Bool?) -> String {
+          var data = asset(name)
+          if let star { data["isAiStarred"] = .bool(star) }
+          return line(type, data, "\(type)|1") + complete()
+        }
+        func starred() async throws -> [String] {
+          try await rig.db.read { try $0.query("SELECT name FROM remote_asset WHERE is_ai_starred = 1") { $0.text(0) } }
+        }
+        server.script([body(true), body(nil), body(false)])
+        try await rig.sync()
+        #expect(try await starred() == ["\(name).jpg"], "\(type)")
+        try await rig.sync()
+        #expect(try await starred() == ["\(name).jpg"], "\(type), an older server")
+        try await rig.sync()
+        #expect(try await starred() == [], "\(type), cleared")
+      }
+    }
+  }
+
   // MARK: Complete or not
 
   @Test func aStreamThatJustEndsIsNoSuccessRemovesNothingAndProvesNothing() async throws {

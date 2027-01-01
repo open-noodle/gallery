@@ -419,7 +419,8 @@ class ResultsIndex(
     fun keyOf(hit: SearchHit): RowKey? = RemoteId.parse(hit.id)?.let { RowKey(it.high, it.low) }?.takeIf { it.high != 0L && it.high != STAND_IN }
 
     private fun flagsOf(hit: SearchHit): Int =
-      TileFlags.ON_SERVER or (if (hit.isVideo) TileFlags.VIDEO else 0) or (if (hit.isFavorite) TileFlags.FAVORITE else 0) or (if (hit.livePhoto != null) TileFlags.MOTION else 0)
+      TileFlags.ON_SERVER or (if (hit.isVideo) TileFlags.VIDEO else 0) or (if (hit.isFavorite) TileFlags.FAVORITE else 0) or (if (hit.isAiStarred) TileFlags.AI_STAR else 0) or
+         (if (hit.livePhoto != null) TileFlags.MOTION else 0)
 
     /** Height over width from width over height. */
     private fun shapeOf(ratio: Float): Short = if (ratio > 0f) IndexSnapshot.Shape.encode((ratio * SHAPE_SIDE).toLong(), SHAPE_SIDE) else 0
@@ -440,6 +441,7 @@ class ResultsIndex(
           else -> null
         },
         deletedAt = null, uploadedAt = hit.uploadedAt, stack = null, library = null, thumbHash = hit.thumbHash, deviceVersion = null, orientation = 0,
+        isAiStarred = hit.isAiStarred,
       )
     }
   }

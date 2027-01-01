@@ -25,6 +25,7 @@ import {
   SyncEntityType,
   SyncRequestType,
 } from 'src/enum.js';
+import { AiStarRepository } from 'src/gallery/repositories/ai-star.repository.js';
 import { GalleryMachineLearningRepository } from 'src/gallery/repositories/gallery-machine-learning.repository.js';
 import { GallerySyncRepository } from 'src/gallery/repositories/gallery-sync.repository.js';
 import { ImageAdjustRepository } from 'src/gallery/repositories/image-adjust.repository.js';
@@ -173,7 +174,7 @@ export class MediumTestContext<S extends ClassConstructor<typeof BaseService> = 
 
   private makeDeps(options: MediumTestOptions) {
     const deps = [...BASE_SERVICE_DEPENDENCIES, ...GALLERY_REPOSITORY_DEPENDENCIES];
-    this.options = options = withGalleryFollowers(options);
+    this.options = options = withGalleryFollowers({ ...options, real: [...options.real, AiStarRepository] });
 
     for (const dep of options.mock) {
       if (!deps.includes(dep)) {

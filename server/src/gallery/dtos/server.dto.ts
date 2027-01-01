@@ -40,6 +40,7 @@ export const GalleryServerFeaturesExtension = {
     .describe(
       'Whether a favourites browse (isFavorite=true) may combine withSharedSpaces/withPartners with an unset visibility: own favourites incl. archived, plus partners and member spaces in timeline visibility. Absent on older servers.',
     ),
+  aiStars: z.boolean().optional().describe('Whether photos can have AI stars. Absent on older servers.'),
   ...SpatialSceneServerFeatures,
   ...DataSaverVideoServerFeatures,
   ...RawUploadServerFeatures,

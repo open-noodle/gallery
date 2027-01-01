@@ -292,12 +292,13 @@ struct WhatsNewTests {
     #expect(settings.value.whatsNewSeen == "9.0.0")
   }
 
-  /// A stock Immich server has no picture of a person to choose; one that has not answered yet is not promised it either.
+  /// A stock Immich server has no picture of a person to choose and no AI stars; one that has not
+  /// answered yet is not promised them either.
   @Test func theDialogLeavesOutWhatTheServerLacks() {
-    #expect(WhatsNew.highlights(on: Capabilities([.sharedSpaces], loaded: true)) == WhatsNew.highlights)
+    #expect(WhatsNew.highlights(on: Capabilities([.sharedSpaces, .aiStars], loaded: true)) == WhatsNew.highlights)
     for server in [Capabilities([.memories], loaded: true), .unknown] {
       let ids = WhatsNew.highlights(on: server).map(\.id)
-      #expect(ids == WhatsNew.highlights.map(\.id).filter { $0 != "person-picture" })
+      #expect(ids == WhatsNew.highlights.map(\.id).filter { $0 != "person-picture" && $0 != "ai-stars" })
     }
   }
 

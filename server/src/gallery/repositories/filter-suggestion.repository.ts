@@ -91,6 +91,7 @@ interface FilterSuggestionFilterOptions {
   tagIds?: string[];
   rating?: number;
   aspectClasses?: AssetAspectClass[];
+  isAiStarred?: boolean;
   hasUnidentifiedPeople?: boolean;
   mediaType?: AssetType;
   isFavorite?: boolean;
@@ -136,6 +137,7 @@ export interface FilterSuggestionsResult {
   hasAssetsInAlbum: boolean;
   hasAssetsNotInAlbum: boolean;
   aspectClasses?: AssetAspectClass[];
+  hasAiStars?: boolean;
   hasUnidentifiedPeople?: boolean;
 }
 
@@ -530,6 +532,7 @@ export class FilterSuggestionRepository {
       '  and (\n    exists (\n      select\n        1 as "exists"\n      from\n        "album_asset"',
       '  and not (\n    exists (\n      select\n        1 as "exists"\n      from\n        "album_asset"',
       'as "landscape"',
+      'as "hasAiStars"',
       'as "hasUnidentifiedPeople"',
     ],
   })
@@ -545,6 +548,7 @@ export class FilterSuggestionRepository {
       hasSharedFavorites,
       albumMembership,
       aspectClasses,
+      hasAiStars,
       hasUnidentifiedPeople,
     ] = await Promise.all([
       // `state` joins `country` / `city` in the location group's self-exclusion: it implies its
@@ -562,6 +566,7 @@ export class FilterSuggestionRepository {
       this.getFilteredHasSharedFavorites(userIds, without(options, 'isFavorite', 'withSharedFavorites')),
       this.getFilteredAlbumMembership(userIds, without(options, 'isInAlbum', 'isNotInAlbum')),
       this.getFilteredAspectClasses(userIds, without(options, 'aspectClasses')),
+      this.getFilteredHasAiStars(userIds, options),
       this.getFilteredHasUnidentifiedPeople(userIds, without(options, 'hasUnidentifiedPeople')),
     ]);
 
@@ -577,6 +582,7 @@ export class FilterSuggestionRepository {
       hasSharedFavorites,
       ...albumMembership,
       aspectClasses,
+      hasAiStars,
       hasUnidentifiedPeople,
     };
   }
@@ -984,6 +990,13 @@ export class FilterSuggestionRepository {
     return this.db.selectNoFrom((eb) =>
       ASPECT_CLASSES.map((value) => eb.exists(filteredIds.where(aspectClassCondition([value]))).as(value)),
     );
+  }
+
+  @WithoutParallelWorkers
+  private async getFilteredHasAiStars(userIds: string[], options: FilterSuggestionsOptions): Promise<boolean> {
+    const filteredIds = this.buildFilteredAssetIds(userIds, { ...options, isAiStarred: true });
+    const row = await this.db.selectNoFrom((eb) => eb.exists(filteredIds).as('hasAiStars')).executeTakeFirst();
+    return !!row?.hasAiStars;
   }
 
   /** One probe, driven by the unnamed people, so it stays cheap when every face has a name. */

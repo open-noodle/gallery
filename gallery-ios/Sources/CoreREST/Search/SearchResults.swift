@@ -62,6 +62,7 @@ extension ServerResult {
       r.ratio = at(b.ratio, i)
       r.milliseconds = (at(b.duration, i) ?? nil).flatMap { $0 > 0 ? Int64($0) : nil }
       r.isFavorite = at(b.isFavorite, i) ?? false
+      r.isAiStarred = at(b.isAiStarred, i) ?? false
       r.visibility = ViewerRow.Visibility(rawValue: at(b.visibility, i)?.rawValue ?? "") ?? .timeline
       r.motion = (at(b.livePhotoVideoId, i) ?? nil).flatMap { RemoteId($0) }
       if let stack = at(b.stack, i) ?? nil, stack.count == 2 {
@@ -87,6 +88,7 @@ extension ServerResult {
     height = a.height.valueOrNil.flatMap { $0 > 0 ? $0 : nil }
     milliseconds = a.duration.valueOrNil.flatMap { $0 > 0 ? Int64($0) : nil }
     isFavorite = a.isFavorite
+    isAiStarred = a.isAiStarred ?? false
     isEdited = a.isEdited
     visibility = ViewerRow.Visibility(rawValue: a.visibility.rawValue) ?? .timeline
     motion = a.livePhotoVideoId.valueOrNil.flatMap { RemoteId($0) }

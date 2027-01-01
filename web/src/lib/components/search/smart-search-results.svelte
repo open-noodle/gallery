@@ -155,6 +155,7 @@
       filters.rating,
       filters.mediaType,
       filters.aspectClasses,
+      filters.isAiStarred,
       filters.hasUnidentifiedPeople,
       filters.dateAfter,
       filters.dateBefore,

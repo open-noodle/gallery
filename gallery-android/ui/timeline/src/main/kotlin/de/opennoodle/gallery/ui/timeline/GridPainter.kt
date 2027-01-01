@@ -1088,8 +1088,9 @@ internal class GridPainter(private val model: GridModel, private val dp: Float, 
     val upload = uploads.state(high, low)
     val storage = Marks.storage(flags, upload, rules)
     val favorite = Marks.favorite(flags, rules)
+    val aiStar = Marks.aiStar(flags)
     val hasSpaces = rules.spaces && facts != null && facts.spaces > 0
-    if (kind == KindMark.None && storage == StorageMark.None && !favorite && !hasSpaces) return
+    if (kind == KindMark.None && storage == StorageMark.None && !favorite && !aiStar && !hasSpaces) return
     val glyphs = glyphs()
     val side = glyphs.size
     val margin = 6 * dp
@@ -1109,7 +1110,13 @@ internal class GridPainter(private val model: GridModel, private val dp: Float, 
         layer.paint(c, end(x, size, margin + side + 3 * dp, layer.width), upper + side / 2 - markMiddle, alpha)
       }
     }
-    if (favorite) drawGlyph(c, glyphs, glyphs.heart, if (model.metrics.rtl) x + size - margin - side else x + margin, lower, alpha)
+    var start = margin
+    fun begin(): Float = if (model.metrics.rtl) x + size - start - side else x + start
+    if (favorite) {
+      drawGlyph(c, glyphs, glyphs.heart, begin(), lower, alpha)
+      start += side + 3 * dp
+    }
+    if (aiStar) drawGlyph(c, glyphs, glyphs.aiStar, begin(), lower, alpha)
     var used = margin
     when (storage) {
       StorageMark.None -> Unit

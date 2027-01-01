@@ -13,7 +13,7 @@ public enum LibraryView: String, CaseIterable, Sendable { case both, personal, s
 
 /// What a screen may fix: the key of `fixedSections`. Each widget of the catalogue names its own (`SearchWidget.section`).
 public enum SearchSection: String, CaseIterable, Sendable {
-  case people, when, places, tags, favorites, mediaType, rating, camera, albums, text, archived, untagged
+  case people, when, places, tags, favorites, mediaType, rating, camera, albums, text, archived, untagged, aiStars
 }
 
 public enum SearchScope: Hashable, Sendable {
@@ -140,6 +140,8 @@ public struct SearchParams: Hashable, Sendable {
   public var minRating: Int?
   public var type: SearchMediaType?
   public var isFavorite: Bool?
+  /// Only a server with `aiStars` has them.
+  public var isAiStarred: Bool?
   /// With `isFavorite`: also those members share with the viewer, in the one space where `spaceId` says so.
   public var withSharedFavorites: Bool?
   public var isInAlbum: Bool?
@@ -167,6 +169,7 @@ public struct SearchParams: Hashable, Sendable {
     var p = self
     p.personIds = personIds.map { $0.filter { !$0.utf8.contains(0x3A) } }
     p.spacePersonIds = nil
+    p.isAiStarred = nil
     p.isInAlbum = nil
     p.ownerId = nil
     p.spaceId = nil
@@ -203,6 +206,9 @@ public struct SearchServer: Hashable, Sendable {
   }
 
   public static let stock = SearchServer(isGallery: false, hasOptions: false, localTakenRange: false)
+
+  /// Photos can have AI stars. A server from before them would ignore the filter and show every photo.
+  public var hasAiStars: Bool { isGallery && features.contains("aiStars") }
 
   /// `/search/smart`, which text and similar-photo searches read. A server that has it off answers 400 to both.
   public var hasSmartSearch: Bool { features.contains("smartSearch") }
@@ -255,6 +261,7 @@ extension SearchParams {
       isFavorite = true
       if scope.offersSharedFavorites, filters.sharedFavorites { withSharedFavorites = true }
     }
+    if filters.aiStarsOnly, server.hasAiStars { isAiStarred = true }
     if scope.leavesOpen(.albums) {
       isInAlbum = filters.album == .inAlbum ? true : nil
       isNotInAlbum = filters.album == .notInAlbum ? true : nil

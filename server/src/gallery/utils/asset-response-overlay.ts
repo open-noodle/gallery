@@ -4,6 +4,7 @@ import type { AssetFace } from 'src/database.js';
 import { AssetResponseDto } from 'src/dtos/asset-response.dto.js';
 import type { AuthDto } from 'src/dtos/auth.dto.js';
 import type { SystemConfig } from 'src/dtos/config.dto.js';
+import type { AiStarRepository } from 'src/gallery/repositories/ai-star.repository.js';
 import type { SpatialSceneRepository } from 'src/gallery/repositories/spatial-scene.repository.js';
 import { checkAssetEditAccess } from 'src/gallery/utils/access-grants.js';
 import { isSpatialSceneEnabled, isSpatialSceneOffered } from 'src/gallery/utils/spatial-scene.js';
@@ -24,6 +25,7 @@ type AssetResponseOverlayDependencies = {
   faceIdentity: FaceIdentityRepository;
   sharedSpace: SharedSpaceRepository;
   spatialScene: SpatialSceneRepository;
+  aiStar: AiStarRepository;
   getConfig: () => Promise<SystemConfig>;
 };
 
@@ -31,7 +33,7 @@ type AssetResponseOverlayDependencies = {
 Fork overlay on GET /assets/:id (AssetService.get), applied after upstream maps the asset: space-scoped people
 (named in `spaceId`, or the space the server finds for the viewer; the uploader's names fill in for a viewer who also
 reads the photo through an album or partner sharing), the owner's identity-resolved names and
-birthdays, hidden-people filtering for album and partner viewers, `canEdit`, and `spatialScene` with
+birthdays, hidden-people filtering for album and partner viewers, `canEdit`, `isAiStarred`, and `spatialScene` with
 `spatialSceneChoice`. Shared-link sessions get only the two Spatial Scene fields; the rest is left as upstream
 returns them.
 */
@@ -57,6 +59,9 @@ export const applyAssetResponseOverlay = async (
   if (auth.sharedLink) {
     return;
   }
+
+  const starred = await deps.aiStar.getStarred([id]);
+  data.isAiStarred = starred.has(id);
 
   if (spaceId) {
     const member = await deps.sharedSpace.getMember(spaceId, auth.user.id);

@@ -14,6 +14,7 @@ import {
   UserAvatarColorSchema,
   UserMetadataKeySchema,
 } from 'src/enum.js';
+import { AiStarSyncExtension } from 'src/gallery/dtos/ai-star.dto.js';
 import { GallerySyncItem, GallerySyncStreamExtension } from 'src/gallery/dtos/sync.dto.js';
 import { isoDatetimeToDate } from 'src/validation.js';
 
@@ -91,6 +92,7 @@ export class SyncAssetV1 extends createZodDto({
   width: z.int().nullable().describe('Asset width'),
   height: z.int().nullable().describe('Asset height'),
   isEdited: z.boolean().describe('Is edited'),
+  ...AiStarSyncExtension,
 }) {}
 
 @ExtraModel()
@@ -115,6 +117,7 @@ export class SyncAssetV2 extends createZodDto({
   width: z.int().nullable().describe('Asset width'),
   height: z.int().nullable().describe('Asset height'),
   isEdited: z.boolean().describe('Is edited'),
+  ...AiStarSyncExtension,
 }) {}
 
 @ExtraModel()

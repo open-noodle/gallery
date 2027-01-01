@@ -92,9 +92,9 @@ import Testing
   @Test func voiceOverMovesSayWhereTheWidgetIs() {
     let settings = AppSettingsPort(Store())
     let (e, _) = editor(settings)
-    #expect(e.moveEarlier(.favorites) == SearchLayout.Position(index: 3, count: 12))
+    #expect(e.moveEarlier(.favorites) == SearchLayout.Position(index: 3, count: 13))
     let saved = settings.value.searchLayout
-    #expect(e.moveToStart(.favorites) == SearchLayout.Position(index: 1, count: 12))
+    #expect(e.moveToStart(.favorites) == SearchLayout.Position(index: 1, count: 13))
     #expect(e.moveEarlier(.favorites) == nil)
     #expect(settings.value.searchLayout != saved)
     let now = settings.value.searchLayout
@@ -109,7 +109,7 @@ import Testing
     let (e, _) = editor(settings)
     e.shown = Set(SearchWidgetID.allCases).subtracting([.people])
     e.columns = 2
-    #expect(e.position(of: .when) == SearchLayout.Position(index: 1, count: 11))
+    #expect(e.position(of: .when) == SearchLayout.Position(index: 1, count: 12))
     #expect(e.position(of: .people) == nil)
     e.stepSize(.when)
     // When was Small; next by area is Medium, drawn 2×2 on two columns.

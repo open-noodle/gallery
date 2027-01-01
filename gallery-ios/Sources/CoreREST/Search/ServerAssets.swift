@@ -33,6 +33,7 @@ public struct ServerAssetCalls: Sendable {
     row.name = ServerText.line(json["originalFileName"] as? String ?? "")
     row.owner = MemoryCalls.id(json["ownerId"])
     row.isFavorite = json["isFavorite"] as? Bool ?? false
+    row.isAiStarred = json["isAiStarred"] as? Bool ?? false
     row.isEdited = json["isEdited"] as? Bool ?? false
     row.isTrashed = json["isTrashed"] as? Bool ?? false
     row.visibility = (json["visibility"] as? String).flatMap { ViewerRow.Visibility(rawValue: $0) }

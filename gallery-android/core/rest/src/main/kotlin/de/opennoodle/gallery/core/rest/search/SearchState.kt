@@ -105,6 +105,7 @@ data class Filters(
   val archivedOnly: Boolean = false,
   val text: TextFilters = TextFilters(),
   val date: DateFilter? = null,
+  val aiStarsOnly: Boolean = false,
 ) {
   val isEmpty: Boolean get() = this == Filters()
 
@@ -199,6 +200,8 @@ data class SearchState(val filters: Filters = Filters(), val query: Query = Quer
   fun favoritesOnly(on: Boolean) = favorites(if (on) FavoritesFilter.Mine else FavoritesFilter.All)
 
   fun favorites(choice: FavoritesFilter) = with(filters.favorites(choice))
+
+  fun aiStarsOnly(on: Boolean) = with(filters.copy(aiStarsOnly = on))
 
   fun album(album: AlbumFilter) = with(filters.copy(album = album))
 

@@ -715,6 +715,7 @@ public final class ViewerController: UIViewController, UIGestureRecognizerDelega
       c.title = text.day(m)
       c.subtitle = [text.time(m), f?.city].compactMap { $0?.isEmpty == false ? $0 : nil }.joined(separator: DetailsText.separator)
       c.motion = shown.isMotion ? motionOn : nil
+      c.isAiStarred = shown.isAiStarred
     } else {
       c.title = text.day(index.day(i))
     }

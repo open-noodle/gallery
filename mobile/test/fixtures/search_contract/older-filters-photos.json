@@ -36,6 +36,7 @@
         "Portugal",
         "Spain"
       ],
+      "hasAiStars": false,
       "hasAssetsInAlbum": true,
       "hasAssetsNotInAlbum": true,
       "hasFavorites": true,

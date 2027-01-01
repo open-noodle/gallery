@@ -146,6 +146,8 @@ class AssetDetails(
   val deviceVersion: Long?,
   /** Degrees the device file is turned by, as the media store has it. */
   val orientation: Int,
+  /** A model picked it (`specs/2026-12-27-ai-stars-design.md`): the same for everybody, and no favorite. */
+  val isAiStarred: Boolean = false,
 ) {
   /**
    * Changes whenever the picture does, and stays when only a flag does. What is drawn or kept belongs to ([ref], this), never
@@ -158,7 +160,7 @@ class AssetDetails(
     val isSized = width != null && height != null
     return AssetDetails(
       ref, owner, kind, name.ifEmpty { file.name }, createdAt, localDateTime, if (isSized) width else file.width, if (isSized) height else file.height, durationMs,
-      isFavorite, isEdited, motionVideo, isMotion, isAnimated, visibility, deletedAt, uploadedAt, stack, library, thumbHash, deviceVersion, orientation,
+      isFavorite, isEdited, motionVideo, isMotion, isAnimated, visibility, deletedAt, uploadedAt, stack, library, thumbHash, deviceVersion, orientation, isAiStarred,
     )
   }
 }

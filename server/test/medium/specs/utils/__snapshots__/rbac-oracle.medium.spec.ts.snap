@@ -8333,6 +8333,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
   "albumEditor": {
     "archive": {
       "availability": {
+        "hasAiStars": false,
         "hasAssets": false,
         "hasAssetsInAlbum": false,
         "hasAssetsNotInAlbum": false,
@@ -8354,6 +8355,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
     },
     "favorites": {
       "availability": {
+        "hasAiStars": false,
         "hasAssets": false,
         "hasAssetsInAlbum": false,
         "hasAssetsNotInAlbum": false,
@@ -8375,6 +8377,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
     },
     "ownAlbum": {
       "availability": {
+        "hasAiStars": false,
         "hasAssets": true,
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": false,
@@ -8406,6 +8409,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
     },
     "ownerArchive": {
       "availability": {
+        "hasAiStars": false,
         "hasAssets": false,
         "hasAssetsInAlbum": false,
         "hasAssetsNotInAlbum": false,
@@ -8427,6 +8431,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
     },
     "photos": {
       "availability": {
+        "hasAiStars": false,
         "hasAssets": false,
         "hasAssetsInAlbum": false,
         "hasAssetsNotInAlbum": false,
@@ -8448,6 +8453,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
     },
     "shared": {
       "availability": {
+        "hasAiStars": false,
         "hasAssets": false,
         "hasAssetsInAlbum": false,
         "hasAssetsNotInAlbum": false,
@@ -8469,6 +8475,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
     },
     "sharedFavorites": {
       "availability": {
+        "hasAiStars": false,
         "hasAssets": false,
         "hasAssetsInAlbum": false,
         "hasAssetsNotInAlbum": false,
@@ -8505,6 +8512,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
   "albumViewer": {
     "archive": {
       "availability": {
+        "hasAiStars": false,
         "hasAssets": false,
         "hasAssetsInAlbum": false,
         "hasAssetsNotInAlbum": false,
@@ -8526,6 +8534,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
     },
     "favorites": {
       "availability": {
+        "hasAiStars": false,
         "hasAssets": false,
         "hasAssetsInAlbum": false,
         "hasAssetsNotInAlbum": false,
@@ -8547,6 +8556,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
     },
     "ownAlbum": {
       "availability": {
+        "hasAiStars": false,
         "hasAssets": true,
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": false,
@@ -8578,6 +8588,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
     },
     "ownerArchive": {
       "availability": {
+        "hasAiStars": false,
         "hasAssets": false,
         "hasAssetsInAlbum": false,
         "hasAssetsNotInAlbum": false,
@@ -8599,6 +8610,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
     },
     "photos": {
       "availability": {
+        "hasAiStars": false,
         "hasAssets": false,
         "hasAssetsInAlbum": false,
         "hasAssetsNotInAlbum": false,
@@ -8620,6 +8632,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
     },
     "shared": {
       "availability": {
+        "hasAiStars": false,
         "hasAssets": false,
         "hasAssetsInAlbum": false,
         "hasAssetsNotInAlbum": false,
@@ -8641,6 +8654,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
     },
     "sharedFavorites": {
       "availability": {
+        "hasAiStars": false,
         "hasAssets": false,
         "hasAssetsInAlbum": false,
         "hasAssetsNotInAlbum": false,
@@ -8677,6 +8691,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
   "owner": {
     "archive": {
       "availability": {
+        "hasAiStars": false,
         "hasAssets": true,
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": true,
@@ -8704,6 +8719,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
     },
     "favorites": {
       "availability": {
+        "hasAiStars": false,
         "hasAssets": true,
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": true,
@@ -8742,6 +8758,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
     },
     "ownAlbum": {
       "availability": {
+        "hasAiStars": false,
         "hasAssets": true,
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": false,
@@ -8773,6 +8790,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
     },
     "ownerArchive": {
       "availability": {
+        "hasAiStars": false,
         "hasAssets": true,
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": true,
@@ -8800,6 +8818,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
     },
     "photos": {
       "availability": {
+        "hasAiStars": false,
         "hasAssets": true,
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": true,
@@ -8851,6 +8870,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
     },
     "shared": {
       "availability": {
+        "hasAiStars": false,
         "hasAssets": true,
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": true,
@@ -8906,6 +8926,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
     },
     "sharedFavorites": {
       "availability": {
+        "hasAiStars": false,
         "hasAssets": true,
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": true,
@@ -8947,6 +8968,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
     },
     "space": {
       "availability": {
+        "hasAiStars": false,
         "hasAssets": true,
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": true,
@@ -8989,6 +9011,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
     },
     "spaceAlbum": {
       "availability": {
+        "hasAiStars": false,
         "hasAssets": true,
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": false,
@@ -9018,6 +9041,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
   "ownerElevated": {
     "archive": {
       "availability": {
+        "hasAiStars": false,
         "hasAssets": true,
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": true,
@@ -9045,6 +9069,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
     },
     "favorites": {
       "availability": {
+        "hasAiStars": false,
         "hasAssets": true,
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": true,
@@ -9083,6 +9108,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
     },
     "ownAlbum": {
       "availability": {
+        "hasAiStars": false,
         "hasAssets": true,
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": false,
@@ -9114,6 +9140,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
     },
     "ownerArchive": {
       "availability": {
+        "hasAiStars": false,
         "hasAssets": true,
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": true,
@@ -9141,6 +9168,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
     },
     "photos": {
       "availability": {
+        "hasAiStars": false,
         "hasAssets": true,
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": true,
@@ -9192,6 +9220,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
     },
     "shared": {
       "availability": {
+        "hasAiStars": false,
         "hasAssets": true,
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": true,
@@ -9247,6 +9276,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
     },
     "sharedFavorites": {
       "availability": {
+        "hasAiStars": false,
         "hasAssets": true,
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": true,
@@ -9288,6 +9318,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
     },
     "space": {
       "availability": {
+        "hasAiStars": false,
         "hasAssets": true,
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": true,
@@ -9330,6 +9361,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
     },
     "spaceAlbum": {
       "availability": {
+        "hasAiStars": false,
         "hasAssets": true,
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": false,
@@ -9359,6 +9391,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
   "partner": {
     "archive": {
       "availability": {
+        "hasAiStars": false,
         "hasAssets": false,
         "hasAssetsInAlbum": false,
         "hasAssetsNotInAlbum": false,
@@ -9380,6 +9413,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
     },
     "favorites": {
       "availability": {
+        "hasAiStars": false,
         "hasAssets": false,
         "hasAssetsInAlbum": false,
         "hasAssetsNotInAlbum": false,
@@ -9402,6 +9436,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
     "ownAlbum": "error:BadRequestException",
     "ownerArchive": {
       "availability": {
+        "hasAiStars": false,
         "hasAssets": false,
         "hasAssetsInAlbum": false,
         "hasAssetsNotInAlbum": false,
@@ -9423,6 +9458,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
     },
     "photos": {
       "availability": {
+        "hasAiStars": false,
         "hasAssets": true,
         "hasAssetsInAlbum": false,
         "hasAssetsNotInAlbum": true,
@@ -9470,6 +9506,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
     },
     "shared": {
       "availability": {
+        "hasAiStars": false,
         "hasAssets": false,
         "hasAssetsInAlbum": false,
         "hasAssetsNotInAlbum": false,
@@ -9491,6 +9528,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
     },
     "sharedFavorites": {
       "availability": {
+        "hasAiStars": false,
         "hasAssets": false,
         "hasAssetsInAlbum": false,
         "hasAssetsNotInAlbum": false,
@@ -9527,6 +9565,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
   "spaceEditor": {
     "archive": {
       "availability": {
+        "hasAiStars": false,
         "hasAssets": false,
         "hasAssetsInAlbum": false,
         "hasAssetsNotInAlbum": false,
@@ -9548,6 +9587,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
     },
     "favorites": {
       "availability": {
+        "hasAiStars": false,
         "hasAssets": true,
         "hasAssetsInAlbum": false,
         "hasAssetsNotInAlbum": true,
@@ -9578,6 +9618,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
     "ownAlbum": "error:BadRequestException",
     "ownerArchive": {
       "availability": {
+        "hasAiStars": false,
         "hasAssets": false,
         "hasAssetsInAlbum": false,
         "hasAssetsNotInAlbum": false,
@@ -9599,6 +9640,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
     },
     "photos": {
       "availability": {
+        "hasAiStars": false,
         "hasAssets": true,
         "hasAssetsInAlbum": false,
         "hasAssetsNotInAlbum": true,
@@ -9637,6 +9679,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
     },
     "shared": {
       "availability": {
+        "hasAiStars": false,
         "hasAssets": true,
         "hasAssetsInAlbum": false,
         "hasAssetsNotInAlbum": true,
@@ -9675,6 +9718,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
     },
     "sharedFavorites": {
       "availability": {
+        "hasAiStars": false,
         "hasAssets": true,
         "hasAssetsInAlbum": false,
         "hasAssetsNotInAlbum": true,
@@ -9709,6 +9753,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
     },
     "space": {
       "availability": {
+        "hasAiStars": false,
         "hasAssets": true,
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": true,
@@ -9751,6 +9796,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
     },
     "spaceAlbum": {
       "availability": {
+        "hasAiStars": false,
         "hasAssets": true,
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": false,
@@ -9791,6 +9837,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
   "spaceViewer": {
     "archive": {
       "availability": {
+        "hasAiStars": false,
         "hasAssets": false,
         "hasAssetsInAlbum": false,
         "hasAssetsNotInAlbum": false,
@@ -9812,6 +9859,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
     },
     "favorites": {
       "availability": {
+        "hasAiStars": false,
         "hasAssets": false,
         "hasAssetsInAlbum": false,
         "hasAssetsNotInAlbum": false,
@@ -9834,6 +9882,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
     "ownAlbum": "error:BadRequestException",
     "ownerArchive": {
       "availability": {
+        "hasAiStars": false,
         "hasAssets": false,
         "hasAssetsInAlbum": false,
         "hasAssetsNotInAlbum": false,
@@ -9855,6 +9904,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
     },
     "photos": {
       "availability": {
+        "hasAiStars": false,
         "hasAssets": true,
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": true,
@@ -9895,6 +9945,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
     },
     "shared": {
       "availability": {
+        "hasAiStars": false,
         "hasAssets": true,
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": true,
@@ -9935,6 +9986,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
     },
     "sharedFavorites": {
       "availability": {
+        "hasAiStars": false,
         "hasAssets": true,
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": true,
@@ -9968,6 +10020,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
     },
     "space": {
       "availability": {
+        "hasAiStars": false,
         "hasAssets": true,
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": true,
@@ -10010,6 +10063,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
     },
     "spaceAlbum": {
       "availability": {
+        "hasAiStars": false,
         "hasAssets": true,
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": false,
@@ -10039,6 +10093,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
   "spaceViewerOff": {
     "archive": {
       "availability": {
+        "hasAiStars": false,
         "hasAssets": false,
         "hasAssetsInAlbum": false,
         "hasAssetsNotInAlbum": false,
@@ -10060,6 +10115,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
     },
     "favorites": {
       "availability": {
+        "hasAiStars": false,
         "hasAssets": false,
         "hasAssetsInAlbum": false,
         "hasAssetsNotInAlbum": false,
@@ -10082,6 +10138,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
     "ownAlbum": "error:BadRequestException",
     "ownerArchive": {
       "availability": {
+        "hasAiStars": false,
         "hasAssets": false,
         "hasAssetsInAlbum": false,
         "hasAssetsNotInAlbum": false,
@@ -10103,6 +10160,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
     },
     "photos": {
       "availability": {
+        "hasAiStars": false,
         "hasAssets": false,
         "hasAssetsInAlbum": false,
         "hasAssetsNotInAlbum": false,
@@ -10124,6 +10182,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
     },
     "shared": {
       "availability": {
+        "hasAiStars": false,
         "hasAssets": false,
         "hasAssetsInAlbum": false,
         "hasAssetsNotInAlbum": false,
@@ -10145,6 +10204,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
     },
     "sharedFavorites": {
       "availability": {
+        "hasAiStars": false,
         "hasAssets": true,
         "hasAssetsInAlbum": false,
         "hasAssetsNotInAlbum": true,
@@ -10174,6 +10234,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
     },
     "space": {
       "availability": {
+        "hasAiStars": false,
         "hasAssets": true,
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": true,
@@ -10216,6 +10277,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
     },
     "spaceAlbum": {
       "availability": {
+        "hasAiStars": false,
         "hasAssets": true,
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": false,
@@ -10245,6 +10307,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
   "stockOwner": {
     "archive": {
       "availability": {
+        "hasAiStars": false,
         "hasAssets": true,
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": true,
@@ -10272,6 +10335,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
     },
     "favorites": {
       "availability": {
+        "hasAiStars": false,
         "hasAssets": true,
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": true,
@@ -10310,6 +10374,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
     },
     "ownAlbum": {
       "availability": {
+        "hasAiStars": false,
         "hasAssets": true,
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": false,
@@ -10341,6 +10406,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
     },
     "ownerArchive": {
       "availability": {
+        "hasAiStars": false,
         "hasAssets": true,
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": true,
@@ -10368,6 +10434,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
     },
     "photos": {
       "availability": {
+        "hasAiStars": false,
         "hasAssets": true,
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": true,
@@ -10419,6 +10486,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
     },
     "shared": {
       "availability": {
+        "hasAiStars": false,
         "hasAssets": true,
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": true,
@@ -10474,6 +10542,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
     },
     "sharedFavorites": {
       "availability": {
+        "hasAiStars": false,
         "hasAssets": true,
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": true,
@@ -10515,6 +10584,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
     },
     "space": {
       "availability": {
+        "hasAiStars": false,
         "hasAssets": true,
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": true,
@@ -10557,6 +10627,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
     },
     "spaceAlbum": {
       "availability": {
+        "hasAiStars": false,
         "hasAssets": true,
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": false,
@@ -10586,6 +10657,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
   "stranger": {
     "archive": {
       "availability": {
+        "hasAiStars": false,
         "hasAssets": false,
         "hasAssetsInAlbum": false,
         "hasAssetsNotInAlbum": false,
@@ -10607,6 +10679,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
     },
     "favorites": {
       "availability": {
+        "hasAiStars": false,
         "hasAssets": true,
         "hasAssetsInAlbum": false,
         "hasAssetsNotInAlbum": true,
@@ -10635,6 +10708,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
     "ownAlbum": "error:BadRequestException",
     "ownerArchive": {
       "availability": {
+        "hasAiStars": false,
         "hasAssets": false,
         "hasAssetsInAlbum": false,
         "hasAssetsNotInAlbum": false,
@@ -10656,6 +10730,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
     },
     "photos": {
       "availability": {
+        "hasAiStars": false,
         "hasAssets": true,
         "hasAssetsInAlbum": false,
         "hasAssetsNotInAlbum": true,
@@ -10683,6 +10758,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
     },
     "shared": {
       "availability": {
+        "hasAiStars": false,
         "hasAssets": true,
         "hasAssetsInAlbum": false,
         "hasAssetsNotInAlbum": true,
@@ -10710,6 +10786,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
     },
     "sharedFavorites": {
       "availability": {
+        "hasAiStars": false,
         "hasAssets": true,
         "hasAssetsInAlbum": false,
         "hasAssetsNotInAlbum": true,
@@ -10749,6 +10826,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
         "aspectClasses": [],
         "cameraMakes": [],
         "countries": [],
+        "hasAiStars": false,
         "hasAssetsInAlbum": false,
         "hasAssetsNotInAlbum": false,
         "hasFavorites": false,
@@ -10774,6 +10852,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
           "ownArchived",
           "ownAsset",
         ],
+        "hasAiStars": false,
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": false,
         "hasFavorites": false,
@@ -10812,6 +10891,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
         "aspectClasses": [],
         "cameraMakes": [],
         "countries": [],
+        "hasAiStars": false,
         "hasAssetsInAlbum": false,
         "hasAssetsNotInAlbum": false,
         "hasFavorites": false,
@@ -10831,6 +10911,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
         "aspectClasses": [],
         "cameraMakes": [],
         "countries": [],
+        "hasAiStars": false,
         "hasAssetsInAlbum": false,
         "hasAssetsNotInAlbum": false,
         "hasFavorites": false,
@@ -10888,6 +10969,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
           "spaceHidden",
           "stackAsset",
         ],
+        "hasAiStars": false,
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": true,
         "hasFavorites": true,
@@ -10966,6 +11048,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
           "ownArchived",
           "ownAsset",
         ],
+        "hasAiStars": false,
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": false,
         "hasFavorites": true,
@@ -11039,6 +11122,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
           "spaceHidden",
           "stackAsset",
         ],
+        "hasAiStars": false,
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": true,
         "hasFavorites": true,
@@ -11124,6 +11208,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
           "ownAsset",
           "spaceAsset",
         ],
+        "hasAiStars": false,
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": true,
         "hasFavorites": true,
@@ -11204,6 +11289,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
         "aspectClasses": [],
         "cameraMakes": [],
         "countries": [],
+        "hasAiStars": false,
         "hasAssetsInAlbum": false,
         "hasAssetsNotInAlbum": false,
         "hasFavorites": false,
@@ -11229,6 +11315,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
           "ownArchived",
           "ownAsset",
         ],
+        "hasAiStars": false,
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": false,
         "hasFavorites": true,
@@ -11267,6 +11354,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
         "aspectClasses": [],
         "cameraMakes": [],
         "countries": [],
+        "hasAiStars": false,
         "hasAssetsInAlbum": false,
         "hasAssetsNotInAlbum": false,
         "hasFavorites": false,
@@ -11286,6 +11374,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
         "aspectClasses": [],
         "cameraMakes": [],
         "countries": [],
+        "hasAiStars": false,
         "hasAssetsInAlbum": false,
         "hasAssetsNotInAlbum": false,
         "hasFavorites": false,
@@ -11343,6 +11432,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
           "spaceHidden",
           "stackAsset",
         ],
+        "hasAiStars": false,
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": true,
         "hasFavorites": true,
@@ -11455,6 +11545,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
           "spaceHidden",
           "stackAsset",
         ],
+        "hasAiStars": false,
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": true,
         "hasFavorites": true,
@@ -11540,6 +11631,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
           "ownAsset",
           "spaceAsset",
         ],
+        "hasAiStars": false,
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": true,
         "hasFavorites": true,
@@ -11646,6 +11738,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
           "spaceHidden",
           "stackAsset",
         ],
+        "hasAiStars": false,
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": true,
         "hasFavorites": true,
@@ -11724,6 +11817,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
           "ownArchived",
           "ownAsset",
         ],
+        "hasAiStars": false,
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": false,
         "hasFavorites": true,
@@ -11797,6 +11891,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
           "spaceHidden",
           "stackAsset",
         ],
+        "hasAiStars": false,
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": true,
         "hasFavorites": true,
@@ -11882,6 +11977,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
           "ownAsset",
           "spaceAsset",
         ],
+        "hasAiStars": false,
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": true,
         "hasFavorites": true,
@@ -11963,6 +12059,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
           "spaceAsset",
           "spaceHidden",
         ],
+        "hasAiStars": false,
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": true,
         "hasFavorites": true,
@@ -12020,6 +12117,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
           "albumSpaceAsset",
           "contributedAsset",
         ],
+        "hasAiStars": false,
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": false,
         "hasFavorites": true,
@@ -12081,6 +12179,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
           "spaceLocked",
           "stackAsset",
         ],
+        "hasAiStars": false,
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": true,
         "hasFavorites": true,
@@ -12161,6 +12260,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
           "ownArchived",
           "ownAsset",
         ],
+        "hasAiStars": false,
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": false,
         "hasFavorites": true,
@@ -12238,6 +12338,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
           "spaceLocked",
           "stackAsset",
         ],
+        "hasAiStars": false,
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": true,
         "hasFavorites": true,
@@ -12325,6 +12426,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
           "ownAsset",
           "spaceAsset",
         ],
+        "hasAiStars": false,
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": true,
         "hasFavorites": true,
@@ -12408,6 +12510,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
           "spaceHidden",
           "spaceLocked",
         ],
+        "hasAiStars": false,
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": true,
         "hasFavorites": true,
@@ -12466,6 +12569,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
           "albumSpaceAsset",
           "contributedAsset",
         ],
+        "hasAiStars": false,
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": false,
         "hasFavorites": true,
@@ -12523,6 +12627,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
           "spaceHidden",
           "stackAsset",
         ],
+        "hasAiStars": false,
         "hasAssetsInAlbum": false,
         "hasAssetsNotInAlbum": true,
         "hasFavorites": true,
@@ -12630,6 +12735,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
           "spaceHidden",
           "stackAsset",
         ],
+        "hasAiStars": false,
         "hasAssetsInAlbum": false,
         "hasAssetsNotInAlbum": true,
         "hasFavorites": true,
@@ -12708,6 +12814,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
           "dupAsset2",
           "ownAsset",
         ],
+        "hasAiStars": false,
         "hasAssetsInAlbum": false,
         "hasAssetsNotInAlbum": true,
         "hasFavorites": true,
@@ -12792,6 +12899,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
           "spaceHidden",
           "stackAsset",
         ],
+        "hasAiStars": false,
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": true,
         "hasFavorites": true,
@@ -12904,6 +13012,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
           "spaceHidden",
           "stackAsset",
         ],
+        "hasAiStars": false,
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": true,
         "hasFavorites": true,
@@ -12989,6 +13098,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
           "ownAsset",
           "spaceAsset",
         ],
+        "hasAiStars": false,
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": true,
         "hasFavorites": true,
@@ -13063,6 +13173,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
           "albumSpaceAsset",
           "contributedAsset",
         ],
+        "hasAiStars": false,
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": false,
         "hasFavorites": true,
@@ -13100,6 +13211,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
           "contributedAsset",
           "editorAsset",
         ],
+        "hasAiStars": false,
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": true,
         "hasFavorites": true,
@@ -13163,6 +13275,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
           "petAsset",
           "spaceAsset",
         ],
+        "hasAiStars": false,
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": true,
         "hasFavorites": true,
@@ -13227,6 +13340,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
           "editorAsset",
           "spaceAsset",
         ],
+        "hasAiStars": false,
         "hasAssetsInAlbum": false,
         "hasAssetsNotInAlbum": true,
         "hasFavorites": true,
@@ -13297,6 +13411,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
           "spaceArchived",
           "spaceAsset",
         ],
+        "hasAiStars": false,
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": true,
         "hasFavorites": true,
@@ -13353,6 +13468,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
           "albumSpaceAsset",
           "contributedAsset",
         ],
+        "hasAiStars": false,
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": false,
         "hasFavorites": false,
@@ -13409,6 +13525,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
           "spaceHidden",
           "stackAsset",
         ],
+        "hasAiStars": false,
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": true,
         "hasFavorites": true,
@@ -13521,6 +13638,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
           "spaceHidden",
           "stackAsset",
         ],
+        "hasAiStars": false,
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": true,
         "hasFavorites": true,
@@ -13606,6 +13724,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
           "ownAsset",
           "spaceAsset",
         ],
+        "hasAiStars": false,
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": true,
         "hasFavorites": true,
@@ -13686,6 +13805,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
         "aspectClasses": [],
         "cameraMakes": [],
         "countries": [],
+        "hasAiStars": false,
         "hasAssetsInAlbum": false,
         "hasAssetsNotInAlbum": false,
         "hasFavorites": false,
@@ -13728,6 +13848,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
           "petAsset",
           "spaceAsset",
         ],
+        "hasAiStars": false,
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": true,
         "hasFavorites": true,
@@ -13785,6 +13906,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
           "libraryAsset",
           "spaceAsset",
         ],
+        "hasAiStars": false,
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": true,
         "hasFavorites": true,
@@ -13843,6 +13965,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
           "spaceArchived",
           "spaceAsset",
         ],
+        "hasAiStars": false,
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": true,
         "hasFavorites": true,
@@ -13899,6 +14022,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
           "albumSpaceAsset",
           "contributedAsset",
         ],
+        "hasAiStars": false,
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": false,
         "hasFavorites": true,
@@ -13929,6 +14053,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
         "aspectClasses": [],
         "cameraMakes": [],
         "countries": [],
+        "hasAiStars": false,
         "hasAssetsInAlbum": false,
         "hasAssetsNotInAlbum": false,
         "hasFavorites": false,
@@ -13953,6 +14078,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
         "aspectClasses": [],
         "cameraMakes": [],
         "countries": [],
+        "hasAiStars": false,
         "hasAssetsInAlbum": false,
         "hasAssetsNotInAlbum": false,
         "hasFavorites": true,
@@ -13972,6 +14098,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
         "aspectClasses": [],
         "cameraMakes": [],
         "countries": [],
+        "hasAiStars": false,
         "hasAssetsInAlbum": false,
         "hasAssetsNotInAlbum": false,
         "hasFavorites": true,
@@ -14007,6 +14134,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
           "spaceArchived",
           "spaceAsset",
         ],
+        "hasAiStars": false,
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": true,
         "hasFavorites": true,
@@ -14063,6 +14191,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
           "albumSpaceAsset",
           "contributedAsset",
         ],
+        "hasAiStars": false,
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": false,
         "hasFavorites": false,
@@ -14115,6 +14244,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
           "spaceHidden",
           "stackAsset",
         ],
+        "hasAiStars": false,
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": true,
         "hasFavorites": true,
@@ -14193,6 +14323,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
           "ownArchived",
           "ownAsset",
         ],
+        "hasAiStars": false,
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": false,
         "hasFavorites": true,
@@ -14266,6 +14397,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
           "spaceHidden",
           "stackAsset",
         ],
+        "hasAiStars": false,
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": true,
         "hasFavorites": true,
@@ -14351,6 +14483,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
           "ownAsset",
           "spaceAsset",
         ],
+        "hasAiStars": false,
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": true,
         "hasFavorites": true,
@@ -14432,6 +14565,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
           "spaceAsset",
           "spaceHidden",
         ],
+        "hasAiStars": false,
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": true,
         "hasFavorites": true,
@@ -14489,6 +14623,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
           "albumSpaceAsset",
           "contributedAsset",
         ],
+        "hasAiStars": false,
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": false,
         "hasFavorites": true,
@@ -14524,6 +14659,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
         "countries": [
           "strangerAsset",
         ],
+        "hasAiStars": false,
         "hasAssetsInAlbum": false,
         "hasAssetsNotInAlbum": true,
         "hasFavorites": true,
@@ -14565,6 +14701,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
         "countries": [
           "strangerAsset",
         ],
+        "hasAiStars": false,
         "hasAssetsInAlbum": false,
         "hasAssetsNotInAlbum": true,
         "hasFavorites": true,
@@ -14601,6 +14738,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
         "countries": [
           "strangerAsset",
         ],
+        "hasAiStars": false,
         "hasAssetsInAlbum": false,
         "hasAssetsNotInAlbum": true,
         "hasFavorites": true,

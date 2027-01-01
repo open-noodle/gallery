@@ -1,6 +1,7 @@
 import { createZodDto } from '@immich/nestjs-standard-schema/zod';
 import z from 'zod';
 import { AssetTypeSchema, LibraryViewSchema, TimeBucketSize, TimeBucketSizeSchema } from 'src/enum.js';
+import { isAiStarredQuery } from 'src/gallery/dtos/ai-star.dto.js';
 import { aspectClassesQuery } from 'src/gallery/dtos/aspect-class.dto.js';
 import { withSharedFavoritesQuery } from 'src/gallery/dtos/shared-favorites.dto.js';
 import { hasUnidentifiedPeopleQuery } from 'src/gallery/dtos/unidentified-people.dto.js';
@@ -23,6 +24,7 @@ export const GalleryTimeBucketQueryExtension = {
   isNotInAlbum: stringToBool.optional().describe('Filter assets not in any album'),
   isInAlbum: stringToBool.optional().describe('Filter assets in at least one album'),
   aspectClasses: aspectClassesQuery,
+  isAiStarred: isAiStarredQuery,
   hasUnidentifiedPeople: hasUnidentifiedPeopleQuery,
   withSharedSpaces: stringToBool
     .optional()

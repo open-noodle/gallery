@@ -38,6 +38,7 @@ enum class RemoteTable(val table: String, val key: List<String>, val columns: Li
     Column("live_photo_video_id", Kind.Id, true), Column("stack_id", Kind.Id, true), Column("library_id", Kind.Id, true),
     Column("thumb_hash", Kind.Bytes, true), Column("group_day", Kind.Day, canonical = "group_date"),
     Column("row_key", Kind.Int, canonical = null), Column("color", Kind.Int, canonical = null),
+    Column("is_ai_starred", Kind.Bool, canonical = null),
   )),
   RemoteExif("remote_exif", listOf("asset_id"), listOf(
     Column("asset_id", Kind.Id), Column("city", Kind.Text, true), Column("state", Kind.Text, true),

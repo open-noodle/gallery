@@ -4,6 +4,7 @@ import { StorageCore } from 'src/cores/storage.core.js';
 import { AssetEditableDto, AssetEditableResponseDto, AssetFavoriteUpdateDto } from 'src/dtos/asset.dto.js';
 import type { AuthDto } from 'src/dtos/auth.dto.js';
 import { AssetType, JobName, Permission } from 'src/enum.js';
+import { AssetAiStarUpdateDto } from 'src/gallery/dtos/ai-star.dto.js';
 import { AssetSpacesDto, AssetSpacesResponseDto } from 'src/gallery/dtos/asset-spaces.dto.js';
 import {
   AssetImageAdjustDto,
@@ -12,7 +13,7 @@ import {
   isNeutralImageAdjust,
 } from 'src/gallery/dtos/image-adjust.dto.js';
 import { AssetVideoTrimDto, AssetVideoTrimResponseDto } from 'src/gallery/dtos/video-trim.dto.js';
-import { checkAssetEditAccess } from 'src/gallery/utils/access-grants.js';
+import { checkAssetEditAccess, requireAssetEditAccess } from 'src/gallery/utils/access-grants.js';
 import { logCrossOwnerEdit } from 'src/gallery/utils/cross-owner-edit.js';
 import { AccessRepository } from 'src/repositories/access.repository.js';
 import { AssetFavoriteRepository } from 'src/repositories/asset-favorite.repository.js';
@@ -90,6 +91,13 @@ export class GalleryAssetService extends BaseService {
     await updateAssetFavorites(this.accessRepository, this.assetFavoriteRepository, auth, dto);
     // Favorites are per user, so only the caller's own tabs change (upstream sends the same from updateAssets).
     this.resourceRepository.send({ userIds: [auth.user.id], changed: [Resource.assets(), Resource.mapMarkers()] });
+  }
+
+  async updateAiStars(auth: AuthDto, { ids, isAiStarred }: AssetAiStarUpdateDto): Promise<void> {
+    await requireAssetEditAccess(this.accessRepository, { auth, ids });
+    await (isAiStarred ? this.aiStarRepository.addAll(ids) : this.aiStarRepository.removeAll(ids));
+    this.resourceRepository.send({ userIds: [auth.user.id], changed: [Resource.assets(), Resource.mapMarkers()] });
+    await logCrossOwnerEdit(this.accessRepository, this.sharedSpaceRepository, this.logger, auth, ids);
   }
 
   async getTrim(auth: AuthDto, id: string): Promise<AssetVideoTrimResponseDto> {

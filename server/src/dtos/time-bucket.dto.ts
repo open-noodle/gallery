@@ -2,6 +2,7 @@ import { createZodDto } from '@immich/nestjs-standard-schema/zod';
 import z from 'zod';
 import { BBoxSchema } from 'src/dtos/bbox.dto.js';
 import { AssetOrderBySchema, AssetOrderSchema, AssetVisibilitySchema } from 'src/enum.js';
+import { AiStarTimeBucketExtension } from 'src/gallery/dtos/ai-star.dto.js';
 import {
   GalleryTimeBucketQueryExtension,
   TimeBucketHighlightsQueryExtension,
@@ -147,6 +148,7 @@ export class TimeBucketAssetResponseDto extends createZodDto({
     .array(z.number().meta({ format: 'double' }).nullable())
     .optional()
     .describe('Array of longitude coordinates extracted from EXIF GPS data'),
+  ...AiStarTimeBucketExtension,
 }) {}
 
 export class TimeBucketsResponseDto extends createZodDto(TimeBucketsResponseSchema) {}

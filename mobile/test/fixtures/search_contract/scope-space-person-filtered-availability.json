@@ -27,6 +27,7 @@
   "response": {
     "body": {
       "availability": {
+        "hasAiStars": false,
         "hasAssets": true,
         "hasAssetsInAlbum": false,
         "hasAssetsNotInAlbum": true,

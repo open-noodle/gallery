@@ -2380,7 +2380,7 @@ export class SharedSpaceRepository {
     params: [{ userIds: [DummyValue.UUID], visibility: AssetVisibility.Timeline }],
   })
   getFilteredMapMarkers(
-    options: AssetSearchBuilderOptions & Pick<AssetFilter, 'aspectClasses' | 'hasUnidentifiedPeople'>,
+    options: AssetSearchBuilderOptions & Pick<AssetFilter, 'aspectClasses' | 'isAiStarred' | 'hasUnidentifiedPeople'>,
   ) {
     // The map answers the filter panel like the timeline does, so the panel's taken, place, camera
     // and rating filters come from the shared asset filter; scope and the remaining filters (text,

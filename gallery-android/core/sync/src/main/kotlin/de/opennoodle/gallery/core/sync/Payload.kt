@@ -37,7 +37,9 @@ internal class Payload(private val json: JsonObject) {
 
   fun textOrNull(name: String): String? = primitive(name)?.content
 
-  fun bool(name: String, default: Boolean = false): Boolean = primitive(name)?.booleanOrNull ?: default
+  fun bool(name: String, default: Boolean = false): Boolean = boolOrNull(name) ?: default
+
+  fun boolOrNull(name: String): Boolean? = primitive(name)?.booleanOrNull
 
   fun int(name: String): Long = intOrNull(name) ?: 0
 

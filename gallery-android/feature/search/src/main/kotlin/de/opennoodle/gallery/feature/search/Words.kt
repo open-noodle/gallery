@@ -127,6 +127,7 @@ internal class Words(private val s: Strings) {
       Extra.DateRange -> f.date?.let(::date).orEmpty()
       Extra.Archived -> s.get(S.search_mode_archived_only)
       Extra.Untagged -> s.get(S.search_mode_untagged_only)
+      Extra.AiStars -> s.get(S.ai_stars)
     }
   }
 
@@ -285,7 +286,7 @@ internal val WIDGET_KEYS: Map<String, de.opennoodle.gallery.ui.design.strings.St
     "filter_sheet_media_videos" to S.filter_sheet_media_videos, "filter_sheet_media_photos" to S.filter_sheet_media_photos,
     "filter_shared_favorites" to S.filter_shared_favorites, "search_mode_favorites_mine" to S.search_mode_favorites_mine,
     "search_mode_favorites_shared" to S.search_mode_favorites_shared,
-    "filter_has_no_album" to S.filter_has_no_album, "filter_has_album" to S.filter_has_album,
+    "filter_has_no_album" to S.filter_has_no_album, "filter_has_album" to S.filter_has_album, "ai_stars" to S.ai_stars,
   )
 }
 

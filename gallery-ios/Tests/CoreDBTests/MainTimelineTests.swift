@@ -411,6 +411,9 @@ struct MainTimelineTests {
       try await w.asset("not a gif", duration: 0)
       try await w.asset("favorite", favorite: true)
       try await w.put(w.row("edited", edited: true))
+      var starred = w.row("starred")
+      starred.isAiStarred = true
+      try await w.put(starred)
       try await w.asset("stacked", stack: "s")
       try await w.asset("merged", checksum: "m")
       try await w.photo("copy", checksum: "m")
@@ -424,7 +427,7 @@ struct MainTimelineTests {
       let found = Dictionary(uniqueKeysWithValues: zip(try await w.names(snapshot), snapshot.flags.map(TileFlags.init)))
       #expect(found == [
         "photo": .onServer, "video": [.onServer, .video], "motion": [.onServer, .motion], "gif": [.onServer, .gif], "not a gif": .onServer,
-        "favorite": [.onServer, .favorite], "edited": [.onServer, .edited], "stacked": [.onServer, .stack],
+        "favorite": [.onServer, .favorite], "edited": [.onServer, .edited], "starred": [.onServer, .aiStar], "stacked": [.onServer, .stack],
         "merged": [.onServer, .onDevice], "device": .onDevice, "device video": [.onDevice, .video],
         "device motion": [.onDevice, .motion], "device gif": [.onDevice, .gif], "device favorite": [.onDevice, .favorite],
       ])

@@ -7,7 +7,7 @@ struct SearchStateTests {
   static let today = CalendarDay(year: 2026, month: 10, day: 23)
   static let berlin = TimeZone(identifier: "Europe/Berlin")!
   static let clock = SearchClock(today: today, zone: berlin)
-  static let newest = SearchServer(isGallery: true, hasOptions: true, localTakenRange: true, favoritesAcrossSpaces: true)
+  static let newest = SearchServer(isGallery: true, hasOptions: true, localTakenRange: true, favoritesAcrossSpaces: true, features: ["aiStars"])
   static let older = SearchServer(isGallery: true, hasOptions: false, localTakenRange: false)
   static let photo = RemoteId(high: 1, low: 2)
   static func id(_ n: UInt64) -> RemoteId { RemoteId(high: 3, low: n) }

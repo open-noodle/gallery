@@ -24,6 +24,8 @@ public struct ServerResult: Hashable, Sendable {
   public var ratio: Double?
   public var milliseconds: Int64?
   public var isFavorite = false
+  /// A model picked it (AI stars), the same for everybody.
+  public var isAiStarred = false
   public var isEdited = false
   public var visibility = ViewerRow.Visibility.timeline
   /// The moving part of a Live Photo.
@@ -52,6 +54,7 @@ public struct ServerResult: Hashable, Sendable {
     if kind == .video { flags.insert(.video) }
     if motion != nil { flags.insert(.motion) }
     if isFavorite { flags.insert(.favorite) }
+    if isAiStarred { flags.insert(.aiStar) }
     if isEdited { flags.insert(.edited) }
     if stackCount > 1 { flags.insert(.stack) }
     if isAnimated { flags.insert(.gif) }
@@ -87,6 +90,7 @@ public struct ServerResult: Hashable, Sendable {
     row.name = name
     row.owner = owner
     row.isFavorite = isFavorite
+    row.isAiStarred = isAiStarred
     row.isEdited = isEdited
     row.visibility = visibility
     row.stack = stack

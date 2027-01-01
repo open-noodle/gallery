@@ -10,6 +10,7 @@ import {
   AssetVisibilitySchema,
   LibraryViewSchema,
 } from 'src/enum.js';
+import { hasAiStarsResponse, isAiStarredBody, isAiStarredQuery } from 'src/gallery/dtos/ai-star.dto.js';
 import { aspectClassesBody, aspectClassesQuery } from 'src/gallery/dtos/aspect-class.dto.js';
 import { ScopedPrimaryProfileSchema } from 'src/gallery/dtos/person.dto.js';
 import { withSharedFavoritesBody, withSharedFavoritesQuery } from 'src/gallery/dtos/shared-favorites.dto.js';
@@ -69,6 +70,7 @@ export const GallerySearchPeopleExtension = {
 export const GallerySearchSuggestionExtension = {
   albumId: z.uuidv4().optional().describe('Scope suggestions to a specific album'),
   aspectClasses: aspectClassesQuery,
+  isAiStarred: isAiStarredQuery,
   hasUnidentifiedPeople: hasUnidentifiedPeopleQuery,
   city: z.string().optional().describe('Filter by city'),
   personIds: z
@@ -107,6 +109,7 @@ const descriptionFilter = boundedTextFilter(z.string().trim())
 /** MetadataSearchSchema */
 export const GalleryMetadataSearchExtension = {
   aspectClasses: aspectClassesBody,
+  isAiStarred: isAiStarredBody,
   hasUnidentifiedPeople: hasUnidentifiedPeopleBody,
   description: descriptionFilter,
   originalFileName: boundedTextFilter(z.string().trim())
@@ -124,6 +127,7 @@ neither field has one (`order` here means relevance-vs-date on smart search).
 */
 export const GallerySmartSearchExtension = {
   aspectClasses: aspectClassesBody,
+  isAiStarred: isAiStarredBody,
   hasUnidentifiedPeople: hasUnidentifiedPeopleBody,
   order: AssetOrderSchema.optional().describe('Sort order (omit for relevance)'),
   // POST body, so a real boolean — stringToBool is for the query-string suggestion DTOs.
@@ -209,6 +213,7 @@ const FilterSuggestionsResponseSchema = z
       .array(AssetAspectClassSchema)
       .optional()
       .describe('Aspect classes present in the filtered set, ignoring aspectClasses'),
+    hasAiStars: hasAiStarsResponse,
     hasUnidentifiedPeople: z
       .boolean()
       .optional()
@@ -238,6 +243,7 @@ const SmartSearchFacetsResponseSchema = z
       .array(AssetAspectClassSchema)
       .optional()
       .describe('Aspect classes present in the filtered set, ignoring aspectClasses'),
+    hasAiStars: hasAiStarsResponse,
     hasUnidentifiedPeople: z
       .boolean()
       .optional()
@@ -247,6 +253,7 @@ const SmartSearchFacetsResponseSchema = z
 
 const FilterSuggestionsRequestBaseSchema = z.object({
   aspectClasses: aspectClassesQuery,
+  isAiStarred: isAiStarredQuery,
   hasUnidentifiedPeople: hasUnidentifiedPeopleQuery,
   personIds: z
     .preprocess((v) => (v === undefined ? undefined : Array.isArray(v) ? v : [v]), z.array(ScopedPersonTokenSchema))
@@ -337,6 +344,7 @@ const SearchOptionsRequestSchema = z
     rating: z.int().min(1).max(5).nullish().describe('Minimum star rating (>=), both modes; null for unrated'),
     type: AssetTypeSchema.optional().describe('Filter by asset type'),
     isFavorite: z.boolean().optional().describe("Filter by the caller's favorites"),
+    isAiStarred: isAiStarredBody,
     withSharedFavorites: withSharedFavoritesBody,
     isInAlbum: z.boolean().optional().describe('Filter assets in at least one album'),
     isNotInAlbum: z.boolean().optional().describe('Filter assets not in any album'),
@@ -481,6 +489,7 @@ const SearchOptionsAvailabilitySchema = z
     hasAssetsNotInAlbum: z
       .boolean()
       .describe('Whether any matching asset belongs to no album, ignoring the album filters'),
+    hasAiStars: hasAiStarsResponse,
   })
   .meta({ id: 'SearchOptionsAvailabilityDto' });
 

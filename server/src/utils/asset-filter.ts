@@ -1,5 +1,6 @@
 import { Expression, Kysely, SelectQueryBuilder, SqlBool, expressionBuilder, sql } from 'kysely';
 import type { AssetAspectClass } from 'src/enum.js';
+import { isAiStarredCondition } from 'src/gallery/utils/ai-star.js';
 import { ASPECT_CLASS_QUALIFIED_SQL } from 'src/gallery/utils/aspect-class-sql.js';
 import { withLibraryView } from 'src/gallery/utils/library-view.js';
 import { hasUnidentifiedPeople, type UnidentifiedPeopleViewer } from 'src/gallery/utils/unidentified-people.js';
@@ -22,6 +23,7 @@ scope (owner / space / visibility) is NOT part of it; each caller keeps its own.
 - place/camera: `null` means "has no value" (IS NULL), `undefined` and `''` mean "no filter".
 - rating: a minimum (`>=`); `null` means unrated.
 - aspectClasses: any of the classes; an empty list means "no filter". An asset without dimensions has no class.
+- isAiStarred: true for the assets a model picked, false for the rest.
 - hasUnidentifiedPeople: a face the viewer has no name for; only `true` filters. The one filter whose answer depends on
   who asks, so the caller's `authUserId`, spaces and albums come with it (`UnidentifiedPeopleViewer`).
 
@@ -39,6 +41,7 @@ export interface AssetFilter {
   lensModel?: string | null;
   rating?: number | null;
   aspectClasses?: AssetAspectClass[];
+  isAiStarred?: boolean;
   hasUnidentifiedPeople?: boolean;
 }
 
@@ -53,6 +56,7 @@ export const assetFilterKeys = [
   'lensModel',
   'rating',
   'aspectClasses',
+  'isAiStarred',
   'hasUnidentifiedPeople',
 ] as const satisfies (keyof AssetFilter)[];
 
@@ -120,6 +124,10 @@ export function assetFilterConditions(
     conditions.push(aspectClassCondition(f.aspectClasses));
   }
 
+  if (f.isAiStarred !== undefined) {
+    conditions.push(f.isAiStarred ? isAiStarredCondition() : eb.not(isAiStarredCondition()));
+  }
+
   if (f.hasUnidentifiedPeople) {
     conditions.push(hasUnidentifiedPeople(filter));
   }
@@ -151,11 +159,20 @@ export function searchAssetBuilderWithLocalTaken(
   kysely: Kysely<DB>,
   options: AssetSearchBuilderOptions &
     Pick<ViewerScope, 'upstreamTakenRange'> &
-    Pick<AssetFilter, 'aspectClasses' | 'hasUnidentifiedPeople'>,
+    Pick<AssetFilter, 'aspectClasses' | 'isAiStarred' | 'hasUnidentifiedPeople'>,
 ) {
   const libraryView = { ...options, callerId: options.authUserId };
-  const { aspectClasses, hasUnidentifiedPeople, authUserId, spaceId, timelineSpaceIds, albumIds } = options;
-  const galleryFilter = { aspectClasses, hasUnidentifiedPeople, authUserId, spaceId, timelineSpaceIds, albumIds };
+  const { aspectClasses, isAiStarred, hasUnidentifiedPeople, authUserId, spaceId, timelineSpaceIds, albumIds } =
+    options;
+  const galleryFilter = {
+    aspectClasses,
+    isAiStarred,
+    hasUnidentifiedPeople,
+    authUserId,
+    spaceId,
+    timelineSpaceIds,
+    albumIds,
+  };
   if (options.upstreamTakenRange) {
     return withLibraryView(withAssetFilter(searchAssetBuilderLegacy(kysely, options), galleryFilter), libraryView);
   }

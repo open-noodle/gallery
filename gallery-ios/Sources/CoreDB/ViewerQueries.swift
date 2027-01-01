@@ -73,7 +73,7 @@ extension Sql {
 private let remoteRow = """
   SELECT r.row_key, r.id, d.id, r.type, r.duration_ms, r.live_photo_video_id, d.playback_style, d.in_cloud, r.width, r.height,
     r.name, r.owner_id, r.is_favorite, r.is_edited, r.deleted_at, r.visibility, r.stack_id, r.thumb_hash, r.created_at,
-    r.local_date_time
+    r.local_date_time, r.is_ai_starred
   FROM remote_asset r
   LEFT JOIN device_asset d ON d.row_key = (
     SELECT min(e.row_key) FROM device_asset e WHERE e.checksum = r.checksum AND e.available = 1
@@ -171,6 +171,7 @@ extension ViewerRow {
     stack = row.idOrNil(16)
     thumbHash = row.blobOrNil(17)
     localDateTime = row.longOrNil(19)
+    isAiStarred = row.bool(20)
   }
 
   fileprivate init?(device row: Row) {

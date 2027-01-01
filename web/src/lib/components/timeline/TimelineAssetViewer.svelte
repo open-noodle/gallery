@@ -2,6 +2,7 @@
   import AssetViewerEvents from '#lib/components/AssetViewerEvents.svelte';
   import OnEvents from '#lib/components/OnEvents.svelte';
   import type { AssetCursor } from '#lib/components/asset-viewer/AssetViewer.svelte';
+  import { withStoredAiStar } from '#lib/gallery/ai-star/stored-ai-star.ts';
   import { albumStackSuccessor } from '#lib/gallery/stack/album-stack-strip.ts';
   import { setViewerSpace, type ViewerSpace } from '#lib/gallery/viewer-space.ts';
   import { assetCacheManager } from '#lib/managers/AssetCacheManager.svelte.ts';
@@ -141,7 +142,7 @@
 
   const handleUpdateOrUpload = (asset: AssetResponseDto) => {
     if (asset.id === assetCursor.current.id) {
-      void loadCloseAssets(asset);
+      void loadCloseAssets(withStoredAiStar(asset, assetCursor.current));
     }
   };
 

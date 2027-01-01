@@ -17,6 +17,7 @@ interface GridWords : DateWords {
   val motion: String
   val animated: String
   val favorite: String
+  val aiStar: String
   val notBackedUp: String
   val uploading: String
   val waiting: String
@@ -42,6 +43,7 @@ class AppGridWords(private val strings: Strings, private val dates: DateWords = 
   override val motion = strings.get(S.timeline_tile_motion)
   override val animated = strings.get(S.timeline_tile_animated)
   override val favorite = strings.get(S.favorite)
+  override val aiStar = strings.get(S.ai_star)
   override val notBackedUp = strings.get(S.timeline_tile_not_backed_up)
   override val uploading = strings.get(S.uploading)
   override val waiting = strings.get(S.waiting)
@@ -69,6 +71,7 @@ internal fun tileLabel(flags: Int, date: String, facts: TileFacts?, upload: Floa
   add(date)
   // Said also where all of them are: it is a fact about the photo, not a mark.
   if (flags and TileFlags.FAVORITE != 0) add(words.favorite)
+  if (Marks.aiStar(flags)) add(words.aiStar)
   when (Marks.storage(flags, upload, rules)) {
     StorageMark.OnDeviceOnly -> add(words.notBackedUp)
     StorageMark.Waiting -> add(words.waiting)

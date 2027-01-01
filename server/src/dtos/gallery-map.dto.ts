@@ -1,5 +1,6 @@
 import { createZodDto } from '@immich/nestjs-standard-schema/zod';
 import z from 'zod';
+import { isAiStarredQuery } from 'src/gallery/dtos/ai-star.dto.js';
 import { aspectClassesQuery } from 'src/gallery/dtos/aspect-class.dto.js';
 import { hasUnidentifiedPeopleQuery } from 'src/gallery/dtos/unidentified-people.dto.js';
 import { boundedTextFilter, isoDatetimeToDate, stringToBool } from 'src/validation.js';
@@ -30,6 +31,7 @@ const FilteredMapMarkerSchema = z
     personIds: scopedPersonTokenArrayQuery.describe('Filter by person IDs'),
     tagIds: uuidArrayQuery.describe('Filter by tag IDs'),
     aspectClasses: aspectClassesQuery,
+    isAiStarred: isAiStarredQuery,
     hasUnidentifiedPeople: hasUnidentifiedPeopleQuery,
     spaceId: z.uuidv4().optional().describe('Scope to a shared space'),
     make: z.string().optional().describe('Camera make'),

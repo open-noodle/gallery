@@ -107,6 +107,12 @@ struct Payload {
     }
   }
 
+  /// Nil where it is absent, null or not a truth value: a space's settings tell null (the server's default) from false.
+  func boolOrNil(_ name: String) -> Bool? {
+    let yes = bool(name, true), no = bool(name, false)
+    return yes == no ? yes : nil
+  }
+
   func int(_ name: String) -> Int64 { intOrNil(name) ?? 0 }
 
   func intOrNil(_ name: String) -> Int64? {

@@ -23,6 +23,7 @@ enum class SearchWidgetId(val wire: String) {
   Text("text"),
   Albums("albums"),
   Untagged("untagged"),
+  AiStars("aiStars"),
   ;
 
   val descriptor: SearchWidget
@@ -39,6 +40,7 @@ enum class SearchWidgetId(val wire: String) {
       Text -> Catalogue.text
       Albums -> Catalogue.albums
       Untagged -> Catalogue.untagged
+      AiStars -> Catalogue.aiStars
     }
 
   companion object {
@@ -90,7 +92,7 @@ enum class WidgetSize(val wire: String, val columns: Int, val rows: Int) {
 
 /** The symbols search draws, by `ui/design`'s `Icons.kt`. A descriptor names only these. */
 enum class SearchSymbol {
-  Person, Pets, CalendarToday, LocationOn, Sell, LabelOff, PhotoCamera, Star, StarFilled, Favorite, FavoriteFilled, Archive, Image,
+  Person, Pets, CalendarToday, LocationOn, Sell, LabelOff, PhotoCamera, Star, StarFilled, AiStar, Favorite, FavoriteFilled, Archive, Image,
   Videocam, PhotoAlbum, Spaces, DocumentScanner,
 }
 
@@ -681,6 +683,12 @@ private object Catalogue {
     isOn = { it.untagged }, set = { f, on -> SearchState(filters = f).untagged(on).filters }, has = { a, whole -> !whole || a.hasTags },
   )
 
+  /** The photos a model picked. Offered where a photo of the scope has a star, and never by a server without them. */
+  val aiStars = toggle(
+    SearchWidgetId.AiStars, "ai_stars", SearchSymbol.AiStar, null, Section.AiStars, "aiStarsOnly",
+    isOn = { it.aiStarsOnly }, set = { f, on -> f.copy(aiStarsOnly = on) }, needs = { it.aiStars }, has = { a, _ -> a.hasAiStars },
+  )
+
   /** Toggles are alike: one option, a tile or a strip, their name as their token. */
   private fun toggle(
     id: SearchWidgetId,
@@ -691,6 +699,7 @@ private object Catalogue {
     binds: String,
     isOn: (Filters) -> Boolean,
     set: (Filters, Boolean) -> Filters,
+    needs: (SearchCapabilities) -> Boolean = { true },
     has: (SearchAvailability, Boolean) -> Boolean?,
   ) = SearchWidget(
     id, name = name, symbol = symbol, kind = SearchWidget.Kind.Toggle, section = section, binds = setOf(binds),
@@ -701,6 +710,7 @@ private object Catalogue {
     choosing = { f -> if (isOn(f)) setOf(ON) else emptySet() },
     selecting = { _, f -> set(f, !isOn(f)) },
     activeSymbol = { activeSymbol },
+    needs = needs,
     has = has,
   )
 }

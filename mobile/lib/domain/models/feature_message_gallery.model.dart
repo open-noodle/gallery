@@ -46,7 +46,7 @@ const galleryFeatureMessageRelease = SemVer(major: 6, minor: 1, patch: 0);
 /// whether or not it holds anything, so a placeholder costs the same vertical space as a
 /// screenshot that actually shows the user what moved.
 const List<FeatureHighlight> galleryFeatureMessageHighlights = [
-  // A feature of the native apps, which show this batch too (Android's `WhatsNewTest` compares the two).
+  // Features of the native apps, which show this batch too (Android's `WhatsNewTest` compares the two).
   //
   // ROLLING: upstream (immich-31038) turned FeatureHighlight into an ENUM, so a batch entry is an
   // enum MEMBER rather than a `FeatureHighlight(...)` const construction, and the copy lives in the
@@ -55,6 +55,7 @@ const List<FeatureHighlight> galleryFeatureMessageHighlights = [
   FeatureHighlight.personPicture,
   FeatureHighlight.personSearch,
   FeatureHighlight.placeSearch,
+  FeatureHighlight.aiStars,
   FeatureHighlight.backupPictures,
   FeatureHighlight.largeDuplicates,
   // Not on iOS: these are fixes of the Android app.

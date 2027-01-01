@@ -1,4 +1,5 @@
 import type { FilterState } from '#lib/components/filter-panel/filter-panel.ts';
+import { decodeAiStarParam, encodeAiStarParam } from '#lib/gallery/filter-panel/ai-star.ts';
 import { decodeAspectParam, encodeAspectParam } from '#lib/gallery/filter-panel/aspect-class.ts';
 import {
   decodeUnidentifiedPeopleParam,
@@ -51,6 +52,7 @@ export const FILTER_URL_PARAMS = [
   'albumId',
   'owner',
   'aspect',
+  'aiStars',
   'unidentified',
   'rating',
   'from',
@@ -81,6 +83,7 @@ export type DecodedFilterState = Partial<
     | 'isNotInAlbum'
     | 'isInAlbum'
     | 'aspectClasses'
+    | 'isAiStarred'
     | 'hasUnidentifiedPeople'
     | 'rating'
     | 'dateAfter'
@@ -141,6 +144,7 @@ export function encodeFilterParams(params: URLSearchParams, filters: FilterState
   }
 
   encodeAspectParam(params, filters.aspectClasses);
+  encodeAiStarParam(params, filters.isAiStarred);
   encodeUnidentifiedPeopleParam(params, filters.hasUnidentifiedPeople);
 
   if (filters.rating !== undefined) {
@@ -218,6 +222,7 @@ export function decodeFilterParams(url: URL): DecodedFilterState {
   }
 
   result.aspectClasses = decodeAspectParam(url.searchParams.get('aspect'));
+  result.isAiStarred = decodeAiStarParam(url);
   result.hasUnidentifiedPeople = decodeUnidentifiedPeopleParam(url);
 
   const rating = parseRating(url.searchParams.get('rating'));

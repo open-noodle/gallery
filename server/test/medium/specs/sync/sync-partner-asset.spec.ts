@@ -68,6 +68,7 @@ describe(SyncRequestType.PartnerAssetsV2, () => {
           visibility: asset.visibility,
           duration: asset.duration,
           isEdited: asset.isEdited,
+          isAiStarred: false,
           stackId: null,
           livePhotoVideoId: null,
           libraryId: asset.libraryId,

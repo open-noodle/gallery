@@ -200,6 +200,13 @@ select
   "asset"."isEdited",
   exists (
     select
+    from
+      "asset_ai_star"
+    where
+      "asset_ai_star"."assetId" = "asset"."id"
+  ) as "isAiStarred",
+  exists (
+    select
       1 as "exists"
     from
       "asset_favorite"
@@ -252,6 +259,13 @@ select
   "asset"."width",
   "asset"."height",
   "asset"."isEdited",
+  exists (
+    select
+    from
+      "asset_ai_star"
+    where
+      "asset_ai_star"."assetId" = "asset"."id"
+  ) as "isAiStarred",
   exists (
     select
       1 as "exists"
@@ -319,6 +333,13 @@ select
   "asset"."width",
   "asset"."height",
   "asset"."isEdited",
+  exists (
+    select
+    from
+      "asset_ai_star"
+    where
+      "asset_ai_star"."assetId" = "asset"."id"
+  ) as "isAiStarred",
   exists (
     select
       1 as "exists"
@@ -1097,6 +1118,13 @@ select
   "asset"."isEdited",
   exists (
     select
+    from
+      "asset_ai_star"
+    where
+      "asset_ai_star"."assetId" = "asset"."id"
+  ) as "isAiStarred",
+  exists (
+    select
       1 as "exists"
     from
       "asset_favorite"
@@ -1153,6 +1181,13 @@ select
   "asset"."width",
   "asset"."height",
   "asset"."isEdited",
+  exists (
+    select
+    from
+      "asset_ai_star"
+    where
+      "asset_ai_star"."assetId" = "asset"."id"
+  ) as "isAiStarred",
   exists (
     select
       1 as "exists"
@@ -2075,6 +2110,13 @@ select
   "asset"."isEdited",
   exists (
     select
+    from
+      "asset_ai_star"
+    where
+      "asset_ai_star"."assetId" = "asset"."id"
+  ) as "isAiStarred",
+  exists (
+    select
       1 as "exists"
     from
       "asset_favorite"
@@ -2126,6 +2168,13 @@ select
   "asset"."width",
   "asset"."height",
   "asset"."isEdited",
+  exists (
+    select
+    from
+      "asset_ai_star"
+    where
+      "asset_ai_star"."assetId" = "asset"."id"
+  ) as "isAiStarred",
   exists (
     select
       1 as "exists"
@@ -2193,6 +2242,13 @@ select
   "asset"."width",
   "asset"."height",
   "asset"."isEdited",
+  exists (
+    select
+    from
+      "asset_ai_star"
+    where
+      "asset_ai_star"."assetId" = "asset"."id"
+  ) as "isAiStarred",
   exists (
     select
       1 as "exists"
@@ -2268,6 +2324,13 @@ select
   "asset"."width",
   "asset"."height",
   "asset"."isEdited",
+  exists (
+    select
+    from
+      "asset_ai_star"
+    where
+      "asset_ai_star"."assetId" = "asset"."id"
+  ) as "isAiStarred",
   exists (
     select
       1 as "exists"
@@ -2359,6 +2422,13 @@ select
   "asset"."isEdited",
   exists (
     select
+    from
+      "asset_ai_star"
+    where
+      "asset_ai_star"."assetId" = "asset"."id"
+  ) as "isAiStarred",
+  exists (
+    select
       1 as "exists"
     from
       "asset_favorite"
@@ -2432,6 +2502,13 @@ select
   "asset"."width",
   "asset"."height",
   "asset"."isEdited",
+  exists (
+    select
+    from
+      "asset_ai_star"
+    where
+      "asset_ai_star"."assetId" = "asset"."id"
+  ) as "isAiStarred",
   exists (
     select
       1 as "exists"

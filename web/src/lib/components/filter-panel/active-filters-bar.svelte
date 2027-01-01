@@ -29,6 +29,7 @@
     mdiOcr,
     mdiPlus,
     mdiStar,
+    mdiStarFourPoints,
     mdiTag,
     mdiTextSearch,
     mdiVideo,
@@ -194,6 +195,10 @@
       result.push({ type: 'favorites', icon: mdiHeart, labelKey: 'favorites' });
     } else if (filters.isFavorite === false) {
       result.push({ type: 'favorites', icon: mdiHeartOutline, labelKey: 'filter_not_favorite' });
+    }
+
+    if (filters.isAiStarred === true) {
+      result.push({ type: 'aiStar', icon: mdiStarFourPoints, labelKey: 'ai_stars' });
     }
 
     // Albums chip

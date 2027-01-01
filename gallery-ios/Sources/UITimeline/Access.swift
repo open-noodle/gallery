@@ -44,6 +44,7 @@ final class PhotoElement: UIAccessibilityElement {
       if f.contains(.video), let n = d?.seconds { out.append(Tile.time(n)) }
       if f.contains(.stack) { out.append(s(S.stack)) }
       if f.contains(.favorite) { out.append(s(S.favorite)) }
+      if f.contains(.aiStar) { out.append(s(S.ai_star)) }
       if case .running = d?.upload {
         out.append(s(S.uploading))
       } else if d?.upload == .failed {

@@ -4,6 +4,7 @@ import {
   type FilterPanelConfig,
   type FilterState,
 } from '#lib/components/filter-panel/filter-panel.ts';
+import { aiStarParam } from '#lib/gallery/filter-panel/ai-star.ts';
 import { aspectClassesParam } from '#lib/gallery/filter-panel/aspect-class.ts';
 import { unidentifiedPeopleParam } from '#lib/gallery/filter-panel/unidentified-people.ts';
 import { isSharedFavoritesFilter } from '#lib/gallery/shared-favorites.ts';
@@ -39,6 +40,7 @@ function mapSuggestions(
     hasAssetsInAlbum: response.hasAssetsInAlbum,
     hasAssetsNotInAlbum: response.hasAssetsNotInAlbum,
     aspectClasses: response.aspectClasses,
+    hasAiStars: response.hasAiStars,
     hasUnidentifiedPeople: response.hasUnidentifiedPeople,
   };
 }
@@ -69,6 +71,7 @@ export function buildMapFilterConfig(spaceId?: string, { sharedFavorites = false
       isNotInAlbum: filters.isNotInAlbum === true || undefined,
       isInAlbum: filters.isInAlbum === true || undefined,
       aspectClasses: aspectClassesParam(filters.aspectClasses),
+      isAiStarred: aiStarParam(filters.isAiStarred),
       hasUnidentifiedPeople: unidentifiedPeopleParam(filters.hasUnidentifiedPeople),
       takenAfter: context?.takenAfter,
       takenBefore: context?.takenBefore,

@@ -32,6 +32,8 @@ data class SearchParams(
   val minRating: Int? = null,
   val type: SearchKind? = null,
   val isFavorite: Boolean? = null,
+  /** Only a server with `aiStars` has them. */
+  val isAiStarred: Boolean? = null,
   /** With [isFavorite]: also those members share with the viewer, in the one space where [spaceId] says so. */
   val withSharedFavorites: Boolean? = null,
   val isInAlbum: Boolean? = null,

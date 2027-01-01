@@ -47,6 +47,10 @@
         "bb734221-a439-4274-8d56-033bc9944906",
         "a24ab78e-5402-4e88-8a12-332890ee66d7"
       ],
+      "isAiStarred": [
+        false,
+        false
+      ],
       "isFavorite": [
         false,
         true

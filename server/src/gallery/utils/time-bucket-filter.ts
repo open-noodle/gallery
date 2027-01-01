@@ -8,7 +8,7 @@ import type { PersonPageOptions } from 'src/gallery/utils/timeline-scope.js';
 import { inViewerAlbum } from 'src/gallery/utils/viewer-albums.js';
 import { getBoundingCircle, withBoundingBox, type TimeBucketOptions } from 'src/repositories/asset.repository.js';
 import { DB } from 'src/schema/index.js';
-import { withAssetFilter } from 'src/utils/asset-filter.js';
+import { withAssetFilter, type AssetFilter } from 'src/utils/asset-filter.js';
 import {
   anyUuid,
   asUuid,
@@ -94,7 +94,7 @@ function ownerArmWithHiddenSubtraction(
 export function withTimeBucketAssetFilters<O>(
   qb: SelectQueryBuilder<DB, 'asset', O>,
   // `probeAlbum`: look each asset up in the album, for a query that runs once per row and reads a few assets.
-  options: TimeBucketOptions & PersonPageOptions & { probeAlbum?: boolean },
+  options: TimeBucketOptions & PersonPageOptions & Pick<AssetFilter, 'isAiStarred'> & { probeAlbum?: boolean },
   // Upstream (immich-30739) widens the owner check for person-scoped timelines so a viewer also sees
   // the person's faces on assets shared with them through an album. The fork normalises upstream's
   // single `personId` to `personIds` in timeline.service (see "Normalize deprecated single-value
@@ -224,8 +224,9 @@ export function withTimeBucketAssetFilters<O>(
           // #763 §5.4 (E31): favorites are per (user, asset). Under an isFavorite:true filter every
           // row is already one of the caller's favorites, and a favorited stack CHILD must surface
           // standalone instead of staying collapsed behind a primary the caller may not have
-          // favorited — so the primary-only collapse is skipped for favorite-filtered timelines.
-          .$if(options.isFavorite !== true, (qb) =>
+          // favorited — so the primary-only collapse is skipped for favorite-filtered timelines. An AI star
+          // is on one photo of a stack too, often not the primary.
+          .$if(options.isFavorite !== true && options.isAiStarred !== true, (qb) =>
             qb.where((eb) => eb.or([eb('asset.stackId', 'is', null), eb(eb.table('stack'), 'is not', null)])),
           ),
       )

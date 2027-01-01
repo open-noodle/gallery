@@ -137,6 +137,11 @@ class SmallPartsTest {
     assertFalse(Marks.favorite(TileFlags.FAVORITE, all.copy(favorites = false)))
   }
 
+  @Test fun `an AI star is marked beside the heart, and in a list of favorites too`() {
+    assertTrue(Marks.aiStar(TileFlags.AI_STAR or TileFlags.FAVORITE))
+    assertFalse(Marks.aiStar(TileFlags.FAVORITE))
+  }
+
   @Test fun `a list says nothing about what all of it has in common`() {
     val id = RemoteId(1, 1)
     val scopes = listOf(

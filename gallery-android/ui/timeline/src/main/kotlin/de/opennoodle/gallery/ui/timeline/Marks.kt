@@ -58,6 +58,9 @@ object Marks {
 
   fun favorite(flags: Int, rules: MarkRules): Boolean = rules.favorites && flags and TileFlags.FAVORITE != 0
 
+  /** A model picked it. Marked in every list: only some are, also among favorites. */
+  fun aiStar(flags: Int): Boolean = flags and TileFlags.AI_STAR != 0
+
   /** "0:07", "12:03", "1:02:03". */
   fun duration(millis: Long): String {
     val seconds = (millis / 1000).coerceAtLeast(0)

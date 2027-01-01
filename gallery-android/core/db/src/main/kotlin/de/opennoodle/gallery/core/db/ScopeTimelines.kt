@@ -132,7 +132,7 @@ private class ByMoment(private val sql: String, private val order: TimelineOrder
           day = date.toEpochDay()
           from = date.atStartOfDay(zone).toInstant().toEpochMilli()
         }
-        out.add(getLong(0), (day shl 32) or (getLong(1) and 0xffffffffL))
+        out.add(getLong(0), (day shl 40) or (getLong(1) and 0xff_ffff_ffffL))
       }
     }
     return out.build(order)

@@ -7,7 +7,7 @@ import java.time.ZoneId
 import java.time.ZoneOffset
 
 /** A section a screen fixes: neither a chip nor a part of the filters. */
-enum class Section { People, When, Places, Tags, Favorites, MediaType, Rating, Camera, Albums, Text, Archived, Untagged }
+enum class Section { People, When, Places, Tags, Favorites, MediaType, Rating, Camera, Albums, Text, Archived, Untagged, AiStars }
 
 /**
  * What a screen holds, and what its search can never leave (`search_scope.dart`, one case per row of the scope table of
@@ -158,6 +158,7 @@ fun paramsOf(scope: SearchScope, state: SearchState, capabilities: SearchCapabil
     minRating = filters.minRating,
     type = if (open(Section.MediaType)) filters.media.kind ?: base.type else base.type,
     isFavorite = if (open(Section.Favorites) && filters.favoritesOnly) true else base.isFavorite,
+    isAiStarred = if (filters.aiStarsOnly && capabilities.aiStars) true else null,
     withSharedFavorites = true.takeIf { open(Section.Favorites) && scope.offersSharedFavorites && filters.favorites == FavoritesFilter.Shared },
     isInAlbum = if (open(Section.Albums) && filters.album == AlbumFilter.InAlbum) true else null,
     isNotInAlbum = if (open(Section.Albums) && filters.album == AlbumFilter.NotInAlbum) true else null,

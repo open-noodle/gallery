@@ -8,6 +8,7 @@ import { Kysely, SqlBool, Transaction, sql } from 'kysely';
 import { AuthDto } from 'src/dtos/auth.dto.js';
 import { SearchFilter } from 'src/dtos/search.dto.js';
 import { AssetAspectClass, AssetVisibility } from 'src/enum.js';
+import { rejectSharedLinkAiStars } from 'src/gallery/utils/ai-star.js';
 import { checkLibraryView, type LibraryViewOptions } from 'src/gallery/utils/library-view.js';
 import { rejectSharedLinkUnidentifiedPeople } from 'src/gallery/utils/unidentified-people.js';
 import { FaceIdentityRepository } from 'src/repositories/face-identity.repository.js';
@@ -46,6 +47,7 @@ export type ViewerScopeRequest = LibraryViewOptions & {
   spacePersonIds?: string[];
   visibility?: AssetVisibility;
   isFavorite?: boolean;
+  isAiStarred?: boolean;
   hasUnidentifiedPeople?: boolean;
   isTrashed?: boolean;
   /**
@@ -187,6 +189,7 @@ export const resolveViewerScope = async <S extends ViewerSurface>(
   ...[auth, surface, request = {}, db]: ViewerScopeArgs<S>
 ): Promise<ViewerScopeFor<S>> => {
   checkLibraryView(auth, surface, request);
+  rejectSharedLinkAiStars(auth, request);
   rejectSharedLinkUnidentifiedPeople(auth, request);
   const userId = auth.user.id;
   const rule = surfaceRule(surface, request);
@@ -278,6 +281,7 @@ export type StructuredSearchRequest = LibraryViewOptions & {
   ownerId?: string;
   isInAlbum?: boolean;
   aspectClasses?: AssetAspectClass[];
+  isAiStarred?: boolean;
   hasUnidentifiedPeople?: boolean;
 };
 
@@ -294,10 +298,11 @@ export const structuredSearchViewerRequest = (dto: StructuredSearchRequest, albu
     dto.isInAlbum !== undefined ||
     dto.libraryView ||
     dto.aspectClasses?.length ||
+    dto.isAiStarred !== undefined ||
     dto.hasUnidentifiedPeople
   ) {
     throw new BadRequestException(
-      'spaceId, spacePersonIds, ownerId, isInAlbum, hasUnidentifiedPeople, aspectClasses and libraryView need the flat search fields',
+      'spaceId, spacePersonIds, ownerId, isInAlbum, isAiStarred, hasUnidentifiedPeople, aspectClasses and libraryView need the flat search fields',
     );
   }
   const filter = dto.filter ?? {};

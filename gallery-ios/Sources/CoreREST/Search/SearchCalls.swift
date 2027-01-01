@@ -85,6 +85,7 @@ public struct SearchCalls: Sendable {
     body.libraryView = DTO.LibraryView(p.libraryView)
     body.query = p.query
     body.queryAssetId = p.queryAssetId
+    body.isAiStarred = p.isAiStarred
     body.dimensions = dimensions
     return body
   }
@@ -114,7 +115,7 @@ public struct SearchCalls: Sendable {
   /// The month buckets, newest first unless sorted oldest first.
   public func buckets(_ p: SearchParams, sort: SearchSort, byUploadDate: Bool) async throws -> [DTO.TimeBucketsResponseDto] {
     try await timeline.getTimeBuckets(
-      albumId: p.albumId, city: p.city, country: p.country, description: p.description, isFavorite: p.isFavorite,
+      albumId: p.albumId, city: p.city, country: p.country, description: p.description, isAiStarred: p.isAiStarred, isFavorite: p.isFavorite,
       isInAlbum: p.isInAlbum, isNotInAlbum: p.isNotInAlbum, libraryView: DTO.LibraryView(p.libraryView), make: p.make,
       model: p.model,
       ocr: p.ocr, order: sort == .oldest ? .asc : nil, orderBy: byUploadDate ? .createdAt : nil,
@@ -131,7 +132,7 @@ public struct SearchCalls: Sendable {
   ) async throws -> DTO.TimeBucketAssetResponseDto {
     try await timeline.getTimeBucket(
       timeBucket: timeBucket, albumId: p.albumId, city: p.city, country: p.country, description: p.description,
-      isFavorite: p.isFavorite, isInAlbum: p.isInAlbum, isNotInAlbum: p.isNotInAlbum, libraryView: DTO.LibraryView(p.libraryView),
+      isAiStarred: p.isAiStarred, isFavorite: p.isFavorite, isInAlbum: p.isInAlbum, isNotInAlbum: p.isNotInAlbum, libraryView: DTO.LibraryView(p.libraryView),
       make: p.make, model: p.model, ocr: p.ocr, order: sort == .oldest ? .asc : nil, orderBy: byUploadDate ? .createdAt : nil,
       originalFileName: p.originalFileName, ownerId: p.ownerId, personIds: p.personIds, rating: p.minRating, spaceId: p.spaceId,
       spacePersonIds: p.spacePersonIds, state: p.state, tagIds: p.tagIds, takenAfter: p.takenAfter, takenBefore: p.takenBefore,
@@ -150,6 +151,7 @@ public struct SearchCalls: Sendable {
     body.fill(p)
     body.query = p.query
     body.queryAssetId = p.queryAssetId
+    body.isAiStarred = p.isAiStarred
     body.order = DTO.AssetOrder(sort)
     body.page = page
     body.size = Self.pageSize
@@ -161,6 +163,7 @@ public struct SearchCalls: Sendable {
     body.fill(p)
     body.description = p.description
     body.originalFileName = p.originalFileName
+    body.isAiStarred = p.isAiStarred
     body.libraryView = DTO.LibraryView(p.libraryView)
     body.order = DTO.AssetOrder(sort) ?? .desc
     body.page = page
@@ -299,7 +302,7 @@ extension SearchOptionsPart {
       SearchAvailability(
         hasAssets: $0.hasAssets, hasPeople: $0.hasPeople, hasTags: $0.hasTags, hasPlaces: $0.hasPlaces, hasCameras: $0.hasCameras,
         hasRatings: $0.hasRatings, hasImages: $0.hasImages, hasVideos: $0.hasVideos, hasFavorites: $0.hasFavorites,
-        hasAssetsInAlbum: $0.hasAssetsInAlbum, hasAssetsNotInAlbum: $0.hasAssetsNotInAlbum,
+        hasAssetsInAlbum: $0.hasAssetsInAlbum, hasAssetsNotInAlbum: $0.hasAssetsNotInAlbum, hasAiStars: $0.hasAiStars == true,
         hasSharedFavorites: $0.hasSharedFavorites ?? false
       )
     }

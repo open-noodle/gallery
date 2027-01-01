@@ -78,6 +78,7 @@ internal fun SearchSymbol.icon(): ImageVector = when (this) {
   SearchSymbol.PhotoCamera -> Icons.Camera
   SearchSymbol.Star -> Icons.Star
   SearchSymbol.StarFilled -> Icons.StarFilled
+  SearchSymbol.AiStar -> Icons.AiStar
   SearchSymbol.Favorite -> Icons.Favorite
   SearchSymbol.FavoriteFilled -> Icons.FavoriteFilled
   SearchSymbol.Archive -> Icons.Archive

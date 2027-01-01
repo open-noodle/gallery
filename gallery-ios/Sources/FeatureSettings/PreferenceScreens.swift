@@ -179,9 +179,10 @@ struct GridScreen: View {
   }
 }
 
-/// What a tile's mark looks like, as `UITimeline`'s tiles draw it: white on a dark badge, or a space's coloured dot.
+/// What a tile's mark looks like, as `UITimeline`'s tiles draw it: white on a dark badge, an AI star in amber, or a space's coloured dot.
 enum TileMark: Hashable, Sendable {
   case symbol(String, count: String = "")
+  case aiStar
   case dot
 }
 
@@ -197,6 +198,7 @@ enum TileMarkLegend {
       Entry(mark: .symbol("icloud.slash"), text: S.tile_mark_not_backed_up),
       Entry(mark: .symbol("exclamationmark.icloud.fill"), text: S.tile_mark_upload_failed),
       Entry(mark: .symbol("heart.fill"), text: S.tile_mark_favorite),
+      Entry(mark: .aiStar, text: S.tile_mark_ai_star),
     ]
     if hasSpaces {
       all += [Entry(mark: .dot, text: S.tile_mark_space), Entry(mark: .symbol("person.2.fill", count: "2"), text: S.tile_mark_spaces)]
@@ -219,6 +221,8 @@ private struct TileMarkSample: View {
         }
         .font(.system(size: 11.5, weight: .semibold))
         .foregroundStyle(.white)
+      case .aiStar:
+        Image(systemName: "sparkle").font(.system(size: 11.5, weight: .semibold)).foregroundStyle(Color(red: 1, green: 0xB9 / 255, blue: 0))
       case .dot:
         // A space's dot in one of the colours a space takes (blue), in its white ring.
         Circle().fill(.white.opacity(0.92)).frame(width: 12, height: 12)
