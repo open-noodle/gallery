@@ -10,6 +10,7 @@ import { setPage } from '#test/unit/mocks/app-state.svelte.ts';
 import { AssetVisibility } from '@immich/sdk';
 import { render } from 'vitest-browser-svelte';
 import { page } from 'vitest/browser';
+import '../../../app.css'; // some tests measure where things are drawn
 import DescriptionBadge from './DescriptionBadge.svelte';
 
 const described = (overrides: Partial<TimelineAsset> = {}) =>
