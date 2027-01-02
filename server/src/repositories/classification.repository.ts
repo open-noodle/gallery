@@ -3,8 +3,10 @@ import { Kysely, sql } from 'kysely';
 import { InjectKysely } from 'nestjs-kysely';
 import { AssetVisibility } from 'src/enum.js';
 import { personIsPet } from 'src/gallery/utils/person-sidecar.js';
+import { touchTagAssets } from 'src/gallery/utils/tag-membership.js';
 import { LoggingRepository } from 'src/repositories/logging.repository.js';
 import { DB } from 'src/schema/index.js';
+import { anyUuid } from 'src/utils/database.js';
 
 export interface ClassificationFaceSummary {
   hasAssignedFace: boolean;
@@ -24,22 +26,29 @@ export class ClassificationRepository {
   async removeAutoTagAssignments(categoryName: string) {
     const tagValue = `Auto/${categoryName}`;
 
-    const tags = await this.db.selectFrom('tag').select('id').where('value', '=', tagValue).execute();
+    await this.db.transaction().execute(async (tx) => {
+      const tags = await tx.selectFrom('tag').select('id').where('value', '=', tagValue).execute();
+      if (tags.length === 0) {
+        return;
+      }
 
-    if (tags.length === 0) {
-      return;
-    }
+      const removed = await tx
+        .deleteFrom('tag_asset')
+        .where('tagId', '=', anyUuid(tags.map((tag) => tag.id)))
+        .returningAll()
+        .execute();
+      const assetIds = [...new Set(removed.map(({ assetId }) => assetId))];
 
-    const tagIds = tags.map((t) => t.id);
-
-    await this.db
-      .updateTable('asset')
-      .set({ visibility: AssetVisibility.Timeline })
-      .where('id', 'in', (eb) => eb.selectFrom('tag_asset').select('assetId').where('tagId', 'in', tagIds))
-      .where('visibility', '=', AssetVisibility.Archive)
-      .execute();
-
-    await this.db.deleteFrom('tag_asset').where('tagId', 'in', tagIds).execute();
+      if (assetIds.length > 0) {
+        await tx
+          .updateTable('asset')
+          .set({ visibility: AssetVisibility.Timeline })
+          .where('id', '=', anyUuid(assetIds))
+          .where('visibility', '=', AssetVisibility.Archive)
+          .execute();
+        await touchTagAssets(tx, removed);
+      }
+    });
   }
 
   async resetClassifiedAt() {
