@@ -135,6 +135,31 @@ final class DetailsPageTests: XCTestCase {
 
   private var field: XCUIElement { app.textViews.firstMatch.exists ? app.textViews.firstMatch : app.textFields.firstMatch }
 
+  func testHardwareArrowsAndSpaceEditTheDescriptionOnTheSamePhoto() throws {
+    open(5, ["-reduced", "1"])
+    let strip = app.otherElements["Photos"]
+    let original = try XCTUnwrap(strip.value as? String)
+    app.buttons["Details"].firstMatch.tap()
+    XCTAssertTrue(field.waitToExist(timeout: 5))
+    field.tap()
+    app.typeText("236")
+    app.typeKey(XCUIKeyboardKey.leftArrow.rawValue, modifierFlags: [])
+    app.typeKey(XCUIKeyboardKey.leftArrow.rawValue, modifierFlags: [])
+    app.typeKey(XCUIKeyboardKey.rightArrow.rawValue, modifierFlags: [])
+    app.typeKey(" ", modifierFlags: [])
+    let edited = NSPredicate(format: "value CONTAINS %@", "23 6")
+    waitUntil(edited, field, timeout: 5)
+    app.typeKey(XCUIKeyboardKey.upArrow.rawValue, modifierFlags: [])
+    app.typeKey(XCUIKeyboardKey.downArrow.rawValue, modifierFlags: [])
+    XCTAssertTrue(field.isHittable)
+    app.buttons["Back"].firstMatch.tap()
+    XCTAssertTrue(app.buttons["Share"].waitToExist(timeout: 5))
+    XCTAssertEqual(strip.value as? String, original)
+    app.buttons["Details"].firstMatch.tap()
+    XCTAssertTrue(field.waitToExist(timeout: 5))
+    waitUntil(edited, field, timeout: 5)
+  }
+
   /// Turned, the page has another height and the keyboard as well.
   func testTurnedWhileWriting() {
     open(5)
