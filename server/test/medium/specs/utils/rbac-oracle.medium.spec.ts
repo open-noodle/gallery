@@ -22,6 +22,7 @@ import { GalleryAlbumService } from 'src/gallery/services/gallery-album.service.
 import { GalleryAssetService } from 'src/gallery/services/gallery-asset.service.js';
 import { GalleryPeopleService } from 'src/gallery/services/gallery-people.service.js';
 import { GallerySearchService } from 'src/gallery/services/gallery-search.service.js';
+import { GalleryViewService } from 'src/gallery/services/gallery-view.service.js';
 import { AccessRepository } from 'src/repositories/access.repository.js';
 import { AlbumUserRepository } from 'src/repositories/album-user.repository.js';
 import { AlbumRepository } from 'src/repositories/album.repository.js';
@@ -872,6 +873,27 @@ describe('viewer-scope RBAC oracle', () => {
           return { paths, assets };
         },
         ({ paths, assets }) => ({ paths: sorted(paths.map((path) => fromFixture(path)!)), assets: assetList(assets) }),
+      ),
+    );
+    expect(result).toMatchSnapshot();
+  });
+
+  // #939: the ids a whole folder hands to "add to album or space". Must list the assets the folder pages list.
+  it('whole folder', async () => {
+    const pages = world.ctx.getService(ViewService);
+    const sut = world.ctx.getService(GalleryViewService);
+    const result = await matrix({ default: () => ({}) }, (auth) =>
+      attempt(
+        async () => {
+          const assets = new Map<string, { id: string }>();
+          for (const path of await pages.getUniqueOriginalPaths(auth)) {
+            for (const asset of await sut.getFolderAssetIds(auth, { path })) {
+              assets.set(asset.id, asset);
+            }
+          }
+          return assets.values().toArray();
+        },
+        (assets) => ({ assets: assetList(assets) }),
       ),
     );
     expect(result).toMatchSnapshot();

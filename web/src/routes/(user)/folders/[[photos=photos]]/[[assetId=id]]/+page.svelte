@@ -14,6 +14,7 @@
   import RotateAction from '#lib/components/timeline/actions/RotateAction.svelte';
   import SetVisibilityAction from '#lib/components/timeline/actions/SetVisibilityAction.svelte';
   import SkipLink from '#lib/elements/SkipLink.svelte';
+  import FolderAddAction from '#lib/gallery/folders/FolderAddAction.svelte';
   import { assetMultiSelectManager } from '#lib/managers/asset-multi-select-manager.svelte.ts';
   import type { Viewport } from '#lib/managers/timeline-manager/types.ts';
   import { createPreloadedQuery, queryClient } from '#lib/queries/client.ts';
@@ -111,10 +112,20 @@
     onAssetsUpdate={triggerAssetUpdate}
   />
 
-  <TreeBreadcrumbs node={data.tree} icon={mdiFolderHome} title={$t('folders')} getLink={getLinkForPath} />
+  <TreeBreadcrumbs node={data.tree} icon={mdiFolderHome} title={$t('folders')} getLink={getLinkForPath}>
+    {#snippet action()}
+      {#if data.tree.path}
+        <FolderAddAction folder={data.tree} />
+      {/if}
+    {/snippet}
+  </TreeBreadcrumbs>
 
   <section class="mt-2 h-[calc(100%-(--spacing(25)))] immich-scrollbar overflow-auto" bind:this={folderScrollContainer}>
-    <TreeItemThumbnails items={data.tree.children} icon={mdiFolder} href={getChildLink} />
+    <TreeItemThumbnails items={data.tree.children} icon={mdiFolder} href={getChildLink}>
+      {#snippet action(folder)}
+        <FolderAddAction {folder} menu />
+      {/snippet}
+    </TreeItemThumbnails>
 
     <!-- Assets -->
     {#if data.pathAssets && data.pathAssets.length > 0}

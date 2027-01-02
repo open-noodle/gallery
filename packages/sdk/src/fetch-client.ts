@@ -5214,6 +5214,12 @@ export type CreateProfileImageResponseDto = {
     /** User ID */
     userId: string;
 };
+export type FolderAssetIdResponseDto = {
+    /** Asset ID */
+    id: string;
+    /** Owner user ID */
+    ownerId: string;
+};
 export type WorkflowStepDto = {
     /** Step configuration */
     config: {
@@ -13142,6 +13148,21 @@ export function getAssetsByOriginalPath({ path }: {
         status: 200;
         data: AssetResponseDto[];
     }>(`/view/folder${QS.query(QS.explode({
+        path
+    }))}`, {
+        ...opts
+    }));
+}
+/**
+ * Retrieve the asset ids of a folder and its subfolders
+ */
+export function getFolderAssetIds({ path }: {
+    path: string;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: FolderAssetIdResponseDto[];
+    }>(`/view/folder/asset-ids${QS.query(QS.explode({
         path
     }))}`, {
         ...opts

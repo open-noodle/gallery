@@ -6,6 +6,7 @@ import { GalleryAlbumService } from 'src/gallery/services/gallery-album.service.
 import { GalleryAssetService } from 'src/gallery/services/gallery-asset.service.js';
 import { GalleryPeopleService } from 'src/gallery/services/gallery-people.service.js';
 import { GallerySearchService } from 'src/gallery/services/gallery-search.service.js';
+import { GalleryViewService } from 'src/gallery/services/gallery-view.service.js';
 import { AlbumService } from 'src/services/album.service.js';
 import { AssetService } from 'src/services/asset.service.js';
 import { DownloadService } from 'src/services/download.service.js';
@@ -276,6 +277,7 @@ const screenReads = (ctx: SweepContext, { auth, spaceId, albumId, personId, mont
     'both: places': () => search.getAssetsByCity(auth),
     'both: folders': () => view.getUniqueOriginalPaths(auth),
     'both: one folder': () => view.getAssetsByOriginalPath(auth, '/sweep/50'),
+    'both: a whole folder': () => ctx.getService(GalleryViewService).getFolderAssetIds(auth, { path: '/sweep' }),
     'both: tags': () => ctx.getService(TagService).getAll(auth),
     'both: memories': () => ctx.getService(MemoryService).search(auth, {}),
     'both: people': () => people.getAll(auth, { ...shared, page: 1, size: 500 }),

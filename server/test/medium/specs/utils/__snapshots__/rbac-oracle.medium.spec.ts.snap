@@ -16673,3 +16673,169 @@ exports[`viewer-scope RBAC oracle > timeline buckets and bucket contents 1`] = `
   },
 }
 `;
+
+exports[`viewer-scope RBAC oracle > whole folder 1`] = `
+{
+  "albumEditor": {
+    "default": {
+      "assets": [],
+    },
+  },
+  "albumLink": {
+    "default": {
+      "assets": [
+        "albumSpaceAsset",
+        "contributedAsset",
+        "dupAsset",
+        "dupAsset2",
+        "editorAsset",
+        "libraryAsset",
+        "ownAsset",
+        "petAsset",
+        "spaceAsset",
+        "stackAsset",
+      ],
+    },
+  },
+  "albumViewer": {
+    "default": {
+      "assets": [],
+    },
+  },
+  "individualLink": {
+    "default": {
+      "assets": [
+        "albumSpaceAsset",
+        "contributedAsset",
+        "dupAsset",
+        "dupAsset2",
+        "editorAsset",
+        "libraryAsset",
+        "ownAsset",
+        "petAsset",
+        "spaceAsset",
+        "stackAsset",
+      ],
+    },
+  },
+  "owner": {
+    "default": {
+      "assets": [
+        "albumSpaceAsset",
+        "contributedAsset",
+        "dupAsset",
+        "dupAsset2",
+        "editorAsset",
+        "libraryAsset",
+        "ownAsset",
+        "petAsset",
+        "spaceAsset",
+        "stackAsset",
+      ],
+    },
+  },
+  "ownerElevated": {
+    "default": {
+      "assets": [
+        "albumSpaceAsset",
+        "contributedAsset",
+        "dupAsset",
+        "dupAsset2",
+        "editorAsset",
+        "libraryAsset",
+        "ownAsset",
+        "petAsset",
+        "spaceAsset",
+        "stackAsset",
+      ],
+    },
+  },
+  "partner": {
+    "default": {
+      "assets": [],
+    },
+  },
+  "spaceAlbumLink": {
+    "default": {
+      "assets": [
+        "albumSpaceAsset",
+        "contributedAsset",
+        "dupAsset",
+        "dupAsset2",
+        "editorAsset",
+        "libraryAsset",
+        "ownAsset",
+        "petAsset",
+        "spaceAsset",
+        "stackAsset",
+      ],
+    },
+  },
+  "spaceEditor": {
+    "default": {
+      "assets": [
+        "editorAsset",
+        "libraryAsset",
+        "petAsset",
+        "spaceAsset",
+      ],
+    },
+  },
+  "spaceLink": {
+    "default": {
+      "assets": [
+        "albumSpaceAsset",
+        "contributedAsset",
+        "dupAsset",
+        "dupAsset2",
+        "editorAsset",
+        "libraryAsset",
+        "ownAsset",
+        "petAsset",
+        "spaceAsset",
+        "stackAsset",
+      ],
+    },
+  },
+  "spaceViewer": {
+    "default": {
+      "assets": [
+        "albumSpaceAsset",
+        "contributedAsset",
+        "editorAsset",
+        "libraryAsset",
+        "petAsset",
+        "spaceAsset",
+      ],
+    },
+  },
+  "spaceViewerOff": {
+    "default": {
+      "assets": [],
+    },
+  },
+  "stockOwner": {
+    "default": {
+      "assets": [
+        "albumSpaceAsset",
+        "contributedAsset",
+        "dupAsset",
+        "dupAsset2",
+        "editorAsset",
+        "libraryAsset",
+        "ownAsset",
+        "petAsset",
+        "spaceAsset",
+        "stackAsset",
+      ],
+    },
+  },
+  "stranger": {
+    "default": {
+      "assets": [
+        "strangerAsset",
+      ],
+    },
+  },
+}
+`;

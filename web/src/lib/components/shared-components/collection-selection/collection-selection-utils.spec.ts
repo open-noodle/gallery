@@ -268,6 +268,20 @@ describe('CollectionModalRowConverter', () => {
       expect(rows.find((r) => r.collection?.id === 's1')!.indented).toBeFalsy();
     });
 
+    it('offers a new album in any space only when asked to (#939)', () => {
+      const all = [s('s2', 'Empty', { albumCount: 0 })];
+      const expanded = { ...opts, expandedSpaceId: 's2', expandedSpaceAlbums: [] };
+      const types = (options: typeof opts) => conv.toModalRows('', [], all, -1, [], options).map(({ type }) => type);
+
+      expect(types(expanded)).not.toContain(CollectionModalRowType.NEW_SPACE_ALBUM);
+
+      const asked = types({ ...expanded, newAlbumInSpace: true } as typeof opts);
+      const pool = asked.indexOf(CollectionModalRowType.SPACE_POOL_CHILD);
+      expect(pool).toBeGreaterThan(0);
+      expect(asked[pool + 1]).toBe(CollectionModalRowType.NEW_SPACE_ALBUM);
+      expect(isSelectableRowType(CollectionModalRowType.NEW_SPACE_ALBUM)).toBe(true);
+    });
+
     it('emits only the pool child while the albums are still loading', () => {
       const all = [withAlbums('s1', 'Family', 2)];
       // `expandedSpaceAlbums` undefined == request in flight. Showing "no albums yet" here would

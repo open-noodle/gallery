@@ -22,6 +22,7 @@ export const galleryHandlers = (data: MockData): Handlers => ({
   ...galleryTimeBucketHandlers(data),
   getAllGroups: () => ({ json: [] }),
   getAllSpaces: () => ({ json: [] }),
+  getFolderAssetIds: ({ params }) => ({ json: data.folderAssetIds(params.path) }),
   // The editor loads the stored image adjustment, and the person page its face suggestions; neither here.
   getAssetAdjust: () => ({ json: { exposure: 0, contrast: 0, saturation: 0, invert: false } }),
   // Gallery merges through the endpoint that asks before a cross-owner merge.
