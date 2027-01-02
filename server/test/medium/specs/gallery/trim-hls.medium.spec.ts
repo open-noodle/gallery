@@ -42,17 +42,22 @@ afterEach(() => {
 function useBucket(directory: string, originalPath: string): string {
   const key = 'upload/original.mp4';
   const files = new Map<string, Buffer>([[key, readFileSync(originalPath)]]);
+  const materialize = async (path: string): Promise<string> => {
+    const tempPath = join(directory, `${newUuid()}.mp4`);
+    const file = files.get(path);
+    if (!file) {
+      throw new Error(`Missing object: ${path}`);
+    }
+    await writeFile(tempPath, file);
+    return tempPath;
+  };
   const bucket = {
+    getReadableUrl: materialize,
     put: async (path: string, data: Readable | Buffer): Promise<void> => {
       files.set(path, Buffer.isBuffer(data) ? data : Buffer.concat(await data.toArray()));
     },
     downloadToTemp: async (path: string) => {
-      const tempPath = join(directory, `${newUuid()}.mp4`);
-      const file = files.get(path);
-      if (!file) {
-        throw new Error(`Missing object: ${path}`);
-      }
-      await writeFile(tempPath, file);
+      const tempPath = await materialize(path);
       return { tempPath, cleanup: () => rm(tempPath) };
     },
   } as S3StorageBackend;
@@ -62,7 +67,11 @@ function useBucket(directory: string, originalPath: string): string {
 }
 
 describe('Realtime HLS after trimming', () => {
-  it.each(['disk', 'S3'])('seeks to the last second of the edited video on %s', async (backend) => {
+  it.each([
+    { backend: 'disk', legacy: false },
+    { backend: 'S3', legacy: false },
+    { backend: 'S3', legacy: true },
+  ])('seeks to the last second of the edited video on $backend (legacy=$legacy)', async ({ backend, legacy }) => {
     using directory = mkdtempDisposableSync(join(tmpdir(), 'gallery-trim-hls-'));
     const originalPath = join(directory.path, 'original.mp4');
     execFileSync('ffmpeg', [
@@ -99,6 +108,10 @@ describe('Realtime HLS after trimming', () => {
     await repositories.videoTrim.upsert(asset.id, 2, 7);
     await expect(trim.sut.handleVideoTrimGenerate({ id: asset.id })).resolves.toBe(JobStatus.Success);
 
+    if (legacy) {
+      await repositories.videoTrim.setDuration(asset.id, 5000, null);
+    }
+
     const hls = newTestService(HlsService, repositories);
     const process = new ProcessRepository();
     const spawn = vi.spyOn(process, 'spawn');
@@ -110,13 +123,25 @@ describe('Realtime HLS after trimming', () => {
     hls.mocks.systemMetadata.get.mockResolvedValue({ ffmpeg: { realtime } });
     hls.mocks.access.asset.checkOwnerAccess.mockResolvedValue(new Set([asset.id]));
 
+    hls.mocks.crypto.randomUUID.mockReturnValue(sessionId);
+    hls.mocks.websocket.serverSend.mockImplementation((event) => {
+      if (event === 'HlsSessionRequest') {
+        queueMicrotask(() => hls.sut.onSessionResult({ sessionId }));
+      }
+    });
+
     try {
       await worker.sut.onSessionRequest({ sessionId, assetId: asset.id, ownerId: user.id });
-      const playlist = await hls.sut.getMediaPlaylist(auth, asset.id, sessionId, 0, 4.5);
+      const main = await hls.sut.getMainPlaylist(auth, asset.id);
+      expect(main).toContain('FRAME-RATE=10.000');
+      const variant = main.match(/\/(\d+)\/playlist\.m3u8/);
+      expect(variant).not.toBeNull();
+      const variantIndex = Number(variant![1]);
+      const playlist = await hls.sut.getMediaPlaylist(auth, asset.id, sessionId, variantIndex, 4.5);
       const durations = [...playlist.matchAll(/#EXTINF:([\d.]+),/g)].map((match) => Number(match[1]));
       expect(durations).toEqual([2, 2, 1]);
       expect(playlist.trimEnd()).toMatch(/seg_2\.m4s\n#EXT-X-ENDLIST$/);
-      const seek = { sessionId, assetId: asset.id, variantIndex: 0, segmentIndex: 2 };
+      const seek = { sessionId, assetId: asset.id, variantIndex, segmentIndex: 2 };
       expect(hls.mocks.websocket.serverSend).toHaveBeenCalledWith('HlsSegmentRequest', seek);
 
       await worker.sut.onSegmentRequest(seek);
