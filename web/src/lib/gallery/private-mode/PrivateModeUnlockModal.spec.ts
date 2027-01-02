@@ -45,6 +45,21 @@ describe('PrivateModeUnlockModal', () => {
     await expect.element(page.getByText('private_mode_unlock_prompt', { exact: true })).toBeVisible();
   });
 
+  // A browser honours `autofocus` only while nothing on the page has focus yet. The dialog opens from a menu, which
+  // has it, so the cursor has to be put in the PIN.
+  it('puts the cursor in the PIN when it opens from a page that has focus', async () => {
+    const opener = document.createElement('button');
+    document.body.append(opener);
+    onTestFinished(() => opener.remove());
+    opener.focus();
+
+    await render(PrivateModeUnlockModal, { onClose: vi.fn() });
+
+    await vi.waitFor(() =>
+      expect(document.activeElement).toBe(document.querySelector('[data-testid="private-mode-unlock"] input')),
+    );
+  });
+
   it('unlocks with the PIN and closes', async () => {
     const onClose = vi.fn();
     await render(PrivateModeUnlockModal, { onClose });

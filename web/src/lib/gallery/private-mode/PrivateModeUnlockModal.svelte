@@ -59,7 +59,19 @@
   };
 </script>
 
-<Modal title={$t('private_mode_show_private_photos')} size="small" onClose={() => onClose()}>
+<Modal
+  title={$t('private_mode_show_private_photos')}
+  size="small"
+  onClose={() => onClose()}
+  onOpenAutoFocus={(event) => {
+    // `autofocus` counts only while nothing on the page has focus, and the menu that opens this has it: put the cursor
+    // in the PIN (or the new PIN) ourselves, a frame later, as the dialog's own focus does, once its content is there.
+    event.preventDefault();
+    requestAnimationFrame(() =>
+      document.querySelector<HTMLElement>('[data-testid="private-mode-unlock"] input')?.focus(),
+    );
+  }}
+>
   <ModalBody>
     <div class="flex flex-col items-center gap-5 pb-2 text-center" data-testid="private-mode-unlock">
       {#if hasPinCode}
