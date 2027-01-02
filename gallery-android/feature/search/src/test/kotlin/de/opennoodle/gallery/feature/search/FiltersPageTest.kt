@@ -29,6 +29,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.opennoodle.gallery.core.api.AppSettings
 import de.opennoodle.gallery.core.api.AppSettingsPort
 import de.opennoodle.gallery.core.rest.search.DateFilter
+import de.opennoodle.gallery.core.rest.search.PlacePick
 import de.opennoodle.gallery.core.rest.search.SearchScope
 import de.opennoodle.gallery.core.rest.search.SearchState
 import de.opennoodle.gallery.core.rest.search.SearchTiming
@@ -129,6 +130,15 @@ class FiltersPageTest {
     assertEquals(312.dp, places.right - places.left)
     compose.onNodeWithTag("filters-show").performClick()
     compose.waitUntil(5_000) { runCatching { compose.onNodeWithTag("filters-page").assertDoesNotExist() }.isSuccess }
+  }
+
+  @Test
+  @Config(qualifiers = "+hu")
+  fun `in another language the Places widget says the country in it, and the filter keeps the name the server stores`() {
+    val model = model()
+    open(model)
+    compose.onNodeWithTag("value-places-Japán").performClick()
+    compose.waitUntil(5_000) { model.state.value.filters.place == PlacePick("Japan") }
   }
 
   @Test

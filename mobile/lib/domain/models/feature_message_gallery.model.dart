@@ -58,6 +58,7 @@ const List<FeatureHighlight> galleryFeatureMessageHighlights = [
   FeatureHighlight.backupPictures,
   FeatureHighlight.largeDuplicates,
   FeatureHighlight.fasterMap,
+  FeatureHighlight.countryNames,
   // Not on iOS: these are fixes of the Android app.
   FeatureHighlight.androidFixes,
 ];

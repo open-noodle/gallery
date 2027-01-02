@@ -19,6 +19,7 @@ enum FeatureHighlight {
   placeSearch(image: 'assets/feature_message/place_search.webp'),
   backupPictures(image: 'assets/feature_message/backup_pictures.webp'),
   largeDuplicates(image: 'assets/feature_message/large_duplicates.webp'),
+  countryNames(image: 'assets/feature_message/country_names.webp'),
   androidFixes(image: 'assets/feature_message/android_fixes.webp'),
   fasterMap(image: 'assets/feature_message/faster_map.webp');
 
@@ -43,6 +44,7 @@ enum FeatureHighlight {
     FeatureHighlight.placeSearch => t.place_search_title,
     FeatureHighlight.backupPictures => t.backup_pictures_title,
     FeatureHighlight.largeDuplicates => t.large_duplicates_title,
+    FeatureHighlight.countryNames => t.country_names_title,
     FeatureHighlight.androidFixes => t.android_fixes_title,
     FeatureHighlight.fasterMap => t.faster_map_title,
   };
@@ -60,6 +62,7 @@ enum FeatureHighlight {
     FeatureHighlight.placeSearch => t.place_search_body,
     FeatureHighlight.backupPictures => t.backup_pictures_body,
     FeatureHighlight.largeDuplicates => t.large_duplicates_body,
+    FeatureHighlight.countryNames => t.country_names_body,
     FeatureHighlight.androidFixes => t.android_fixes_body,
     FeatureHighlight.fasterMap => t.faster_map_body,
   };

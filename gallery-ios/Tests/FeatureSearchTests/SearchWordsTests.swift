@@ -67,6 +67,9 @@ struct SearchWordsTests {
     }
     #expect(S.named("people") == S.people && S.named("no such key") == nil)
     #expect(SearchWords.values([.verbatim("Anna"), .verbatim("Ben")], en) == "Anna and Ben")
+    let hu = StringCatalog.shared.strings(AppLocale("hu"))
+    #expect(SearchWords.text(.country("Germany"), hu) == "Németország")
+    #expect(SearchWords.text(.country("The Netherlands"), en) == "The Netherlands", "in English as it is stored")
     #expect(SearchWords.text(.stars(3), en) == "≥ 3 stars" && SearchWords.text(.key("favorites"), en) == "Favorites")
     #expect(SearchWords.date(.month(year: 2024, month: 6), en) == "June 2024" && SearchWords.date(.quick(.thisWeek), en) == "This week")
     #expect(SearchWords.date(.decade(2020), en) == "2020s" && SearchWords.date(.year(2024), en) == "2024")

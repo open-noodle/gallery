@@ -371,7 +371,10 @@ final class ClusterView: MLNAnnotationView {
     badge.frame = CGRect(x: leading ? -6 : Self.side - width + 6, y: -6, width: width, height: 18)
     let m = mark.marker
     let place = m.city.map { city in
-      m.country.map { strings(S.map_marker_for_image, ["city": .text(city), "country": .text($0)]) } ?? city
+      m.country.map { country in
+        let shown = CountryNames.shown(country, in: strings.locale.locale)
+        return strings(S.map_marker_for_image, ["city": .text(city), "country": .text(shown)])
+      } ?? city
     } ?? strings(S.map_marker_with_image)
     accessibilityLabel = count > 1 ? place + ", " + strings(S.items_count, ["count": .number(count)]) : place
   }

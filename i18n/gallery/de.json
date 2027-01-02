@@ -1356,6 +1356,8 @@
   "connect_unverified_network": "Dieses Netzwerk ist neu für die App. {server} ist nicht verschlüsselt, ein anderes Gerät hier könnte also an seiner Stelle antworten. Es wurde noch nichts dorthin gesendet.",
   "connect_welcome": "Willkommen bei {app}",
   "connect_welcome_text": "Deine Fotos liegen auf deinem eigenen Server. Gib seine Adresse ein, um zu beginnen.",
+  "country_names_body": "Suche, Orte und die Details eines Fotos zeigen Länder in der Sprache der App. Über ihren englischen Namen findest du sie weiterhin.",
+  "country_names_title": "Länder in deiner Sprache",
   "create_group": "Gruppe erstellen",
   "create_space": "Geteilten Space erstellen",
   "crop_faces_from_photo": "Gesichter aus dem Foto zuschneiden",

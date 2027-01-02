@@ -14,10 +14,14 @@ struct TypingTests {
     "search_add_to_space": "Add to space", "share": "Share", "favorite": "Favorite", "delete": "Delete",
   ]
 
+  /// The reader's names for the countries, in no language.
+  static let countries = ["Japan": "Nippon", "Portugal": "Lusitania"]
+
   static let words = TypingWords(
     name: { text in
       switch text {
       case let .verbatim(name): name
+      case let .country(name): countries[name] ?? name
       case let .key(key): names[key] ?? key
       case let .stars(n): "\(n) stars"
       case let .date(date): "\(date)"
@@ -218,7 +222,16 @@ struct TypingTests {
     chosen.filters.place = SearchPlace(country: "Japan", city: "Kyoto")
     #expect(section("filters", sections("kyoto", Self.context { $0.state = chosen }))?.items.first?.isChosen == true)
     // Cities name their country under them.
-    #expect(section("filters", sections("kyoto"))?.items.first?.subtitle == .plain(.verbatim("Japan")))
+    #expect(section("filters", sections("kyoto"))?.items.first?.subtitle == .plain(.country("Japan")))
+  }
+
+  /// A country is found by the reader's name for it and by the stored one, which its filter keeps.
+  @Test func countriesByEitherName() {
+    for typed in ["nippon", "japan"] {
+      let row = section("filters", sections(typed))?.items.first { $0.title == .plain(.country("Japan")) }
+      #expect(row?.primary == .addFilter(.places, WidgetOption(id: "Japan", label: .country("Japan"), count: 220)), "\(typed)")
+      #expect(row?.name?.lowercased() == typed, "the name it was found by, which Return goes by")
+    }
   }
 
   /// Given a "family" tag, when "fam" is typed, then the tag found by the start of its name comes first, and Favorites, found

@@ -59,6 +59,8 @@ public struct SearchPlace: Hashable, Sendable {
   }
 
   public var label: String { city ?? state ?? country ?? "" }
+  /// The same for the screen, which says a country in the reader's language.
+  public var text: WidgetText { city == nil && state == nil ? .country(country ?? "") : .verbatim(label) }
 }
 
 /// A make alone is any model of it.

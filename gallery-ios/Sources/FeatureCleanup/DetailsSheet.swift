@@ -53,7 +53,9 @@ struct DetailsSheet: View {
           let taken = model.words.taken(model.asset)
           row(tr(S.date), [taken.date, taken.time].compactMap { $0 }.joined(separator: " "))
           if let place = model.place { row(tr(S.cleanup_photo), place) }
-          if let city = model.details?.place ?? model.asset.city { row(tr(S.location), city) }
+          // A city alone is no country, whatever it is called.
+          let there = model.details?.place.map { CountryNames.placeLabel($0, in: tr.locale.locale) }
+          if let there = there ?? model.asset.city { row(tr(S.location), there) }
           if let people = model.details?.people, !people.isEmpty { row(tr(S.people), people.joined(separator: ", ")) }
           if let albums = model.details?.albums, !albums.isEmpty { row(tr(S.albums), albums.joined(separator: " · ")) }
           if let signal = model.signal { row(tr(S.cleanup_hints), signal) }

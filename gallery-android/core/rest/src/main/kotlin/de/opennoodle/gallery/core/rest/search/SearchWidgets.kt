@@ -99,6 +99,9 @@ sealed interface WidgetText {
   /** A name from the library, shown as it is. */
   data class Verbatim(val text: String) : WidgetText
 
+  /** A country, by the English name the server stores: the screen says it in the reader's language. */
+  data class Country(val name: String) : WidgetText
+
   /** A string key of `i18n`. */
   data class Key(val key: String) : WidgetText
 
@@ -122,8 +125,13 @@ data class WidgetOption(
   val symbol: SearchSymbol? = null,
   val parent: String? = null,
 ) {
-  /** A verbatim label as it reads. */
-  val name: String get() = (label as? WidgetText.Verbatim)?.text.orEmpty()
+  /** A verbatim label as it reads, a country as the server stores it. */
+  val name: String
+    get() = when (label) {
+      is WidgetText.Verbatim -> label.text
+      is WidgetText.Country -> label.name
+      else -> ""
+    }
 }
 
 /** One active value in the field: removable on its own. [id] says which value: a person's filter id, a tag's id, a text's input. */
@@ -166,6 +174,8 @@ data class SearchWidget(
   private val listing: (Options) -> List<WidgetOption>? = { emptyList() },
   private val choosing: (Filters) -> Set<String> = { emptySet() },
   private val selecting: (WidgetOption, Filters) -> Filters = { _, f -> f },
+  /** What an option's parent says, by its id: a country, or a make as it is. */
+  internal val parentText: (String) -> WidgetText = WidgetText::Verbatim,
   private val without: (Options) -> Int? = { null },
   private val activeSymbol: (Filters) -> SearchSymbol? = { null },
   /** Null: the answer lacks this widget's dimension, which hides it (fail closed). */
@@ -409,7 +419,7 @@ private fun nonBlank(text: String?): String? = text?.trim()?.takeIf { it.isNotEm
 
 private fun PersonPick.face(): PersonFace? = profileId?.let { PersonFace(it, profileType, profileSpaceId) }
 
-private fun PlacePick.label(): String = city ?: state ?: country ?: ""
+private fun PlacePick.text(): WidgetText = (city ?: state)?.let(WidgetText::Verbatim) ?: WidgetText.Country(country.orEmpty())
 
 private fun mediaKey(media: MediaFilter) = if (media == MediaFilter.Videos) "filter_sheet_media_videos" else "filter_sheet_media_photos"
 
@@ -495,10 +505,10 @@ private object Catalogue {
     customSizes = setOf(WidgetSize.Small, WidgetSize.Medium, WidgetSize.Large), customPicker = true, searchable = true,
     optionsFrom = SearchWidget.OptionsFrom.Server,
     active = { it.place != null }, clearing = { it.copy(place = null) },
-    tokening = { f -> listOfNotNull(f.place?.let { FieldToken(SearchWidgetId.Places, "place", WidgetText.Verbatim(it.label())) }) },
+    tokening = { f -> listOfNotNull(f.place?.let { FieldToken(SearchWidgetId.Places, "place", it.text()) }) },
     listing = { o ->
       o.countries?.flatMap { country ->
-        listOf(WidgetOption(country.country, WidgetText.Verbatim(country.country), country.count)) +
+        listOf(WidgetOption(country.country, WidgetText.Country(country.country), country.count)) +
           country.cities.orEmpty().map { WidgetOption(joined(country.country, it.city), WidgetText.Verbatim(it.city), it.count, parent = country.country) }
       }
     },
@@ -508,6 +518,7 @@ private object Catalogue {
       val tapped = PlacePick(country = country, city = city)
       f.copy(place = if (f.place?.country == country && f.place.city == city) null else tapped)
     },
+    parentText = WidgetText::Country,
     has = { a, _ -> a.hasPlaces },
   )
 

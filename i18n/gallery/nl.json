@@ -1355,6 +1355,8 @@
   "connect_unverified_network": "Dit netwerk is nieuw voor de app. {server} is niet versleuteld, dus een ander apparaat kan hier in zijn plaats antwoorden. Er is nog niets naartoe gestuurd.",
   "connect_welcome": "Welkom bij {app}",
   "connect_welcome_text": "Je foto's staan op je eigen server. Vul het adres in om te beginnen.",
+  "country_names_body": "Zoeken, Plaatsen en de details van een foto tonen landen in de taal van de app. Je vindt ze ook nog op hun Engelse naam.",
+  "country_names_title": "Landen in je eigen taal",
   "create_group": "Groep aanmaken",
   "create_space": "Gedeelde Space aanmaken",
   "crop_faces_from_photo": "Gezichten uit de foto bijsnijden",

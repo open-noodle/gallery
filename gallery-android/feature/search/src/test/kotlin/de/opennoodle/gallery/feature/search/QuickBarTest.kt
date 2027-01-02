@@ -222,6 +222,17 @@ class QuickBarTest {
     compose.waitUntil(5_000) { model.state.value.filters.place == null }
   }
 
+  @Test @Config(qualifiers = "+hu") fun `in another language a country is said and found in it, and the filter keeps the name the server stores`() {
+    val model = model()
+    show(model)
+    compose.onNodeWithTag("quick-places").performClick()
+    compose.waitUntil(5_000) { model.options.value.countries != null }
+    compose.onNodeWithTag("picker-search").performTextInput("japán")
+    compose.onNodeWithTag("place-Portugal").assertDoesNotExist()
+    compose.onNodeWithTag("place-Japan").assertTextContains("Japán").performClick()
+    compose.waitUntil(5_000) { model.state.value.filters.place == PlacePick("Japan") }
+  }
+
   @Test fun `Text has three fields, the file name and description shut during a text search`() {
     settings = Settings(SearchSettings(searchLayout = layout("text")))
     val model = model(state = SearchState().submit("dogs"))

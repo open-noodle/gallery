@@ -1358,6 +1358,8 @@
   "connect_unverified_network": "此网络对应用来说是新的。{server} 未加密，此处的其他设备可能会冒充它应答。尚未向其发送任何内容。",
   "connect_welcome": "欢迎使用 {app}",
   "connect_welcome_text": "您的照片存放在您自己的服务器上。输入其地址即可开始。",
+  "country_names_body": "搜索、地点和照片详情会以应用的语言显示国家。你仍然可以用英文名称找到它们。",
+  "country_names_title": "以你的语言显示国家",
   "create_group": "创建群组",
   "create_space": "创建共享 Space",
   "crop_faces_from_photo": "从照片中裁剪人脸",

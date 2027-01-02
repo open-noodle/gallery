@@ -559,7 +559,7 @@ private fun MonthCells(c: WidgetContext, year: Int, date: DateFilter?) {
 @Composable
 private fun PlacesContent(c: WidgetContext) {
   Column(Modifier.fillMaxSize(), Arrangement.spacedBy(4.dp)) {
-    Header(c, value = if (c.size == WidgetSize.Small) null else c.filters.place?.let { it.city ?: it.country })
+    Header(c, value = if (c.size == WidgetSize.Small) null else c.widget.tokens(c.filters).firstOrNull()?.let { c.words.text(it.text) })
     val all = c.all
     if (all == null) {
       SkeletonLines(3)

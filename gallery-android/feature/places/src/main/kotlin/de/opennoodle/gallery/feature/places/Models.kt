@@ -48,6 +48,7 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import java.text.Collator
+import java.util.Locale
 
 /** What the server says of maps. [isOff]: it has them turned off, which is not the same as not being known. */
 @Immutable
@@ -166,7 +167,9 @@ class MapModel(
 
   private val view = MutableStateFlow<View?>(null)
   private val covered = MutableStateFlow(false)
-  private val typed = MutableStateFlow("")
+  private data class Typed(val text: String, val locale: Locale)
+
+  private val typed = MutableStateFlow(Typed("", Locale.ENGLISH))
 
   /** What [found] found last, which the list is read by. */
   private val places = MutableStateFlow<Set<String>?>(null)
@@ -177,7 +180,7 @@ class MapModel(
     val read = filter.flatMapLatest { collections.places.markers(it) }.distinctUntilChanged { a, b -> a === b }
     var last: Found? = null
     combine(read, typed, ::Pair).conflate().collect { (all, typed) ->
-      val places = mapPlacesMatching(all, typed)
+      val places = mapPlacesMatching(all, typed.text, typed.locale)
       // Letters that name the same places change nothing.
       if (last?.all === all && last?.places == places) return@collect
       emit(Found(all, places, MarkerIndex(markersIn(all, places))).also { last = it })
@@ -215,9 +218,9 @@ class MapModel(
     if (!covered.value) view.value = View(bounds, zoom)
   }
 
-  /** What the map's search holds; null or blank: every photo. */
-  fun search(text: String?) {
-    typed.value = text.orEmpty()
+  /** What the map's search holds; null or blank: every photo. A country is found by its name in [locale] too. */
+  fun search(text: String?, locale: Locale = Locale.ENGLISH) {
+    typed.value = Typed(text.orEmpty(), locale)
   }
 
   /** Another page lies over this one. */

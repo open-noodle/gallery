@@ -227,10 +227,19 @@ class SearchWidgetsTest {
     assertEquals(listOf(null, SearchSymbol.Pets), SearchWidgetId.People.descriptor.options(loaded)!!.map { it.symbol })
     assertEquals(listOf("Japan", "Japan\u001FKyoto"), SearchWidgetId.Places.descriptor.options(loaded)!!.map { it.id })
     assertEquals(listOf(null, "Japan"), SearchWidgetId.Places.descriptor.options(loaded)!!.map { it.parent })
+    assertEquals(listOf(WidgetText.Country("Japan"), WidgetText.Verbatim("Kyoto")), SearchWidgetId.Places.descriptor.options(loaded)!!.map { it.label })
     assertEquals(listOf("Sony", "Sony\u001FA7"), SearchWidgetId.Camera.descriptor.options(loaded)!!.map { it.id })
     assertEquals(listOf("2024", "2023"), SearchWidgetId.When.descriptor.options(loaded)!!.map { it.id })
     assertEquals(listOf("image", "video"), SearchWidgetId.MediaType.descriptor.options(loaded)!!.map { it.id })
     assertEquals(listOf("inAlbum", "notInAlbum"), SearchWidgetId.Albums.descriptor.options(loaded)!!.map { it.id })
+  }
+
+  @Test
+  fun `a chosen country is said as one, a city as it is`() {
+    fun token(place: PlacePick) = SearchWidgetId.Places.descriptor.tokens(Filters(place = place)).single().text
+    assertEquals(WidgetText.Country("Japan"), token(PlacePick("Japan")))
+    assertEquals(WidgetText.Verbatim("Kyoto"), token(PlacePick("Japan", city = "Kyoto")))
+    assertEquals(WidgetText.Verbatim("Bavaria"), token(PlacePick("Germany", state = "Bavaria")))
   }
 
   @Test

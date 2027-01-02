@@ -5,11 +5,13 @@ import de.opennoodle.gallery.core.api.MapMarkers
 import de.opennoodle.gallery.core.api.Person
 import de.opennoodle.gallery.core.api.Place
 import de.opennoodle.gallery.core.api.Space
+import de.opennoodle.gallery.core.model.CountryNames
 import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.core.model.SpaceRole
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import java.util.Locale
 
 // The four lists' search (iOS `searchAlbums`, `searchSpaces`, `peopleMatching`, `placesMatching`): each
 // list is matched with `ListMatch` in the order it is sorted in, and the one list searched at a time is held by [ListSearch].
@@ -57,22 +59,26 @@ fun spaceMembers(spaces: List<Space>, viewer: RemoteId?): List<ListPerson> = Lis
 fun peopleMatching(people: List<Person>, typed: String): List<Person> =
   ListMatch.kept(people, typed) { if (it.hasName) listOf(it.name) else emptyList() }
 
-/** Cities by their own name or their country's, in the list's order. */
-fun placesMatching(places: List<Place>, typed: String): List<Place> = ListMatch.kept(places, typed) { listOfNotNull(it.city, it.country) }
+/** Cities by their own name or their country's, in English or as a reader of [locale] says it, in the list's order. */
+fun placesMatching(places: List<Place>, typed: String, locale: Locale = Locale.ENGLISH): List<Place> = ListMatch.kept(places, typed) { place ->
+  listOfNotNull(place.city, place.country, place.country?.let { CountryNames.shown(it, locale) })
+}
 
 /**
  * The map's search (iOS `mapPlacesMatching`): which cities and countries of [markers] what is [typed] names, matched as the Places
  * page matches them. Null with nothing typed: every photo shows, those the server named no place for too. The pins and the photos
  * listed below them are both narrowed by these names, so they are always the same photos.
  */
-fun mapPlacesMatching(markers: MapMarkers, typed: String): Set<String>? {
+fun mapPlacesMatching(markers: MapMarkers, typed: String, locale: Locale = Locale.ENGLISH): Set<String>? {
   if (Fuzzy.isBlank(typed)) return null
-  val names = LinkedHashSet<String>()
+  val cities = LinkedHashSet<String>()
+  val countries = LinkedHashSet<String>()
   for (i in 0 until markers.size) {
-    markers.city(i)?.let(names::add)
-    markers.country(i)?.let(names::add)
+    markers.city(i)?.let(cities::add)
+    markers.country(i)?.let(countries::add)
   }
-  return ListMatch.kept(names.toList(), typed) { listOf(it) }.toSet()
+  return ListMatch.kept(cities.toList(), typed) { listOf(it) }.toSet() +
+    ListMatch.kept(countries.toList(), typed) { listOf(it, CountryNames.shown(it, locale)) }
 }
 
 /** The photos taken in one of [places], by the city or the country; null is all of them. */

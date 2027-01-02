@@ -22,6 +22,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.Locale
 
 /** List search on the four lists (iOS `AlbumsListSearchTests`, `PeopleListSearchTests`, `ListSearchTests`). */
 class ListListsTest {
@@ -111,6 +112,11 @@ class ListListsTest {
     assertEquals(listOf("Kyoto"), placesMatching(all, "kyto").map { it.city })
     assertEquals(listOf("Zürich"), placesMatching(all, "zurich").map { it.city })
     assertEquals(4, placesMatching(all, "").size)
+    val hungarian = Locale.forLanguageTag("hu")
+    val abroad = listOf(place("Berlin", "Germany"), place("Kyoto", "Japan"))
+    assertEquals("the country as the reader calls it", listOf("Berlin"), placesMatching(abroad, "németország", hungarian).map { it.city })
+    assertEquals("and as it is stored", listOf("Berlin"), placesMatching(abroad, "germany", hungarian).map { it.city })
+    assertEquals(emptyList<String>(), placesMatching(abroad, "németország").map { it.city })
   }
 
   @Test
@@ -128,6 +134,11 @@ class ListListsTest {
     assertEquals(listOf(3L), rows("kyto"))
     assertEquals("no place is not the same as nothing typed", emptySet<String>(), mapPlacesMatching(all, "dog"))
     assertEquals(emptyList<Long>(), rows("dog"))
+    val abroad = photos("Berlin" to "Germany", "Turkey" to "United States")
+    val hungarian = Locale.forLanguageTag("hu")
+    assertEquals("by the reader's name, told by the stored one", setOf("Germany"), mapPlacesMatching(abroad, "németország", hungarian))
+    assertEquals(setOf("Germany"), mapPlacesMatching(abroad, "germany", hungarian))
+    assertEquals("a city is no country of the same name", emptySet<String>(), mapPlacesMatching(abroad, "törökország", hungarian))
     assertEquals(listOf("Lisbon", "Porto"), markersIn(all, setOf("Portugal")).let { found -> List(found.size) { found.city(it) } })
   }
 

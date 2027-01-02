@@ -1,6 +1,7 @@
 package de.opennoodle.gallery.feature.search
 
 import de.opennoodle.gallery.core.api.PeopleFilter
+import de.opennoodle.gallery.core.model.CountryNames
 import de.opennoodle.gallery.core.rest.search.CountryOption
 import de.opennoodle.gallery.core.rest.search.CityOption
 import de.opennoodle.gallery.core.rest.search.DateFilter
@@ -12,6 +13,7 @@ import de.opennoodle.gallery.core.rest.search.PersonPick
 import de.opennoodle.gallery.core.rest.search.PlacePick
 import de.opennoodle.gallery.core.rest.search.SuggestionMatcher
 import de.opennoodle.gallery.core.rest.search.WidgetOption
+import java.util.Locale
 
 // What the pickers list (iOS `SearchSheets.swift`), from the options already loaded: nothing here asks the
 // server. Pure, so it runs on the JVM.
@@ -110,23 +112,26 @@ class PeopleChoices(
 
 /**
  * The Places picker: countries with counts, each opening its cities. What is typed opens a country at the cities it matches
- * ("kyo" opens Japan at Kyoto), or keeps a country that matches itself. Tapping the chosen place again clears it.
+ * ("kyo" opens Japan at Kyoto), or keeps a country that matches itself. Tapping the chosen place again clears it. A country is listed
+ * under its name in [locale], and found by that and by the stored one.
  */
-class PlacesChoices(countries: List<CountryOption>?, place: PlacePick?, open: Set<String>, byName: Boolean, typed: String, matcher: PickerMatcher = FuzzyMatcher) {
-  class Row(val country: CountryOption, val cities: List<CityOption>, val isOpen: Boolean, val isSelected: Boolean, val canOpen: Boolean)
+class PlacesChoices(countries: List<CountryOption>?, place: PlacePick?, open: Set<String>, byName: Boolean, typed: String, matcher: PickerMatcher = FuzzyMatcher, locale: Locale = Locale.ENGLISH) {
+  /** [name] is what the reader sees; [country] has the stored one. */
+  class Row(val country: CountryOption, val name: String, val cities: List<CityOption>, val isOpen: Boolean, val isSelected: Boolean, val canOpen: Boolean)
 
   val isLoading = countries == null
   val rows: List<Row>
 
   init {
     val isTyped = matcher.words(typed).isNotEmpty()
-    val ordered = countries.orEmpty().let { if (byName) byFoldedName(it) { c -> c.country } else it }
+    val ordered = countries.orEmpty().let { if (byName) byFoldedName(it) { c -> CountryNames.shown(c.country, locale) } else it }
     rows = ordered.mapNotNull { country ->
+      val name = CountryNames.shown(country.country, locale)
       val cities = country.cities.orEmpty().let { if (byName) byFoldedName(it) { c -> c.city } else it }
       val hits = if (isTyped) cities.filter { matcher.matches(it.city, typed) } else emptyList()
-      if (!matcher.matches(country.country, typed) && hits.isEmpty()) return@mapNotNull null
+      if (!matcher.matches(name, typed) && !matcher.matches(country.country, typed) && hits.isEmpty()) return@mapNotNull null
       Row(
-        country, hits.ifEmpty { cities }, hits.isNotEmpty() || country.country in open,
+        country, name, hits.ifEmpty { cities }, hits.isNotEmpty() || country.country in open,
         isSelected = place?.country == country.country && place.city == null, canOpen = cities.isNotEmpty(),
       )
     }

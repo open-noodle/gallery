@@ -9,6 +9,7 @@ import de.opennoodle.gallery.core.api.MemoryKind
 import de.opennoodle.gallery.ui.design.strings.StringsLoader
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.time.LocalDate
@@ -63,6 +64,10 @@ class MemoryWordsTest {
     assertEquals("Autumn 2025", rule("season_recap", mapOf("season" to "autumn"), mapOf("seasonYear" to 2025)))
     assertEquals("Your trip to Paris, France", rule("trip_anniversary", mapOf("placeLabel" to "Paris, France")))
     assertEquals("Recent trip to Paris, France", rule("recent_trip", mapOf("placeLabel" to "Paris, France")))
+    for (trip in listOf("trip_anniversary", "recent_trip")) {
+      val title = rule(trip, mapOf("placeLabel" to "Lausanne, Switzerland"), language = "de")
+      assertTrue(title, "Lausanne, Schweiz" in title)
+    }
     assertEquals("Happy birthday, Alice", rule("birthday", mapOf("personName" to "Alice", "variant" to "across_years")))
     assertEquals("Favorite moments from July 2023", rule("favorites_throwback", numbers = mapOf("year" to 2023, "month" to 7)))
     assertEquals("On this day in Rome", rule("on_this_day_place", mapOf("city" to "Rome")))

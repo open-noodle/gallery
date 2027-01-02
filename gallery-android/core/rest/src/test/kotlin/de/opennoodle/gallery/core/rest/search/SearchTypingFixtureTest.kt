@@ -63,6 +63,7 @@ object TypingRender {
 
   fun raw(text: WidgetText): String = when (text) {
     is WidgetText.Verbatim -> "verbatim ${text.text}"
+    is WidgetText.Country -> "country ${text.name}"
     is WidgetText.Key -> "key ${text.key}"
     is WidgetText.Stars -> "stars ${text.stars}"
     is WidgetText.Date -> "date ${date(text.date)}"
@@ -170,6 +171,7 @@ object SearchTypingRunner : SuiteRunner {
     return TypingWords({ text ->
       when (text) {
         is WidgetText.Verbatim -> text.text
+        is WidgetText.Country -> names[text.name] ?: text.name
         is WidgetText.Key -> names[text.key] ?: text.key
         is WidgetText.Stars -> "${text.stars} stars"
         is WidgetText.Date -> TypingRender.date(text.date)

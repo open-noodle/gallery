@@ -54,6 +54,7 @@ extension SearchWords {
   public static func text(_ text: WidgetText, _ tr: Strings) -> String {
     switch text {
     case let .verbatim(words): words
+    case let .country(name): CountryNames.shown(name, in: tr.locale.locale)
     case let .key(name): key(name, tr)
     case let .stars(n): tr(S.filter_chip_rating, ["rating": .number(n)])
     case let .date(date): self.date(date, tr)

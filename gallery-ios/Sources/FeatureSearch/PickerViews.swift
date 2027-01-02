@@ -255,7 +255,8 @@ struct PlacesPicker: View {
   var body: some View {
     let place = c.filters.place
     let open = opened ?? PlacesSheet.initiallyOpen(place)
-    let sheet = PlacesSheet(c.options.lists.countries, place: place, open: open, sort: c.model.prefs.placesSort, typed: c.typed)
+    let sheet = PlacesSheet(c.options.lists.countries, place: place, open: open, sort: c.model.prefs.placesSort, typed: c.typed,
+      locale: tr.locale.locale)
     List {
       if c.options.lists.countries == nil {
         SkeletonRows()
@@ -263,7 +264,7 @@ struct PlacesPicker: View {
         ContentUnavailableView.search(text: c.typed).listRowBackground(Color.clear)
       } else {
         ForEach(sheet.rows, id: \.country.name) { row in
-          line(row.country.name, row.country.count, chosen: row.isSelected, depth: 0) {
+          line(row.name, row.country.count, chosen: row.isSelected, depth: 0) {
             c.model.filters { $0.place = PlacesSheet.toggled(SearchPlace(country: row.country.name), $0.place) }
           } more: {
             if row.canOpen || (row.country.cities == nil && !c.options.hasCounts) {
