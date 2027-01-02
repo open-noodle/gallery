@@ -29,6 +29,7 @@ import { asHumanReadable } from 'src/utils/bytes.js';
 import { mimeTypes } from 'src/utils/mime-types.js';
 import {
   isDuplicateDetectionEnabled,
+  isFaceSuggestionEnabled,
   isFacialRecognitionEnabled,
   isOcrEnabled,
   isSmartSearchEnabled,
@@ -164,6 +165,7 @@ export class ServerService extends BaseService {
       ...spatialSceneServerFeatures(machineLearning),
       dataSaverVideo: ffmpeg.dataSaver.enabled,
       rawUpload: true,
+      faceReview: isFaceSuggestionEnabled(machineLearning),
     };
   }
 

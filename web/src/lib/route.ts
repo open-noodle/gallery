@@ -120,6 +120,7 @@ export const Route = {
   // people
   people: () => '/people',
   managePeople: () => '/people/manage',
+  faceReview: () => '/people/review',
   viewPerson: ({ id }: { id: string }, params?: { previousRoute?: string; action?: 'merge' }) =>
     `/people/${id}` + asQueryString(params),
   viewSpacePerson: (spaceId: string, personId: string, params?: { previousRoute?: string; action?: 'merge' }) =>

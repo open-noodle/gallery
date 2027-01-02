@@ -7,6 +7,7 @@ import { SharedSpaceController } from 'src/controllers/shared-space.controller.j
 import { StorageMigrationController } from 'src/controllers/storage-migration.controller.js';
 import { UserGroupController } from 'src/controllers/user-group.controller.js';
 import { CleanupController } from 'src/gallery/controllers/cleanup.controller.js';
+import { FaceReviewController } from 'src/gallery/controllers/face-review.controller.js';
 import { FutoBackupsAdminController } from 'src/gallery/controllers/futo-backups-admin.controller.js';
 import { GalleryAlbumController } from 'src/gallery/controllers/gallery-album.controller.js';
 import { GalleryAssetController } from 'src/gallery/controllers/gallery-asset.controller.js';
@@ -21,6 +22,7 @@ import { GalleryRawUploadController } from 'src/gallery/controllers/raw-upload.c
 import { SpatialSceneAdminController } from 'src/gallery/controllers/spatial-scene-admin.controller.js';
 import { CleanupRepository } from 'src/gallery/repositories/cleanup.repository.js';
 import { DataSaverVideoRepository } from 'src/gallery/repositories/data-saver-video.repository.js';
+import { FaceReviewRepository } from 'src/gallery/repositories/face-review.repository.js';
 import { FaceSearchRepository } from 'src/gallery/repositories/face-search.repository.js';
 import { FilterSuggestionRepository } from 'src/gallery/repositories/filter-suggestion.repository.js';
 import { FutoBackupsRepository } from 'src/gallery/repositories/futo-backups.repository.js';
@@ -46,6 +48,7 @@ import { AssetVisibilityTransitionService } from 'src/gallery/services/asset-vis
 import { CleanupService } from 'src/gallery/services/cleanup.service.js';
 import { DataSaverVideoService } from 'src/gallery/services/data-saver-video.service.js';
 import { FaceIdentityMaintenanceService } from 'src/gallery/services/face-identity-maintenance.service.js';
+import { FaceReviewService } from 'src/gallery/services/face-review.service.js';
 import { GalleryAlbumService } from 'src/gallery/services/gallery-album.service.js';
 import { GalleryAssetService } from 'src/gallery/services/gallery-asset.service.js';
 import { GalleryPeopleService } from 'src/gallery/services/gallery-people.service.js';
@@ -92,6 +95,7 @@ export const galleryControllers = [
   ClassificationController,
   CleanupController,
   FaceRepairAdminController,
+  FaceReviewController,
   FaceSuggestionController,
   FutoBackupsAdminController,
   GalleryAlbumController,
@@ -149,6 +153,7 @@ export const galleryRepositories = [
   DataSaverVideoRepository,
   VideoFaceRepository,
   PersonCoverRepository,
+  FaceReviewRepository,
 ];
 
 export const galleryServices = [
@@ -160,6 +165,7 @@ export const galleryServices = [
   CleanupService,
   FaceIdentityMaintenanceService,
   FaceRepairService,
+  FaceReviewService,
   FaceSuggestionService,
   GalleryAlbumService,
   GalleryAssetService,

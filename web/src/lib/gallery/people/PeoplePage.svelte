@@ -13,6 +13,7 @@
   import Dropdown from '#lib/elements/Dropdown.svelte';
   import { unidentifiedPeoplePhotosHref } from '#lib/gallery/filter-panel/unidentified-people.ts';
   import { isSpaceEditor, updatePersonName } from '#lib/gallery/people/person.service.ts';
+  import FaceReviewButton from '#lib/gallery/people/review/FaceReviewButton.svelte';
   import { searchPeopleWithSharedSpaces } from '#lib/gallery/people/space-person-name-merge.ts';
   import { getAllSpacesQuery } from '#lib/gallery/spaces/space.query.ts';
   import { PeopleFilterBy, PeopleSortBy, peopleViewSettings } from '#lib/gallery/stores/preferences.store.ts';
@@ -23,6 +24,7 @@
   import { queryClient } from '#lib/queries/client.ts';
   import { Route } from '#lib/route.ts';
   import { getPersonActions } from '#lib/services/person.service.ts';
+  import { mediaQueryManager } from '#lib/stores/media-query-manager.svelte.ts';
   import { locale } from '#lib/stores/preferences.store.ts';
   import { websocketEvents } from '#lib/stores/websocket.ts';
   import { handlePromiseError } from '#lib/utils.ts';
@@ -54,6 +56,7 @@
     mdiAccountQuestionOutline,
     mdiDotsVertical,
     mdiEyeOutline,
+    mdiFaceRecognition,
     mdiPaw,
     mdiSortAlphabeticalAscending,
     mdiSortNumericDescending,
@@ -423,6 +426,10 @@
     canEditPersonalProfile: isPersonalPrimary(person),
   });
 
+  // On a narrower window the title needs the room, so Review faces goes into the menu.
+  const hasHeaderRoom = $derived(mediaQueryManager.minLg);
+  const canReviewFaces = $derived(!!featureFlagsManager.valueOrUndefined?.faceReview);
+
   const onNameChangeSubmit = async (name: string, targetPerson: PersonResponseDto) => {
     editingPerson = targetPerson;
     newName = name;
@@ -526,7 +533,7 @@
     {#if hasPeopleControls}
       <div class="flex items-center justify-center gap-2">
         <div class="hidden sm:block">
-          <div class="h-10 w-40 xl:w-80">
+          <div class="h-10 w-28 md:w-40 xl:w-64">
             <SearchPeople
               bind:this={searchPeopleElement}
               type="searchBar"
@@ -553,7 +560,13 @@
           onSelect={(sortBy) => handlePromiseError(handleSortChange(sortBy))}
           render={(sortBy) => ({ title: peopleSortByNames[sortBy], icon: peopleSortIcons[sortBy] })}
         />
+        {#if canReviewFaces && hasHeaderRoom}
+          <FaceReviewButton />
+        {/if}
         <ButtonContextMenu icon={mdiDotsVertical} title={$t('menu')} align="top-right" direction="left" size="medium">
+          {#if canReviewFaces && !hasHeaderRoom}
+            <MenuOption href={Route.faceReview()} icon={mdiFaceRecognition} text={$t('face_review')} />
+          {/if}
           <MenuOption
             href={unidentifiedPeoplePhotosHref()}
             icon={mdiAccountQuestionOutline}

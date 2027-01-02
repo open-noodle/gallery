@@ -15,6 +15,7 @@
       "dataSaverVideo": false,
       "duplicateDetection": false,
       "email": false,
+      "faceReview": true,
       "facialRecognition": false,
       "importFaces": false,
       "localTakenRange": true,

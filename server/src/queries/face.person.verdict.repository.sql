@@ -491,6 +491,79 @@ where
       "person_pet"."personGroupId" = "person"."personGroupId"
   )
 
+-- FacePersonVerdictRepository.getPendingForOwner
+select
+  "fpv"."assetFaceId" as "assetFaceId",
+  "fpv"."distance" as "distance",
+  "person"."personGroupId" as "personId"
+from
+  "face_person_verdict" as "fpv"
+  inner join "asset_face" as "af" on "af"."id" = "fpv"."assetFaceId"
+  inner join "asset" on "asset"."id" = "af"."assetId"
+  inner join "person" on "person"."personGroupId" = "fpv"."personGroupId"
+where
+  "fpv"."status" = $1
+  and "person"."ownerId" = $2
+  and "asset"."ownerId" = $3
+  and BTRIM("person"."name") <> $4
+  and "person"."isHidden" = $5
+  and not EXISTS (
+    SELECT
+    FROM
+      "person_pet"
+    WHERE
+      "person_pet"."personGroupId" = "person"."personGroupId"
+  )
+  and "fpv"."distance" > $6
+  and "fpv"."distance" <= $7
+  and "af"."personGroupId" is null
+  and "af"."deletedAt" is null
+  and "af"."isVisible" is true
+  and "asset"."deletedAt" is null
+  and "asset"."isOffline" is false
+  and "asset"."visibility" in ($8, $9)
+  and not exists (
+    select
+    from
+      "face_identity_face" as "fif"
+    where
+      "fif"."assetFaceId" = "fpv"."assetFaceId"
+      and "fif"."source" = $10
+  )
+  and not exists (
+    select
+    from
+      "face_person_verdict" as "neg"
+    where
+      "neg"."assetFaceId" = "fpv"."assetFaceId"
+      and "neg"."status" in ($11, $12)
+      and (
+        "neg"."personGroupId" = "person"."personGroupId"
+        or "neg"."identityId" = (
+          SELECT
+            "person_identity"."identityId"
+          FROM
+            "person_identity"
+          WHERE
+            "person_identity"."personGroupId" = "person"."personGroupId"
+        )
+      )
+  )
+order by
+  "fpv"."distance" asc,
+  "fpv"."id" asc
+
+-- FacePersonVerdictRepository.getPendingPersonIds
+select
+  "person"."personGroupId"
+from
+  "face_person_verdict"
+  inner join "person" on "person"."personGroupId" = "face_person_verdict"."personGroupId"
+where
+  "person"."ownerId" = $1
+  and "face_person_verdict"."assetFaceId" = $2
+  and "face_person_verdict"."status" = $3
+
 -- FacePersonVerdictRepository.getPendingForSpacePerson
 select
   "shared_space_person"."id",

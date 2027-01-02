@@ -29,7 +29,7 @@ import PeoplePage from './PeoplePage.svelte';
 const { gotoMock, featureFlagsMock } = vi.hoisted(() => {
   return {
     gotoMock: vi.fn(),
-    featureFlagsMock: { value: { peopleStatistics: true } },
+    featureFlagsMock: { value: { peopleStatistics: true }, valueOrUndefined: { faceReview: false } },
   };
 });
 
@@ -1076,5 +1076,52 @@ describe('Global people page', () => {
 
     await getInputByValue('Carol');
     expect(nameValues()).toEqual(['Alice', 'Bob', 'Carol']);
+  });
+
+  describe('header', () => {
+    const menu = () => page.getByRole('button', { name: 'menu', exact: true });
+    const items = () =>
+      page
+        .getByRole('menuitem')
+        .elements()
+        .map((item) => item.textContent?.trim());
+
+    beforeEach(() => {
+      featureFlagsMock.valueOrUndefined.faceReview = true;
+    });
+
+    afterEach(async () => {
+      featureFlagsMock.valueOrUndefined.faceReview = false;
+      await page.viewport(1280, 720);
+    });
+
+    it('keeps Review faces beside the menu where there is room', async () => {
+      await page.viewport(1280, 720);
+      await renderPage();
+      await expect.element(page.getByTestId('face-review-link')).toHaveAttribute('href', '/people/review');
+      await menu().click();
+      expect(items()).toContain('show_and_hide_people');
+      expect(items()).not.toContain('face_review');
+    });
+
+    it('moves Review faces into the menu on a phone', async () => {
+      await page.viewport(390, 800);
+      await renderPage();
+      expect(page.getByTestId('face-review-link').query()).toBeNull();
+      await menu().click();
+      await expect
+        .element(page.getByRole('menuitem', { name: 'face_review' }))
+        .toHaveAttribute('href', '/people/review');
+      expect(items()).toContain('show_and_hide_people');
+    });
+
+    it('offers no review while face suggestions are off', async () => {
+      featureFlagsMock.valueOrUndefined.faceReview = false;
+      await page.viewport(390, 800);
+      await renderPage();
+      await menu().click();
+      expect(items()).toContain('show_and_hide_people');
+      expect(items()).not.toContain('face_review');
+    });
   });
 });

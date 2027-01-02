@@ -50,6 +50,45 @@ Each action button shows its key. Press <kbd>?</kbd> during a review to list the
 | <kbd>o</kbd>              | Open the photo in a new tab |
 | <kbd>Esc</kbd>            | Close the review            |
 
+## Reviewing everyone in one place
+
+**People → Review faces** (in the three-dot menu on a narrow screen) puts all open questions into one queue, so you do not have to visit people one by one. It covers two kinds:
+
+- **Whole groups without a name.** One answer names the group, or merges all of its photos into the person it belongs to.
+- **Single faces**, the same suggestions as on a person's page.
+
+The answers that are likely to sort the most photos come first. Each question shows a few of the unknown faces beside the most similar person, and the next two people as one-tap choices. Select a face to see it in its photo. When nobody is similar enough, the question is **Who is this?**, with a box for a new name that also finds existing people.
+
+| Action           | What it does                                                                                                                        |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| **Same**         | Merges the group into the person, or assigns the face                                                                               |
+| **Different**    | Records that these faces are _not_ this person. A group stays in the queue, for the next most similar person or as **Who is this?** |
+| **Someone else** | Another person, or a new name                                                                                                       |
+| **Hide**         | Hides the group, as on the People page                                                                                              |
+| **Ignore**       | For a single face: stops the asking without judging the match                                                                       |
+| **Skip**         | Decides nothing. The question returns on your next visit                                                                            |
+
+### Undo
+
+A merge cannot be taken back once it is saved, so your last five answers are held back and **Undo** simply never sends them. They are saved as you go on, after a minute without an answer, and when you leave the page or switch to another app. If the browser crashes, the answers it still held are lost and those questions return.
+
+### What is in the queue
+
+Only your own photos and people. Groups need as many faces as the People page asks for (**Minimum faces** in your account settings), hidden people and pets are left out, and similar people are searched up to the **Suggestion max distance**. The suggestions of people in a [Shared Space](shared-spaces.md) stay on their pages. The page is not offered while face suggestions are switched off.
+
+A match is a guess by similarity, not a fact, which is why nothing is ever merged without your answer.
+
+| Key                       | Action                             |
+| ------------------------- | ---------------------------------- |
+| <kbd>s</kbd>              | Same                               |
+| <kbd>d</kbd>              | Different                          |
+| <kbd>1</kbd> <kbd>2</kbd> | One of the next two people         |
+| <kbd>e</kbd>              | Someone else                       |
+| <kbd>h</kbd>              | Hide the group, or ignore the face |
+| <kbd>→</kbd>              | Skip                               |
+| <kbd>u</kbd>              | Undo                               |
+| <kbd>p</kbd>              | Show the whole photo               |
+
 ## Shared Spaces
 
 People in a [Shared Space](shared-spaces.md) work the same way, whether you open the person from inside the space or from the main People view.
