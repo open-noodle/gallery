@@ -1,3 +1,4 @@
+import { descriptionMark } from '#lib/gallery/description-badge/description-badge.ts';
 import type { AssetDescriptor, TimelineAsset, ViewportTopMonth } from '#lib/managers/timeline-manager/types.ts';
 import { locale } from '#lib/stores/preferences.store.ts';
 import { getAssetRatio } from '#lib/utils/asset-utils.ts';
@@ -170,6 +171,7 @@ export const toTimelineAsset = (unknownAsset: AssetResponseDto | TimelineAsset):
     people,
     latitude: assetResponse.exifInfo?.latitude || null,
     longitude: assetResponse.exifInfo?.longitude || null,
+    ...descriptionMark(assetResponse),
   };
 };
 

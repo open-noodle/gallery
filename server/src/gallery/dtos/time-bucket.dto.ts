@@ -6,8 +6,8 @@ import { withSharedFavoritesQuery } from 'src/gallery/dtos/shared-favorites.dto.
 import { hasUnidentifiedPeopleQuery } from 'src/gallery/dtos/unidentified-people.dto.js';
 import { boundedTextFilter, stringToBool } from 'src/validation.js';
 
-// Fork timeline query fields and the fork-only cover response, merged into src/dtos/time-bucket.dto.ts with one spread
-// and one re-export. Leaf module: it imports nothing from src/dtos/time-bucket.dto.ts.
+// Fork timeline query fields, bucket columns and the fork-only cover response, merged into src/dtos/time-bucket.dto.ts
+// with one spread each and one re-export. Leaf module: it imports nothing from src/dtos/time-bucket.dto.ts.
 
 const UUID_PATTERN = '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}';
 const ScopedPersonTokenSchema = z
@@ -85,6 +85,14 @@ export const GalleryTimeBucketQueryExtension = {
     .describe(
       "With albumId and withStacked: a stack's count covers only the stack members this album holds. Otherwise it covers the whole stack.",
     ),
+};
+
+/** TimeBucketAssetResponseDto */
+export const GalleryTimeBucketAssetResponseExtension = {
+  hasDescription: z
+    .array(z.boolean())
+    .optional()
+    .describe('Array indicating whether each asset has a description. Absent when metadata is hidden'),
 };
 
 export const TimeBucketCoverResponseSchema = z

@@ -765,6 +765,7 @@ with
       ) as "ratio",
       "asset_exif"."city",
       "asset_exif"."country",
+      "asset_exif"."description" ~ '\S' as "hasDescription",
       "stack"
     from
       "filtered"
@@ -808,6 +809,7 @@ with
       coalesce(array_agg("thumbhash"), '{}') as "thumbhash",
       coalesce(array_agg("city"), '{}') as "city",
       coalesce(array_agg("country"), '{}') as "country",
+      coalesce(array_agg("hasDescription"), '{}') as "hasDescription",
       coalesce(json_agg("stack"), '[]') as "stack"
     from
       "cte"
@@ -881,7 +883,8 @@ with
         1
       ) as "ratio",
       "asset_exif"."city",
-      "asset_exif"."country"
+      "asset_exif"."country",
+      "asset_exif"."description" ~ '\S' as "hasDescription"
     from
       "filtered"
       inner join "asset" on "asset"."id" = "filtered"."id"
@@ -909,7 +912,8 @@ with
       coalesce(array_agg("status"), '{}') as "status",
       coalesce(array_agg("thumbhash"), '{}') as "thumbhash",
       coalesce(array_agg("city"), '{}') as "city",
-      coalesce(array_agg("country"), '{}') as "country"
+      coalesce(array_agg("country"), '{}') as "country",
+      coalesce(array_agg("hasDescription"), '{}') as "hasDescription"
     from
       "cte"
   )
@@ -982,7 +986,8 @@ with
         1
       ) as "ratio",
       "asset_exif"."city",
-      "asset_exif"."country"
+      "asset_exif"."country",
+      "asset_exif"."description" ~ '\S' as "hasDescription"
     from
       "filtered"
       inner join "asset" on "asset"."id" = "filtered"."id"
@@ -1010,7 +1015,8 @@ with
       coalesce(array_agg("status"), '{}') as "status",
       coalesce(array_agg("thumbhash"), '{}') as "thumbhash",
       coalesce(array_agg("city"), '{}') as "city",
-      coalesce(array_agg("country"), '{}') as "country"
+      coalesce(array_agg("country"), '{}') as "country",
+      coalesce(array_agg("hasDescription"), '{}') as "hasDescription"
     from
       "cte"
   )

@@ -1,0 +1,67 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`description badge: who learns that a photo has a description > matches the recorded grid 1`] = `
+{
+  "album / admin-non-member": "denied",
+  "album / editor": {
+    "blank": false,
+    "empty": false,
+    "padded": true,
+    "text": true,
+  },
+  "album / link, metadata hidden": "no column",
+  "album / link, metadata shown": {
+    "blank": false,
+    "empty": false,
+    "padded": true,
+    "text": true,
+  },
+  "album / non-member": "denied",
+  "album / owner": {
+    "blank": false,
+    "empty": false,
+    "padded": true,
+    "text": true,
+  },
+  "album / viewer": {
+    "blank": false,
+    "empty": false,
+    "padded": true,
+    "text": true,
+  },
+  "space / admin-non-member": "denied",
+  "space / editor": {
+    "blank": false,
+    "empty": false,
+    "padded": true,
+    "text": true,
+  },
+  "space / non-member": "denied",
+  "space / owner": {
+    "blank": false,
+    "empty": false,
+    "padded": true,
+    "text": true,
+  },
+  "space / viewer": {
+    "blank": false,
+    "empty": false,
+    "padded": true,
+    "text": true,
+  },
+  "timeline / admin-non-member": "denied",
+  "timeline / non-member": "denied",
+  "timeline / owner": {
+    "blank": false,
+    "empty": false,
+    "padded": true,
+    "text": true,
+  },
+  "timeline / partner": {
+    "blank": false,
+    "empty": false,
+    "padded": true,
+    "text": true,
+  },
+}
+`;

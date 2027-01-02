@@ -54713,6 +54713,13 @@
             },
             "type": "array"
           },
+          "hasDescription": {
+            "description": "Array indicating whether each asset has a description. Absent when metadata is hidden",
+            "items": {
+              "type": "boolean"
+            },
+            "type": "array"
+          },
           "id": {
             "description": "Array of asset IDs in the time bucket",
             "items": {

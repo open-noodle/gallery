@@ -8,6 +8,7 @@ import {
 } from 'kysely';
 import { AssetRepository } from 'src/repositories/asset.repository.js';
 import type { DB } from 'src/schema/index.js';
+import { factory } from 'test/small.factory.js';
 
 /*
 Guards the path condition of the library scan's statements: a photo that a storage migration moved to S3 holds a key,
@@ -35,6 +36,13 @@ const recordingRepository = () => {
 };
 
 const id = '00000000-0000-0000-0000-000000000000';
+
+const linkBucketSql = async (showExif: boolean) => {
+  const { sut, last } = recordingRepository();
+  // The dummy driver answers nothing, which the repository refuses once the query is sent.
+  await expect(sut.getTimeBucket('2025-06-01', {}, factory.auth({ sharedLink: { showExif } }))).rejects.toThrow();
+  return last().sql;
+};
 
 describe(AssetRepository.name, () => {
   describe('setOffline', () => {
@@ -68,6 +76,20 @@ describe(AssetRepository.name, () => {
 
       expect(last().sql).toContain('"originalPath" like');
       expect(last().parameters).toContain('/%');
+    });
+  });
+
+  // Who gets the column is covered on a database by `test/medium/specs/gallery/description-badge-matrix.medium.spec.ts`.
+  describe('getTimeBucket', () => {
+    it('reads only whether there is a description', async () => {
+      const sql = await linkBucketSql(true);
+
+      expect(sql).toContain(String.raw`"asset_exif"."description" ~ '\S' as "hasDescription"`);
+      expect(sql.match(/"description"/g)).toHaveLength(1);
+    });
+
+    it('does not read the description for a shared link that hides metadata', async () => {
+      await expect(linkBucketSql(false)).resolves.not.toMatch(/description/i);
     });
   });
 });

@@ -5082,6 +5082,8 @@ export type TimeBucketAssetResponseDto = {
     duration: (number | null)[];
     /** Array of file creation timestamps in UTC */
     fileCreatedAt: string[];
+    /** Array indicating whether each asset has a description. Absent when metadata is hidden */
+    hasDescription?: boolean[];
     /** Array of asset IDs in the time bucket */
     id: string[];
     /** Array indicating whether each asset is favorited */

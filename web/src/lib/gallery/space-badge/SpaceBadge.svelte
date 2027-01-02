@@ -1,5 +1,6 @@
 <script lang="ts">
   import { showSpaceBadges } from '#lib/gallery/stores/preferences.store.ts';
+  import { badgeStyle } from '#lib/gallery/thumbnail-badges/badge-style.ts';
   import { locale } from '#lib/stores/preferences.store.ts';
   import { UserAvatarColor } from '@immich/sdk';
   import { Icon } from '@immich/ui';
@@ -59,12 +60,7 @@
 </script>
 
 {#if spaces?.length && !covered}
-  <!-- Drawn like the thumbnail's other marks, an icon on the photo, slightly see-through and with a thin shadow. -->
-  <div
-    class="pointer-events-none absolute inset-s-2 top-2 z-2 flex items-center gap-1 text-xs font-semibold opacity-90 filter-[drop-shadow(0_0_1px_rgb(0_0_0/0.8))_drop-shadow(0_1px_2px_rgb(0_0_0/0.5))]"
-    aria-hidden="true"
-    data-space-badge
-  >
+  <div class={[badgeStyle, 'top-2 flex items-center gap-1 text-xs font-semibold']} aria-hidden="true" data-space-badge>
     {#if spaces.length === 1}
       <Icon
         icon={mdiAccountGroup}

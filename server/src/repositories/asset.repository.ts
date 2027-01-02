@@ -29,6 +29,7 @@ import {
   TimeBucketSize,
 } from 'src/enum.js';
 import { albumStackBadge } from 'src/gallery/utils/album-stack-collapse.js';
+import { hasDescription } from 'src/gallery/utils/description-badge.js';
 import type { TimelineScopeOptions } from 'src/gallery/utils/library-view.js';
 import { projectedDuration } from 'src/gallery/utils/projected-duration.js';
 import { stackHasSeveralLiveAssets } from 'src/gallery/utils/stack-badge.js';
@@ -1077,6 +1078,7 @@ export class AssetRepository {
               .as('ratio'),
           ])
           .$if(!isMetadataHidden(auth), (qb) => qb.select(['asset_exif.city', 'asset_exif.country']))
+          .$if(!isMetadataHidden(auth), (qb) => qb.select(hasDescription))
           .$if(!!options.withCoordinates, (qb) => qb.select(['asset_exif.latitude', 'asset_exif.longitude']))
           // withStacked collapses a stack to its primary asset (filtered in Stage 1)
           // and projects the [stackId, count] array for the columnar output.
@@ -1132,6 +1134,7 @@ export class AssetRepository {
             qb.select((eb) => [
               eb.fn.coalesce(eb.fn('array_agg', ['city']), sql.lit('{}')).as('city'),
               eb.fn.coalesce(eb.fn('array_agg', ['country']), sql.lit('{}')).as('country'),
+              eb.fn.coalesce(eb.fn('array_agg', ['hasDescription']), sql.lit('{}')).as('hasDescription'),
             ]),
           )
           .$if(!!options.withCoordinates, (qb) =>

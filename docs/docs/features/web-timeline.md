@@ -37,6 +37,8 @@ One card per month, under a heading with the year. The photos on a card are spre
 
 Every photo, day by day.
 
+A text icon in the bottom-left corner of a photo says that it has a description: open the photo and its info panel to read it. Visitors of a shared link see the icon too, unless the link hides metadata. To turn the icons off in your browser, go to [`Account Settings > App Settings`](https://my.immich.app/user-settings?isOpen=app-settings) and turn off **Show description icons on photos**.
+
 ## Change the size
 
 In **Years** and **Months** you choose how many cards share a row, in **All** how large the photos are:

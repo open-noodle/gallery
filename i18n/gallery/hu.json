@@ -2124,6 +2124,8 @@
   "sharing_page_description": "Ossz meg fotókat és videókat másokkal megosztott albumokban.",
   "shortcut_cycle_search_mode": "Váltás a keresési módok között",
   "shortcut_open_global_search": "Globális keresés megnyitása",
+  "show_description_badges": "Leírás ikonja a fotókon",
+  "show_description_badges_description": "Szövegikon jelzi azokat a fotókat, amelyeknek van leírásuk.",
   "show_faces_from_photo": "A fotón lévő arcok megjelenítése",
   "show_more": "Több megjelenítése",
   "show_profile_faces": "A profil arcainak megjelenítése",
