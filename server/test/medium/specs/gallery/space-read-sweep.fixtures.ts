@@ -6,13 +6,16 @@ import { CleanupRepository } from 'src/gallery/repositories/cleanup.repository.j
 import { FilterSuggestionRepository } from 'src/gallery/repositories/filter-suggestion.repository.js';
 import { GalleryAssetRepository } from 'src/gallery/repositories/gallery-asset.repository.js';
 import { GalleryPersonRepository } from 'src/gallery/repositories/gallery-person.repository.js';
+import { ImageAdjustRepository } from 'src/gallery/repositories/image-adjust.repository.js';
 import { SmartFacetRepository } from 'src/gallery/repositories/smart-facet.repository.js';
 import { SpaceAlbumRepository } from 'src/gallery/repositories/space-album.repository.js';
 import { AccessRepository } from 'src/repositories/access.repository.js';
+import { ActivityRepository } from 'src/repositories/activity.repository.js';
 import { AlbumUserRepository } from 'src/repositories/album-user.repository.js';
 import { AlbumRepository } from 'src/repositories/album.repository.js';
 import { AssetEditRepository } from 'src/repositories/asset-edit.repository.js';
 import { AssetFavoriteRepository } from 'src/repositories/asset-favorite.repository.js';
+import { AssetFileRepository } from 'src/repositories/asset-file.repository.js';
 import { AssetRepository } from 'src/repositories/asset.repository.js';
 import { ConfigRepository } from 'src/repositories/config.repository.js';
 import { CryptoRepository } from 'src/repositories/crypto.repository.js';
@@ -26,6 +29,8 @@ import { JobRepository } from 'src/repositories/job.repository.js';
 import { LoggingRepository } from 'src/repositories/logging.repository.js';
 import { MapRepository } from 'src/repositories/map.repository.js';
 import { MemoryRepository } from 'src/repositories/memory.repository.js';
+import { NotificationRepository } from 'src/repositories/notification.repository.js';
+import { OcrRepository } from 'src/repositories/ocr.repository.js';
 import { PartnerRepository } from 'src/repositories/partner.repository.js';
 import { PersonRepository } from 'src/repositories/person.repository.js';
 import { ResourceRepository } from 'src/repositories/resource.repository.js';
@@ -70,6 +75,9 @@ const WORLDS = {
   favorites: { assets: 98, path: 'album', otherFavorites: true },
 } satisfies Record<string, WorldOptions>;
 
+type WorldName = keyof typeof WORLDS;
+type SeedOptions = { worldNames?: WorldName[]; assets?: number };
+
 export type World = {
   auth: AuthDto;
   /** A session that has synced nothing, and one that has synced everything. */
@@ -92,14 +100,17 @@ export const newSweepContext = (database: Kysely<DB>) =>
     database,
     real: [
       AccessRepository,
+      ActivityRepository,
       AlbumRepository,
       AlbumUserRepository,
       CleanupRepository,
       AssetEditRepository,
       AssetFavoriteRepository,
+      AssetFileRepository,
       AssetRepository,
       GalleryAssetRepository,
       GalleryPersonRepository,
+      ImageAdjustRepository,
       ConfigRepository,
       CryptoRepository,
       DatabaseRepository,
@@ -110,6 +121,8 @@ export const newSweepContext = (database: Kysely<DB>) =>
       FilterSuggestionRepository,
       MapRepository,
       MemoryRepository,
+      NotificationRepository,
+      OcrRepository,
       PartnerRepository,
       PersonRepository,
       SearchRepository,
@@ -167,11 +180,14 @@ const spaceAssetIds = (spaceId: string) => sql`
   UNION SELECT "assetId" FROM album_space_asset WHERE "spaceId" = ${spaceId}::uuid
 `;
 
-export const seedSweep = async (db: Kysely<DB>): Promise<Record<string, World>> => {
+/** Seeds the server and `worldNames`; the `owner` world comes with `large`, whose Space it shares. */
+export const seedSweep = async (
+  db: Kysely<DB>,
+  { worldNames = Object.keys(WORLDS) as WorldName[], assets: serverAssets = SERVER_ASSETS }: SeedOptions = {},
+): Promise<Record<string, World>> => {
   const ctx = newSweepContext(db);
   const sync = new SyncTestContext(db);
   const { user: owner } = await ctx.newUser();
-  const worldNames = Object.keys(WORLDS) as Array<keyof typeof WORLDS>;
   const viewers = new Map<string, string>();
   for (const name of worldNames) {
     const { user } = await ctx.newUser();
@@ -193,7 +209,7 @@ export const seedSweep = async (db: Kysely<DB>): Promise<Record<string, World>> 
         WHEN i % 100 = 99 THEN 'locked' ELSE 'timeline' END)::asset_visibility_enum,
       CASE WHEN i % 50 = 0 THEN 1200 WHEN i % 3 = 0 THEN 225 ELSE 400 END, 300
     FROM (
-      SELECT i, now() - i * ${DEFAULT_ASSETS / SERVER_ASSETS}::float8 * interval '1 hour' AS taken FROM generate_series(1, ${SERVER_ASSETS}::int) AS i
+      SELECT i, now() - i * ${DEFAULT_ASSETS / serverAssets}::float8 * interval '1 hour' AS taken FROM generate_series(1, ${serverAssets}::int) AS i
     ) AS series
   `.execute(db);
   await sql`
@@ -390,11 +406,13 @@ export const seedSweep = async (db: Kysely<DB>): Promise<Record<string, World>> 
     };
   }
   // The member who owns nearly every photo on the server, in the largest Space.
-  worlds.owner = { ...worlds.large, ...(await newSessions(sync, owner.id)) };
-  await sql`
-    INSERT INTO asset_favorite ("userId", "assetId")
-    SELECT ${owner.id}::uuid, "assetId" FROM (${spaceAssetIds(worlds.large.spaceId)}) AS assets LIMIT 20
-  `.execute(db);
+  if (worlds.large) {
+    worlds.owner = { ...worlds.large, ...(await newSessions(sync, owner.id)) };
+    await sql`
+      INSERT INTO asset_favorite ("userId", "assetId")
+      SELECT ${owner.id}::uuid, "assetId" FROM (${spaceAssetIds(worlds.large.spaceId)}) AS assets LIMIT 20
+    `.execute(db);
+  }
 
   // The rest of the server's albums: the planner's guess for the Space's albums depends on them.
   for (let n = 0; n < 200; n++) {
@@ -413,7 +431,7 @@ export const seedSweep = async (db: Kysely<DB>): Promise<Record<string, World>> 
   return worlds;
 };
 
-const newSessions = async (sync: SyncTestContext, userId: string) => {
+export const newSessions = async (sync: SyncTestContext, userId: string) => {
   const user = { id: userId };
   const { session: unsynced } = await sync.newSession({ userId });
   const { session: synced } = await sync.newSession({ userId });
