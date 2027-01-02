@@ -31,8 +31,13 @@ gets its own endpoint. Sections 1 and 5 below describe the original design; what
   included, so every client-facing read projects `coalesce(asset_video_trim.duration, asset.duration)`
   (`src/gallery/utils/projected-duration.ts`). Trims never reach the edit sync stream, so there is nothing to
   hide from stock clients.
-- Real-time transcoding (HLS) transcodes the original, so Gallery web plays a trimmed video from the
-  trimmed file instead (`VideoNativeViewer`).
+- Real-time HLS uses the edited encode for both playlists and transcoding. When real-time transcoding
+  is enabled, the trim job probes the local output before upload and saves its stream and packet data
+  alongside the duration in `asset_video_trim.stream`. Existing trims and those made with HLS disabled
+  get this cache on first use. A pending trim without a playable file is unavailable for HLS.
+  Undo removes the cache with the trim. Downgrading drops only the derived cache.
+  All clients use the same HLS URLs. Gallery web keeps playing the edited file directly so it also
+  works on older servers. Stock Immich servers keep their original stream metadata and behavior.
 
 ## 1. Backend: Data Model
 

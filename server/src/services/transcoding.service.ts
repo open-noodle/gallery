@@ -210,9 +210,12 @@ export class TranscodingService extends BaseService {
   private async startTranscode(session: Session, variantIndex: number, startSegment: number) {
     const { ffmpeg } = await this.getConfig({ withCache: true });
 
-    const asset = await this.videoStreamRepository.getForTranscoding(session.assetId);
+    const asset = await this.getHlsSource(session.assetId, () =>
+      this.videoStreamRepository.getForTranscoding(session.assetId),
+    );
     if (!asset) {
       this.logger.error(`Asset ${session.assetId} not found for HLS transcoding`);
+      await this.failSession(session, 'Video unavailable for streaming');
       return;
     }
 
@@ -225,7 +228,7 @@ export class TranscodingService extends BaseService {
     // seek/variant restarts); on disk this is a passthrough. Cleaned up in onSessionEnd.
     let localInputPath: string;
     try {
-      session.input ??= this.backendMedia.ensureLocalFile(asset.originalPath);
+      session.input ??= this.backendMedia.ensureLocalFile('inputPath' in asset ? asset.inputPath : asset.originalPath);
       ({ localPath: localInputPath } = await session.input);
     } catch (error: any) {
       this.logger.error(
