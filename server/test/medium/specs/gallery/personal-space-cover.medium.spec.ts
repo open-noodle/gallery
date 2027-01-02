@@ -1,4 +1,5 @@
 import { Kysely } from 'kysely';
+import { writeFile } from 'node:fs/promises';
 import { Readable } from 'node:stream';
 import { text } from 'node:stream/consumers';
 import { AssetFileType, AssetVisibility, CacheControl, SharedSpaceRole } from 'src/enum.js';
@@ -15,6 +16,7 @@ import { DatabaseRepository } from 'src/repositories/database.repository.js';
 import { FaceIdentityRepository } from 'src/repositories/face-identity.repository.js';
 import { JobRepository } from 'src/repositories/job.repository.js';
 import { LoggingRepository } from 'src/repositories/logging.repository.js';
+import { MediaRepository } from 'src/repositories/media.repository.js';
 import { PersonRepository } from 'src/repositories/person.repository.js';
 import { ResourceRepository } from 'src/repositories/resource.repository.js';
 import { SharedSpaceRepository } from 'src/repositories/shared-space.repository.js';
@@ -23,6 +25,7 @@ import { SystemMetadataRepository } from 'src/repositories/system-metadata.repos
 import { DB } from 'src/schema/index.js';
 import { PersonService } from 'src/services/person.service.js';
 import { SharedSpaceService } from 'src/services/shared-space.service.js';
+import type { Bitmap } from 'src/types.js';
 import { ImmichFileResponse, ImmichStreamResponse } from 'src/utils/file.js';
 import { newMediumService } from 'test/medium.factory.js';
 import { factory, newUuid } from 'test/small.factory.js';
@@ -82,7 +85,7 @@ const seed = async (actor: Actor = SharedSpaceRole.Viewer) => {
       SharedSpaceRepository,
       SystemMetadataRepository,
     ],
-    mock: [JobRepository, LoggingRepository, ResourceRepository, StorageRepository],
+    mock: [JobRepository, LoggingRepository, MediaRepository, ResourceRepository, StorageRepository],
   });
   ctx.getMock(JobRepository).queue.mockResolvedValue();
   ctx.getMock(JobRepository).queueAll.mockResolvedValue();
@@ -167,6 +170,28 @@ const seed = async (actor: Actor = SharedSpaceRole.Viewer) => {
 };
 
 describe('a chosen space cover on the personal People page (#918)', () => {
+  it('requires revalidation of the inherited crop at the unchanged personal thumbnail URL', async () => {
+    const { ctx, mine, reader, shared } = await seed();
+    await shared.choose(shared.first.faceId);
+    const people = ctx.getService(PersonService);
+    const cleanup = vi.fn<() => Promise<void>>().mockResolvedValue();
+    vi.spyOn(people['backendMedia'], 'ensureLocalFile').mockResolvedValue({
+      localPath: '/preview.jpeg',
+      cleanup,
+      [Symbol.asyncDispose]: cleanup,
+    });
+    const media = ctx.getMock(MediaRepository);
+    media.decodeImage.mockResolvedValue({ width: 100, height: 100, [Symbol.dispose]: vi.fn() } as Bitmap);
+    media.generateThumbnail.mockImplementation((_input, _options, output) => writeFile(output, 'shared crop'));
+
+    const response = await people.getThumbnail(factory.auth({ user: { id: reader.id } }), mine.personGroupId);
+    if (!(response instanceof ImmichStreamResponse)) {
+      throw new Error('Expected the inherited face crop');
+    }
+    expect(await text(response.stream)).toBe('shared crop');
+    expect(response.cacheControl).toBe(CacheControl.PrivateWithoutCache);
+  });
+
   it('follows changes for each member until that member picks a personal cover', async () => {
     const { ctx, mine, shared, personal } = await seed();
     const { spaceId, first, next, choose, readSpace } = shared;
