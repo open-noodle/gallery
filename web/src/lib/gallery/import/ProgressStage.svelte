@@ -49,7 +49,9 @@
     {#if manager.isRunning}
       <p class="text-sm text-muted">{$t('import_keep_tab_open')}</p>
     {:else if phase === 'stopped'}
-      <p class="text-sm text-muted">{$t('import_stopped_body')}</p>
+      <p class="text-sm text-muted">
+        {$t(manager.albumsUpToDate ? 'import_stopped_albums_body' : 'import_stopped_body')}
+      </p>
     {/if}
   </div>
 

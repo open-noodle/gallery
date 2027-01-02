@@ -1629,6 +1629,7 @@
   "import_step_import": "Import",
   "import_step_review": "Przegląd",
   "import_stop": "Zatrzymaj import",
+  "import_stopped_albums_body": "To, co zostało już zaimportowane, jest w bibliotece i w albumach.",
   "import_stopped_body": "To, co zostało już zaimportowane, jest w bibliotece. Albumy zostaną wypełnione, gdy wznowisz i ukończysz import.",
   "import_stopped_title": "Import zatrzymany",
   "import_stopping": "Zatrzymanie po tym pliku…",

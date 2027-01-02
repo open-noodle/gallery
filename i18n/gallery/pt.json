@@ -1627,6 +1627,7 @@
   "import_step_import": "Importar",
   "import_step_review": "Rever",
   "import_stop": "Parar importação",
+  "import_stopped_albums_body": "O que já foi importado está na sua biblioteca e nos álbuns.",
   "import_stopped_body": "O que já foi importado está na sua biblioteca. Os álbuns são preenchidos quando continuar e terminar.",
   "import_stopped_title": "Importação parada",
   "import_stopping": "A parar depois deste ficheiro…",

@@ -152,8 +152,10 @@ test('lists what failed and offers a retry', async ({ api }) => {
   await expect.element(page.getByTestId('status-imported')).toMatchTextContent(/3/);
   await expect.element(page.getByTestId('import_items_failed')).not.toBeInTheDocument();
   await vi.waitFor(() => expect(manager.phase).toBe('done'));
-  expect(api.createAlbum).toHaveBeenCalled();
-  expect(api.addAssetsToAlbum).toHaveBeenCalled();
+  // The retry fills only the album of the photo that failed. The other one has all its photos from the first run.
+  expect(api.createAlbum).toHaveBeenCalledWith({ body: { albumName: 'Family', assetIds: ['asset-2.jpg'] } });
+  expect(api.createAlbum).toHaveBeenCalledWith({ body: { albumName: 'Trip', assetIds: ['asset-1.jpg'] } });
+  expect(api.addAssetsToAlbum).not.toHaveBeenCalled();
 });
 
 test('follows a running import on other pages and guards the tab', async ({ api }) => {

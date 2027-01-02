@@ -78,8 +78,8 @@ restoring it is left to them.
 one, and running them for every pair in a folder froze the page for minutes at ten thousand photos. Adding or
 removing a part repeats the matching for all of them.
 
-**Albums are filled at the end.** A stopped import has filled none. Doing it per photo would multiply the
-requests and leave half-filled albums behind failures.
+**Albums are filled at the end, on Stop and every 500 photos.** Doing it per photo would multiply the requests. See
+`2026-12-31-takeout-album-checkpoints-design.md`; at first they were filled only at the end.
 
 **There is no "skip duplicates" option.** The server rejects a duplicate either way. Turning the option off only
 uploaded the file first.

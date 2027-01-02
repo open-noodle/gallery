@@ -1628,6 +1628,7 @@
   "import_step_import": "Import",
   "import_step_review": "Review",
   "import_stop": "Stop import",
+  "import_stopped_albums_body": "What was imported so far is in your library and in the albums.",
   "import_stopped_body": "What was imported so far is in your library. Albums are filled once you continue and finish.",
   "import_stopped_title": "Import stopped",
   "import_stopping": "Stopping after this file…",

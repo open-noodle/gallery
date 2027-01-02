@@ -1626,6 +1626,7 @@
   "import_step_import": "Importer",
   "import_step_review": "Vérifier",
   "import_stop": "Arrêter l'importation",
+  "import_stopped_albums_body": "Ce qui a déjà été importé est dans votre bibliothèque et dans les albums.",
   "import_stopped_body": "Ce qui a déjà été importé est dans votre bibliothèque. Les albums seront remplis une fois l'importation reprise et terminée.",
   "import_stopped_title": "Importation arrêtée",
   "import_stopping": "Arrêt après ce fichier…",

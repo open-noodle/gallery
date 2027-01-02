@@ -46,6 +46,9 @@ export interface TakeoutSource {
 /** Unfinished counts are written this often, not after every photo. */
 const SAVE_EVERY = 10;
 
+/** Albums are filled this often during an import, so that one cut short has filled them up to here. */
+export const FILL_ALBUMS_EVERY = 500;
+
 const defaultOptions = (): ImportOptions => ({
   importFavorites: true,
   importArchived: true,
@@ -82,6 +85,8 @@ class TakeoutImportManager {
   currentItem = $state.raw<TakeoutMediaItem>();
   currentAlbum = $state('');
   albumsDone = $state(0);
+  /** After a stop: the selected albums hold every photo imported so far. */
+  albumsUpToDate = $state(false);
   albumFailures = new SvelteMap<string, string>();
   bytesPerSecond = $state<number>();
 
@@ -112,6 +117,8 @@ class TakeoutImportManager {
 
   #queue: TakeoutMediaItem[] = [];
   #assetIds = new Map<TakeoutMediaItem, string>();
+  /** The photos this import gave each album, and which album that was: it may be deleted or replaced meanwhile. */
+  #filled = new Map<string, { albumId: string; assetIds: Set<string> }>();
   /** Uploaded by this import, but failed afterwards. A retry finds them on the server as duplicates. */
   #uploadedBefore = new Set<TakeoutMediaItem>();
   #rate = new TransferRate();
@@ -342,6 +349,7 @@ class TakeoutImportManager {
     this.isStopping = false;
     this.isPaused = false;
     this.#remainingBytes = this.#queue.reduce((sum, { size }) => sum + size, 0);
+    let sinceFilled = 0;
     this.#save();
 
     while (this.#queue.length > 0) {
@@ -391,14 +399,29 @@ class TakeoutImportManager {
       if (this.processed % SAVE_EVERY === 0) {
         this.#save();
       }
+      if (++sinceFilled < FILL_ALBUMS_EVERY || this.#queue.length === 0 || this.isStopping) {
+        continue;
+      }
+
+      sinceFilled = 0;
+      await this.#fillAlbumsSoFar(run);
+      if (this.#run !== run) {
+        return;
+      }
     }
 
     this.currentItem = undefined;
     this.isPaused = false;
     if (this.#queue.length > 0) {
+      this.#save();
+      this.phase = 'albums';
+      const isUpToDate = await this.#fillAlbumsSoFar(run);
+      if (this.#run !== run) {
+        return;
+      }
+      this.albumsUpToDate = isUpToDate;
       this.isStopping = false;
       this.phase = 'stopped';
-      this.#save();
       return;
     }
 
@@ -411,6 +434,39 @@ class TakeoutImportManager {
     this.currentAlbum = '';
     this.phase = 'done';
     saveUnfinishedImport(undefined);
+  }
+
+  /**
+  Fill the albums with what has been imported so far. A failure is not reported: those photos are sent again the next
+  time, and in the end by `#fillAlbums`, which does report. Resolves whether the selected albums hold everything so far.
+  */
+  async #fillAlbumsSoFar(run: symbol): Promise<boolean> {
+    const photos = groupByAlbum(this.#assetIds, this.selectedAlbums);
+    if (photos.size === 0) {
+      return false;
+    }
+
+    let isUpToDate = true;
+    try {
+      const existing = await getOwnAlbumsByName();
+      for (const [name, ids] of photos) {
+        if (this.#run !== run) {
+          return false;
+        }
+        try {
+          const refused = await this.#fillAlbum(run, name, ids, existing.get(name));
+          isUpToDate &&= refused === 0;
+        } catch (error) {
+          console.warn(`Could not fill the album "${name}" yet:`, error);
+          isUpToDate = false;
+        }
+      }
+    } catch (error) {
+      // Creating them blind could leave a second copy of every album.
+      console.warn('Could not load the albums, so none is filled yet:', error);
+      return false;
+    }
+    return isUpToDate;
   }
 
   /** Safe to repeat: an album that exists is added to, and photos already in it stay as they are. */
@@ -427,6 +483,9 @@ class TakeoutImportManager {
     try {
       existing = await getOwnAlbumsByName();
     } catch (error) {
+      if (this.#run !== run) {
+        return;
+      }
       // Creating them blind could leave a second copy of every album.
       for (const name of photos.keys()) {
         this.albumFailures.set(name, describeImportError(translate, error));
@@ -440,10 +499,9 @@ class TakeoutImportManager {
       }
       this.currentAlbum = name;
       try {
-        const album = existing.get(name);
-        const refused = album ? await addToTakeoutAlbum(album.id, [...ids]) : 0;
-        if (!album) {
-          await createTakeoutAlbum(name, [...ids]);
+        const refused = await this.#fillAlbum(run, name, ids, existing.get(name));
+        if (this.#run !== run) {
+          return;
         }
         if (refused > 0) {
           this.albumFailures.set(name, translate('import_album_partial', { values: { count: refused } }));
@@ -451,9 +509,33 @@ class TakeoutImportManager {
           this.albumsDone++;
         }
       } catch (error) {
+        if (this.#run !== run) {
+          return;
+        }
         this.albumFailures.set(name, describeImportError(translate, error));
       }
     }
+  }
+
+  /**
+  Give an album the photos it was not given yet. One that is not the album filled earlier gets them all. Resolves how
+  many photos the server refused. All of them are sent again then, since it is not known which.
+  */
+  async #fillAlbum(run: symbol, name: string, ids: Set<string>, album?: AlbumResponseDto): Promise<number> {
+    const filled = this.#filled.get(name);
+    const given = album && filled?.albumId === album.id ? filled.assetIds : new Set<string>();
+    // eslint-disable-next-line unicorn/prefer-set-methods -- Chrome 109 has no Set.difference()
+    const missing = [...ids].filter((id) => !given.has(id));
+    if (missing.length === 0) {
+      return 0;
+    }
+
+    const refused = album ? await addToTakeoutAlbum(album.id, missing) : 0;
+    const { id: albumId } = album ?? (await createTakeoutAlbum(name, missing));
+    if (refused === 0 && this.#run === run) {
+      this.#filled.set(name, { albumId, assetIds: new Set(ids) });
+    }
+    return refused;
   }
 
   #save() {
@@ -470,6 +552,7 @@ class TakeoutImportManager {
     this.#indexes.clear();
     this.#queue = [];
     this.#assetIds.clear();
+    this.#filled.clear();
     this.#uploadedBefore.clear();
     this.#rate = new TransferRate();
     this.#remainingBytes = 0;
@@ -498,6 +581,7 @@ class TakeoutImportManager {
     this.currentItem = undefined;
     this.currentAlbum = '';
     this.albumsDone = 0;
+    this.albumsUpToDate = false;
     this.albumFailures.clear();
     this.bytesPerSecond = undefined;
   }

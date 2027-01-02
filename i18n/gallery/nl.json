@@ -1628,6 +1628,7 @@
   "import_step_import": "Importeren",
   "import_step_review": "Controleren",
   "import_stop": "Import stoppen",
+  "import_stopped_albums_body": "Wat tot nu toe is geïmporteerd, staat in je bibliotheek en in de albums.",
   "import_stopped_body": "Wat tot nu toe is geïmporteerd, staat in je bibliotheek. Albums worden gevuld zodra je doorgaat en de import klaar is.",
   "import_stopped_title": "Import gestopt",
   "import_stopping": "Stopt na dit bestand…",

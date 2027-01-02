@@ -1641,6 +1641,7 @@
   "import_step_import": "导入",
   "import_step_review": "检查",
   "import_stop": "停止导入",
+  "import_stopped_albums_body": "目前已导入的内容已在您的资源库和相册中。",
   "import_stopped_body": "目前已导入的内容已在您的资源库中。继续并完成导入后才会填充相册。",
   "import_stopped_title": "导入已停止",
   "import_stopping": "将在此文件完成后停止…",
