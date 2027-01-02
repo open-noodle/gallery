@@ -101,7 +101,7 @@ export class HlsService extends BaseService {
     await this.requireAccess({ auth, permission: Permission.AssetView, ids: [assetId] });
 
     const session = await this.videoStreamRepository.getSession(sessionId);
-    if (!session) {
+    if (!session || session.assetId !== assetId) {
       throw new NotFoundException('Session not found');
     }
 

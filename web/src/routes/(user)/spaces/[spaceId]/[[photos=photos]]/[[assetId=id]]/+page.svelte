@@ -9,6 +9,7 @@
   import { MAX_SPACE_ASSETS_PER_REQUEST } from '#lib/constants.ts';
   import FilteredTimeline from '#lib/gallery/filtered-timeline/FilteredTimeline.svelte';
   import { createSpaceTimeline } from '#lib/gallery/filtered-timeline/space-timeline.ts';
+  import { privateMode } from '#lib/gallery/private-mode/private-mode.svelte.ts';
   import { spaceCoverCollapsed } from '#lib/gallery/spaces/space-cover.ts';
   import { assetMultiSelectManager } from '#lib/managers/asset-multi-select-manager.svelte.ts';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
@@ -106,6 +107,9 @@
   const refreshSpace = async () => {
     space = await getSpace({ id: space.id });
   };
+
+  // Private mode: a lock or an unlock changes the new-photos count; the timeline and the panel reload themselves.
+  $effect(() => privateMode.onViewChange(() => void refreshSpace()));
 
   const handleEscape = () => {
     if (filtered.showSearchResults) {

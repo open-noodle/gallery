@@ -193,10 +193,19 @@ WITH
         FROM
           shared_space_person_face
           INNER JOIN asset_face AS profile_face ON profile_face.id = shared_space_person_face."assetFaceId"
+          INNER JOIN asset ON asset.id = profile_face."assetId"
         WHERE
           shared_space_person_face."personId" = shared_space_person.id
           AND profile_face."deletedAt" IS NULL
           AND profile_face."isVisible" = true
+          AND not exists (
+            select
+              1 as "private"
+            from
+              "asset_private"
+            where
+              "asset_private"."assetId" = "asset"."id"
+          )
       )
       AND (
         shared_space_person.type <> 'pet'
@@ -276,6 +285,14 @@ WITH
           AND asset."isOffline" = false
           AND asset.visibility = $10
           AND (asset."ownerId" = $11)
+          AND not exists (
+            select
+              1 as "private"
+            from
+              "asset_private"
+            where
+              "asset_private"."assetId" = "asset"."id"
+          )
       )
     ORDER BY
       "isFavorite" DESC,
@@ -303,6 +320,14 @@ SELECT
       AND asset."isOffline" = false
       AND asset.visibility = $14
       AND (asset."ownerId" = $15)
+      AND not exists (
+        select
+          1 as "private"
+        from
+          "asset_private"
+        where
+          "asset_private"."assetId" = "asset"."id"
+      )
   ) AS "visibleAssetCount"
 FROM
   page_rows
@@ -346,6 +371,14 @@ WITH
       AND asset."isOffline" = false
       AND asset.visibility = $2
       AND (asset."ownerId" = $3)
+      AND not exists (
+        select
+          1 as "private"
+        from
+          "asset_private"
+        where
+          "asset_private"."assetId" = "asset"."id"
+      )
   ),
   embedded_pet_identities AS (
     SELECT DISTINCT
@@ -511,10 +544,19 @@ WITH
         FROM
           shared_space_person_face
           INNER JOIN asset_face AS profile_face ON profile_face.id = shared_space_person_face."assetFaceId"
+          INNER JOIN asset ON asset.id = profile_face."assetId"
         WHERE
           shared_space_person_face."personId" = shared_space_person.id
           AND profile_face."deletedAt" IS NULL
           AND profile_face."isVisible" = true
+          AND not exists (
+            select
+              1 as "private"
+            from
+              "asset_private"
+            where
+              "asset_private"."assetId" = "asset"."id"
+          )
       )
       AND EXISTS (
         SELECT
@@ -696,6 +738,14 @@ WITH
       AND asset."isOffline" = false
       AND asset.visibility IN ($2, $3)
       AND (asset."ownerId" = $4)
+      AND not exists (
+        select
+          1 as "private"
+        from
+          "asset_private"
+        where
+          "asset_private"."assetId" = "asset"."id"
+      )
   ),
   accessible_faces AS (
     SELECT
@@ -788,10 +838,19 @@ WITH
         FROM
           shared_space_person_face
           INNER JOIN asset_face AS profile_face ON profile_face.id = shared_space_person_face."assetFaceId"
+          INNER JOIN asset ON asset.id = profile_face."assetId"
         WHERE
           shared_space_person_face."personId" = shared_space_person.id
           AND profile_face."deletedAt" IS NULL
           AND profile_face."isVisible" = true
+          AND not exists (
+            select
+              1 as "private"
+            from
+              "asset_private"
+            where
+              "asset_private"."assetId" = "asset"."id"
+          )
       )
       AND EXISTS (
         SELECT
@@ -880,6 +939,14 @@ WITH
       AND asset."isOffline" = false
       AND asset.visibility IN ($2, $3)
       AND (asset."ownerId" = $4)
+      AND not exists (
+        select
+          1 as "private"
+        from
+          "asset_private"
+        where
+          "asset_private"."assetId" = "asset"."id"
+      )
   ),
   accessible_faces AS (
     SELECT DISTINCT
@@ -973,10 +1040,19 @@ WITH
         FROM
           shared_space_person_face
           INNER JOIN asset_face AS profile_face ON profile_face.id = shared_space_person_face."assetFaceId"
+          INNER JOIN asset ON asset.id = profile_face."assetId"
         WHERE
           shared_space_person_face."personId" = shared_space_person.id
           AND profile_face."deletedAt" IS NULL
           AND profile_face."isVisible" = true
+          AND not exists (
+            select
+              1 as "private"
+            from
+              "asset_private"
+            where
+              "asset_private"."assetId" = "asset"."id"
+          )
       )
       AND EXISTS (
         SELECT
@@ -1095,6 +1171,14 @@ WITH
       AND asset."isOffline" = false
       AND asset.visibility = $3
       AND (asset."ownerId" = $4)
+      AND not exists (
+        select
+          1 as "private"
+        from
+          "asset_private"
+        where
+          "asset_private"."assetId" = "asset"."id"
+      )
   )
 SELECT
   COUNT(DISTINCT "assetId")::int AS assets,
@@ -1146,10 +1230,19 @@ WHERE
     FROM
       shared_space_person_face
       INNER JOIN asset_face AS profile_face ON profile_face.id = shared_space_person_face."assetFaceId"
+      INNER JOIN asset ON asset.id = profile_face."assetId"
     WHERE
       shared_space_person_face."personId" = shared_space_person.id
       AND profile_face."deletedAt" IS NULL
       AND profile_face."isVisible" = true
+      AND not exists (
+        select
+          1 as "private"
+        from
+          "asset_private"
+        where
+          "asset_private"."assetId" = "asset"."id"
+      )
   )
 LIMIT
   1
@@ -1714,6 +1807,14 @@ WITH
             )
         )
       )
+      AND not exists (
+        select
+          1 as "private"
+        from
+          "asset_private"
+        where
+          "asset_private"."assetId" = "asset"."id"
+      )
   ),
   embedded_pet_identities AS (
     SELECT DISTINCT
@@ -1879,10 +1980,19 @@ WITH
         FROM
           shared_space_person_face
           INNER JOIN asset_face AS profile_face ON profile_face.id = shared_space_person_face."assetFaceId"
+          INNER JOIN asset ON asset.id = profile_face."assetId"
         WHERE
           shared_space_person_face."personId" = shared_space_person.id
           AND profile_face."deletedAt" IS NULL
           AND profile_face."isVisible" = true
+          AND not exists (
+            select
+              1 as "private"
+            from
+              "asset_private"
+            where
+              "asset_private"."assetId" = "asset"."id"
+          )
       )
       AND EXISTS (
         SELECT
@@ -2100,6 +2210,14 @@ WITH
             )
         )
       )
+      AND not exists (
+        select
+          1 as "private"
+        from
+          "asset_private"
+        where
+          "asset_private"."assetId" = "asset"."id"
+      )
   ),
   embedded_pet_identities AS (
     SELECT DISTINCT
@@ -2265,10 +2383,19 @@ WITH
         FROM
           shared_space_person_face
           INNER JOIN asset_face AS profile_face ON profile_face.id = shared_space_person_face."assetFaceId"
+          INNER JOIN asset ON asset.id = profile_face."assetId"
         WHERE
           shared_space_person_face."personId" = shared_space_person.id
           AND profile_face."deletedAt" IS NULL
           AND profile_face."isVisible" = true
+          AND not exists (
+            select
+              1 as "private"
+            from
+              "asset_private"
+            where
+              "asset_private"."assetId" = "asset"."id"
+          )
       )
       AND EXISTS (
         SELECT
@@ -2539,6 +2666,14 @@ WITH
           )
         )
       )
+      AND not exists (
+        select
+          1 as "private"
+        from
+          "asset_private"
+        where
+          "asset_private"."assetId" = "asset"."id"
+      )
   ),
   asset_counts AS (
     SELECT
@@ -2666,10 +2801,19 @@ WITH
         FROM
           shared_space_person_face
           INNER JOIN asset_face AS profile_face ON profile_face.id = shared_space_person_face."assetFaceId"
+          INNER JOIN asset ON asset.id = profile_face."assetId"
         WHERE
           shared_space_person_face."personId" = shared_space_person.id
           AND profile_face."deletedAt" IS NULL
           AND profile_face."isVisible" = true
+          AND not exists (
+            select
+              1 as "private"
+            from
+              "asset_private"
+            where
+              "asset_private"."assetId" = "asset"."id"
+          )
       )
   ),
   ranked_profiles AS (

@@ -290,6 +290,12 @@ export const GalleryClipExtension = {
     .describe('Maximum cosine distance for smart search results. 0 = disabled.'),
 };
 
+/** Private mode's unlock choices, in minutes (src/gallery/dtos/private-mode.dto.ts); null is "until I lock". */
+export const PrivateUnlockMinutesSchema = z
+  .int()
+  .refine((value) => [5, 15, 60].includes(value), 'Must be 5, 15 or 60')
+  .nullable();
+
 export const GalleryServerExtension = {
   mergePeopleAcrossOwners: galleryConfigBool.describe(
     "Allow a people merge to combine two of another user's people, or two people in a shared space the actor cannot edit, into one (a destructive collapse). Re-points that only move a single person to another identity are always allowed. When off, such combining merges are blocked; when on, each still requires an explicit confirmation.",
@@ -299,6 +305,9 @@ export const GalleryServerExtension = {
   ),
   spaceEditorsCanChangeRoles: galleryConfigBool.describe(
     'Let editors of a shared space switch members between viewer and editor. A space owner can override this per space.',
+  ),
+  privateModeMaxUnlockMinutes: PrivateUnlockMinutesSchema.describe(
+    'The longest a user may unlock private mode for, in minutes (5, 15 or 60). Null allows every choice, "until I lock" included.',
   ),
 };
 
@@ -373,6 +382,7 @@ export const galleryServerDefaults = {
   mergePeopleAcrossOwners: false,
   spaceEditorsCanAddMembers: false,
   spaceEditorsCanChangeRoles: false,
+  privateModeMaxUnlockMinutes: null as number | null,
 };
 
 export const galleryTopLevelDefaults = {

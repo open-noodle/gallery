@@ -1,6 +1,7 @@
 <script lang="ts">
   import Thumbhash from '#lib/components/Thumbhash.svelte';
   import { ProjectionType } from '#lib/constants.ts';
+  import PrivateBadge from '#lib/gallery/private-mode/PrivateBadge.svelte';
   import SpaceBadge from '#lib/gallery/space-badge/SpaceBadge.svelte';
   import SharpPhoto from '#lib/gallery/timeline/SharpPhoto.svelte';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
@@ -324,6 +325,7 @@
         {/if}
 
         <SpaceBadge assetId={asset.id} enabled={!readonly} covered={mouseOver || selected || selectionCandidate} />
+        <PrivateBadge {asset} aboveOwnerName={!!assetOwner} />
         <!-- Favorite asset star -->
         {#if !authManager.isSharedLink && asset.isFavorite}
           <div class="absolute inset-s-2 bottom-2 z-2">

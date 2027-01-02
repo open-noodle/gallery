@@ -7,6 +7,8 @@ import readLine from 'node:readline';
 import { citiesFile, reverseGeocodeMaxDistance } from 'src/constants.js';
 import { DummyValue, GenerateSql } from 'src/decorators.js';
 import { AssetVisibility, SystemMetadataKey } from 'src/enum.js';
+import type { PrivateViewer } from 'src/gallery/utils/asset-private.js';
+import { notPrivateWhere } from 'src/gallery/utils/private-where.js';
 import { ConfigRepository } from 'src/repositories/config.repository.js';
 import { LoggingRepository } from 'src/repositories/logging.repository.js';
 import { SystemMetadataRepository } from 'src/repositories/system-metadata.repository.js';
@@ -27,6 +29,7 @@ export interface MapMarkerSearchOptions {
   fileCreatedBefore?: Date;
   fileCreatedAfter?: Date;
   timelineSpaceIds?: string[];
+  privateViewer?: PrivateViewer;
 }
 
 export interface GeoPoint {
@@ -85,12 +88,12 @@ export class MapRepository {
   }
 
   @GenerateSql({ params: [DummyValue.UUID] })
-  getAlbumMapMarkers(albumId: string) {
+  getAlbumMapMarkers(albumId: string, privateViewer?: PrivateViewer) {
     // security-2: never expose GPS / city / state / country of Hidden or Locked album assets. Flat
     // gate (no owner exception), consistent with the album grid (withDefaultVisibility) and the album
     // download path (downloadAlbumId). mapMarkersQuery() is asset-rooted, so asset.visibility is
     // available without an extra join.
-    return this.mapMarkersQuery()
+    return this.mapMarkersQuery(privateViewer)
       .innerJoin('album_asset', 'asset.id', 'album_asset.assetId')
       .where('album_asset.albumId', '=', albumId)
       .where((eb) => spaceVisibilityGate(eb))
@@ -102,9 +105,16 @@ export class MapRepository {
     authUserId: string,
     ownerIds: string[],
     albumIds: string[],
-    { isArchived, isFavorite, fileCreatedAfter, fileCreatedBefore, timelineSpaceIds }: MapMarkerSearchOptions = {},
+    {
+      isArchived,
+      isFavorite,
+      fileCreatedAfter,
+      fileCreatedBefore,
+      timelineSpaceIds,
+      privateViewer,
+    }: MapMarkerSearchOptions = {},
   ) {
-    return this.mapMarkersQuery()
+    return this.mapMarkersQuery(privateViewer)
       .$if(isArchived === true, (qb) =>
         qb.where((eb) =>
           eb.or([
@@ -155,7 +165,7 @@ export class MapRepository {
       .execute();
   }
 
-  private mapMarkersQuery() {
+  private mapMarkersQuery(privateViewer?: PrivateViewer) {
     return this.db
       .selectFrom('asset')
       .innerJoin('asset_exif', (builder) =>
@@ -165,6 +175,7 @@ export class MapRepository {
           .on('asset_exif.longitude', 'is not', null),
       )
       .where('asset.deletedAt', 'is', null)
+      .where(notPrivateWhere(privateViewer))
       .orderBy('fileCreatedAt', 'desc')
       .select([
         'id',

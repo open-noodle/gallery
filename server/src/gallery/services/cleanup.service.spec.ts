@@ -2,6 +2,7 @@ import { BadRequestException } from '@nestjs/common';
 import { AssetStatus, AssetType, AssetVisibility, CleanupQueue, DatabaseLock, JobName, JobStatus } from 'src/enum.js';
 import { CleanupAssetRow } from 'src/gallery/repositories/cleanup.repository.js';
 import { CleanupService } from 'src/gallery/services/cleanup.service.js';
+import { privateViewer } from 'src/gallery/utils/asset-private.js';
 import {
   BurstRow,
   CLEANUP_BURST_MAX_EXTENSIONS,
@@ -761,6 +762,7 @@ describe(CleanupService.name, () => {
         afterLocalDateTime: lastOfWindow2.cursorT,
         afterId: lastOfWindow2.id,
         limit: CLEANUP_BURST_WINDOW,
+        privateViewer: privateViewer(authStub.user1),
       });
       expect(res.groups.map((group) => group.assets.map((a) => a.id))).toEqual([['f', 'g']]);
     });
@@ -881,6 +883,7 @@ describe(CleanupService.name, () => {
         afterLocalDateTime: '2024-01-01T00:00:00.123456Z',
         afterId: uuidAt(1),
         limit: CLEANUP_BURST_WINDOW,
+        privateViewer: privateViewer(authStub.user1),
       });
     });
 
@@ -981,7 +984,7 @@ describe(CleanupService.name, () => {
           await sut.getQueue(authStub.user1, 'space_hogs', { cursor: cursor([size, uuidAt(1)]) });
           expect(mocks.cleanup.getSpaceHogs).toHaveBeenLastCalledWith(
             authStub.user1.user.id,
-            expect.objectContaining({ cursor: { v: [size, uuidAt(1)] } }),
+            expect.objectContaining({ cursor: { v: [size, uuidAt(1)] }, privateViewer: privateViewer(authStub.user1) }),
           );
         }
       });

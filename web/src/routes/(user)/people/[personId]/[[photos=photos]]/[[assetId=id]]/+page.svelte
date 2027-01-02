@@ -29,6 +29,7 @@
     isSpaceEditor,
     updatePersonName,
   } from '#lib/gallery/people/person.service.ts';
+  import PrivateMarkMenuItems from '#lib/gallery/private-mode/PrivateMarkMenuItems.svelte';
   import { getAllSpacesQuery } from '#lib/gallery/spaces/space.query.ts';
   import { assetMultiSelectManager } from '#lib/managers/asset-multi-select-manager.svelte.ts';
   import { assetViewerManager } from '#lib/managers/asset-viewer-manager.svelte.ts';
@@ -585,6 +586,7 @@
         <ActionMenuItem action={Actions.Archive} />
         <ActionMenuItem action={Actions.Unarchive} />
         <ActionMenuItem action={Actions.Tag} />
+        <PrivateMarkMenuItems />
         <SetVisibilityAction menuItem onVisibilitySet={handleSetVisibility} />
         <DeleteAssetsAction
           menuItem

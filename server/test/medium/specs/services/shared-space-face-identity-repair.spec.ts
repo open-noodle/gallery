@@ -4,6 +4,7 @@ import { AssetVisibility, JobName, JobStatus, QueueName, SharedSpaceRole, Source
 import { FaceSearchRepository } from 'src/gallery/repositories/face-search.repository.js';
 import { GalleryAssetRepository } from 'src/gallery/repositories/gallery-asset.repository.js';
 import { QueueMaintenanceRepository } from 'src/gallery/repositories/queue-maintenance.repository.js';
+import { AccessRepository } from 'src/repositories/access.repository.js';
 import { AssetRepository } from 'src/repositories/asset.repository.js';
 import { ConfigRepository } from 'src/repositories/config.repository.js';
 import { DatabaseRepository } from 'src/repositories/database.repository.js';
@@ -29,6 +30,7 @@ const setup = (db?: Kysely<DB>) => {
   const { ctx, sut } = newMediumService(SharedSpaceService, {
     database: db || defaultDatabase,
     real: [
+      AccessRepository,
       AssetRepository,
       GalleryAssetRepository,
       SharedSpaceRepository,

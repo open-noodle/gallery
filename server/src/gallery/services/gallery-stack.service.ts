@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { OnEvent } from 'src/decorators.js';
+import { PROCESSING } from 'src/gallery/utils/asset-private.js';
 import type { ArgOf } from 'src/repositories/event.repository.js';
 import { BaseService } from 'src/services/base.service.js';
 
@@ -26,7 +27,8 @@ export class GalleryStackService extends BaseService {
     }
 
     for (const stackId of stackIds) {
-      const stack = await this.stackRepository.getById(stackId);
+      // Processing: the new primary is picked among every member, private or not; what is shown is decided on read.
+      const stack = await this.stackRepository.getById(stackId, undefined, PROCESSING);
       // `assets` lists the members outside the trash, oldest first.
       const nextPrimary = stack?.assets.find((asset) => !trashed.has(asset.id));
       if (stack && nextPrimary) {

@@ -1,6 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 import { AuthDto } from 'src/dtos/auth.dto.js';
 import { AlbumUserRole, Permission } from 'src/enum.js';
+import { withoutPrivateDenied } from 'src/gallery/utils/access-private.js';
 import { AccessRepository } from 'src/repositories/access.repository.js';
 import { checkAccess } from 'src/utils/access.js';
 
@@ -62,9 +63,13 @@ export const checkAssetEditAccess = async (
   { auth, ids }: { auth: AuthDto; ids: string[] },
 ): Promise<Set<string>> => {
   const owned = await checkAccess(access, { auth, permission: Permission.AssetUpdate, ids });
-  return auth.sharedLink
-    ? owned
-    : owned.union(await spaceAssetEdit(access, auth.user.id, new Set(ids).difference(owned)));
+  if (auth.sharedLink) {
+    return owned;
+  }
+  // Private mode: checkAccess narrowed `owned`; the space grant is narrowed here, so an editor never edits a
+  // member's private photo.
+  const rest = new Set(ids).difference(owned);
+  return owned.union(await withoutPrivateDenied(access, auth, rest, await spaceAssetEdit(access, auth.user.id, rest)));
 };
 
 export const requireAssetEditAccess = async (access: AccessRepository, request: { auth: AuthDto; ids: string[] }) => {
@@ -118,7 +123,8 @@ export const requireSpaceShareAccess = async (
   const ids = new Set([...assetIds, ...stackAssetIds]);
   const owned = await access.asset.checkOwnerAccess(auth.user.id, ids, false);
   const partner = await access.asset.checkPartnerAccess(auth.user.id, ids.difference(owned));
-  const allowed = owned.union(partner);
+  // Private mode: only the owner, unlocked, may add a private photo to a Space (as AssetShare in checkAccess).
+  const allowed = await withoutPrivateDenied(access, auth, ids, owned.union(partner));
   if (assetIds.some((id) => !allowed.has(id))) {
     throw new BadRequestException(`Not found or no ${Permission.AssetShare} access`);
   }

@@ -108,6 +108,7 @@ const NON_DECL = new Set([
   // misattributing the enclosing fn and defeating its allowlist entry (Slice 1 / security-1
   // regression).
   'spaceVisibilityGate',
+  'spaceSyncGate',
   // Same reason: `spaceAlbumAssetExists(eb, {` / `spaceContributedAssetExists(eb, {` as the first
   // token of a wrapped `.where((eb) => eb.not(...))` arm would otherwise be read as a declaration,
   // misattributing the enclosing membership/retention fn and defeating its VIS_ALLOWLIST entry.
@@ -284,7 +285,7 @@ describe('space-album scope guard: every library scoping arm has album coverage'
 //   - sharedWithViewer / ownedOrSharedWithViewer / albumConfinedToViewer / albumMembership: the viewer-scope
 //     helpers apply spaceVisibilityGate to their space arms themselves.
 const VIS_GATE_MARKER =
-  /sharedWithViewer|ownedOrSharedWithViewer|albumConfinedToViewer|albumMembership|spaceVisibilityGate|spaceVisibleAssetVisibilities|visibleSpaceAssetVisibilities|reviewableAssetVisibility|peopleAssetVisibilities|visibilityFilter|AssetVisibility\.(Timeline|Archive)|SHARED_SPACE_LIBRARY_SYNC_COLUMNS|SHARED_SPACE_ALBUM_SYNC_COLUMNS/;
+  /sharedWithViewer|ownedOrSharedWithViewer|albumConfinedToViewer|albumMembership|spaceVisibilityGate|spaceSyncGate|spaceVisibleAssetVisibilities|visibleSpaceAssetVisibilities|reviewableAssetVisibility|peopleAssetVisibilities|visibilityFilter|AssetVisibility\.(Timeline|Archive)|SHARED_SPACE_LIBRARY_SYNC_COLUMNS|SHARED_SPACE_ALBUM_SYNC_COLUMNS/;
 
 // Lines that reference a space marker but are NOT an asset-read scoping arm.
 const VIS_BENIGN_LINE = [
@@ -296,6 +297,13 @@ const VIS_BENIGN_LINE = [
 // Space reads that legitimately have no nearby visibility gate. Keyed by
 // `<file>::<function>`. Every entry states WHY (not "enforced downstream" waves).
 const VIS_ALLOWLIST: Record<string, string> = {
+  // Private mode's writes (specs/2026-12-27-private-mode-design.md, "Sync"): they name Space tables to tombstone or
+  // touch rows so phones converge, and serve no asset.
+  'private-mode.repository.ts::unmarkPrivate': 'names shared_space_asset to bump its updateId on unmark; a write',
+  'private-mode.repository.ts::getUsersWhoSee':
+    'reads the member user ids of the Spaces holding a photo, to send them resource events; serves no asset',
+  'private-mode.repository.ts::touchCoveredBy':
+    'bumps updatedAt on the Spaces holding a photo marked or unmarked, so phones get the cover stand-in; a write',
   // — Membership / link-metadata lookups: return a spaceId, library id, album id, or
   //   metadata row — never asset rows. No asset content is served, so no gate applies.
   'shared-space.repository.ts::findSpaceForAssetAndUser':
@@ -315,6 +323,8 @@ const VIS_ALLOWLIST: Record<string, string> = {
   // person fields only; the faces themselves go through SharedSpaceAssetFaceSync, which is gated.
   'space-people-sync.repository.ts::getUpserts':
     'space person rows and { spaceId, personId, assetFaceId } links; no asset data',
+  'space-people-sync.repository.ts::getDeletes':
+    'audit rows (the ids of a removed space person, face link or alias); no asset data',
   // #1041: resolves WHICH spaces/albums/libraries the caller has hidden from their own timeline.
   // Returns id lists used to build a subtraction predicate; it never selects from `asset`, so
   // there is no asset content for a visibility gate to protect. The gate belongs on the timeline
@@ -369,20 +379,20 @@ const VIS_ALLOWLIST: Record<string, string> = {
   // — Sync purge write-infra: INSERT ... SELECT that reads shared_space_asset JOIN
   //   ids (spaceId, assetId) into the audit tombstone table. No asset content read,
   //   and it fires precisely BECAUSE the asset left the visible set (purge event).
-  'shared-space.repository.ts::emitDirectAssetVisibilityPurge':
+  'shared-space.repository.ts::purgeSpaceAssetEdges':
     'reads join ids into audit tombstone (purge write-infra); no asset content returned',
   // — Album-path purge/restore write-infra (Slice 1): INSERT ... SELECT that reads
   //   album_asset (join ids) scoped to shared_space_album (space-linked filter), and
   //   UPDATE album_asset.updatedAt scoped to the same filter. No asset content served;
   //   these are write operations that fire on visibility transitions.
-  'shared-space.repository.ts::emitAlbumAssetVisibilityPurge':
+  'shared-space.repository.ts::purgeSpaceAlbumAssetEdges':
     'reads album_asset join ids into audit tombstone (purge write-infra); no asset content returned',
   'shared-space.repository.ts::emitAlbumAssetVisibilityRestore':
     'UPDATE album_asset.updatedAt scoped to space-linked albums (restore write-infra); no asset content returned',
   // — Library-path purge write-infra (Slice 2): INSERT ... SELECT that reads asset
   //   (libraryId, id) scoped to shared_space_library (space-linked filter). No asset
   //   content served; fires on visibility transitions to write tombstones.
-  'shared-space.repository.ts::emitLibraryAssetVisibilityPurge':
+  'shared-space.repository.ts::purgeSpaceLibraryAssetEdges':
     'reads asset library ids into audit tombstone (purge write-infra); no asset content returned',
   // — Library-path EXIF restore write-infra (Slice 7 / L4): bumps asset_exif.updatedAt for
   //   space-linked library assets so restored EXIF re-streams. Write-only; no asset content served.

@@ -5,10 +5,15 @@ import {
   asset_favorite_after_insert,
   asset_favorite_delete_audit,
   asset_is_favorite_after_write,
+  asset_live_photo_private,
+  asset_private_delete_audit,
+  asset_private_stand_in_deleted,
+  asset_private_stand_in_touch,
   library_after_insert,
   shared_space_album_folder_delete_audit,
   shared_space_album_hidden_delete_audit,
   shared_space_member_after_insert_album,
+  user_pin_code_private_lock,
 } from 'src/schema/functions.js';
 // Static import (not dynamic `import()`): tsc's node16/nodenext resolution can't resolve a
 // `src/`-aliased specifier inside a dynamic import expression (TS2307), unlike a static
@@ -24,6 +29,9 @@ import { up as upSharedSpaceAlbumFolderAuditTable } from 'src/schema/migrations-
 import { up as upAddAssetFavoriteTables } from 'src/schema/migrations-gallery/1794000000000-AddAssetFavoriteTables.js';
 import { up as upDropLibraryCreateId } from 'src/schema/migrations-gallery/1798200000000-DropLibraryCreateId.js';
 import { up as upRestoreAssetIsFavorite } from 'src/schema/migrations-gallery/1798800000000-RestoreAssetIsFavoriteProjection.js';
+import { up as upAddPrivateMode } from 'src/schema/migrations-gallery/1802400000000-AddPrivateMode.js';
+import { up as upAddPrivateStandInTouch } from 'src/schema/migrations-gallery/1802410000000-AddPrivateStandInTouch.js';
+import { up as upSkipLockedPrivateStandInMembers } from 'src/schema/migrations-gallery/1802420000000-SkipLockedPrivateStandInMembers.js';
 
 // M12: sql-tools compares `migration_overrides` rows by exact string equality against the
 // DDL `registerFunction(...)` in src/schema/gallery-functions.ts would emit (via its internal
@@ -115,8 +123,13 @@ const findSql = (label: string, predicate: (statement: string) => boolean): stri
   return found;
 };
 
+// The value is an SQL string literal, so a quote inside it is doubled.
 const parseOverrideValue = (statement: string): { type: string; name: string; sql: string } =>
-  JSON.parse(/'(\{.+\})'::jsonb/s.exec(statement)![1]) as { type: string; name: string; sql: string };
+  JSON.parse(/'(\{.+\})'::jsonb/s.exec(statement)![1].replaceAll("''", "'")) as {
+    type: string;
+    name: string;
+    sql: string;
+  };
 
 // This migration created album_space_asset_delete_audit (function + statement AFTER DELETE
 // trigger) but nothing was ever registered in gallery-functions.ts / on AlbumSpaceAssetTable, so every DB
@@ -419,6 +432,73 @@ describe('1798800000000-RestoreAssetIsFavoriteProjection override parity', () =>
       const executed = findSql('the CREATE TRIGGER', (s) => s.startsWith(`CREATE OR REPLACE TRIGGER "${name}"`));
       const override = findSql('the trigger override row', (s) => s.includes(`VALUES ('trigger_${name}'`));
       expect(parseOverrideValue(override).sql).toBe(executed);
+    },
+  );
+});
+
+describe('1802400000000-AddPrivateMode override parity', () => {
+  beforeEach(() => {
+    capturedSql.length = 0;
+  });
+
+  it.each([asset_private_delete_audit, user_pin_code_private_lock, asset_live_photo_private])(
+    'executes and overrides $name with DDL byte-identical to gallery-functions.ts',
+    async (fn) => {
+      await upAddPrivateMode({} as any);
+
+      expect(findSql('the CREATE FUNCTION', (s) => s.startsWith(`CREATE OR REPLACE FUNCTION ${fn.name}()`))).toBe(
+        fn.expression,
+      );
+      const override = findSql('the function override row', (s) => s.includes(`VALUES ('function_${fn.name}'`));
+      expect(parseOverrideValue(override).sql).toBe(fn.expression);
+    },
+  );
+
+  it.each(['asset_private_delete_audit', 'user_pin_code_private_lock', 'asset_live_photo_private'])(
+    'stores a trigger override row byte-identical to the %s trigger it executes',
+    async (name) => {
+      await upAddPrivateMode({} as any);
+
+      const executed = findSql('the CREATE TRIGGER', (s) => s.startsWith(`CREATE OR REPLACE TRIGGER "${name}"`));
+      const override = findSql('the trigger override row', (s) => s.includes(`VALUES ('trigger_${name}'`));
+      expect(parseOverrideValue(override).sql).toBe(executed);
+    },
+  );
+});
+
+// Its two functions were replaced by 1802420000000 below, which carries their parity; its triggers stand.
+describe('1802410000000-AddPrivateStandInTouch override parity', () => {
+  beforeEach(() => {
+    capturedSql.length = 0;
+  });
+
+  it.each(['asset_private_stand_in_update', 'asset_private_stand_in_delete', 'asset_private_stand_in_deleted'])(
+    'stores a trigger override row byte-identical to the %s trigger it executes',
+    async (name) => {
+      await upAddPrivateStandInTouch({} as any);
+
+      const executed = findSql('the CREATE TRIGGER', (s) => s.startsWith(`CREATE OR REPLACE TRIGGER "${name}"`));
+      const override = findSql('the trigger override row', (s) => s.includes(`VALUES ('trigger_${name}'`));
+      expect(parseOverrideValue(override).sql).toBe(executed);
+    },
+  );
+});
+
+describe('1802420000000-SkipLockedPrivateStandInMembers override parity', () => {
+  beforeEach(() => {
+    capturedSql.length = 0;
+  });
+
+  it.each([asset_private_stand_in_touch, asset_private_stand_in_deleted])(
+    'executes and overrides $name with DDL byte-identical to gallery-functions.ts',
+    async (fn) => {
+      await upSkipLockedPrivateStandInMembers({} as any);
+
+      expect(findSql('the CREATE FUNCTION', (s) => s.startsWith(`CREATE OR REPLACE FUNCTION ${fn.name}()`))).toBe(
+        fn.expression,
+      );
+      const override = findSql('the function override row', (s) => s.includes(`WHERE "name" = 'function_${fn.name}'`));
+      expect(parseOverrideValue(override).sql).toBe(fn.expression);
     },
   );
 });

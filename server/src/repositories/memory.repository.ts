@@ -13,7 +13,9 @@ import { InjectKysely } from 'nestjs-kysely';
 import { Chunked, ChunkedSet, DummyValue, GenerateSql } from 'src/decorators.js';
 import { MemorySearchDto } from 'src/dtos/memory.dto.js';
 import { AssetFileType, AssetOrderWithRandom, AssetVisibility, MemoryType } from 'src/enum.js';
-import { memoryAccessibleTo } from 'src/gallery/utils/memory-access.js';
+import type { PrivateViewer } from 'src/gallery/utils/asset-private.js';
+import { memoryAccessibleTo, memoryNotOnlyPrivate } from 'src/gallery/utils/memory-access.js';
+import { notPrivateWhere } from 'src/gallery/utils/private-where.js';
 import { projectedDuration } from 'src/gallery/utils/projected-duration.js';
 import { type YearMonthDay } from 'src/repositories/asset.repository.js';
 import { DB } from 'src/schema/index.js';
@@ -99,8 +101,10 @@ export class MemoryRepository implements IBulkAsset {
   }
 
   /** Serves `GET /memories`. Follows upstream's contract: `isUpcoming` alone scopes `showAt`. */
-  private accessibleSearchBuilder(userId: string, dto: MemorySearchDto) {
-    return this.baseSearchBuilder(dto, { hideUnshownByDefault: false }).where((eb) => memoryAccessibleTo(eb, userId));
+  private accessibleSearchBuilder(userId: string, dto: MemorySearchDto, privateViewer?: PrivateViewer) {
+    return this.baseSearchBuilder(dto, { hideUnshownByDefault: false })
+      .where((eb) => memoryAccessibleTo(eb, userId, privateViewer))
+      .where((eb) => memoryNotOnlyPrivate(eb, privateViewer));
   }
 
   @GenerateSql(
@@ -113,8 +117,8 @@ export class MemoryRepository implements IBulkAsset {
       .executeTakeFirstOrThrow();
   }
 
-  statisticsAccessible(userId: string, dto: MemorySearchDto, types: MemoryType[]) {
-    return this.accessibleSearchBuilder(userId, dto)
+  statisticsAccessible(userId: string, dto: MemorySearchDto, types: MemoryType[], privateViewer?: PrivateViewer) {
+    return this.accessibleSearchBuilder(userId, dto, privateViewer)
       .where('memory.type', 'in', types)
       .select((qb) => qb.fn.countAll<number>().as('total'))
       .executeTakeFirstOrThrow();
@@ -256,9 +260,10 @@ export class MemoryRepository implements IBulkAsset {
     hiddenScope?: TimelineHiddenScope,
     visibleSpaceIds: string[] = [],
     types?: MemoryType[],
+    privateViewer?: PrivateViewer,
   ) {
     return (
-      this.accessibleSearchBuilder(userId, dto)
+      this.accessibleSearchBuilder(userId, dto, privateViewer)
         // Before the limit, so a page holds `size` memories the client can decode.
         .$if(types !== undefined, (qb) => qb.where('memory.type', 'in', types!))
         .select((eb) =>
@@ -271,6 +276,7 @@ export class MemoryRepository implements IBulkAsset {
               .whereRef('memory_asset.memoriesId', '=', 'memory.id')
               .where('asset.visibility', '=', sql.lit(AssetVisibility.Timeline))
               .where('asset.deletedAt', 'is', null)
+              .where(notPrivateWhere(privateViewer))
               .$if(!!hiddenScope && !timelineHiddenScopeIsEmpty(hiddenScope), (qb) =>
                 qb.where((eb) =>
                   eb.or([
@@ -332,14 +338,27 @@ export class MemoryRepository implements IBulkAsset {
   // memory owner. One id serves both, so the overlay projection keys off it rather than taking a
   // second parameter that MemoryService would have to pass twice.
   @GenerateSql({ params: [DummyValue.UUID] }, { name: 'with viewerId', params: [DummyValue.UUID, DummyValue.UUID] })
-  get(id: string, viewerId?: string, hiddenScope?: TimelineHiddenScope, visibleSpaceIds: string[] = []) {
-    return this.getByIdBuilder(id, viewerId, hiddenScope, visibleSpaceIds).executeTakeFirst();
+  get(
+    id: string,
+    viewerId?: string,
+    hiddenScope?: TimelineHiddenScope,
+    visibleSpaceIds: string[] = [],
+    privateViewer?: PrivateViewer,
+  ) {
+    return this.getByIdBuilder(id, viewerId, hiddenScope, visibleSpaceIds, privateViewer)
+      .where((eb) => memoryNotOnlyPrivate(eb, privateViewer))
+      .executeTakeFirst();
   }
 
   // #763: authUserId is the CALLER's id, used only to project `isFavoriteForUser` onto each
   // returned memory asset. Optional — memory.service.ts's addAssets/removeAssets call `update`
   // purely for its side effect and never consume the returned assets, so they omit it.
-  async create(memory: Insertable<MemoryTable>, assetIds: Set<string>, authUserId?: string) {
+  async create(
+    memory: Insertable<MemoryTable>,
+    assetIds: Set<string>,
+    authUserId?: string,
+    privateViewer?: PrivateViewer,
+  ) {
     const id = await this.db.transaction().execute(async (tx) => {
       const { id } = await tx.insertInto('memory').values(memory).returning('id').executeTakeFirstOrThrow();
 
@@ -351,13 +370,13 @@ export class MemoryRepository implements IBulkAsset {
       return id;
     });
 
-    return this.getByIdBuilder(id, authUserId).executeTakeFirstOrThrow();
+    return this.getByIdBuilder(id, authUserId, undefined, [], privateViewer).executeTakeFirstOrThrow();
   }
 
   @GenerateSql({ params: [DummyValue.UUID, { ownerId: DummyValue.UUID, isSaved: true }] })
-  async update(id: string, memory: Updateable<MemoryTable>, authUserId?: string) {
+  async update(id: string, memory: Updateable<MemoryTable>, authUserId?: string, privateViewer?: PrivateViewer) {
     await this.db.updateTable('memory').set(memory).where('id', '=', id).execute();
-    return this.getByIdBuilder(id, authUserId).executeTakeFirstOrThrow();
+    return this.getByIdBuilder(id, authUserId, undefined, [], privateViewer).executeTakeFirstOrThrow();
   }
 
   @GenerateSql({ params: [DummyValue.UUID] })
@@ -409,6 +428,7 @@ export class MemoryRepository implements IBulkAsset {
     viewerId?: string,
     hiddenScope?: TimelineHiddenScope,
     visibleSpaceIds: string[] = [],
+    privateViewer?: PrivateViewer,
   ) {
     return this.db
       .selectFrom('memory')
@@ -424,6 +444,7 @@ export class MemoryRepository implements IBulkAsset {
             .orderBy('asset.localDateTime', 'asc')
             .where('asset.visibility', '=', sql.lit(AssetVisibility.Timeline))
             .where('asset.deletedAt', 'is', null)
+            .where(notPrivateWhere(privateViewer))
             .$if(!!viewerId && !!hiddenScope && !timelineHiddenScopeIsEmpty(hiddenScope), (qb) =>
               qb.where((eb) =>
                 eb.or([

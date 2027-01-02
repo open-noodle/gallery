@@ -1,3 +1,4 @@
+import { reloadOnPrivateViewChange } from '#lib/gallery/private-mode/private-mode.svelte.ts';
 import { AlbumStackReload } from '#lib/gallery/stack/album-stack-reload.ts';
 import { TimelineBucket, TimelineBucketLayout } from '#lib/gallery/timeline/timeline-bucket.svelte.ts';
 import { VirtualScrollManager } from '#lib/managers/VirtualScrollManager/VirtualScrollManager.svelte.ts';
@@ -198,6 +199,7 @@ export class TimelineManager extends VirtualScrollManager {
           updateStackedAssetInTimeline(this, stack);
         },
       }),
+      reloadOnPrivateViewChange(this, () => this.#reload(this.#options)),
     );
   }
 

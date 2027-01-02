@@ -5968,6 +5968,55 @@
         "x-immich-state": "Beta"
       }
     },
+    "/assets/private": {
+      "put": {
+        "description": "Private photos are shown only to their owner, and only while the owner's session is unlocked. Only the owner may mark or unmark, and only with private mode on; a Live Photo's video half follows its photo.",
+        "operationId": "updatePrivate",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssetPrivateUpdateDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Mark photos private or not private",
+        "tags": [
+          "Assets"
+        ],
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v1"
+          },
+          {
+            "state": "Beta",
+            "version": "v1"
+          }
+        ],
+        "x-immich-permission": "asset.update",
+        "x-immich-state": "Beta"
+      }
+    },
     "/assets/raw": {
       "post": {
         "description": "Uploads a new asset whose bytes are the whole request body, for clients that cannot send a form (the iOS upload extension). The form fields of the upload endpoint are query parameters. Same permission, checks and answers as the upload endpoint; the answer is also in the headers x-gallery-asset-id, x-gallery-asset-status and x-gallery-checksum (hex), and a refusal says why in x-gallery-upload-error. Declared by the server feature rawUpload.",
@@ -16518,6 +16567,319 @@
           }
         ],
         "x-immich-permission": "plugin.read"
+      }
+    },
+    "/private-mode": {
+      "get": {
+        "description": "Whether private mode is on for the user, how long an unlock lasts, whether this session shows private photos and until when, and how many photos are private.",
+        "operationId": "getPrivateMode",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivateModeResponseDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Get private mode",
+        "tags": [
+          "Authentication"
+        ],
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v1"
+          },
+          {
+            "state": "Beta",
+            "version": "v1"
+          }
+        ],
+        "x-immich-permission": "userPreference.read",
+        "x-immich-state": "Beta"
+      },
+      "put": {
+        "description": "Turn private mode on (needs a PIN) or off (refused while photos are private), or choose how long an unlock lasts, within the limit the server allows.",
+        "operationId": "updatePrivateMode",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PrivateModeUpdateDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivateModeResponseDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Update private mode",
+        "tags": [
+          "Authentication"
+        ],
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v1"
+          },
+          {
+            "state": "Beta",
+            "version": "v1"
+          }
+        ],
+        "x-immich-permission": "userPreference.update",
+        "x-immich-state": "Beta"
+      }
+    },
+    "/private-mode/albums/{id}": {
+      "get": {
+        "description": "How many of the user's own private photos are in the album, which a shared link to it and the users it is shared with never see. Only a login session gets it.",
+        "operationId": "getAlbumPrivateCount",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivateModeAlbumResponseDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Count private photos in an album",
+        "tags": [
+          "Authentication"
+        ],
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v1"
+          },
+          {
+            "state": "Beta",
+            "version": "v1"
+          }
+        ],
+        "x-immich-permission": "album.read",
+        "x-immich-state": "Beta"
+      }
+    },
+    "/private-mode/lock": {
+      "post": {
+        "description": "Hide private photos in this session again.",
+        "operationId": "lockPrivateMode",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivateModeResponseDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Hide private photos",
+        "tags": [
+          "Authentication"
+        ],
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v1"
+          },
+          {
+            "state": "Beta",
+            "version": "v1"
+          }
+        ],
+        "x-immich-state": "Beta"
+      }
+    },
+    "/private-mode/release": {
+      "post": {
+        "description": "Mark every private photo of the user as not private, or move them all to the Locked Folder; turning private mode off needs one of the two first. The session must be unlocked.",
+        "operationId": "releasePrivatePhotos",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PrivateModeReleaseDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivateModeResponseDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Release every private photo",
+        "tags": [
+          "Authentication"
+        ],
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v1"
+          },
+          {
+            "state": "Beta",
+            "version": "v1"
+          }
+        ],
+        "x-immich-permission": "userPreference.update",
+        "x-immich-state": "Beta"
+      }
+    },
+    "/private-mode/unlock": {
+      "post": {
+        "description": "Show private photos in this session for the chosen time, with the Locked Folder PIN. Only a login session can unlock; API keys and shared links never see private photos.",
+        "operationId": "unlockPrivateMode",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PrivateModeUnlockDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivateModeResponseDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Show private photos",
+        "tags": [
+          "Authentication"
+        ],
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v1"
+          },
+          {
+            "state": "Beta",
+            "version": "v1"
+          }
+        ],
+        "x-immich-state": "Beta"
       }
     },
     "/public/config": {
@@ -27207,6 +27569,15 @@
             }
           },
           {
+            "description": "Private mode: only the caller's own private photos; empty unless this session is unlocked",
+            "in": "query",
+            "name": "isPrivate",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
             "description": "Filter by trash status (true for trashed assets only, false for non-trashed only)",
             "in": "query",
             "name": "isTrashed",
@@ -27696,6 +28067,15 @@
             "description": "With personIds: list the photos the person is counted with, including those hidden from the caller's timeline",
             "in": "query",
             "name": "isPersonPage",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Private mode: only the caller's own private photos; empty unless this session is unlocked",
+            "in": "query",
+            "name": "isPrivate",
             "required": false,
             "schema": {
               "type": "boolean"
@@ -28196,6 +28576,15 @@
             "description": "With personIds: list the photos the person is counted with, including those hidden from the caller's timeline",
             "in": "query",
             "name": "isPersonPage",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Private mode: only the caller's own private photos; empty unless this session is unlocked",
+            "in": "query",
+            "name": "isPrivate",
             "required": false,
             "schema": {
               "type": "boolean"
@@ -28717,6 +29106,15 @@
             "description": "With personIds: list the photos the person is counted with, including those hidden from the caller's timeline",
             "in": "query",
             "name": "isPersonPage",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Private mode: only the caller's own private photos; empty unless this session is unlocked",
+            "in": "query",
+            "name": "isPrivate",
             "required": false,
             "schema": {
               "type": "boolean"
@@ -33569,6 +33967,15 @@
             "description": "Allow a people merge to combine two of another user's people, or two people in a shared space the actor cannot edit, into one (a destructive collapse). Re-points that only move a single person to another identity are always allowed. When off, such combining merges are blocked; when on, each still requires an explicit confirmation.",
             "type": "boolean"
           },
+          "privateModeMaxUnlockMinutes": {
+            "description": "The longest a user may unlock private mode for, in minutes (5, 15 or 60). Null allows every choice, \"until I lock\" included.",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
           "publicUsers": {
             "description": "Public users",
             "type": "boolean"
@@ -33586,6 +33993,7 @@
           "externalDomain",
           "loginPageMessage",
           "mergePeopleAcrossOwners",
+          "privateModeMaxUnlockMinutes",
           "publicUsers",
           "spaceEditorsCanAddMembers",
           "spaceEditorsCanChangeRoles"
@@ -35909,6 +36317,30 @@
         ],
         "type": "string"
       },
+      "AssetPrivateUpdateDto": {
+        "properties": {
+          "ids": {
+            "description": "Asset IDs; the caller must own every one",
+            "items": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+              "type": "string"
+            },
+            "maxItems": 5000,
+            "minItems": 1,
+            "type": "array"
+          },
+          "isPrivate": {
+            "description": "Mark (true) or unmark (false)",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ids",
+          "isPrivate"
+        ],
+        "type": "object"
+      },
       "AssetRejectReason": {
         "description": "Rejection reason if rejected",
         "enum": [
@@ -36007,6 +36439,10 @@
           },
           "isOffline": {
             "description": "Is offline",
+            "type": "boolean"
+          },
+          "isPrivate": {
+            "description": "Whether the owner marked this photo private (private mode). Sent only to the owner",
             "type": "boolean"
           },
           "isTrashed": {
@@ -36428,6 +36864,14 @@
           },
           "pinExpiresAt": {
             "description": "PIN expiration date",
+            "type": "string"
+          },
+          "privateUnlocked": {
+            "description": "Whether this session shows private photos (private mode). Absent or false means locked",
+            "type": "boolean"
+          },
+          "privateUnlockedUntil": {
+            "description": "When this session hides private photos again (ISO 8601); absent while locked or when unlocked until locked",
             "type": "string"
           }
         },
@@ -43897,6 +44341,131 @@
           "config",
           "method"
         ],
+        "type": "object"
+      },
+      "PrivateModeAlbumResponseDto": {
+        "properties": {
+          "privateCount": {
+            "description": "How many of the caller's own private photos are in the album: a shared link to it, and the users it is shared with, never see them",
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "privateCount"
+        ],
+        "type": "object"
+      },
+      "PrivateModeReleaseDto": {
+        "properties": {
+          "to": {
+            "$ref": "#/components/schemas/PrivateModeReleaseTarget"
+          }
+        },
+        "required": [
+          "to"
+        ],
+        "type": "object"
+      },
+      "PrivateModeReleaseTarget": {
+        "description": "ordinary: mark every private photo as not private; locked: move every private photo to the Locked Folder",
+        "enum": [
+          "ordinary",
+          "locked"
+        ],
+        "type": "string"
+      },
+      "PrivateModeResponseDto": {
+        "properties": {
+          "enabled": {
+            "description": "Whether private mode is on for this user",
+            "type": "boolean"
+          },
+          "hasPinCode": {
+            "description": "Whether the user has a PIN, which turning private mode on and unlocking need",
+            "type": "boolean"
+          },
+          "maxUnlockMinutes": {
+            "description": "The longest unlock the server allows, in minutes; null allows every choice, \"until I lock\" included",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "privateCount": {
+            "description": "Number of the user's photos marked private; null for an API key, which gets no count",
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "unlockMinutes": {
+            "description": "How long an unlock lasts, in minutes (5, 15 or 60); null means until locked",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "unlocked": {
+            "description": "Whether this session currently shows private photos",
+            "type": "boolean"
+          },
+          "unlockedUntil": {
+            "description": "When this session locks again (ISO 8601); null while locked or when unlocked until locked",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "enabled",
+          "hasPinCode",
+          "maxUnlockMinutes",
+          "privateCount",
+          "unlockMinutes",
+          "unlocked",
+          "unlockedUntil"
+        ],
+        "type": "object"
+      },
+      "PrivateModeUnlockDto": {
+        "properties": {
+          "pinCode": {
+            "description": "The Locked Folder PIN (6 digits)",
+            "example": "123456",
+            "pattern": "^\\d{6}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "pinCode"
+        ],
+        "type": "object"
+      },
+      "PrivateModeUpdateDto": {
+        "properties": {
+          "enabled": {
+            "description": "Turn private mode on or off; off is refused while photos are private",
+            "type": "boolean"
+          },
+          "unlockMinutes": {
+            "description": "How long an unlock lasts, in minutes (5, 15 or 60); null means until locked",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
         "type": "object"
       },
       "PublicConfigDto": {
@@ -54729,6 +55298,13 @@
           },
           "isImage": {
             "description": "Array indicating whether each asset is an image (false for videos)",
+            "items": {
+              "type": "boolean"
+            },
+            "type": "array"
+          },
+          "isPrivate": {
+            "description": "Array indicating whether each asset is marked private (private mode); only the owner gets private assets",
             "items": {
               "type": "boolean"
             },

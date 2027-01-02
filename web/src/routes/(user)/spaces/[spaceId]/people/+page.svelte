@@ -10,6 +10,7 @@
   import Dropdown from '#lib/elements/Dropdown.svelte';
   import SearchBar from '#lib/elements/SearchBar.svelte';
   import { confirmAndMergeSpacePerson, findSpacePersonNamed } from '#lib/gallery/people/space-person-name-merge.ts';
+  import { privateMode } from '#lib/gallery/private-mode/private-mode.svelte.ts';
   import { PeopleFilterBy, PeopleSortBy, peopleViewSettings } from '#lib/gallery/stores/preferences.store.ts';
   import { clearQueryParam } from '#lib/gallery/utils/clear-query-param.ts';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
@@ -187,6 +188,10 @@
     mergingPerson = undefined;
     loadedSpaceId = data.space.id;
   });
+
+  // Private mode: a lock or an unlock changes who is in the list. The reloaded route data lands in the effect above
+  // only when the Space changes, so fetch again with the search and type on screen.
+  $effect(() => privateMode.onViewChange(() => handlePromiseError(refreshPeople())));
 
   const currentMember = $derived(members.find((m) => m.userId === authManager.user.id));
   const isOwner = $derived(currentMember?.role === SharedSpaceRole.Owner);

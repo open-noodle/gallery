@@ -11,6 +11,7 @@ import { GALLERY_REPOSITORY_DEPENDENCIES, GalleryRepositories } from 'src/galler
 import { MemoryRuleAssetRepository } from 'src/gallery/repositories/memory-rule-asset.repository.js';
 import { PersonCoverRepository } from 'src/gallery/repositories/person-cover.repository.js';
 import { PetFaceRepository } from 'src/gallery/repositories/pet-face.repository.js';
+import { PrivateModeRepository } from 'src/gallery/repositories/private-mode.repository.js';
 import { QueueMaintenanceRepository } from 'src/gallery/repositories/queue-maintenance.repository.js';
 import { SmartFacetRepository } from 'src/gallery/repositories/smart-facet.repository.js';
 import { SpaceAlbumRepository } from 'src/gallery/repositories/space-album.repository.js';
@@ -29,6 +30,7 @@ import { FaceRepairRepository } from 'src/repositories/face-repair.repository.js
 import { LoggingRepository } from 'src/repositories/logging.repository.js';
 import { PersonRepository } from 'src/repositories/person.repository.js';
 import { SharedSpaceRepository } from 'src/repositories/shared-space.repository.js';
+import { TrashRepository } from 'src/repositories/trash.repository.js';
 import { DB } from 'src/schema/index.js';
 import { BASE_SERVICE_DEPENDENCIES } from 'src/services/base.service.js';
 import type { ClassConstructor } from 'src/types.js';
@@ -92,7 +94,10 @@ export const newGalleryRealRepository = <T extends ClassConstructor<any>>(key: T
     case SpatialSceneRepository:
     case DataSaverVideoRepository:
     case VideoFaceRepository:
-    case PersonCoverRepository: {
+    case PersonCoverRepository:
+    case PrivateModeRepository:
+    case TrashRepository: {
+      // TrashRepository is Immich's, missing from its factory; the private-mode writes spec needs it.
       return new key(db) as InstanceType<T>;
     }
 
@@ -129,7 +134,8 @@ export const newGalleryMockRepository = <T>(key: ClassConstructor<T>) => {
     case SpatialSceneRepository:
     case DataSaverVideoRepository:
     case VideoFaceRepository:
-    case PersonCoverRepository: {
+    case PersonCoverRepository:
+    case PrivateModeRepository: {
       return automock(key);
     }
 

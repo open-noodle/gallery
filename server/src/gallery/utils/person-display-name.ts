@@ -1,5 +1,6 @@
 import { sql } from 'kysely';
 import { AssetVisibility } from 'src/enum.js';
+import { notPrivateSql } from 'src/gallery/utils/person-private.js';
 import { personType } from 'src/gallery/utils/person-sidecar.js';
 import { accessibleTimelineAssetPredicate } from 'src/utils/shared-space-album-scope.js';
 
@@ -32,7 +33,8 @@ Visibility follows the existing global People-page rules and the membership/prof
   on an accessible Timeline asset for `viewerId` under the People-page
   `accessibleTimelineAssetPredicate` (the viewer's own asset, or a Timeline asset reached through
   a timeline-enabled shared space's direct, linked-library or linked-album path); trashed and
-  offline assets are excluded.
+  offline assets are excluded, and so are private ones, for everyone: the console reads no Locked Folder photo
+  and no private one either (specs/2026-12-27-private-mode-design.md).
 
 Viewer aliases (`shared_space_person_alias`) are not used: this resolves the space profile's own
 name, so it is not a claim of exact People-page name parity. Among several visible named profiles
@@ -78,6 +80,7 @@ export const personDisplayName = (alias = 'person', viewerId: string) => sql<str
           AND "asset"."isOffline" = false
           AND "asset"."visibility" = ${AssetVisibility.Timeline}
           AND (${accessibleTimelineAssetPredicate({ userId: viewerId, hasTimelineSpaces: true })})
+          AND ${notPrivateSql(undefined)}
       )
     ORDER BY lower(${trimmedPersonDisplayName('display_space_person.name')}), "display_space_person"."updatedAt" DESC, "display_space_person"."id"
     LIMIT 1

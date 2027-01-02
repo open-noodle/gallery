@@ -19,8 +19,11 @@ import { AuthDto, isMetadataHidden } from 'src/dtos/auth.dto.js';
 import { MapMarkerResponseDto } from 'src/dtos/map.dto.js';
 import { AlbumUserRole, Permission } from 'src/enum.js';
 import { hasDirectAlbumReadAccess } from 'src/gallery/utils/access-grants.js';
+import { withoutPrivateHidden } from 'src/gallery/utils/access-private.js';
 import { albumListMetadataScope, albumMetadataScope } from 'src/gallery/utils/album-metadata-scope.js';
+import { albumAddAudience, albumsByAssetIdFor, withAlbumCovers } from 'src/gallery/utils/album-private.js';
 import { getAlbumResponseOverlay } from 'src/gallery/utils/album-response-overlay.js';
+import { privateViewerArgs } from 'src/gallery/utils/private-where.js';
 import {
   addAlbumAssetContributions,
   emitAlbumAssetsAdd,
@@ -63,8 +66,8 @@ export class AlbumService extends BaseService {
 
   async getNames(auth: AuthDto): Promise<AlbumNameDto[]> {
     const [owned, shared] = await Promise.all([
-      this.spaceAlbumRepository.getOwnedNames(auth.user.id),
-      this.spaceAlbumRepository.getSharedNames(auth.user.id),
+      this.spaceAlbumRepository.getOwnedNames(auth.user.id, ...privateViewerArgs(auth)),
+      this.spaceAlbumRepository.getSharedNames(auth.user.id, ...privateViewerArgs(auth)),
     ]);
     return [
       ...owned.map((r) => ({
@@ -87,7 +90,7 @@ export class AlbumService extends BaseService {
     await this.albumRepository.updateThumbnails();
 
     const albums = assetId
-      ? await this.albumRepository.getByAssetId(ownerId, assetId)
+      ? await albumsByAssetIdFor(this.accessRepository, this.albumRepository, auth, assetId)
       : await this.albumRepository.getAll(ownerId, rest);
 
     if (albums.length === 0) {
@@ -105,11 +108,15 @@ export class AlbumService extends BaseService {
       albumMetadata[metadata.albumId] = metadata;
     }
 
-    return albums.map((album) => ({
-      ...mapAlbum(album),
-      sharedLinks: undefined,
-      ...mapAlbumMetadata(albumMetadata[album.id]),
-    }));
+    return withAlbumCovers(
+      this.spaceAlbumRepository,
+      auth,
+      albums.map((album) => ({
+        ...mapAlbum(album),
+        sharedLinks: undefined,
+        ...mapAlbumMetadata(albumMetadata[album.id]),
+      })),
+    );
   }
 
   async get(auth: AuthDto, id: string): Promise<AlbumResponseDto> {
@@ -132,7 +139,7 @@ export class AlbumService extends BaseService {
       // must not see it; nor may a shared-link viewer.
       contributorCounts:
         isShared && overlay.hasDirectAccess && !auth.sharedLink
-          ? await this.albumRepository.getContributorCounts(album.id)
+          ? await this.albumRepository.getContributorCounts(album.id, ...privateViewerArgs(auth))
           : undefined,
     });
   }
@@ -145,7 +152,7 @@ export class AlbumService extends BaseService {
       return [];
     }
 
-    return this.albumRepository.getContributorCounts(id);
+    return this.albumRepository.getContributorCounts(id, ...privateViewerArgs(auth));
   }
 
   async getMapMarkers(auth: AuthDto, id: string): Promise<MapMarkerResponseDto[]> {
@@ -155,7 +162,7 @@ export class AlbumService extends BaseService {
       return [];
     }
 
-    return this.mapRepository.getAlbumMapMarkers(id);
+    return this.mapRepository.getAlbumMapMarkers(id, ...privateViewerArgs(auth));
   }
 
   async create(auth: AuthDto, dto: CreateAlbumDto): Promise<AlbumResponseDto> {
@@ -207,10 +214,10 @@ export class AlbumService extends BaseService {
     const album = await this.findOrFail(id, auth.user.id);
 
     if (dto.albumThumbnailAssetId) {
-      const results = await this.spaceAlbumRepository.getAlbumAssetIdsForViewer(
-        id,
-        [dto.albumThumbnailAssetId],
-        auth.user.id,
+      const results = await withoutPrivateHidden(
+        this.accessRepository,
+        auth,
+        await this.spaceAlbumRepository.getAlbumAssetIdsForViewer(id, [dto.albumThumbnailAssetId], auth.user.id),
       );
       if (results.size === 0) {
         throw new BadRequestException('Invalid album thumbnail');
@@ -275,9 +282,8 @@ export class AlbumService extends BaseService {
         auth.user.id,
       );
 
-      const userIds = getUserIds(album);
+      const { userIds, recipientIds } = await albumAddAudience(this.accessRepository, auth, album, results);
       this.resourceRepository.send({ userIds, changed: [Resource.album({ id })] });
-      const recipientIds = userIds.filter((userId) => userId !== auth.user.id);
       await this.eventRepository.emit('AlbumUpdate', { id, userIds, recipientIds });
     }
 
@@ -322,7 +328,11 @@ export class AlbumService extends BaseService {
     const events: { id: string; userIds: string[]; recipientIds: string[] }[] = [];
     for (const albumId of allowedAlbumIds) {
       if (deniedAssetIds.length > 0) {
-        const presentIds = await this.albumRepository.getAssetIds(albumId, deniedAssetIds);
+        const presentIds = await withoutPrivateHidden(
+          this.accessRepository,
+          auth,
+          await this.albumRepository.getAssetIds(albumId, deniedAssetIds),
+        );
         const attempts: BulkIdResponseDto[] = deniedAssetIds
           .filter((assetId) => !presentIds.has(assetId))
           .map((assetId) => ({ id: assetId, success: false, error: BulkIdErrorReason.NO_PERMISSION }));
@@ -370,8 +380,7 @@ export class AlbumService extends BaseService {
         },
         auth.user.id,
       );
-      const userIds = getUserIds(album);
-      const recipientIds = userIds.filter((userId) => userId !== auth.user.id);
+      const { userIds, recipientIds } = await albumAddAudience(this.accessRepository, auth, album, notPresentAssetIds);
       events.push({ id: albumId, userIds, recipientIds });
     }
 
@@ -400,7 +409,7 @@ export class AlbumService extends BaseService {
     );
     await removeAlbumAssetContributions(
       { event: this.eventRepository, spaceAlbum: this.spaceAlbumRepository },
-      { albumId: id, results },
+      { auth, albumId: id, results },
     );
 
     const removedIds = results.filter(({ success }) => success).map(({ id }) => id);
@@ -501,6 +510,9 @@ export class AlbumService extends BaseService {
 
   private async mapWithMetadata(album: MapAlbumDto, auth: AuthDto): Promise<AlbumResponseDto> {
     const [metadata] = await this.albumRepository.getMetadataForIds([album.id], albumMetadataScope(auth));
-    return { ...mapAlbum(album, { auth }), ...mapAlbumMetadata(metadata) };
+    const [response] = await withAlbumCovers(this.spaceAlbumRepository, auth, [
+      { ...mapAlbum(album, { auth }), ...mapAlbumMetadata(metadata) },
+    ]);
+    return response;
   }
 }

@@ -23,7 +23,8 @@ const isSame = (a: string[], b: string[]) => a.toSorted().join(',') === b.toSort
 /** A reason not to switch, worded for the person running the command. Nothing was changed. */
 export class SwitchRefusedError extends Error {}
 
-export type SwitchOptions = { keepSpaces: boolean; keepFavorites: boolean };
+/** privateAsOrdinary: leave private photos as ordinary ones instead of moving them to the Locked Folder. */
+export type SwitchOptions = { keepSpaces: boolean; keepFavorites: boolean; privateAsOrdinary?: boolean };
 
 /** Turns a Gallery database into one stock Immich opens, for `immich-admin switch-to-immich`. */
 @Injectable()
@@ -87,7 +88,7 @@ export class SwitchToImmichService {
   }
 
   /** Runs the cleanup script. It is one transaction, so a failure leaves the database as it was. */
-  async removeGalleryData({ keepSpaces, keepFavorites }: SwitchOptions): Promise<void> {
+  async removeGalleryData({ keepSpaces, keepFavorites, privateAsOrdinary = false }: SwitchOptions): Promise<void> {
     const script = await readFile(SCRIPT_PATH, 'utf8');
     const { upstream } = await getShippedMigrations();
     // The script takes out migrations that the Immich release does not ship, so it names them.
@@ -100,6 +101,8 @@ export class SwitchToImmichService {
       `SET gallery.expected_migrations = '${expected.join(',')}';`,
       ...(keepSpaces ? ["SET gallery.convert_spaces = 'on';"] : []),
       ...(keepFavorites ? ["SET gallery.convert_favorites = 'on';"] : []),
+      // Section 0b moves private photos to the Locked Folder unless told otherwise.
+      ...(privateAsOrdinary ? ["SET gallery.private_photos = 'ordinary';"] : []),
       script,
     ].join('\n');
 

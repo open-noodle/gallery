@@ -1,6 +1,7 @@
 import { HttpException } from '@nestjs/common';
 import z from 'zod';
 import { AuthDto } from 'src/dtos/auth.dto.js';
+import type { WorkflowPrivateClaim } from 'src/gallery/utils/workflow-private.js';
 import { AlbumService } from 'src/services/album.service.js';
 import { BaseService } from 'src/services/base.service.js';
 import { SharedSpaceService } from 'src/services/shared-space.service.js';
@@ -96,6 +97,7 @@ export class GalleryWorkflowHostService extends BaseService {
     step: { pluginId: string; methodName: string; config: object | null },
     authUserId: string,
     data: unknown,
+    privateScope: WorkflowPrivateClaim = {},
   ): Promise<boolean> {
     if (!Object.hasOwn(this.handlers, step.methodName)) {
       return false;
@@ -117,7 +119,8 @@ export class GalleryWorkflowHostService extends BaseService {
     }
 
     const assetId = (data as { asset?: { id?: string } } | undefined)?.asset?.id;
-    await this.dispatch({ user: { id: authUserId } } as AuthDto, step.methodName, { ...step.config, assetId });
+    const auth = { user: { id: authUserId }, ...privateScope } as AuthDto;
+    await this.dispatch(auth, step.methodName, { ...step.config, assetId });
     return true;
   }
 

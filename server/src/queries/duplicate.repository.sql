@@ -66,6 +66,14 @@ with
       and "asset"."duplicateId" is not null
       and "asset"."deletedAt" is null
       and "asset"."stackId" is null
+      and not exists (
+        select
+          1 as "private"
+        from
+          "asset_private"
+        where
+          "asset_private"."assetId" = "asset"."id"
+      )
     group by
       "asset"."duplicateId"
   )
@@ -156,6 +164,14 @@ where
   and "asset"."duplicateId" = $2::uuid
   and "asset"."deletedAt" is null
   and "asset"."stackId" is null
+  and not exists (
+    select
+      1 as "private"
+    from
+      "asset_private"
+    where
+      "asset_private"."assetId" = "asset"."id"
+  )
 group by
   "asset"."duplicateId"
 
@@ -166,6 +182,45 @@ set
 where
   "ownerId" = $2
   and "duplicateId" = $3
+  and not exists (
+    select
+      1 as "private"
+    from
+      "asset_private"
+    where
+      "asset_private"."assetId" = "asset"."id"
+  )
+
+-- DuplicateRepository.delete (with privateViewer)
+update "asset"
+set
+  "duplicateId" = $1
+where
+  "ownerId" = $2
+  and "duplicateId" = $3
+  and not exists (
+    select
+      1 as "private"
+    from
+      "asset_private"
+    where
+      "asset_private"."assetId" = "asset"."id"
+      and (
+        "asset"."ownerId" <> $4::uuid
+        or not exists (
+          select
+            1 as "unlocked"
+          from
+            "session_private_unlock"
+          where
+            "session_private_unlock"."sessionId" = $5::uuid
+            and (
+              "session_private_unlock"."expiresAt" is null
+              or "session_private_unlock"."expiresAt" > now()
+            )
+        )
+      )
+  )
 
 -- DuplicateRepository.deleteAll
 update "asset"
@@ -174,6 +229,14 @@ set
 where
   "ownerId" = $2
   and "duplicateId" in ($3)
+  and not exists (
+    select
+      1 as "private"
+    from
+      "asset_private"
+    where
+      "asset_private"."assetId" = "asset"."id"
+  )
 
 -- DuplicateRepository.search
 begin

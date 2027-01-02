@@ -28,6 +28,7 @@
     ...rest
   }: Props = $props();
   const serializedOptions = $derived(JSON.stringify(options ?? {}));
+  let removedIds = $state<string[]>([]);
 
   $effect(() => {
     const assetCount = (globalThis as { __timelineStubAssetCount?: number }).__timelineStubAssetCount ?? 1;
@@ -43,7 +44,9 @@
       isEmptyForOptions: () => assetCount === 0,
       showAssetOwners: false,
       suspendTransitions: false,
-      removeAssets: () => {},
+      removeAssets: (ids: string[]) => {
+        removedIds = [...removedIds, ...ids];
+      },
       upsertAssets: () => {},
       update: () => {},
       toggleShowAssetOwners: () => {},
@@ -65,6 +68,7 @@
   data-options={serializedOptions}
 >
   <div data-testid="timeline-options">{serializedOptions}</div>
+  <div data-testid="timeline-removed-ids">{removedIds.join(',')}</div>
   <button
     type="button"
     data-testid="activate-year-bucket"

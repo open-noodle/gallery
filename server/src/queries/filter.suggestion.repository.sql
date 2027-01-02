@@ -16,6 +16,14 @@ where
       "asset"
     where
       "asset"."deletedAt" is null
+      and not exists (
+        select
+          1 as "private"
+        from
+          "asset_private"
+        where
+          "asset_private"."assetId" = "asset"."id"
+      )
       and "asset"."ownerId" = any ($1::uuid[])
   )
   and "state" is not null
@@ -40,6 +48,14 @@ where
       "asset"
     where
       "asset"."deletedAt" is null
+      and not exists (
+        select
+          1 as "private"
+        from
+          "asset_private"
+        where
+          "asset_private"."assetId" = "asset"."id"
+      )
       and "asset"."ownerId" = any ($1::uuid[])
   )
   and "city" is not null
@@ -64,6 +80,14 @@ where
       "asset"
     where
       "asset"."deletedAt" is null
+      and not exists (
+        select
+          1 as "private"
+        from
+          "asset_private"
+        where
+          "asset_private"."assetId" = "asset"."id"
+      )
       and "asset"."ownerId" = any ($1::uuid[])
   )
   and "make" is not null
@@ -88,6 +112,14 @@ where
       "asset"
     where
       "asset"."deletedAt" is null
+      and not exists (
+        select
+          1 as "private"
+        from
+          "asset_private"
+        where
+          "asset_private"."assetId" = "asset"."id"
+      )
       and "asset"."ownerId" = any ($1::uuid[])
   )
   and "model" is not null
@@ -112,6 +144,14 @@ where
       "asset"
     where
       "asset"."deletedAt" is null
+      and not exists (
+        select
+          1 as "private"
+        from
+          "asset_private"
+        where
+          "asset_private"."assetId" = "asset"."id"
+      )
       and "asset"."ownerId" = any ($1::uuid[])
   )
   and "lensModel" is not null
@@ -133,6 +173,14 @@ from
   inner join "asset" on "tag_asset"."assetId" = "asset"."id"
 where
   "asset"."deletedAt" is null
+  and not exists (
+    select
+      1 as "private"
+    from
+      "asset_private"
+    where
+      "asset_private"."assetId" = "asset"."id"
+  )
   and "asset"."ownerId" = any ($1::uuid[])
 order by
   "tag"."value",
@@ -152,6 +200,14 @@ where
       "asset"
     where
       "asset"."deletedAt" is null
+      and not exists (
+        select
+          1 as "private"
+        from
+          "asset_private"
+        where
+          "asset_private"."assetId" = "asset"."id"
+      )
       and (
         "asset"."ownerId" = any ($1::uuid[])
         or (
@@ -236,6 +292,14 @@ where
       "asset"
     where
       "asset"."deletedAt" is null
+      and not exists (
+        select
+          1 as "private"
+        from
+          "asset_private"
+        where
+          "asset_private"."assetId" = "asset"."id"
+      )
       and (
         "asset"."ownerId" = any ($1::uuid[])
         or (
@@ -327,6 +391,14 @@ from
           "asset"
         where
           "asset"."deletedAt" is null
+          and not exists (
+            select
+              1 as "private"
+            from
+              "asset_private"
+            where
+              "asset_private"."assetId" = "asset"."id"
+          )
           and (
             "asset"."ownerId" = any ($1::uuid[])
             or (
@@ -408,6 +480,14 @@ WITH
         "asset"
       where
         "asset"."deletedAt" is null
+        and not exists (
+          select
+            1 as "private"
+          from
+            "asset_private"
+          where
+            "asset_private"."assetId" = "asset"."id"
+        )
         and (
           "asset"."ownerId" = any ($1::uuid[])
           or (
@@ -649,6 +729,14 @@ where
       "asset"
     where
       "asset"."deletedAt" is null
+      and not exists (
+        select
+          1 as "private"
+        from
+          "asset_private"
+        where
+          "asset_private"."assetId" = "asset"."id"
+      )
       and (
         "asset"."ownerId" = any ($1::uuid[])
         or (
@@ -733,6 +821,14 @@ where
       "asset"
     where
       "asset"."deletedAt" is null
+      and not exists (
+        select
+          1 as "private"
+        from
+          "asset_private"
+        where
+          "asset_private"."assetId" = "asset"."id"
+      )
       and (
         "asset"."ownerId" = any ($1::uuid[])
         or (
@@ -815,6 +911,14 @@ where
       "asset"
     where
       "asset"."deletedAt" is null
+      and not exists (
+        select
+          1 as "private"
+        from
+          "asset_private"
+        where
+          "asset_private"."assetId" = "asset"."id"
+      )
       and (
         "asset"."ownerId" = any ($1::uuid[])
         or (
@@ -940,6 +1044,14 @@ where
       "asset"
     where
       "asset"."deletedAt" is null
+      and not exists (
+        select
+          1 as "private"
+        from
+          "asset_private"
+        where
+          "asset_private"."assetId" = "asset"."id"
+      )
       and (
         "asset"."ownerId" = any ($1::uuid[])
         or (
@@ -1061,6 +1173,14 @@ select
       "asset"
     where
       "asset"."deletedAt" is null
+      and not exists (
+        select
+          1 as "private"
+        from
+          "asset_private"
+        where
+          "asset_private"."assetId" = "asset"."id"
+      )
       and (
         "asset"."ownerId" = any ($1::uuid[])
         or (
@@ -1151,6 +1271,14 @@ select
       "asset"
     where
       "asset"."deletedAt" is null
+      and not exists (
+        select
+          1 as "private"
+        from
+          "asset_private"
+        where
+          "asset_private"."assetId" = "asset"."id"
+      )
       and (
         "asset"."ownerId" = any ($11::uuid[])
         or (
@@ -1241,6 +1369,14 @@ select
       "asset"
     where
       "asset"."deletedAt" is null
+      and not exists (
+        select
+          1 as "private"
+        from
+          "asset_private"
+        where
+          "asset_private"."assetId" = "asset"."id"
+      )
       and (
         "asset"."ownerId" = any ($21::uuid[])
         or (
@@ -1331,6 +1467,14 @@ select
       "asset"
     where
       "asset"."deletedAt" is null
+      and not exists (
+        select
+          1 as "private"
+        from
+          "asset_private"
+        where
+          "asset_private"."assetId" = "asset"."id"
+      )
       and (
         "asset"."ownerId" = any ($31::uuid[])
         or (
@@ -1421,6 +1565,14 @@ select
       "asset"
     where
       "asset"."deletedAt" is null
+      and not exists (
+        select
+          1 as "private"
+        from
+          "asset_private"
+        where
+          "asset_private"."assetId" = "asset"."id"
+      )
       and (
         "asset"."ownerId" = any ($41::uuid[])
         or (
@@ -1512,6 +1664,14 @@ select
       "asset"
     where
       "asset"."deletedAt" is null
+      and not exists (
+        select
+          1 as "private"
+        from
+          "asset_private"
+        where
+          "asset_private"."assetId" = "asset"."id"
+      )
       and (
         "asset"."ownerId" = any ($1::uuid[])
         or (
@@ -1640,6 +1800,42 @@ select
                                 OR "viewer_space"."spaceId" = any ($14::uuid[])
                               )
                           )
+                          AND (
+                            not exists (
+                              select
+                                "asset_face"."id"
+                              from
+                                "shared_space_person_face"
+                                inner join "asset_face" on "asset_face"."id" = "shared_space_person_face"."assetFaceId"
+                                inner join "asset" on "asset"."id" = "asset_face"."assetId"
+                              where
+                                "shared_space_person_face"."personId" = "named_space_person"."id"
+                                and "asset_face"."deletedAt" is null
+                                and "asset_face"."isVisible" = $15
+                                and "asset"."deletedAt" is null
+                            )
+                            or exists (
+                              select
+                                "asset_face"."id"
+                              from
+                                "shared_space_person_face"
+                                inner join "asset_face" on "asset_face"."id" = "shared_space_person_face"."assetFaceId"
+                                inner join "asset" on "asset"."id" = "asset_face"."assetId"
+                              where
+                                "shared_space_person_face"."personId" = "named_space_person"."id"
+                                and "asset_face"."deletedAt" is null
+                                and "asset_face"."isVisible" = $16
+                                and "asset"."deletedAt" is null
+                                and not exists (
+                                  select
+                                    1 as "private"
+                                  from
+                                    "asset_private"
+                                  where
+                                    "asset_private"."assetId" = "asset_face"."assetId"
+                                )
+                            )
+                          )
                       )
                   )
                   AND "asset_face"."deletedAt" IS NULL
@@ -1658,10 +1854,10 @@ select
                     FROM
                       "shared_space_member" AS "viewer_space"
                     WHERE
-                      "viewer_space"."userId" = $15::uuid
+                      "viewer_space"."userId" = $17::uuid
                       AND (
                         "viewer_space"."showInTimeline" = true
-                        OR "viewer_space"."spaceId" = any ($16::uuid[])
+                        OR "viewer_space"."spaceId" = any ($18::uuid[])
                       )
                   )
                   AND NULLIF(
@@ -1676,7 +1872,7 @@ select
                       "shared_space_person_alias"
                     WHERE
                       "shared_space_person_alias"."personId" = "shared_space_person"."id"
-                      AND "shared_space_person_alias"."userId" = $17::uuid
+                      AND "shared_space_person_alias"."userId" = $19::uuid
                       AND NOT NULLIF(
                         BTRIM(
                           "shared_space_person_alias"."alias",
@@ -1690,7 +1886,7 @@ select
                     FROM
                       "shared_space_person" AS "named_space_person"
                       LEFT JOIN "shared_space_person_alias" AS "named_alias" ON "named_alias"."personId" = "named_space_person"."id"
-                      AND "named_alias"."userId" = $18::uuid
+                      AND "named_alias"."userId" = $20::uuid
                     WHERE
                       "named_space_person"."identityId" = "shared_space_person"."identityId"
                       AND "named_space_person"."isHidden" = false
@@ -1707,11 +1903,47 @@ select
                         FROM
                           "shared_space_member" AS "viewer_space"
                         WHERE
-                          "viewer_space"."userId" = $19::uuid
+                          "viewer_space"."userId" = $21::uuid
                           AND (
                             "viewer_space"."showInTimeline" = true
-                            OR "viewer_space"."spaceId" = any ($20::uuid[])
+                            OR "viewer_space"."spaceId" = any ($22::uuid[])
                           )
+                      )
+                      AND (
+                        not exists (
+                          select
+                            "asset_face"."id"
+                          from
+                            "shared_space_person_face"
+                            inner join "asset_face" on "asset_face"."id" = "shared_space_person_face"."assetFaceId"
+                            inner join "asset" on "asset"."id" = "asset_face"."assetId"
+                          where
+                            "shared_space_person_face"."personId" = "named_space_person"."id"
+                            and "asset_face"."deletedAt" is null
+                            and "asset_face"."isVisible" = $23
+                            and "asset"."deletedAt" is null
+                        )
+                        or exists (
+                          select
+                            "asset_face"."id"
+                          from
+                            "shared_space_person_face"
+                            inner join "asset_face" on "asset_face"."id" = "shared_space_person_face"."assetFaceId"
+                            inner join "asset" on "asset"."id" = "asset_face"."assetId"
+                          where
+                            "shared_space_person_face"."personId" = "named_space_person"."id"
+                            and "asset_face"."deletedAt" is null
+                            and "asset_face"."isVisible" = $24
+                            and "asset"."deletedAt" is null
+                            and not exists (
+                              select
+                                1 as "private"
+                              from
+                                "asset_private"
+                              where
+                                "asset_private"."assetId" = "asset_face"."assetId"
+                            )
+                        )
                       )
                   )
                   AND NOT EXISTS (
@@ -1720,14 +1952,14 @@ select
                       "person_identity"
                       INNER JOIN "person" ON "person"."personGroupId" = "person_identity"."personGroupId"
                     WHERE
-                      "person_identity"."ownerId" = $21::uuid
+                      "person_identity"."ownerId" = $25::uuid
                       AND "person_identity"."identityId" = "shared_space_person"."identityId"
                       AND (
                         "person"."isHidden" = true
                         OR NOT NULLIF(BTRIM("person"."name", E' \t\n\r\f\v'), '') IS NULL
                       )
                   )
-                  AND "asset_face"."ownerId" <> $22::uuid
+                  AND "asset_face"."ownerId" <> $26::uuid
                   AND NOT EXISTS (
                     SELECT
                     FROM
@@ -1751,7 +1983,7 @@ select
           "asset_face"."assetId" = "asset"."id"
           and "asset_face"."deletedAt" is null
           and "asset_face"."isVisible" is true
-          and "face_identity_face"."identityId" = $23::uuid
+          and "face_identity_face"."identityId" = $27::uuid
       )
   ) as "hasUnidentifiedPeople"
 begin
@@ -1788,6 +2020,14 @@ where
       "asset"
     where
       "asset"."deletedAt" is null
+      and not exists (
+        select
+          1 as "private"
+        from
+          "asset_private"
+        where
+          "asset_private"."assetId" = "asset"."id"
+      )
       and (
         "asset"."ownerId" = any ($1::uuid[])
         or (

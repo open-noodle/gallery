@@ -15,6 +15,16 @@ const ScopedPersonTokenSchema = z
   .regex(new RegExp(`^(?:${UUID_PATTERN}|person:${UUID_PATTERN}|space-person:${UUID_PATTERN})$`))
   .describe('Legacy person ID or scoped identity filter token');
 
+/** TimeBucketAssetResponseDto: private mode's badge, true only in the unlocked owner's buckets. */
+export const GalleryTimeBucketAssetResponseExtension = {
+  isPrivate: z
+    .array(z.boolean())
+    .optional()
+    .describe(
+      'Array indicating whether each asset is marked private (private mode); only the owner gets private assets',
+    ),
+};
+
 /** TimeBucketQueryBaseSchema */
 export const GalleryTimeBucketQueryExtension = {
   bucketSize: TimeBucketSizeSchema.optional()
@@ -22,6 +32,9 @@ export const GalleryTimeBucketQueryExtension = {
     .describe('Timeline bucket granularity. Defaults to month for backwards compatibility'),
   isNotInAlbum: stringToBool.optional().describe('Filter assets not in any album'),
   isInAlbum: stringToBool.optional().describe('Filter assets in at least one album'),
+  isPrivate: stringToBool
+    .optional()
+    .describe("Private mode: only the caller's own private photos; empty unless this session is unlocked"),
   aspectClasses: aspectClassesQuery,
   hasUnidentifiedPeople: hasUnidentifiedPeopleQuery,
   withSharedSpaces: stringToBool

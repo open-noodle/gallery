@@ -294,3 +294,68 @@ describe('AssetMediaService.uploadAsset on disk', () => {
     expect(mocks.user.updateUsage).not.toHaveBeenCalled();
   });
 });
+
+// Private mode (specs/2026-12-27-private-mode-design.md, "Upload duplicate checks"): a link visitor's upload that
+// matches a private photo of the link's owner answers DUPLICATE as before, but never adds the photo to the link.
+const linkAuth = (albumId: string | null) =>
+  AuthFactory.from(authStub.user1.user).sharedLink({ allowUpload: true, albumId }).build();
+
+describe('AssetMediaService.uploadAsset through a shared link, private mode', () => {
+  let sut: AssetMediaService;
+  let mocks: ServiceMocks;
+
+  beforeAll(() => {
+    (storageBackends as any).diskBackend = new DiskStorageBackend('/data', {} as StorageRepository);
+  });
+
+  beforeEach(() => {
+    ({ sut, mocks } = newTestService(AssetMediaService));
+    const error = new Error('unique key violation');
+    (error as any).constraint_name = ASSET_CHECKSUM_CONSTRAINT;
+    mocks.asset.create.mockRejectedValue(error);
+    mocks.asset.getUploadAssetIdByChecksum.mockResolvedValue(assetEntity.id);
+  });
+
+  it('adds a duplicate that is not private to the link, as upstream does', async () => {
+    const auth = linkAuth(null);
+    mocks.sharedLink.addAssets.mockResolvedValue([]);
+
+    await expect(sut.uploadAsset(auth, createDto, newFile())).resolves.toEqual({
+      id: assetEntity.id,
+      status: AssetMediaStatus.DUPLICATE,
+    });
+
+    expect(mocks.access.assetPrivate.getDeniedIds).toHaveBeenCalledWith(undefined, 'asset', new Set([assetEntity.id]));
+    expect(mocks.sharedLink.addAssets).toHaveBeenCalledWith(auth.sharedLink!.id, [assetEntity.id]);
+  });
+
+  it('does not add a private duplicate to an individual link', async () => {
+    mocks.access.assetPrivate.getDeniedIds.mockResolvedValue(new Set([assetEntity.id]));
+
+    await expect(sut.uploadAsset(linkAuth(null), createDto, newFile())).resolves.toEqual({
+      id: assetEntity.id,
+      status: AssetMediaStatus.DUPLICATE,
+    });
+
+    expect(mocks.sharedLink.addAssets).not.toHaveBeenCalled();
+  });
+
+  it("adds a duplicate that is not private to an album link's album, as upstream does", async () => {
+    mocks.album.getById.mockResolvedValue({ id: 'album-1', albumUsers: [] } as any);
+
+    await sut.uploadAsset(linkAuth('album-1'), createDto, newFile());
+
+    expect(mocks.album.addAssetIds).toHaveBeenCalledWith('album-1', [assetEntity.id]);
+    expect(mocks.event.emit).toHaveBeenCalledWith('AlbumUpdate', expect.anything());
+  });
+
+  it("does not add a private duplicate to an album link's album", async () => {
+    mocks.access.assetPrivate.getDeniedIds.mockResolvedValue(new Set([assetEntity.id]));
+
+    await sut.uploadAsset(linkAuth('album-1'), createDto, newFile());
+
+    expect(mocks.album.getById).not.toHaveBeenCalled();
+    expect(mocks.album.addAssetIds).not.toHaveBeenCalled();
+    expect(mocks.event.emit).not.toHaveBeenCalledWith('AlbumUpdate', expect.anything());
+  });
+});

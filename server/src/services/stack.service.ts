@@ -3,6 +3,9 @@ import { BulkIdsDto } from 'src/dtos/asset-ids.response.dto.js';
 import { AuthDto } from 'src/dtos/auth.dto.js';
 import { StackCreateDto, StackResponseDto, StackSearchDto, StackUpdateDto, mapStack } from 'src/dtos/stack.dto.js';
 import { Permission } from 'src/enum.js';
+import type { PrivateViewer } from 'src/gallery/utils/asset-private.js';
+import { privateViewerArgs } from 'src/gallery/utils/private-where.js';
+import { stackForAssetRemoval } from 'src/gallery/utils/stack-private.js';
 import { Resource } from 'src/resource-paths.js';
 import { BaseService } from 'src/services/base.service.js';
 import { findOrFail } from 'src/utils/misc.js';
@@ -17,6 +20,7 @@ export class StackService extends BaseService {
         primaryAssetId: dto.primaryAssetId,
       },
       auth.user.id,
+      ...privateViewerArgs(auth),
     );
 
     return stacks.map((stack) => mapStack(stack, { auth }));
@@ -34,7 +38,12 @@ export class StackService extends BaseService {
       throw new ForbiddenException('Stacks can only be created from assets you own');
     }
 
-    const stack = await this.stackRepository.create({ ownerId: auth.user.id }, dto.assetIds, auth.user.id);
+    const stack = await this.stackRepository.create(
+      { ownerId: auth.user.id },
+      dto.assetIds,
+      auth.user.id,
+      ...privateViewerArgs(auth),
+    );
     this.resourceRepository.send({ userIds: [auth.user.id], changed: [Resource.stacks()] });
 
     await this.eventRepository.emit('StackCreate', { stackId: stack.id, userId: auth.user.id });
@@ -44,13 +53,13 @@ export class StackService extends BaseService {
 
   async get(auth: AuthDto, id: string): Promise<StackResponseDto> {
     await this.requireAccess({ auth, permission: Permission.StackRead, ids: [id] });
-    const stack = await this.findOrFail(id, auth.user.id);
+    const stack = await this.findOrFail(id, auth.user.id, ...privateViewerArgs(auth));
     return mapStack(stack, { auth });
   }
 
   async update(auth: AuthDto, id: string, dto: StackUpdateDto): Promise<StackResponseDto> {
     await this.requireAccess({ auth, permission: Permission.StackUpdate, ids: [id] });
-    const stack = await this.findOrFail(id, auth.user.id);
+    const stack = await this.findOrFail(id, auth.user.id, ...privateViewerArgs(auth));
     if (dto.primaryAssetId && stack.assets.every(({ id }) => id !== dto.primaryAssetId)) {
       throw new BadRequestException('Primary asset must be in the stack');
     }
@@ -59,6 +68,7 @@ export class StackService extends BaseService {
       id,
       { id, primaryAssetId: dto.primaryAssetId },
       auth.user.id,
+      ...privateViewerArgs(auth),
     );
     this.resourceRepository.send({ userIds: [auth.user.id], changed: [Resource.stack({ id })] });
 
@@ -85,7 +95,7 @@ export class StackService extends BaseService {
     const { id: stackId, assetId } = dto;
     await this.requireAccess({ auth, permission: Permission.StackUpdate, ids: [stackId] });
 
-    const stack = await this.stackRepository.getForAssetRemoval(assetId);
+    const stack = await stackForAssetRemoval(this.accessRepository, this.stackRepository, auth, assetId);
 
     if (!stack?.id || stack.id !== stackId) {
       throw new BadRequestException('Asset not in stack');
@@ -101,7 +111,7 @@ export class StackService extends BaseService {
   }
 
   // #763: authUserId is threaded into getById so mapStack's assets carry isFavoriteForUser.
-  private findOrFail(id: string, authUserId?: string) {
-    return findOrFail(() => this.stackRepository.getById(id, authUserId), 'Asset stack');
+  private findOrFail(id: string, authUserId?: string, ...viewer: [] | [PrivateViewer]) {
+    return findOrFail(() => this.stackRepository.getById(id, authUserId, ...viewer), 'Asset stack');
   }
 }

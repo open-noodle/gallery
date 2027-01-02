@@ -5,6 +5,7 @@ import { ChunkedSet, DummyValue, GenerateSql } from 'src/decorators.js';
 import { PersonUserRole } from 'src/dtos/person.dto.js';
 import { AlbumUserRole, AssetVisibility } from 'src/enum.js';
 import {
+  AssetPrivateAccess,
   GalleryPersonAccess,
   SharedSpaceAccess,
   SpaceAlbumAccess,
@@ -16,6 +17,7 @@ import { asUuid } from 'src/utils/database.js';
 import {
   asBaseEb,
   sharedLinkAssetIsServable,
+  sharedLinkAssetNotPrivate,
   sharedLinkCreatorCanPublish,
 } from 'src/utils/shared-link-space-tether.js';
 import { spaceVisibleAssetVisibilities } from 'src/utils/shared-space-album-scope.js';
@@ -313,6 +315,7 @@ class AssetAccess {
       )
       .select(['asset.id', 'asset.livePhotoVideoId'])
       .where('asset.deletedAt', 'is', null)
+      .where((eb) => sharedLinkAssetNotPrivate(asBaseEb(eb)))
       .where((eb) =>
         eb.or([
           eb('asset.id', '=', eb.fn.any('target.ids')),
@@ -748,6 +751,7 @@ export class AccessRepository {
   spaceAsset: SpaceAssetAccess;
   galleryPerson: GalleryPersonAccess;
   sharedSpace: SharedSpaceAccess;
+  assetPrivate: AssetPrivateAccess;
 
   constructor(@InjectKysely() db: Kysely<DB>) {
     this.activity = new ActivityAccess(db);
@@ -772,5 +776,6 @@ export class AccessRepository {
     this.spaceAsset = new SpaceAssetAccess(db);
     this.galleryPerson = new GalleryPersonAccess(db);
     this.sharedSpace = new SharedSpaceAccess(db);
+    this.assetPrivate = new AssetPrivateAccess(db);
   }
 }

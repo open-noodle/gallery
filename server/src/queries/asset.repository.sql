@@ -617,6 +617,14 @@ with
       "asset"
     where
       "asset"."deletedAt" is null
+      and not exists (
+        select
+          1 as "private"
+        from
+          "asset_private"
+        where
+          "asset_private"."assetId" = "asset"."id"
+      )
       and "asset"."visibility" in ('archive', 'timeline')
   ),
   "bucket_counts" as (
@@ -646,6 +654,14 @@ with
       "asset"
     where
       "asset"."deletedAt" is null
+      and not exists (
+        select
+          1 as "private"
+        from
+          "asset_private"
+        where
+          "asset_private"."assetId" = "asset"."id"
+      )
       and "asset"."visibility" in ('archive', 'timeline')
   ),
   "bucket_counts" as (
@@ -675,6 +691,14 @@ with
       "asset"
     where
       "asset"."deletedAt" is null
+      and not exists (
+        select
+          1 as "private"
+        from
+          "asset_private"
+        where
+          "asset_private"."assetId" = "asset"."id"
+      )
       and "asset"."visibility" in ('archive', 'timeline')
   ),
   "bucket_counts" as (
@@ -702,10 +726,65 @@ with
     from
       "asset"
       left join "stack" on "stack"."id" = "asset"."stackId"
-      and "stack"."primaryAssetId" = "asset"."id"
+      and case
+        when not exists (
+          select
+            1 as "private"
+          from
+            "asset_private"
+          where
+            "asset_private"."assetId" = "stack"."primaryAssetId"
+        ) then "stack"."primaryAssetId"
+        else (
+          (
+            select
+              "member"."id"
+            from
+              "asset" as "member"
+            where
+              "member"."stackId" = "stack"."id"
+              and "member"."deletedAt" is null
+              and "member"."visibility" in ('timeline', 'archive')
+              and not exists (
+                select
+                  1 as "private"
+                from
+                  "asset_private"
+                where
+                  "asset_private"."assetId" = "member"."id"
+              )
+            order by
+              case
+                when "member"."visibility" = (
+                  (
+                    select
+                      "stored"."visibility"
+                    from
+                      "asset" as "stored"
+                    where
+                      "stored"."id" = "stack"."primaryAssetId"
+                  )
+                ) then 0
+                else 1
+              end,
+              "member"."fileCreatedAt" asc,
+              "member"."id" asc
+            limit
+              $1
+          )
+        )
+      end = "asset"."id"
     where
-      date_trunc('MONTH', "localDateTime" AT TIME ZONE 'UTC') AT TIME ZONE 'UTC' = $1
+      date_trunc('MONTH', "localDateTime" AT TIME ZONE 'UTC') AT TIME ZONE 'UTC' = $2
       and "asset"."deletedAt" is null
+      and not exists (
+        select
+          1 as "private"
+        from
+          "asset_private"
+        where
+          "asset_private"."assetId" = "asset"."id"
+      )
       and "asset"."visibility" in ('archive', 'timeline')
       and (
         "asset"."stackId" is null
@@ -734,7 +813,7 @@ with
           "asset_favorite"
         where
           "asset_favorite"."assetId" = "asset"."id"
-          and "asset_favorite"."userId" = $2::uuid
+          and "asset_favorite"."userId" = $3::uuid
       ) as "isFavorite",
       asset.type = 'IMAGE' as "isImage",
       asset."deletedAt" is not null as "isTrashed",
@@ -778,7 +857,15 @@ with
         where
           "stacked"."stackId" = "asset"."stackId"
           and "stacked"."deletedAt" is null
-          and "stacked"."visibility" = $3
+          and "stacked"."visibility" = $4
+          and not exists (
+            select
+              1 as "private"
+            from
+              "asset_private"
+            where
+              "asset_private"."assetId" = "stacked"."id"
+          )
         group by
           "stacked"."stackId"
         having
@@ -827,6 +914,14 @@ with
     where
       date_trunc('YEAR', "localDateTime" AT TIME ZONE 'UTC') AT TIME ZONE 'UTC' = $1
       and "asset"."deletedAt" is null
+      and not exists (
+        select
+          1 as "private"
+        from
+          "asset_private"
+        where
+          "asset_private"."assetId" = "asset"."id"
+      )
       and "asset"."visibility" in ('archive', 'timeline')
   ),
   "cte" as (
@@ -928,6 +1023,14 @@ with
     where
       date_trunc('DAY', "localDateTime" AT TIME ZONE 'UTC') AT TIME ZONE 'UTC' = $1
       and "asset"."deletedAt" is null
+      and not exists (
+        select
+          1 as "private"
+        from
+          "asset_private"
+        where
+          "asset_private"."assetId" = "asset"."id"
+      )
       and "asset"."visibility" in ('archive', 'timeline')
   ),
   "cte" as (
@@ -1100,6 +1203,14 @@ where
   and "visibility" = $11
   and "type" = $12
   and "deletedAt" is null
+  and not exists (
+    select
+      1 as "private"
+    from
+      "asset_private"
+    where
+      "asset_private"."assetId" = "asset"."id"
+  )
 limit
   $13
 
@@ -1114,6 +1225,14 @@ where
   and "asset"."visibility" = $2
   and "type" = $3
   and "deletedAt" is null
+  and not exists (
+    select
+      1 as "private"
+    from
+      "asset_private"
+    where
+      "asset_private"."assetId" = "asset"."id"
+  )
 order by
   "value" desc
 limit

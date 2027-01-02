@@ -3,7 +3,9 @@ import { AuthDto } from 'src/dtos/auth.dto.js';
 import type { AssetFaceResponseDto, PersonResponseDto } from 'src/dtos/person.dto.js';
 import { Permission } from 'src/enum.js';
 import type { GalleryPersonRepository } from 'src/gallery/repositories/gallery-person.repository.js';
+import { privateViewer } from 'src/gallery/utils/asset-private.js';
 import type { BackendMediaServer } from 'src/gallery/utils/backend-media-server.js';
+import { privateViewerOptionArgs } from 'src/gallery/utils/private-where.js';
 import {
   fillFromUploader,
   forOtherMember,
@@ -11,6 +13,7 @@ import {
   mayFillFromUploader,
 } from 'src/gallery/utils/uploader-person-details.js';
 import type { AccessRepository } from 'src/repositories/access.repository.js';
+import type { FaceIdentityRepository } from 'src/repositories/face-identity.repository.js';
 import type { SharedSpaceRepository } from 'src/repositories/shared-space.repository.js';
 import { checkAccess } from 'src/utils/access.js';
 import type { ImmichMediaResponse } from 'src/utils/file.js';
@@ -34,20 +37,38 @@ type FaceRow = { person?: { personGroupId: string; ownerId: string } | null };
 /** Built once per service by `GalleryBaseService.initGallery`, as `this.personViewerReads`. */
 export class PersonViewerReads {
   private access: AccessRepository;
+  private faceIdentity: FaceIdentityRepository;
   private galleryPerson: GalleryPersonRepository;
   private media: BackendMediaServer;
   private sharedSpace: SharedSpaceRepository;
 
   constructor(deps: {
     accessRepository: AccessRepository;
+    faceIdentityRepository: FaceIdentityRepository;
     galleryPersonRepository: GalleryPersonRepository;
     backendMedia: BackendMediaServer;
     sharedSpaceRepository: SharedSpaceRepository;
   }) {
     this.access = deps.accessRepository;
+    this.faceIdentity = deps.faceIdentityRepository;
     this.galleryPerson = deps.galleryPersonRepository;
     this.media = deps.backendMedia;
     this.sharedSpace = deps.sharedSpaceRepository;
+  }
+
+  /** The identity-wide person the reader holds a row for, counted and named for them under private mode. */
+  resolvedPerson(auth: AuthDto, identityId: string) {
+    return this.faceIdentity.getResolvedPersonByIdentityId(auth.user.id, identityId, ...privateViewerOptionArgs(auth));
+  }
+
+  /** The person a profile the reader may open shows, under private mode. */
+  accessiblePerson(auth: AuthDto, profileId: string) {
+    return this.faceIdentity.getAccessiblePersonByProfileId(auth.user.id, profileId, ...privateViewerOptionArgs(auth));
+  }
+
+  /** An identity's photo and face counts as the reader sees them, under private mode. */
+  accessibleStatistics(auth: AuthDto, identityId: string) {
+    return this.faceIdentity.getAccessiblePersonStatistics(auth.user.id, identityId, ...privateViewerOptionArgs(auth));
   }
 
   /**
@@ -64,6 +85,7 @@ export class PersonViewerReads {
     const metadata = await this.galleryPerson.getSpaceMetadataForViewer({
       viewerId: auth.user.id,
       personIds: [person.personGroupId],
+      privateViewer: privateViewer(auth),
     });
     const shown = metadata.get(person.personGroupId);
     if (!shown) {
@@ -116,6 +138,7 @@ export class PersonViewerReads {
       viewerId: auth.user.id,
       spaceId: space.spaceId,
       personIds: others.map((face) => face.person!.id),
+      privateViewer: privateViewer(auth),
     });
     const lacking = others.filter((face) => {
       const shown = metadata.get(face.person!.id);
@@ -171,6 +194,7 @@ export class PersonViewerReads {
           viewerId: auth.user.id,
           spaceId: space.spaceId,
           personIds: [...otherIds],
+          privateViewer: privateViewer(auth),
         })
       : undefined;
     const visible: PersonResponseDto[] = [];
@@ -186,39 +210,63 @@ export class PersonViewerReads {
   }
 
   /**
-  `GET /people/:id/thumbnail`. A person's stored thumbnail is one crop for every reader. When another member cannot
-  open the photo it was cut from, this returns a crop of a face they can open. Undefined means the stored thumbnail is
-  fine to serve.
+  `GET /people/:id/thumbnail`. A person's stored thumbnail is one crop for every reader. When the reader cannot open the
+  photo it was cut from (another member, or the owner while a private photo is locked away), this returns a crop of the
+  same person's face on a photo they can open: the largest, then the newest (specs/2026-12-27-private-mode-design.md,
+  "Counts and covers"). Undefined means the stored thumbnail is fine to serve; no such face is a 404.
   */
   async thumbnail(
     auth: AuthDto,
     person: ViewedPerson & { faceAssetId: string | null },
   ): Promise<ImmichMediaResponse | undefined> {
-    if (!(await this.requireShown(auth, person)) || !person.faceAssetId) {
+    const isOwner = person.ownerId === auth.user.id;
+    await this.requireShown(auth, person);
+    if (!person.faceAssetId) {
       return;
     }
 
     const viewerId = auth.user.id;
     const personId = person.personGroupId;
-    const cover = await this.galleryPerson.getRepresentativeFaceForUpdate({
-      personId,
-      assetFaceId: person.faceAssetId,
-      viewerId,
-    });
-    if (cover && (await this.canReadAsset(auth, cover.assetId))) {
-      return;
+    const viewer = privateViewer(auth);
+    if (isOwner) {
+      // The owner's own Locked Folder rules are requireThumbnailAccess's (#869); here only private mode decides. The
+      // stored crop was cut from the face's photo whatever state that photo is in now (trashed, offline), so the
+      // photo is read without those filters.
+      const coverAssetId = await this.galleryPerson.getFaceAssetIdAnyState(person.faceAssetId);
+      const hidden =
+        coverAssetId && (await this.access.assetPrivate.getDeniedIds(viewer, 'asset', new Set([coverAssetId])));
+      if (!hidden || hidden.size === 0) {
+        return;
+      }
+    } else {
+      const cover = await this.galleryPerson.getRepresentativeFaceForUpdate({
+        personId,
+        assetFaceId: person.faceAssetId,
+        viewerId,
+        privateViewer: viewer,
+      });
+      if (cover && (await this.canReadAsset(auth, cover.assetId))) {
+        return;
+      }
     }
 
     const [visible] = await this.galleryPerson.getRepresentativeFaces({
       personId,
       take: 1,
       skip: 0,
-      scope: { memberUserId: viewerId },
-      hasElevatedPermission: false,
+      scope: isOwner ? undefined : { memberUserId: viewerId },
+      hasElevatedPermission: isOwner ? auth.session?.hasElevatedPermission : false,
       viewerId,
+      privateViewer: viewer,
+      order: 'largest',
     });
     const face = visible
-      ? await this.galleryPerson.getRepresentativeFaceForUpdate({ personId, assetFaceId: visible.id, viewerId })
+      ? await this.galleryPerson.getRepresentativeFaceForUpdate({
+          personId,
+          assetFaceId: visible.id,
+          viewerId,
+          privateViewer: viewer,
+        })
       : undefined;
     const sourcePath = face ? await this.media.getFaceThumbnailSource(face) : undefined;
     if (!face || !sourcePath) {

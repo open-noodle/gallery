@@ -746,6 +746,7 @@ export class AuthService extends BaseService {
       isElevated: !!auth.session?.hasElevatedPermission,
       expiresAt: session?.expiresAt?.toISOString(),
       pinExpiresAt: session?.pinExpiresAt?.toISOString(),
+      ...(await this.getPrivateUnlockStatus(auth)),
     };
   }
 }

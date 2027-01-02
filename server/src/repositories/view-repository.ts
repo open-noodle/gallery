@@ -2,7 +2,9 @@ import type { Expression, ExpressionBuilder, Kysely, SqlBool } from 'kysely';
 import { InjectKysely } from 'nestjs-kysely';
 import { DummyValue, GenerateSql } from 'src/decorators.js';
 import { AssetVisibility } from 'src/enum.js';
+import type { PrivateViewer } from 'src/gallery/utils/asset-private.js';
 import { folderPathMatch } from 'src/gallery/utils/folder-path.js';
+import { notPrivateWhere } from 'src/gallery/utils/private-where.js';
 import { projectedDuration } from 'src/gallery/utils/projected-duration.js';
 import { DB } from 'src/schema/index.js';
 import { asUuid, withExif } from 'src/utils/database.js';
@@ -26,12 +28,18 @@ export class ViewRepository {
   constructor(@InjectKysely() private db: Kysely<DB>) {}
 
   @GenerateSql({ params: [DummyValue.UUID] })
-  async getUniqueOriginalPaths(userId: string, hiddenScope?: TimelineHiddenScope, visibleSpaceIds?: string[]) {
+  async getUniqueOriginalPaths(
+    userId: string,
+    hiddenScope?: TimelineHiddenScope,
+    visibleSpaceIds?: string[],
+    privateViewer?: PrivateViewer,
+  ) {
     const results = await this.db
       .selectFrom('asset')
       .select((eb) => eb.fn<string>('substring', ['asset.originalPath', eb.val('^(.*/)[^/]*$')]).as('directoryPath'))
       .distinct()
       .where((eb) => this.ownedOrSpaceAccessible(eb, userId, hiddenScope, visibleSpaceIds))
+      .where(notPrivateWhere(privateViewer))
       .where('visibility', '=', AssetVisibility.Timeline)
       .where('deletedAt', 'is', null)
       .where('fileCreatedAt', 'is not', null)
@@ -49,6 +57,7 @@ export class ViewRepository {
     partialPath: string,
     hiddenScope?: TimelineHiddenScope,
     visibleSpaceIds?: string[],
+    privateViewer?: PrivateViewer,
   ) {
     return (
       this.db
@@ -63,6 +72,7 @@ export class ViewRepository {
         // MapAsset and every other projection site instead of forcing it required here alone.
         .$if(!!userId, (qb) => qb.select((eb) => favoriteExistsFor(eb, userId).as('isFavoriteForUser')))
         .where((eb) => this.ownedOrSpaceAccessible(eb, userId, hiddenScope, visibleSpaceIds))
+        .where(notPrivateWhere(privateViewer))
         .where('visibility', '=', AssetVisibility.Timeline)
         .where('deletedAt', 'is', null)
         .where('fileCreatedAt', 'is not', null)

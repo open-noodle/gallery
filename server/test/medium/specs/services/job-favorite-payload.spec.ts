@@ -1,5 +1,6 @@
 import { Kysely } from 'kysely';
 import { JobName, JobStatus, QueueName } from 'src/enum.js';
+import { AccessRepository } from 'src/repositories/access.repository.js';
 import { AssetEditRepository } from 'src/repositories/asset-edit.repository.js';
 import { AssetRepository } from 'src/repositories/asset.repository.js';
 import { EventRepository } from 'src/repositories/event.repository.js';
@@ -21,7 +22,7 @@ let defaultDatabase: Kysely<DB>;
 const setup = (db?: Kysely<DB>) => {
   return newMediumService(JobService, {
     database: db || defaultDatabase,
-    real: [AssetRepository, AssetEditRepository],
+    real: [AccessRepository, AssetRepository, AssetEditRepository],
     mock: [EventRepository, JobRepository, LoggingRepository, WebsocketRepository],
   });
 };

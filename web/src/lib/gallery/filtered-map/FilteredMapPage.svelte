@@ -5,6 +5,7 @@
   import FilterToggleButton from '#lib/components/filter-panel/filter-toggle-button.svelte';
   import UserPageLayout from '#lib/components/layouts/UserPageLayout.svelte';
   import Portal from '#lib/elements/Portal.svelte';
+  import { privateMode } from '#lib/gallery/private-mode/private-mode.svelte.ts';
   import { IconButton } from '@immich/ui';
   import { mdiArrowLeft } from '@mdi/js';
   import { onMount, type Snippet } from 'svelte';
@@ -111,30 +112,35 @@
           onclick={() => (showMobileFilters = false)}
         ></button>
         <div class="absolute inset-y-0 left-0 w-72 bg-light shadow-xl dark:bg-immich-dark-bg">
-          <FilterPanel
-            bind:filters={map.filters}
-            bind:collapsed={() => false, onMobileFilterCollapse}
-            config={map.filterConfig}
-            timeBuckets={map.timeBuckets}
-            storageKey="gallery-filter-visible-sections-map"
-            persistCollapsed={false}
-            onFiltersChange={map.syncUrl}
-          />
+          {#key privateMode.viewVersion}
+            <FilterPanel
+              bind:filters={map.filters}
+              bind:collapsed={() => false, onMobileFilterCollapse}
+              config={map.filterConfig}
+              timeBuckets={map.timeBuckets}
+              storageKey="gallery-filter-visible-sections-map"
+              persistCollapsed={false}
+              onFiltersChange={map.syncUrl}
+            />
+          {/key}
         </div>
       </div>
     </Portal>
   {/if}
   <div class="isolate flex size-full">
     {#if !isMobile}
-      <FilterPanel
-        bind:filters={map.filters}
-        bind:collapsed={map.filterCollapsed}
-        externalToggle
-        config={map.filterConfig}
-        timeBuckets={map.timeBuckets}
-        storageKey="gallery-filter-visible-sections-map"
-        onFiltersChange={map.syncUrl}
-      />
+      <!-- A lock or an unlock changes what the panel's lists may hold: remount it, so every list loads again. -->
+      {#key privateMode.viewVersion}
+        <FilterPanel
+          bind:filters={map.filters}
+          bind:collapsed={map.filterCollapsed}
+          externalToggle
+          config={map.filterConfig}
+          timeBuckets={map.timeBuckets}
+          storageKey="gallery-filter-visible-sections-map"
+          onFiltersChange={map.syncUrl}
+        />
+      {/key}
     {/if}
     {@render children()}
   </div>

@@ -8,13 +8,14 @@ import {
   PrimaryGeneratedColumn,
   Table,
   Timestamp,
+  TriggerFunction,
   UpdateDateColumn,
   type Generated,
 } from '@immich/sql-tools';
 import { ColumnType } from 'kysely';
 import { UpdateIdColumn, UpdatedAtTrigger } from 'src/decorators.js';
 import { UserAvatarColor, UserStatus } from 'src/enum.js';
-import { user_delete_audit } from 'src/schema/functions.js';
+import { user_delete_audit, user_pin_code_private_lock } from 'src/schema/functions.js';
 import { ClusterGroupTable } from 'src/schema/tables/cluster-group.table.js';
 
 @Table('user')
@@ -24,6 +25,15 @@ import { ClusterGroupTable } from 'src/schema/tables/cluster-group.table.js';
   function: user_delete_audit,
   referencingOldTableAs: 'old',
   when: 'pg_trigger_depth() = 0',
+})
+// Gallery-fork: a PIN change or reset locks private mode on every session (session_private_unlock).
+@TriggerFunction({
+  name: 'user_pin_code_private_lock',
+  timing: 'after',
+  actions: ['update'],
+  scope: 'row',
+  function: user_pin_code_private_lock,
+  when: 'OLD."pinCode" IS DISTINCT FROM NEW."pinCode"',
 })
 @Index({ columns: ['updatedAt', 'id'] })
 export class UserTable {

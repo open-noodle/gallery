@@ -1,6 +1,7 @@
 import { SystemConfig } from 'src/dtos/config.dto.js';
 import { AssetType, AssetVisibility } from 'src/enum.js';
 import { ThemeSearchAsset, ThemeSearchPort } from 'src/gallery/services/memory-rules/theme-search.port.js';
+import { PROCESSING } from 'src/gallery/utils/asset-private.js';
 import { LoggingRepository } from 'src/repositories/logging.repository.js';
 import { MachineLearningRepository } from 'src/repositories/machine-learning.repository.js';
 import { SearchRepository } from 'src/repositories/search.repository.js';
@@ -82,6 +83,8 @@ export class MemoryThemeSearchAdapter implements ThemeSearchPort {
         type: AssetType.Image,
         visibility: AssetVisibility.Timeline,
         maxDistance: config.memories.themeMaxDistance,
+        // Building memories is processing: the owner's private photos take part, and are hidden when shown.
+        privateViewer: PROCESSING,
       },
     );
 

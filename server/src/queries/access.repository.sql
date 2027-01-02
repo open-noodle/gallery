@@ -156,67 +156,77 @@ from
     where
       "shared_link_asset"."assetId" = "asset"."id"
       and (
-        "asset"."ownerId" = "shared_link"."userId"
-        or (
-          "shared_link_space"."spaceId" is not null
-          and exists (
-            select
-              1 as "exists"
-            from
-              "shared_space_member"
-            where
-              "shared_space_member"."spaceId" = "shared_link_space"."spaceId"
-              and "shared_space_member"."userId" = "shared_link"."userId"
-              and "shared_space_member"."role" in ($3, $4)
-          )
-          and "asset"."visibility" in ($5, $6)
-          and (
-            exists (
+        (
+          "asset"."ownerId" = "shared_link"."userId"
+          or (
+            "shared_link_space"."spaceId" is not null
+            and exists (
               select
                 1 as "exists"
               from
-                "shared_space_asset"
+                "shared_space_member"
               where
-                "shared_space_asset"."assetId" = "asset"."id"
-                and "shared_space_asset"."spaceId" = "shared_link_space"."spaceId"
+                "shared_space_member"."spaceId" = "shared_link_space"."spaceId"
+                and "shared_space_member"."userId" = "shared_link"."userId"
+                and "shared_space_member"."role" in ($3, $4)
             )
-            or exists (
-              select
-                1 as "exists"
-              from
-                "shared_space_library"
-              where
-                "shared_space_library"."libraryId" = "asset"."libraryId"
-                and "shared_space_library"."spaceId" = "shared_link_space"."spaceId"
-            )
-            or (
+            and "asset"."visibility" in ($5, $6)
+            and (
               exists (
                 select
                   1 as "exists"
                 from
-                  "shared_space_album"
-                  inner join "album_asset" on "album_asset"."albumId" = "shared_space_album"."albumId"
-                  inner join "album" as "linked_album" on "linked_album"."id" = "shared_space_album"."albumId"
-                  and "linked_album"."deletedAt" is null
+                  "shared_space_asset"
                 where
-                  "album_asset"."assetId" = "asset"."id"
-                  and "shared_space_album"."spaceId" = "shared_link_space"."spaceId"
+                  "shared_space_asset"."assetId" = "asset"."id"
+                  and "shared_space_asset"."spaceId" = "shared_link_space"."spaceId"
               )
               or exists (
                 select
                   1 as "exists"
                 from
-                  "shared_space_album"
-                  inner join "album_space_asset" on "album_space_asset"."albumId" = "shared_space_album"."albumId"
-                  and "album_space_asset"."spaceId" = "shared_space_album"."spaceId"
-                  inner join "album" as "linked_album" on "linked_album"."id" = "shared_space_album"."albumId"
-                  and "linked_album"."deletedAt" is null
+                  "shared_space_library"
                 where
-                  "album_space_asset"."assetId" = "asset"."id"
-                  and "shared_space_album"."spaceId" = "shared_link_space"."spaceId"
+                  "shared_space_library"."libraryId" = "asset"."libraryId"
+                  and "shared_space_library"."spaceId" = "shared_link_space"."spaceId"
+              )
+              or (
+                exists (
+                  select
+                    1 as "exists"
+                  from
+                    "shared_space_album"
+                    inner join "album_asset" on "album_asset"."albumId" = "shared_space_album"."albumId"
+                    inner join "album" as "linked_album" on "linked_album"."id" = "shared_space_album"."albumId"
+                    and "linked_album"."deletedAt" is null
+                  where
+                    "album_asset"."assetId" = "asset"."id"
+                    and "shared_space_album"."spaceId" = "shared_link_space"."spaceId"
+                )
+                or exists (
+                  select
+                    1 as "exists"
+                  from
+                    "shared_space_album"
+                    inner join "album_space_asset" on "album_space_asset"."albumId" = "shared_space_album"."albumId"
+                    and "album_space_asset"."spaceId" = "shared_space_album"."spaceId"
+                    inner join "album" as "linked_album" on "linked_album"."id" = "shared_space_album"."albumId"
+                    and "linked_album"."deletedAt" is null
+                  where
+                    "album_space_asset"."assetId" = "asset"."id"
+                    and "shared_space_album"."spaceId" = "shared_link_space"."spaceId"
+                )
               )
             )
           )
+        )
+        and not exists (
+          select
+            1 as "private"
+          from
+            "asset_private"
+          where
+            "asset_private"."assetId" = "asset"."id"
         )
       )
     union all
@@ -260,6 +270,14 @@ from
   ) as "membership" on true
 where
   "asset"."deletedAt" is null
+  and not exists (
+    select
+      1 as "private"
+    from
+      "asset_private"
+    where
+      "asset_private"."assetId" = "asset"."id"
+  )
   and (
     "asset"."id" = any ("target"."ids")
     or "asset"."livePhotoVideoId" = any ("target"."ids")
@@ -1036,4 +1054,132 @@ where
           )
         )
       )
+  )
+
+-- AccessRepository.assetPrivate.isMarked
+select
+  exists (
+    select
+      1 as "private"
+    from
+      "asset_private"
+    where
+      "asset_private"."assetId" = "asset"."id"
+  ) as "isPrivate"
+from
+  "asset"
+where
+  "asset"."id" = $1
+
+-- AccessRepository.assetPrivate.getLinkAssetIdsSeenBy
+select
+  "shared_link_asset"."assetId"
+from
+  "shared_link_asset"
+  inner join "asset" on "asset"."id" = "shared_link_asset"."assetId"
+where
+  "shared_link_asset"."sharedLinkId" = $1
+  and "shared_link_asset"."assetId" in ($2)
+  and not exists (
+    select
+      1 as "private"
+    from
+      "asset_private"
+    where
+      "asset_private"."assetId" = "asset"."id"
+      and (
+        "asset"."ownerId" <> $3::uuid
+        or not exists (
+          select
+            1 as "unlocked"
+          from
+            "session_private_unlock"
+          where
+            "session_private_unlock"."sessionId" = $4::uuid
+            and (
+              "session_private_unlock"."expiresAt" is null
+              or "session_private_unlock"."expiresAt" > now()
+            )
+        )
+      )
+  )
+
+-- AccessRepository.assetPrivate.isAlbumPhotoFor
+select
+  "album_asset"."assetId"
+from
+  "album_asset"
+  inner join "asset" on "asset"."id" = "album_asset"."assetId"
+where
+  "album_asset"."albumId" = $1
+  and "album_asset"."assetId" = $2
+  and not exists (
+    select
+      1 as "private"
+    from
+      "asset_private"
+    where
+      "asset_private"."assetId" = "asset"."id"
+      and (
+        "asset"."ownerId" <> $3::uuid
+        or not exists (
+          select
+            1 as "unlocked"
+          from
+            "session_private_unlock"
+          where
+            "session_private_unlock"."sessionId" = $4::uuid
+            and (
+              "session_private_unlock"."expiresAt" is null
+              or "session_private_unlock"."expiresAt" > now()
+            )
+        )
+      )
+  )
+
+-- AccessRepository.assetPrivate.getDeniedIds
+select
+  "asset"."id"
+from
+  "asset"
+where
+  "asset"."id" in ($1)
+  and not not exists (
+    select
+      1 as "private"
+    from
+      "asset_private"
+    where
+      "asset_private"."assetId" = "asset"."id"
+      and (
+        "asset"."ownerId" <> $2::uuid
+        or not exists (
+          select
+            1 as "unlocked"
+          from
+            "session_private_unlock"
+          where
+            "session_private_unlock"."sessionId" = $3::uuid
+            and (
+              "session_private_unlock"."expiresAt" is null
+              or "session_private_unlock"."expiresAt" > now()
+            )
+        )
+      )
+  )
+
+-- AccessRepository.assetPrivate.getPrivatePushRecipients
+select
+  "asset"."id"
+from
+  "asset"
+where
+  "asset"."id" in ($1)
+  and not not exists (
+    select
+      1 as "private"
+    from
+      "asset_private"
+    where
+      "asset_private"."assetId" = "asset"."id"
   )

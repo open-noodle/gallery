@@ -8,6 +8,7 @@ import {
   SearchOptionsResponseDto,
 } from 'src/gallery/dtos/search.dto.js';
 import { SearchOptionsQuery, SearchOptionsResult } from 'src/gallery/repositories/smart-facet.repository.js';
+import { privateSessionId } from 'src/gallery/utils/asset-private.js';
 import { isFavoritesAcrossScope } from 'src/gallery/utils/favorites-scope.js';
 import { requireFavoriteFilterForSharedFavorites } from 'src/gallery/utils/shared-favorites.js';
 import { TimeBucketOptions } from 'src/repositories/asset.repository.js';
@@ -77,9 +78,13 @@ export class GallerySearchService extends BaseService {
       await this.requireAccess({ auth, permission: Permission.AlbumRead, ids: albumIds });
     }
 
-    const compute = async (wanted: SearchOptionsDimension[], request: SearchOptionsFilters = filters) => {
+    const compute = async (
+      wanted: SearchOptionsDimension[],
+      request: SearchOptionsFilters = filters,
+      locked = false,
+    ) => {
       const resolved = browseMode
-        ? await this.resolveBrowse(auth, { ...request, albumIds })
+        ? await this.resolveBrowse(auth, { ...request, albumIds }, locked)
         : await this.resolveQuery(auth, { ...request, albumIds }, { query, queryAssetId, language });
       return this.smartFacetRepository.getSearchOptions({
         ...resolved,
@@ -91,7 +96,7 @@ export class GallerySearchService extends BaseService {
       return compute(dimensions);
     }
     if (isUnfiltered(filters)) {
-      return this.fromCache(auth, filters, dimensions, compute);
+      return this.fromCache(auth, filters, dimensions, (wanted, locked) => compute(wanted, filters, locked));
     }
 
     // A list ignores its own filter, so when that filter is the only one, the list IS the unfiltered list: served from
@@ -106,7 +111,9 @@ export class GallerySearchService extends BaseService {
     const unfiltered = without(filters, ...cached.flatMap((dimension) => ownFilterKeys[dimension]!));
     const none: SearchOptionsResult = {};
     const [fromCache, fresh] = await Promise.all([
-      cached.length > 0 ? this.fromCache(auth, unfiltered, cached, (wanted) => compute(wanted, unfiltered)) : none,
+      cached.length > 0
+        ? this.fromCache(auth, unfiltered, cached, (wanted, locked) => compute(wanted, unfiltered, locked))
+        : none,
       computed.length > 0 ? compute(computed) : none,
     ]);
     const selected = new Set(filters.tagIds);
@@ -133,13 +140,23 @@ export class GallerySearchService extends BaseService {
     auth: AuthDto,
     filters: SearchOptionsFilters,
     dimensions: SearchOptionsDimension[],
-    compute: (wanted: SearchOptionsDimension[]) => Promise<SearchOptionsResult>,
+    compute: (wanted: SearchOptionsDimension[], locked: boolean) => Promise<SearchOptionsResult>,
   ): Promise<SearchOptionsResult> {
-    const watermark = await this.smartFacetRepository.getSearchOptionsWatermark();
+    // Private mode: an unlocked owner's options include their private photos, a locked session's do not, so the two
+    // are cached apart; every locked session of a user gets the same answer, as does every unlocked one. A locked key
+    // computes with no private viewer, so an unlock that lands mid-computation can't store private photos under it.
+    const sessionId = privateSessionId(auth);
+    const [watermark, unlock] = await Promise.all([
+      this.smartFacetRepository.getSearchOptionsWatermark(),
+      sessionId ? this.privateModeRepository.getUnlock(sessionId) : undefined,
+    ]);
+    const unlocked = !!unlock;
     const scope = Object.fromEntries(
       unfilteredKeys.filter((key) => filters[key] !== undefined).map((key) => [key, filters[key]]),
     );
-    const key = (dimension: SearchOptionsDimension) => `${auth.user.id}|${JSON.stringify(scope)}|${dimension}`;
+    const privateState = unlocked ? 'unlocked' : 'locked';
+    const key = (dimension: SearchOptionsDimension) =>
+      `${auth.user.id}|${privateState}|${JSON.stringify(scope)}|${dimension}`;
     const now = Date.now();
 
     const parts = new Map<SearchOptionsDimension, Promise<SearchOptionsResult>>();
@@ -162,7 +179,7 @@ export class GallerySearchService extends BaseService {
     }
 
     const store = (wanted: SearchOptionsDimension[], previous?: Map<SearchOptionsDimension, CacheEntry>) => {
-      const computed = compute(wanted);
+      const computed = compute(wanted, !unlocked);
       for (const dimension of wanted) {
         const value = computed.then((result) => pickDimension(result, dimension));
         // the refresh interval counts background refreshes only: a first computation leaves the key free to refresh
@@ -216,7 +233,7 @@ export class GallerySearchService extends BaseService {
   }
 
   /** Browse mode: `TimelineService.timeBucketChecks` + `buildTimeBucketOptions` for the same request. */
-  private async resolveBrowse(auth: AuthDto, filters: SearchOptionsFilters): Promise<ResolvedRequest> {
+  private async resolveBrowse(auth: AuthDto, filters: SearchOptionsFilters, locked: boolean): Promise<ResolvedRequest> {
     const { albumIds, withPartners, spaceId, tagIds, type, takenAfter, takenBefore } = filters;
     const albumId = albumIds?.[0];
     // Only the un-scoped timeline defaults to "my assets"; an album or space browse states its own scope.
@@ -257,6 +274,7 @@ export class GallerySearchService extends BaseService {
       ...request,
       ...favorite,
       ...(await this.resolveViewerScope(auth, 'timeline', { ...request, ...favorite, userId })),
+      ...(locked && { privateViewer: undefined }),
       userIds,
       albumSpaceIds,
       callerId: userId ? auth.user.id : undefined,

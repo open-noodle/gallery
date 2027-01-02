@@ -30,8 +30,11 @@ import {
 } from 'src/enum.js';
 import { albumStackBadge } from 'src/gallery/utils/album-stack-collapse.js';
 import type { TimelineScopeOptions } from 'src/gallery/utils/library-view.js';
+import { privateBucketAggregate, privateBucketColumn } from 'src/gallery/utils/private-bucket.js';
+import { notPrivateWhere, type PrivateViewer } from 'src/gallery/utils/private-where.js';
 import { projectedDuration } from 'src/gallery/utils/projected-duration.js';
 import { stackHasSeveralLiveAssets } from 'src/gallery/utils/stack-badge.js';
+import { stackPrivateFlags, withShownAssetStack } from 'src/gallery/utils/stack-stand-in.js';
 import { withTimeBucketAssetFilters } from 'src/gallery/utils/time-bucket-filter.js';
 import { DB } from 'src/schema/index.js';
 import { AssetAudioTable, AssetKeyframeTable, AssetVideoTable } from 'src/schema/tables/asset-av.table.js';
@@ -736,6 +739,7 @@ export class AssetRepository {
     // background jobs, person.service.ts createFace, classification.service.ts), which never
     // reach mapAsset and so have no per-user value to resolve.
     authUserId?: string,
+    privateViewer?: PrivateViewer,
   ) {
     return this.db
       .selectFrom('asset')
@@ -773,6 +777,8 @@ export class AssetRepository {
                     .whereRef('stacked.id', '!=', 'stack.primaryAssetId')
                     .where('stacked.deletedAt', 'is', null)
                     .where('stacked.visibility', '=', AssetVisibility.Timeline)
+                    .where(notPrivateWhere(privateViewer, 'stacked.id', 'stacked.ownerId'))
+                    .select((eb) => stackPrivateFlags(eb, privateViewer))
                     .groupBy('stack.id')
                     .as('stacked_assets'),
                 (join) => join.on('stack.id', 'is not', null),
@@ -785,7 +791,8 @@ export class AssetRepository {
       .$if(!!edits, (qb) => qb.select(withEdits))
       .$if(!!authUserId, (qb) => qb.select((eb) => favoriteExistsFor(eb, authUserId!).as('isFavoriteForUser')))
       .limit(1)
-      .executeTakeFirst();
+      .executeTakeFirst()
+      .then(withShownAssetStack);
   }
 
   @GenerateSql({ params: [[DummyValue.UUID], {}] })
@@ -924,7 +931,11 @@ export class AssetRepository {
       .executeTakeFirst();
   }
 
-  getStatistics(ownerId: string, { visibility, isFavorite, isTrashed }: AssetStatsOptions): Promise<AssetStats> {
+  getStatistics(
+    ownerId: string,
+    { visibility, isFavorite, isTrashed }: AssetStatsOptions,
+    privateViewer?: PrivateViewer,
+  ): Promise<AssetStats> {
     return this.db
       .selectFrom('asset')
       .select((eb) => eb.fn.countAll<number>().filterWhere('type', '=', AssetType.Audio).as(AssetType.Audio))
@@ -937,6 +948,7 @@ export class AssetRepository {
       .$if(isFavorite !== undefined, (qb) => qb.where('isFavorite', '=', isFavorite!))
       .$if(!!isTrashed, (qb) => qb.where('asset.status', '!=', AssetStatus.Deleted))
       .where('deletedAt', isTrashed ? 'is not' : 'is', null)
+      .where(notPrivateWhere(privateViewer))
       .executeTakeFirstOrThrow();
   }
 
@@ -1052,6 +1064,7 @@ export class AssetRepository {
             auth.sharedLink
               ? sql<boolean>`false`.as('isFavorite')
               : favoriteExistsFor(eb as unknown as ExpressionBuilder<DB, keyof DB>, auth.user.id).as('isFavorite'),
+            ...privateBucketColumn(eb, auth),
             sql`asset.type = 'IMAGE'`.as('isImage'),
             sql`asset."deletedAt" is not null`.as('isTrashed'),
             'asset.livePhotoVideoId',
@@ -1090,6 +1103,7 @@ export class AssetRepository {
                     .whereRef('stacked.stackId', '=', 'asset.stackId')
                     .where('stacked.deletedAt', 'is', null)
                     .where('stacked.visibility', '=', AssetVisibility.Timeline)
+                    .where(notPrivateWhere(options.privateViewer, 'stacked.id', 'stacked.ownerId'))
                     .$if(!!options.albumId, (qb) => qb.where(albumStackBadge(options, auth.user.id)))
                     .groupBy('stacked.stackId')
                     .having(stackHasSeveralLiveAssets)
@@ -1127,6 +1141,7 @@ export class AssetRepository {
             eb.fn.coalesce(eb.fn('array_agg', ['ratio']), sql.lit('{}')).as('ratio'),
             eb.fn.coalesce(eb.fn('array_agg', ['status']), sql.lit('{}')).as('status'),
             eb.fn.coalesce(eb.fn('array_agg', ['thumbhash']), sql.lit('{}')).as('thumbhash'),
+            ...privateBucketAggregate(eb, auth),
           ])
           .$if(!isMetadataHidden(auth), (qb) =>
             qb.select((eb) => [
@@ -1156,6 +1171,7 @@ export class AssetRepository {
   async getAssetIdByCity(
     ownerId: string,
     { minAssetsPerField, maxFields, timelineSpaceIds }: AssetExploreFieldOptions,
+    privateViewer?: PrivateViewer,
   ) {
     const items = await this.db
       .with('cities', (qb) =>
@@ -1192,6 +1208,7 @@ export class AssetRepository {
       .where('visibility', '=', AssetVisibility.Timeline)
       .where('type', '=', AssetType.Image)
       .where('deletedAt', 'is', null)
+      .where(notPrivateWhere(privateViewer))
       .limit(maxFields)
       .execute();
 
@@ -1199,7 +1216,7 @@ export class AssetRepository {
   }
 
   @GenerateSql({ params: [DummyValue.UUID, 12] })
-  async getRecentlyCreatedAssetIds(ownerId: string, maxAssets: number) {
+  async getRecentlyCreatedAssetIds(ownerId: string, maxAssets: number, privateViewer?: PrivateViewer) {
     const items = await this.db
       .selectFrom('asset')
       .select(['id as data', 'createdAt as value'])
@@ -1207,6 +1224,7 @@ export class AssetRepository {
       .where('asset.visibility', '=', AssetVisibility.Timeline)
       .where('type', '=', AssetType.Image)
       .where('deletedAt', 'is', null)
+      .where(notPrivateWhere(privateViewer))
       .orderBy('value', 'desc')
       .limit(maxAssets)
       .execute();

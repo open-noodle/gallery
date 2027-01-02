@@ -359,6 +359,14 @@ select
           "memory_asset"."memoriesId" = "memory"."id"
           and "asset"."visibility" = 'timeline'
           and "asset"."deletedAt" is null
+          and not exists (
+            select
+              1 as "private"
+            from
+              "asset_private"
+            where
+              "asset_private"."assetId" = "asset"."id"
+          )
         order by
           "asset"."localDateTime" asc
       ) as agg
@@ -368,6 +376,42 @@ from
 where
   "id" = $1
   and "deletedAt" is null
+  and (
+    not exists (
+      select
+        "memory_asset"."assetId"
+      from
+        "memory_asset"
+        inner join "asset" on "asset"."id" = "memory_asset"."assetId"
+      where
+        "memory_asset"."memoriesId" = "memory"."id"
+        and not not exists (
+          select
+            1 as "private"
+          from
+            "asset_private"
+          where
+            "asset_private"."assetId" = "asset"."id"
+        )
+    )
+    or exists (
+      select
+        "memory_asset"."assetId"
+      from
+        "memory_asset"
+        inner join "asset" on "asset"."id" = "memory_asset"."assetId"
+      where
+        "memory_asset"."memoriesId" = "memory"."id"
+        and not exists (
+          select
+            1 as "private"
+          from
+            "asset_private"
+          where
+            "asset_private"."assetId" = "asset"."id"
+        )
+    )
+  )
 
 -- MemoryRepository.get (with viewerId)
 select
@@ -406,6 +450,14 @@ select
           "memory_asset"."memoriesId" = "memory"."id"
           and "asset"."visibility" = 'timeline'
           and "asset"."deletedAt" is null
+          and not exists (
+            select
+              1 as "private"
+            from
+              "asset_private"
+            where
+              "asset_private"."assetId" = "asset"."id"
+          )
         order by
           "asset"."localDateTime" asc
       ) as agg
@@ -415,6 +467,42 @@ from
 where
   "id" = $2
   and "deletedAt" is null
+  and (
+    not exists (
+      select
+        "memory_asset"."assetId"
+      from
+        "memory_asset"
+        inner join "asset" on "asset"."id" = "memory_asset"."assetId"
+      where
+        "memory_asset"."memoriesId" = "memory"."id"
+        and not not exists (
+          select
+            1 as "private"
+          from
+            "asset_private"
+          where
+            "asset_private"."assetId" = "asset"."id"
+        )
+    )
+    or exists (
+      select
+        "memory_asset"."assetId"
+      from
+        "memory_asset"
+        inner join "asset" on "asset"."id" = "memory_asset"."assetId"
+      where
+        "memory_asset"."memoriesId" = "memory"."id"
+        and not exists (
+          select
+            1 as "private"
+          from
+            "asset_private"
+          where
+            "asset_private"."assetId" = "asset"."id"
+        )
+    )
+  )
 
 -- MemoryRepository.update
 update "memory"
@@ -450,6 +538,14 @@ select
           "memory_asset"."memoriesId" = "memory"."id"
           and "asset"."visibility" = 'timeline'
           and "asset"."deletedAt" is null
+          and not exists (
+            select
+              1 as "private"
+            from
+              "asset_private"
+            where
+              "asset_private"."assetId" = "asset"."id"
+          )
         order by
           "asset"."localDateTime" asc
       ) as agg

@@ -2,6 +2,7 @@
   import ActionMenuItem from '#lib/components/ActionMenuItem.svelte';
   import LoadingDots from '#lib/components/LoadingDots.svelte';
   import ButtonContextMenu from '#lib/components/shared-components/context-menu/ButtonContextMenu.svelte';
+  import PrivateViewerMenuItems from '#lib/gallery/private-mode/PrivateViewerMenuItems.svelte';
   import { getSpatialSceneActions } from '#lib/gallery/spatial/spatial-scene.svelte.ts';
   import { viewerAlbumId } from '#lib/gallery/stack/album-stack-strip.ts';
   import { getViewerSpace } from '#lib/gallery/viewer-space.ts';
@@ -165,6 +166,7 @@
         <ActionMenuItem action={Actions.Unarchive} />
         <ActionMenuItem action={Actions.ViewInTimeline} />
         <ActionMenuItem action={Actions.ViewSimilar} />
+        <PrivateViewerMenuItems {asset} />
         <ActionMenuItem action={Actions.Lock} />
         <ActionMenuItem action={Actions.Unlock} />
 

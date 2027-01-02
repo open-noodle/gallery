@@ -36,7 +36,9 @@ A name belongs to an owner, so the same person can be named for one user and not
 the viewer is shown elsewhere. A person has a name as soon as the viewer can see one: their own person's name, their
 nickname for a space person, or the name a space gives the same identity. Those spaces are the ones on the viewer's
 timeline, as on the People page, plus the space being browsed, or every
-space of theirs that the album being browsed is linked to.
+space of theirs that the album being browsed is linked to. A space person whose faces are all on photos private mode
+hides from the viewer gives no name, as it is not shown to them (specs/2026-12-27-private-mode-design.md, "Counts and
+covers").
 
 On another member's photo the filter reads the space's people, never the owner's. When the owner named somebody and the
 space has no name for them, the photo is listed for the other members: to them that person is unidentified, and the

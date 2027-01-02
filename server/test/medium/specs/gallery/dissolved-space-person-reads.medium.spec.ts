@@ -35,6 +35,7 @@ import { DB } from 'src/schema/index.js';
 import { AssetService } from 'src/services/asset.service.js';
 import { PersonService } from 'src/services/person.service.js';
 import { SharedSpaceService } from 'src/services/shared-space.service.js';
+import { insertPrivate, sessionAuth } from 'test/gallery/private-mode.js';
 import { newMediumService } from 'test/medium.factory.js';
 import { factory } from 'test/small.factory.js';
 import { getKyselyDB } from 'test/utils.js';
@@ -200,6 +201,17 @@ describe("another member's person on the viewer's own photo (#1790)", () => {
     const { faces, detail } = await readAs(world, world.albumMember.id);
     expect(faces).toEqual([PRIVATE_NAME]);
     expect(detail.map(({ name }) => name)).toEqual([PRIVATE_NAME]);
+  });
+
+  // Private mode: the unlocked owner reads their own private photo with the viewer it asks as, not the strict form
+  // that hides every private photo's faces.
+  it("shows the name the space shows on the owner's own private photo while unlocked", async () => {
+    const world = await buildWorld({ inAlbum: false });
+    await insertPrivate(world.ctx.database, world.asset.id);
+    const auth = await sessionAuth(world.ctx, world.owner.id, { unlocked: true });
+
+    const detail = (await world.assets.get(auth, world.asset.id)) as AssetResponseDto;
+    expect((detail.people ?? []).map(({ name }) => name)).toEqual([SPACE_NAME]);
   });
 
   // The issue's own explanation: two owners' rows in one group, which `getByGroupIdOnly` could not tell apart.

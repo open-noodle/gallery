@@ -5,9 +5,26 @@ import { SwitchRefusedError, SwitchToImmichService } from 'src/gallery/services/
 const GUIDE = 'https://docs.opennoodle.de/guides/switch-back-to-immich';
 const CONFIRMATION = 'leave gallery';
 
-type Options = { dryRun?: boolean; yes?: boolean; discardSpaces?: boolean; keepFavorites?: boolean };
+type Options = {
+  dryRun?: boolean;
+  yes?: boolean;
+  discardSpaces?: boolean;
+  keepFavorites?: boolean;
+  privateAsOrdinary?: boolean;
+};
 
-const describeCounts = (counts: GalleryDataCounts) => `
+const describePrivatePhotos = (count: number, asOrdinary: boolean) =>
+  asOrdinary
+    ? `
+Immich has no private mode: ${count} private photos stay as ordinary photos, and everyone they are shared with sees
+them again.
+`
+    : `
+Immich has no private mode: ${count} private photos go to their owners' Locked Folders, out of every
+album, unless you choose to leave them as ordinary photos that everyone they are shared with sees again.
+`;
+
+const describeCounts = (counts: GalleryDataCounts, privateAsOrdinary: boolean) => `
 This removes what only Gallery has:
   shared spaces: ${counts.spaces}
   user groups: ${counts.userGroups}
@@ -16,7 +33,7 @@ This removes what only Gallery has:
   photo adjustments: ${counts.imageAdjustments} (the original colours come back)
   and Gallery's own settings, such as classification categories.
 Full list: ${GUIDE}
-
+${counts.privatePhotos > 0 ? describePrivatePhotos(counts.privatePhotos, privateAsOrdinary) : ''}
 Your ${counts.assets} photos and videos stay.
 `;
 
@@ -49,10 +66,10 @@ export class SwitchToImmichCommand extends CommandRunner {
     }
   }
 
-  private async switch({ dryRun, yes, discardSpaces, keepFavorites = false }: Options) {
+  private async switch({ dryRun, yes, discardSpaces, keepFavorites = false, privateAsOrdinary = false }: Options) {
     const counts = await this.service.check();
     console.log('Checks passed: Gallery is stopped, and all files are on disk.');
-    console.log(describeCounts(counts));
+    console.log(describeCounts(counts, privateAsOrdinary));
     if (dryRun) {
       console.log('Dry run: nothing was changed.');
       return;
@@ -64,6 +81,10 @@ export class SwitchToImmichCommand extends CommandRunner {
         const answer = await this.inquirer.ask<{ keepSpaces: boolean }>('prompt-keep-spaces', {});
         keepSpaces = answer.keepSpaces;
       }
+      if (counts.privatePhotos > 0 && !privateAsOrdinary) {
+        const answer = await this.inquirer.ask<{ toLocked: boolean }>('prompt-private-to-locked', {});
+        privateAsOrdinary = !answer.toLocked;
+      }
       const { confirmation } = await this.inquirer.ask<{ confirmation: string }>('prompt-leave-gallery', {});
       if (confirmation.trim().toLowerCase() !== CONFIRMATION) {
         console.log('Nothing was changed.');
@@ -73,7 +94,7 @@ export class SwitchToImmichCommand extends CommandRunner {
 
     console.log('Backing up the database...');
     console.log(`Backup saved: ${await this.service.backup()}`);
-    await this.service.removeGalleryData({ keepSpaces, keepFavorites });
+    await this.service.removeGalleryData({ keepSpaces, keepFavorites, privateAsOrdinary });
     console.log(`Gallery data removed. The database is ready for Immich ${this.service.immichVersion} or newer.`);
     await this.service.clearJobs();
     console.log('Job queues cleared.');
@@ -94,13 +115,24 @@ Do not start Gallery again before that: it would add its tables back.
     return true;
   }
 
-  @Option({ flags: '--yes', description: 'Do not ask anything: keep spaces as albums and go ahead' })
+  @Option({
+    flags: '--yes',
+    description: 'Do not ask anything: keep spaces as albums, move private photos to the Locked Folder and go ahead',
+  })
   parseYes() {
     return true;
   }
 
   @Option({ flags: '--discard-spaces', description: 'Delete shared spaces instead of keeping them as shared albums' })
   parseDiscardSpaces() {
+    return true;
+  }
+
+  @Option({
+    flags: '--private-as-ordinary',
+    description: 'Leave private photos as ordinary photos instead of moving them to the Locked Folder',
+  })
+  parsePrivateAsOrdinary() {
     return true;
   }
 
@@ -121,6 +153,14 @@ export class PromptKeepSpacesQuestion {
   }
 }
 
+@QuestionSet({ name: 'prompt-private-to-locked' })
+export class PromptPrivateToLockedQuestion {
+  @Question({ message: 'Move the private photos to the Locked Folder? [Y/n]', name: 'toLocked' })
+  parse(value = ''): boolean {
+    return ['', 'y', 'yes'].includes(value.trim().toLowerCase());
+  }
+}
+
 @QuestionSet({ name: 'prompt-leave-gallery' })
 export class PromptLeaveGalleryQuestion {
   @Question({ message: `Type "${CONFIRMATION}" to continue:`, name: 'confirmation' })
@@ -129,4 +169,9 @@ export class PromptLeaveGalleryQuestion {
   }
 }
 
-export const switchToImmichProviders = [SwitchToImmichCommand, PromptKeepSpacesQuestion, PromptLeaveGalleryQuestion];
+export const switchToImmichProviders = [
+  SwitchToImmichCommand,
+  PromptKeepSpacesQuestion,
+  PromptPrivateToLockedQuestion,
+  PromptLeaveGalleryQuestion,
+];

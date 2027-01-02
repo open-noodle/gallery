@@ -73,6 +73,14 @@ where
   )
   and "asset"."deletedAt" is null
   and "asset"."localDateTime" >= $5
+  and not exists (
+    select
+      1 as "private"
+    from
+      "asset_private"
+    where
+      "asset_private"."assetId" = "asset"."id"
+  )
 order by
   "asset"."localDateTime" desc,
   "asset"."id" desc
@@ -195,6 +203,14 @@ where
     )
   )
   and "asset"."deletedAt" is null
+  and not exists (
+    select
+      1 as "private"
+    from
+      "asset_private"
+    where
+      "asset_private"."assetId" = "asset"."id"
+  )
 order by
   "asset"."localDateTime" desc,
   "asset"."id" desc
@@ -223,6 +239,14 @@ where
   )
   and "asset"."deletedAt" is null
   and "asset"."localDateTime" >= $4
+  and not exists (
+    select
+      1 as "private"
+    from
+      "asset_private"
+    where
+      "asset_private"."assetId" = "asset"."id"
+  )
 
 -- SearchRepository.searchRandom
 select
@@ -289,6 +313,14 @@ where
   )
   and "asset"."deletedAt" is null
   and "asset"."localDateTime" >= $5
+  and not exists (
+    select
+      1 as "private"
+    from
+      "asset_private"
+    where
+      "asset_private"."assetId" = "asset"."id"
+  )
 order by
   random()
 limit
@@ -398,6 +430,14 @@ where
   )
   and "asset"."deletedAt" is null
   and "asset"."localDateTime" >= $5
+  and not exists (
+    select
+      1 as "private"
+    from
+      "asset_private"
+    where
+      "asset_private"."assetId" = "asset"."id"
+  )
   and "asset"."visibility" != 'hidden'
   and "asset_exif"."fileSizeInByte" > $6
 order by
@@ -519,6 +559,14 @@ from
       )
       and "asset"."deletedAt" is null
       and "asset"."localDateTime" >= $14
+      and not exists (
+        select
+          1 as "private"
+        from
+          "asset_private"
+        where
+          "asset_private"."assetId" = "asset"."id"
+      )
       and (smart_search.embedding <=> $15) <= $16
     order by
       smart_search.embedding <=> $17
@@ -663,6 +711,14 @@ with recursive
             )
           )
         )
+        and not exists (
+          select
+            1 as "private"
+          from
+            "asset_private"
+          where
+            "asset_private"."assetId" = "asset"."id"
+        )
         and "asset"."visibility" = $10
         and "asset"."type" = $11
         and "asset"."deletedAt" is null
@@ -741,6 +797,14 @@ with recursive
                   )
                 )
               )
+            )
+            and not exists (
+              select
+                1 as "private"
+              from
+                "asset_private"
+              where
+                "asset_private"."assetId" = "asset"."id"
             )
             and "asset"."visibility" = $22
             and "asset"."type" = $23
@@ -866,6 +930,14 @@ with recursive
             )
           )
         )
+        and not exists (
+          select
+            1 as "private"
+          from
+            "asset_private"
+          where
+            "asset_private"."assetId" = "asset"."id"
+        )
         and "asset"."visibility" = $10
         and "asset"."type" = $11
         and "asset"."deletedAt" is null
@@ -944,6 +1016,14 @@ with recursive
                   )
                 )
               )
+            )
+            and not exists (
+              select
+                1 as "private"
+              from
+                "asset_private"
+              where
+                "asset_private"."assetId" = "asset"."id"
             )
             and "asset"."visibility" = $22
             and "asset"."type" = $23

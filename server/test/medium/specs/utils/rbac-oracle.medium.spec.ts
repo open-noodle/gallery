@@ -1,28 +1,48 @@
 /**
 RBAC oracle for the viewer-scoped read surfaces: runs every surface that applies resolveViewerScope or the
 space visibility rules, for a fixed cast of actors over one seeded world, and snapshots what each actor gets back
-by label. An asset label ends in `*` when that surface reports it as a favourite for that actor, and a call that
-throws is recorded as `error:<class>`. A refactor of the scope, favourite or album-membership code must leave the
+by label. An asset label ends in `*` when that surface reports it as a favourite for that actor, and a call refused
+with an HTTP exception is recorded as `error:<class>`; any other error fails the test. A refactor of the scope, favourite or album-membership code must leave the
 snapshot untouched; a deliberate behaviour change updates it with `-u` and says so in its commit.
 */
+import { HttpException } from '@nestjs/common';
+import { Reflector } from '@nestjs/core';
 import { Kysely, sql } from 'kysely';
+import { UserController } from 'src/controllers/user.controller.js';
+import { StorageCore } from 'src/cores/storage.core.js';
 import { DownloadInfoDto } from 'src/dtos/download.dto.js';
 import { FilteredMapMarkerDto } from 'src/dtos/gallery-map.dto.js';
 import { MapMarkerDto } from 'src/dtos/map.dto.js';
-import { MetadataSearchDto, SearchSuggestionType } from 'src/dtos/search.dto.js';
+import { PersonSearchDto } from 'src/dtos/person.dto.js';
+import { MetadataSearchDto, SearchSuggestionType, SmartSearchDto, SmartSearchFacetsDto } from 'src/dtos/search.dto.js';
 import { TimeBucketDto } from 'src/dtos/time-bucket.dto.js';
-import { AlbumUserRole, AssetStatus, AssetVisibility, MemoryType, SharedLinkType, TimeBucketSize } from 'src/enum.js';
-import { SearchOptionsRequestDto, searchOptionsDimensions } from 'src/gallery/dtos/search.dto.js';
+import {
+  AlbumUserRole,
+  AssetStatus,
+  AssetVisibility,
+  CalendarHeatmapType,
+  MemoryType,
+  SharedLinkType,
+  TimeBucketSize,
+} from 'src/enum.js';
+import {
+  SearchOptionsRequestDto,
+  SearchOptionsResponseDto,
+  searchOptionsDimensions,
+} from 'src/gallery/dtos/search.dto.js';
 import { FilterSuggestionRepository } from 'src/gallery/repositories/filter-suggestion.repository.js';
 import { GalleryAssetRepository } from 'src/gallery/repositories/gallery-asset.repository.js';
 import { GalleryPersonRepository } from 'src/gallery/repositories/gallery-person.repository.js';
+import { PrivateModeRepository } from 'src/gallery/repositories/private-mode.repository.js';
 import { SmartFacetRepository } from 'src/gallery/repositories/smart-facet.repository.js';
 import { SpaceAlbumRepository } from 'src/gallery/repositories/space-album.repository.js';
 import { GalleryAlbumService } from 'src/gallery/services/gallery-album.service.js';
 import { GalleryAssetService } from 'src/gallery/services/gallery-asset.service.js';
 import { GalleryPeopleService } from 'src/gallery/services/gallery-people.service.js';
 import { GallerySearchService } from 'src/gallery/services/gallery-search.service.js';
+import { getAuthenticatedOptions } from 'src/middleware/auth.guard.js';
 import { AccessRepository } from 'src/repositories/access.repository.js';
+import { ActivityRepository } from 'src/repositories/activity.repository.js';
 import { AlbumUserRepository } from 'src/repositories/album-user.repository.js';
 import { AlbumRepository } from 'src/repositories/album.repository.js';
 import { AssetEditRepository } from 'src/repositories/asset-edit.repository.js';
@@ -37,6 +57,7 @@ import { EventRepository } from 'src/repositories/event.repository.js';
 import { FaceIdentityRepository } from 'src/repositories/face-identity.repository.js';
 import { JobRepository } from 'src/repositories/job.repository.js';
 import { LoggingRepository } from 'src/repositories/logging.repository.js';
+import { MachineLearningRepository } from 'src/repositories/machine-learning.repository.js';
 import { MapRepository } from 'src/repositories/map.repository.js';
 import { MemoryRepository } from 'src/repositories/memory.repository.js';
 import { PartnerRepository } from 'src/repositories/partner.repository.js';
@@ -53,6 +74,7 @@ import { TagRepository } from 'src/repositories/tag.repository.js';
 import { UserRepository } from 'src/repositories/user.repository.js';
 import { ViewRepository } from 'src/repositories/view-repository.js';
 import { DB } from 'src/schema/index.js';
+import { ActivityService } from 'src/services/activity.service.js';
 import { AlbumService } from 'src/services/album.service.js';
 import { AssetService } from 'src/services/asset.service.js';
 import { BaseService } from 'src/services/base.service.js';
@@ -60,14 +82,17 @@ import { DownloadService } from 'src/services/download.service.js';
 import { DuplicateService } from 'src/services/duplicate.service.js';
 import { MapService } from 'src/services/map.service.js';
 import { MemoryService } from 'src/services/memory.service.js';
+import { PersonService } from 'src/services/person.service.js';
 import { SearchService } from 'src/services/search.service.js';
 import { SharedLinkService } from 'src/services/shared-link.service.js';
 import { SharedSpaceService } from 'src/services/shared-space.service.js';
 import { StackService } from 'src/services/stack.service.js';
 import { TagService } from 'src/services/tag.service.js';
 import { TimelineService } from 'src/services/timeline.service.js';
+import { UserService } from 'src/services/user.service.js';
 import { ViewService } from 'src/services/view.service.js';
 import { upsertTags } from 'src/utils/tag.js';
+import { unlockSessions } from 'test/gallery/private-mode.js';
 import { newMediumService } from 'test/medium.factory.js';
 import { factory, newUuid } from 'test/small.factory.js';
 import { getKyselyDB } from 'test/utils.js';
@@ -75,12 +100,26 @@ import { getKyselyDB } from 'test/utils.js';
 let defaultDatabase: Kysely<DB>;
 
 const TAKEN = new Date('2024-03-15T12:00:00.000Z');
+// Private mode: the private photos are taken a month later, one day apart, so a cover or bucket that picks the newest
+// photo would pick one of them, and the April bucket exists only for the owner on an unlocked session.
+const PRIVATE_TAKEN = (day: number) => new Date(`2024-04-${String(day).padStart(2, '0')}T12:00:00.000Z`);
+// One CLIP embedding for every photo, and the one the mocked encoder returns, so a smart search matches them all.
+const EMBEDDING = `[${Array.from({ length: 512 }, () => '0.01').join(',')}]`;
+/** Where a photo was taken and with what: strings that carry its label. */
+const placeAndCamera = (name: string) => ({
+  city: `city-${name}`,
+  state: `state-${name}`,
+  country: `country-${name}`,
+  make: `make-${name}`,
+  model: `model-${name}`,
+});
 
 const seed = async () => {
   const { ctx } = newMediumService(BaseService, {
     database: defaultDatabase,
     real: [
       AccessRepository,
+      ActivityRepository,
       AlbumRepository,
       AlbumUserRepository,
       AssetEditRepository,
@@ -99,6 +138,7 @@ const seed = async () => {
       MemoryRepository,
       PartnerRepository,
       PersonRepository,
+      PrivateModeRepository,
       SearchRepository,
       SharedLinkAssetRepository,
       SharedLinkRepository,
@@ -111,7 +151,14 @@ const seed = async () => {
       UserRepository,
       ViewRepository,
     ],
-    mock: [EventRepository, JobRepository, LoggingRepository, ResourceRepository, StorageRepository],
+    mock: [
+      EventRepository,
+      JobRepository,
+      LoggingRepository,
+      MachineLearningRepository,
+      ResourceRepository,
+      StorageRepository,
+    ],
   });
 
   const labels = new Map<string, string>();
@@ -152,27 +199,25 @@ const seed = async () => {
   const assets: Record<string, string> = {};
   const newAsset = async (
     name: string,
-    dto: { ownerId?: string; visibility?: AssetVisibility; trashed?: boolean; libraryId?: string } = {},
+    dto: { ownerId?: string; visibility?: AssetVisibility; trashed?: boolean; libraryId?: string; taken?: Date } = {},
   ) => {
-    const { trashed, ...rest } = dto;
+    const { trashed, taken = TAKEN, ...rest } = dto;
     const id = label(name, newUuid());
     await ctx.newAsset({
       id,
       ownerId: owner.id,
       originalPath: `/oracle/${name}/${name}.jpg`,
-      fileCreatedAt: TAKEN,
-      fileModifiedAt: TAKEN,
-      localDateTime: TAKEN,
-      ...(trashed && { deletedAt: TAKEN, status: AssetStatus.Trashed }),
+      fileCreatedAt: taken,
+      fileModifiedAt: taken,
+      localDateTime: taken,
+      // Only the Space cards read it: their mosaic lists photos with a thumbhash.
+      thumbhash: Buffer.from(name),
+      ...(trashed && { deletedAt: taken, status: AssetStatus.Trashed }),
       ...rest,
     });
     await ctx.newExif({
       assetId: id,
-      city: `city-${name}`,
-      state: `state-${name}`,
-      country: `country-${name}`,
-      make: `make-${name}`,
-      model: `model-${name}`,
+      ...placeAndCamera(name),
       latitude: 10,
       longitude: 10,
       fileSizeInByte: 1000,
@@ -340,9 +385,117 @@ const seed = async () => {
     spaceId: space.id,
   });
 
+  // Private mode (specs/2026-12-27-private-mode-design.md, Tests): photos marked private, one per way a photo
+  // reaches someone. All are the owner's but `privateModeContribution`, the space editor's photo in the owner's
+  // space album, which no actor here may see (the editor is not unlocked). `openStackMember` and `openStackPrimary`
+  // are not private: they are the other photo of each stack. `privateModePerson` is seen only in a private photo,
+  // and `privateModeMemory` holds only one. The Live Photo's video half is marked by the trigger
+  // `asset_live_photo_private` when it is linked to its private still, as the metadata job links them.
+  const privateModeAsset = await newAsset('privateModeAsset', { taken: PRIVATE_TAKEN(1) });
+  const privateModeArchived = await newAsset('privateModeArchived', {
+    visibility: AssetVisibility.Archive,
+    taken: PRIVATE_TAKEN(2),
+  });
+  const privateModeSpaceAsset = await newAsset('privateModeSpaceAsset', { taken: PRIVATE_TAKEN(3) });
+  const privateModeAlbumAsset = await newAsset('privateModeAlbumAsset', { taken: PRIVATE_TAKEN(4) });
+  const privateModeLinkAsset = await newAsset('privateModeLinkAsset', { taken: PRIVATE_TAKEN(5) });
+  const privateModeContribution = await newAsset('privateModeContribution', {
+    ownerId: spaceEditor.id,
+    taken: PRIVATE_TAKEN(6),
+  });
+  const privateModeStackPrimary = await newAsset('privateModeStackPrimary', { taken: PRIVATE_TAKEN(7) });
+  const openStackMember = await newAsset('openStackMember');
+  const openStackPrimary = await newAsset('openStackPrimary');
+  const privateModeStackMember = await newAsset('privateModeStackMember', { taken: PRIVATE_TAKEN(8) });
+  const privateModeLiveVideo = await newAsset('privateModeLiveVideo', {
+    visibility: AssetVisibility.Hidden,
+    taken: PRIVATE_TAKEN(9),
+  });
+  const privateModeLiveStill = await newAsset('privateModeLiveStill', { taken: PRIVATE_TAKEN(9) });
+
+  await ctx.newSharedSpaceAsset({ spaceId: space.id, assetId: privateModeSpaceAsset });
+  await ctx.newAssetFace({ assetId: privateModeSpaceAsset, personGroupId: pet.personGroupId });
+  await ctx.newTagAsset({ tagIds: [tagSpace], assetIds: [privateModeSpaceAsset] });
+  await ctx.newAlbumAsset({ albumId: ownAlbum.id, assetId: privateModeAlbumAsset });
+  await ctx.database
+    .insertInto('shared_link_asset')
+    .values({ sharedLinkId: individualLink, assetId: privateModeLinkAsset })
+    .execute();
+  await ctx.newAlbumSpaceAsset({
+    albumId: spaceAlbum.id,
+    assetId: privateModeContribution,
+    spaceId: space.id,
+    addedById: spaceEditor.id,
+  });
+  const { stack: privatePrimaryStack } = await ctx.newStack({ ownerId: owner.id }, [
+    privateModeStackPrimary,
+    openStackMember,
+  ]);
+  label('privatePrimaryStack', privatePrimaryStack.id);
+  const { stack: privateMemberStack } = await ctx.newStack({ ownerId: owner.id }, [
+    openStackPrimary,
+    privateModeStackMember,
+  ]);
+  label('privateMemberStack', privateMemberStack.id);
+  await ctx.database.updateTable('asset').set({ duplicateId }).where('id', '=', privateModeAsset).execute();
+  const { person: privateModePerson } = await ctx.newPerson({ ownerId: owner.id, name: 'Private' });
+  label('privateModePerson', privateModePerson.personGroupId);
+  await ctx.newAssetFace({ assetId: privateModeAsset, personGroupId: privateModePerson.personGroupId });
+  await ctx.newMemoryAsset({ memoryId: memOwner, assetId: privateModeAsset });
+  await newMemory('privateModeMemory', owner.id, [privateModeAsset]);
+
+  await ctx.database
+    .insertInto('asset_private')
+    .values(
+      [
+        privateModeAsset,
+        privateModeArchived,
+        privateModeSpaceAsset,
+        privateModeAlbumAsset,
+        privateModeLinkAsset,
+        privateModeContribution,
+        privateModeStackPrimary,
+        privateModeStackMember,
+        privateModeLiveStill,
+      ].map((assetId) => ({ assetId })),
+    )
+    .execute();
+  await ctx.database
+    .updateTable('asset')
+    .set({ livePhotoVideoId: privateModeLiveVideo })
+    .where('id', '=', privateModeLiveStill)
+    .execute();
+  const videoMarked = await ctx.database
+    .selectFrom('asset_private')
+    .select('assetId')
+    .where('assetId', '=', privateModeLiveVideo)
+    .executeTakeFirst();
+  if (!videoMarked) {
+    throw new Error('asset_live_photo_private did not mark the video half');
+  }
+
+  const { session: unlockedSession } = await ctx.newSession({ userId: owner.id });
+  await unlockSessions(ctx.database, unlockedSession.id);
+
+  // Album activity: the album viewer's comments on a photo and on the private photo, the owner's like on it.
+  const activity = (userId: string, assetId: string, comment: string | null) =>
+    ctx.database
+      .insertInto('activity')
+      .values({ albumId: ownAlbum.id, userId, assetId, comment, isLiked: comment === null })
+      .execute();
+  await activity(albumViewer.id, ownAsset, 'on ownAsset');
+  await activity(albumViewer.id, privateModeAlbumAsset, 'on privateModeAlbumAsset');
+  await activity(owner.id, privateModeAlbumAsset, null);
+
+  await ctx.database
+    .insertInto('smart_search')
+    .values(Object.values(assets).map((assetId) => ({ assetId, embedding: EMBEDDING })))
+    .execute();
+  ctx.getMock(MachineLearningRepository).encodeText.mockResolvedValue(EMBEDDING);
+
   const favorites: Array<[string, string[]]> = [
-    [owner.id, [ownAsset, spaceAsset, editorAsset, contributedAsset, ownArchived, dupAsset]],
-    [partner.id, [ownAsset, dupAsset2]],
+    [owner.id, [ownAsset, spaceAsset, editorAsset, contributedAsset, ownArchived, dupAsset, privateModeAsset]],
+    [partner.id, [ownAsset, dupAsset2, privateModeAsset]],
     [spaceEditor.id, [editorAsset, spaceAsset]],
     [spaceViewer.id, [spaceAsset, spaceArchived, albumSpaceAsset, libraryAsset]],
     [spaceViewerOff.id, [spaceAsset]],
@@ -354,10 +507,15 @@ const seed = async () => {
     .values(favorites.flatMap(([userId, assetIds]) => assetIds.map((assetId) => ({ userId, assetId }))))
     .execute();
 
+  // The album covers, picked as the thumbnail job picks them.
+  await ctx.get(AlbumRepository).updateThumbnails();
+
   const link = (id: string, dto: { albumId?: string; spaceId?: string }) =>
     factory.auth({ user: { id: owner.id }, sharedLink: { id, showExif: true, ...dto } });
   const actors = {
+    // Every actor but this one is locked: `user()` gives a session with no unlock row, a link or a key none.
     owner: user(owner.id),
+    ownerPrivateUnlocked: factory.auth({ user: { id: owner.id }, session: { id: unlockedSession.id } }),
     ownerElevated: user(owner.id, true),
     partner: user(partner.id),
     spaceEditor: user(spaceEditor.id),
@@ -394,6 +552,10 @@ const seed = async () => {
         strangerHuman: strangerHuman.personGroupId,
       },
       memories: { memOwner, memViewer },
+      // Keyed by what holds the private photo, not by label: the leak check reads every string in a result.
+      stacks: { stack: stack.id, withPrivatePrimary: privatePrimaryStack.id, withPrivateMember: privateMemberStack.id },
+      privateModeAsset,
+      privateModePerson: privateModePerson.personGroupId,
       links: { albumLink, individualLink, spaceLink, spaceAlbumLink },
     },
   };
@@ -434,9 +596,88 @@ const attempt = async <T>(fn: () => Promise<T>, map: (value: T) => unknown) => {
   try {
     return map(await fn());
   } catch (error) {
-    return `error:${(error as Error).constructor.name}`;
+    if (!(error instanceof HttpException)) {
+      throw error;
+    }
+    return `error:${error.constructor.name}`;
   }
 };
+
+/** `attempt` keeping the value's type: the value, or `error:<class>`. */
+const settle = <T>(fn: () => Promise<T>) => attempt(fn, (value) => value) as Promise<T | string>;
+
+/** Labels of the private photos, and of a stack, person or memory a locked viewer must not learn of. */
+const PRIVATE_LABEL = /privateMode\w*|privatePrimaryStack/g;
+const privateLabelsIn = (value: unknown) => [...new Set(JSON.stringify(value ?? null).match(PRIVATE_LABEL))].toSorted();
+
+/** The actors who are the owner, logged in some way: their own heatmap counts their private photos. */
+const HEATMAP_OWNERS = new Set(['owner', 'ownerPrivateUnlocked', 'ownerElevated', 'stockOwner']);
+
+/**
+The private-mode truth table (specs/2026-12-27-private-mode-design.md, Tests), checked before each snapshot: no actor
+but the owner on an unlocked session gets a private label (fixture strings carry the label, so a city, a make or a
+folder path counts), and that actor never gets the space editor's private contribution.
+*/
+const expectNoPrivateLeak = (result: Record<string, unknown>) => {
+  const leaks = Object.entries(result)
+    .map(([actor, value]) => [
+      actor,
+      privateLabelsIn(value).filter((found) => actor !== 'ownerPrivateUnlocked' || found === 'privateModeContribution'),
+    ])
+    .filter(([, leaked]) => leaked.length > 0);
+  expect(Object.fromEntries(leaks)).toEqual({});
+};
+
+/**
+A stored or picked cover: the label of a private photo, or `notPrivate`. Several photos share a date, so which of them
+is picked is not stable.
+*/
+const coverOf = (id: string | null | undefined) => {
+  if (!id) {
+    return 'none';
+  }
+  return privateLabelsIn(name(id)).length > 0 ? name(id) : 'notPrivate';
+};
+/** Every private photo but none other is taken in April, so a date in April counts a private photo. */
+const privateDays = (days: Record<string, unknown>) => Object.keys(days).filter((day) => day.startsWith('2024-04'));
+
+/**
+Where a count and a list answer the same request, the count is the list's length, so a count cannot hold a photo the
+list hides (the leak check sees labels, not numbers). `count(cell)` and `list(cell)` read them from a result cell.
+*/
+const expectCountsMatchLists = (
+  result: Record<string, Record<string, unknown>>,
+  actors: Iterable<string>,
+  count: (cell: Record<string, unknown>) => unknown,
+  list: (cell: Record<string, unknown>) => unknown,
+) => {
+  for (const actor of actors) {
+    for (const [variant, cell] of Object.entries(result[actor])) {
+      const [counted, listed] = [count(cell as Record<string, unknown>), list(cell as Record<string, unknown>)];
+      if (typeof counted === 'number' && Array.isArray(listed)) {
+        expect({ actor, variant, counted }).toEqual({ actor, variant, counted: listed.length });
+      }
+    }
+  }
+};
+
+/** A person in a search answer, with the profile it is shown as when that is another (#1317). */
+const personLabel = ({ id, primaryProfile }: { id: string; primaryProfile?: { id: string } | null }) =>
+  primaryProfile && primaryProfile.id !== id ? `${name(id)} as ${name(primaryProfile.id)}` : name(id);
+
+/** A /search/options answer as `label:count` strings. */
+const optionCounts = (
+  options: SearchOptionsResponseDto,
+  person: (person: { id: string }) => string = ({ id }) => name(id),
+) =>
+  relabel({
+    total: options.total,
+    people: options.people!.map((each) => `${person(each)}:${each.count}`),
+    tags: options.tags!.map(({ id, count }) => `${name(id)}:${count}`),
+    countries: sorted(options.countries!.map(({ country, count }) => `${fromFixture(country)}:${count}`)),
+    cameraMakes: sorted(options.cameraMakes!.map(({ make, count }) => `${fromFixture(make)}:${count}`)),
+    availability: options.availability,
+  });
 
 /** Runs `run(auth, variant)` for every actor and variant and returns `{ actor: { variant: result } }`. */
 const matrix = async <V>(
@@ -455,6 +696,7 @@ const matrix = async <V>(
 
 beforeAll(async () => {
   defaultDatabase = await getKyselyDB();
+  StorageCore.setMediaLocation('/data');
   world = await seed();
   // Indexes created on the template's empty tables record them as known-empty (reltuples = 0), so plans cached
   // while seeding can keep treating them as empty; on CI the slowest case went past 5 s. ANALYZE refreshes the
@@ -462,7 +704,7 @@ beforeAll(async () => {
   await sql`analyze`.execute(defaultDatabase);
 });
 
-describe('viewer-scope RBAC oracle', () => {
+describe('viewer-scope RBAC oracle', { timeout: 30_000 }, () => {
   it('timeline buckets and bucket contents', async () => {
     const sut = world.ctx.getService(TimelineService);
     const { owner, space, ownAlbum, spaceAlbum, tagOwn, tagSpace } = world.ids;
@@ -553,7 +795,8 @@ describe('viewer-scope RBAC oracle', () => {
     );
 
     // #1530: with shared spaces and visibility unset, what the timeline-visibility request shows plus exactly the
-    // caller's own archived photos (the world's two archived photos are the owner's), never another owner's.
+    // caller's own archived photos (the world's archived photos are the owner's, one of them private), never another
+    // owner's.
     // #647: the Tags page still shows a member the space's photos under the owner's tag.
     for (const [actor, cells] of Object.entries(result)) {
       const auth = world.actors[actor as keyof typeof world.actors];
@@ -567,7 +810,9 @@ describe('viewer-scope RBAC oracle', () => {
         const added = unset.filter((asset) => !timeline.includes(asset)).map((asset) => asset.replace(/\*$/, ''));
         expect({ actor, added }).toEqual({
           actor,
-          added: ownsArchive ? ['ownArchived', 'spaceArchived'] : [],
+          added: ownsArchive
+            ? ['ownArchived', ...(actor === 'ownerPrivateUnlocked' ? ['privateModeArchived'] : []), 'spaceArchived']
+            : [],
         });
         expect({ actor, dropped: timeline.filter((asset) => !unset.includes(asset)) }).toEqual({ actor, dropped: [] });
       }
@@ -576,6 +821,7 @@ describe('viewer-scope RBAC oracle', () => {
         tagPage: assetsOf(cells.tagPageSpace),
       });
     }
+    expectNoPrivateLeak(result);
     expect(result).toMatchSnapshot();
   });
 
@@ -597,6 +843,7 @@ describe('viewer-scope RBAC oracle', () => {
       }, assetList),
     );
     // Link actors carry the link owner's user id here; the service rejects them before this point.
+    expectNoPrivateLeak(result);
     expect(result).toMatchSnapshot();
     // Another member's trashed space asset never comes through the shared arm.
     for (const member of ['spaceEditor', 'spaceViewer', 'spaceViewerOff'] as const) {
@@ -637,6 +884,14 @@ describe('viewer-scope RBAC oracle', () => {
       random: await attempt(() => sut.searchRandom(auth, { ...dto, size: 1000 }), assetList),
       large: await attempt(() => sut.searchLargeAssets(auth, { ...dto, size: 1000, minFileSize: 0 }), assetList),
     }));
+    expectNoPrivateLeak(result);
+    // The owner's counts are where a private photo could hide; album members' legacy statistics count 0 (upstream's).
+    expectCountsMatchLists(
+      result,
+      HEATMAP_OWNERS,
+      ({ statistics }) => statistics,
+      ({ metadata }) => metadata,
+    );
     expect(result).toMatchSnapshot();
   });
 
@@ -675,6 +930,13 @@ describe('viewer-scope RBAC oracle', () => {
       ),
       random: await attempt(() => sut.searchRandom(auth, { ...dto, size: 1000 }), assetList),
     }));
+    expectNoPrivateLeak(result);
+    expectCountsMatchLists(
+      result,
+      Object.keys(result),
+      ({ statistics }) => statistics,
+      ({ metadata }) => metadata,
+    );
     expect(result).toMatchSnapshot();
   });
 
@@ -706,6 +968,7 @@ describe('viewer-scope RBAC oracle', () => {
           }),
       ),
     }));
+    expectNoPrivateLeak(result);
     expect(result).toMatchSnapshot();
   });
 
@@ -753,19 +1016,9 @@ describe('viewer-scope RBAC oracle', () => {
     }
 
     const result = await matrix(variants, async (auth, dto) =>
-      attempt(
-        () => sut.getSearchOptions(auth, { ...dto, dimensions: [...searchOptionsDimensions] }),
-        (options) =>
-          relabel({
-            total: options.total,
-            people: options.people!.map(({ id, count }) => `${name(id)}:${count}`),
-            tags: options.tags!.map(({ id, count }) => `${name(id)}:${count}`),
-            countries: sorted(options.countries!.map(({ country, count }) => `${fromFixture(country)}:${count}`)),
-            cameraMakes: sorted(options.cameraMakes!.map(({ make, count }) => `${fromFixture(make)}:${count}`)),
-            availability: options.availability,
-          }),
-      ),
+      attempt(() => sut.getSearchOptions(auth, { ...dto, dimensions: [...searchOptionsDimensions] }), optionCounts),
     );
+    expectNoPrivateLeak(result);
     expect(result).toMatchSnapshot();
   });
 
@@ -794,6 +1047,7 @@ describe('viewer-scope RBAC oracle', () => {
       ),
       places: await attempt(() => sut.getAssetsByCity(auth), assetList),
     }));
+    expectNoPrivateLeak(result);
     expect(result).toMatchSnapshot();
   });
 
@@ -832,6 +1086,9 @@ describe('viewer-scope RBAC oracle', () => {
       spaceAlbum: await attempt(() => albumService.getMapMarkers(auth, spaceAlbum), labelsOf),
       space: await attempt(() => spaceService.getMapMarkers(auth, space), labelsOf),
     }));
+    for (const cell of [plain, filtered, scoped]) {
+      expectNoPrivateLeak(cell);
+    }
     expect({ plain, filtered, scoped }).toMatchSnapshot();
   });
 
@@ -856,6 +1113,14 @@ describe('viewer-scope RBAC oracle', () => {
         (stats) => stats,
       ),
     }));
+    expectNoPrivateLeak(result);
+    // The owner's: a link's list leaves out a memory with no photo the link may see, and its count does not.
+    expectCountsMatchLists(
+      result,
+      HEATMAP_OWNERS,
+      ({ statistics }) => (statistics as { total?: number }).total,
+      ({ search }) => (typeof search === 'object' ? Object.keys(search as object) : search),
+    );
     expect(result).toMatchSnapshot();
   });
 
@@ -874,6 +1139,7 @@ describe('viewer-scope RBAC oracle', () => {
         ({ paths, assets }) => ({ paths: sorted(paths.map((path) => fromFixture(path)!)), assets: assetList(assets) }),
       ),
     );
+    expectNoPrivateLeak(result);
     expect(result).toMatchSnapshot();
   });
 
@@ -891,12 +1157,14 @@ describe('viewer-scope RBAC oracle', () => {
           ({ faces }) => sorted(faces.map(({ assetId }) => name(assetId))),
         ),
     );
+    expectNoPrivateLeak(result);
     expect(result).toMatchSnapshot();
   });
 
   it('tags', async () => {
     const sut = world.ctx.getService(TagService);
     const result = await matrix({ default: () => ({}) }, (auth) => attempt(() => sut.getAll(auth), labelsOf));
+    expectNoPrivateLeak(result);
     expect(result).toMatchSnapshot();
   });
 
@@ -917,6 +1185,7 @@ describe('viewer-scope RBAC oracle', () => {
           ({ archives }) => sorted(archives.flatMap(({ assetIds }) => assetIds.map((id) => name(id)))),
         ),
     );
+    expectNoPrivateLeak(result);
     expect(result).toMatchSnapshot();
   });
 
@@ -939,6 +1208,7 @@ describe('viewer-scope RBAC oracle', () => {
       }
       result[actor] = entry;
     }
+    expectNoPrivateLeak(result);
     expect(result).toMatchSnapshot();
   });
 
@@ -1001,6 +1271,18 @@ describe('viewer-scope RBAC oracle', () => {
         ),
       };
     }
+    // No list sits beside the owner's statistics, so their numbers are written here: eight private photos, one of them a
+    // favourite, are counted only on an unlocked session.
+    for (const actor of HEATMAP_OWNERS) {
+      const unlocked = actor === 'ownerPrivateUnlocked';
+      const { statistics, favoriteStatistics } = result[actor] as Record<string, unknown>;
+      expect({ actor, statistics, favoriteStatistics }).toEqual({
+        actor,
+        statistics: unlocked ? { images: 20, videos: 0, total: 20 } : { images: 12, videos: 0, total: 12 },
+        favoriteStatistics: unlocked ? { images: 5, videos: 0, total: 5 } : { images: 4, videos: 0, total: 4 },
+      });
+    }
+    expectNoPrivateLeak(result);
     expect(result).toMatchSnapshot();
   });
 
@@ -1019,6 +1301,7 @@ describe('viewer-scope RBAC oracle', () => {
           ),
       );
     }
+    expectNoPrivateLeak(result);
     expect(result).toMatchSnapshot();
   });
 
@@ -1040,7 +1323,487 @@ describe('viewer-scope RBAC oracle', () => {
         ),
       };
     }
+    expectNoPrivateLeak(result);
     expect(result).toMatchSnapshot();
+  });
+
+  // Private mode: the surfaces specs/2026-12-27-private-mode-design.md (Tests) adds to this oracle.
+  it('smart search and smart facets', async () => {
+    const { database } = world.ctx;
+    const sut = world.ctx.getService(SearchService);
+    const gallerySearch = world.ctx.getService(GallerySearchService);
+    const { space, ownAlbum, spaceAlbum, privateModeAsset } = world.ids;
+    const query = 'oracle';
+    // Every private photo is taken where ownAsset is and with its camera here, so one leaking into a place or camera
+    // list carries no private label: only the per-country, per-city, per-make and per-model counts show it.
+    const privatePhotos = Object.entries(world.assets).filter(([label]) => privateLabelsIn(label).length > 0);
+    await database
+      .updateTable('asset_exif')
+      .set(placeAndCamera('ownAsset'))
+      .where(
+        'assetId',
+        'in',
+        privatePhotos.map(([, assetId]) => assetId),
+      )
+      .execute();
+    try {
+      const variants = {
+        default: () => ({}),
+        shared: () => ({ withSharedSpaces: true }),
+        sharedFavorites: () => ({ withSharedSpaces: true, isFavorite: true }),
+        space: () => ({ spaceId: space }),
+        ownAlbum: () => ({ albumIds: [ownAlbum] }),
+        spaceAlbum: () => ({ albumIds: [spaceAlbum] }),
+      };
+      const result = await matrix<Partial<SmartSearchDto>>(variants, async (auth, dto) => ({
+        smart: await attempt(
+          () => sut.searchSmart(auth, { ...dto, query, size: 1000 } as SmartSearchDto),
+          ({ assets }) => assetList(assets.items),
+        ),
+        facets: await attempt(
+          () => sut.searchSmartFacets(auth, { ...dto, query } as SmartSearchFacetsDto),
+          (facets) =>
+            relabel({
+              ...facets,
+              people: sorted(facets.people.map((person) => personLabel(person))),
+              tags: labelsOf(facets.tags),
+            }),
+        ),
+        // /search/options in query mode, which reads the smart-facet builder
+        options: await attempt(
+          () =>
+            gallerySearch.getSearchOptions(auth, {
+              ...dto,
+              query,
+              dimensions: [...searchOptionsDimensions],
+            } as SearchOptionsRequestDto),
+          (options) => ({
+            ...(optionCounts(options, personLabel) as Record<string, unknown>),
+            cities: sorted(
+              options.countries!.flatMap(({ cities }) =>
+                cities.map(({ city, count }) => `${fromFixture(city)}:${count}`),
+              ),
+            ),
+            cameraModels: sorted(
+              options.cameraMakes!.flatMap(({ models }) =>
+                models.map(({ model, count }) => `${fromFixture(model)}:${count}`),
+              ),
+            ),
+          }),
+        ),
+      }));
+      // Searching by a private photo's embedding is a by-id read of that photo.
+      for (const [actor, auth] of Object.entries(world.actors)) {
+        result[actor].similar = await attempt(
+          () => sut.searchSmart(auth, { queryAssetId: privateModeAsset, size: 1000 } as SmartSearchDto),
+          ({ assets }) => assetList(assets.items),
+        );
+      }
+      expectNoPrivateLeak(result);
+      expect(result).toMatchSnapshot();
+    } finally {
+      for (const [label, assetId] of privatePhotos) {
+        await database.updateTable('asset_exif').set(placeAndCamera(label)).where('assetId', '=', assetId).execute();
+      }
+    }
+  });
+
+  it('people', async () => {
+    const sut = world.ctx.getService(PersonService);
+    const { pet, privateModePerson } = world.ids;
+    const statistics = async (auth: Auth) => ({
+      seenOnlyInPrivatePhotoStatistics: await attempt(
+        () => sut.getStatistics(auth, privateModePerson),
+        (counts) => counts,
+      ),
+      petStatistics: await attempt(
+        () => sut.getStatistics(auth, pet),
+        (counts) => counts,
+      ),
+    });
+    const result = await matrix({ default: () => ({}) }, async (auth) => ({
+      list: await attempt(
+        () => sut.getAll(auth, { page: 1, size: 100 } as PersonSearchDto),
+        ({ people, total, hidden }) => ({ people: labelsOf(people), total, hidden }),
+      ),
+      shared: await attempt(
+        () => sut.getAll(auth, { page: 1, size: 100, withSharedSpaces: true } as PersonSearchDto),
+        ({ people, total, hidden }) => ({ people: labelsOf(people), total, hidden }),
+      ),
+      ...(await statistics(auth)),
+    }));
+    expectNoPrivateLeak(result);
+    expect(result).toMatchSnapshot();
+  });
+
+  it('timeline bucket covers and bucket stack counts', async () => {
+    const sut = world.ctx.getService(TimelineService);
+    const { space, ownAlbum, spaceAlbum } = world.ids;
+    const variants = {
+      personal: (auth: Auth) => ({
+        userId: me(auth),
+        withSharedSpaces: true,
+        withPartners: true,
+        visibility: AssetVisibility.Timeline,
+      }),
+      archive: (auth: Auth) => ({ userId: me(auth), visibility: AssetVisibility.Archive }),
+      stacked: (auth: Auth) => ({
+        userId: me(auth),
+        withSharedSpaces: true,
+        withStacked: true,
+        visibility: AssetVisibility.Timeline,
+      }),
+      space: () => ({ spaceId: space }),
+      ownAlbum: () => ({ albumId: ownAlbum }),
+      spaceAlbum: () => ({ albumId: spaceAlbum }),
+    };
+    const result = await matrix<Partial<TimeBucketDto>>(variants, (auth, dto) =>
+      attempt(
+        async () => {
+          const request = { ...dto, bucketSize: TimeBucketSize.Month };
+          const buckets = await sut.getTimeBuckets(auth, request);
+          const covers = await sut.getTimeBucketCovers(auth, {
+            ...request,
+            timeBuckets: buckets.map(({ timeBucket }) => timeBucket),
+          });
+          const stacks: string[] = [];
+          for (const { timeBucket } of buckets) {
+            const bucket = JSON.parse(await sut.getTimeBucket(auth, { ...request, timeBucket })) as {
+              id: string[];
+              stack?: Array<[string, string] | null>;
+            };
+            for (const [index, entry] of (bucket.stack ?? []).entries()) {
+              if (entry) {
+                stacks.push(`${name(bucket.id[index])} in ${name(entry[0])} of ${entry[1]}`);
+              }
+            }
+          }
+          return {
+            covers: Object.fromEntries(
+              covers.map(({ timeBucket, representativeAssetId }) => [timeBucket, coverOf(representativeAssetId)]),
+            ),
+            stacks: sorted(stacks),
+          };
+        },
+        (value) => value,
+      ),
+    );
+    for (const [actor, cells] of Object.entries(result)) {
+      for (const [variant, cell] of Object.entries(cells)) {
+        if (typeof cell !== 'object' || actor === 'ownerPrivateUnlocked') {
+          continue;
+        }
+        const { covers } = cell as { covers: Record<string, string> };
+        expect({ actor, variant, april: privateDays(covers) }).toEqual({ actor, variant, april: [] });
+      }
+    }
+    expectNoPrivateLeak(result);
+    expect(result).toMatchSnapshot();
+  });
+
+  it('calendar heatmap', async () => {
+    const sut = world.ctx.getService(UserService);
+    const result = await matrix({ taken: () => CalendarHeatmapType.Taken }, (auth, type) =>
+      attempt(
+        () => sut.getCalendarHeatmap(auth, { type, from: new Date('2024-03-01'), to: new Date('2024-04-30') }),
+        ({ series, totalCount }) => ({
+          totalCount,
+          days: Object.fromEntries(series.filter(({ count }) => count > 0).map(({ date, count }) => [date, count])),
+        }),
+      ),
+    );
+    // The heatmap counts the caller's own photos, the Locked Folder's too, so it counts their private photos whatever
+    // the lock: never stricter than the Locked Folder (the owner's rule, 2026-12-27). Links can't call the route, so
+    // their cells are skipped below.
+    expect(getAuthenticatedOptions(new Reflector(), [UserController.prototype.getMyCalendarHeatmap])).toMatchObject({
+      sharedLink: false,
+    });
+    const ownersDays = privateDays((result.ownerPrivateUnlocked.taken as { days: Record<string, number> }).days);
+    expect(ownersDays.length).toBeGreaterThan(0);
+    for (const [actor, { taken }] of Object.entries(result)) {
+      if (typeof taken !== 'object' || actor.endsWith('Link')) {
+        continue;
+      }
+      const { days } = taken as { days: Record<string, number> };
+      // The space editor owns one private photo here, `privateModeContribution`, taken on the 6th.
+      const expected = HEATMAP_OWNERS.has(actor) ? ownersDays : actor === 'spaceEditor' ? ['2024-04-06'] : [];
+      expect({ actor, april: privateDays(days) }).toEqual({ actor, april: expected });
+    }
+    expectNoPrivateLeak(result);
+    expect(result).toMatchSnapshot();
+  });
+
+  it('album activity', async () => {
+    const sut = world.ctx.getService(ActivityService);
+    const { ownAlbum } = world.ids;
+    const result = await matrix({ default: () => ({}) }, async (auth) => {
+      const activity = await attempt(
+        () => sut.getAll(auth, { albumId: ownAlbum }),
+        (items) =>
+          sorted(items.map(({ assetId, comment, type }) => `${assetId ? name(assetId) : 'album'}:${comment ?? type}`)),
+      );
+      const statistics = await attempt(
+        () => sut.getStatistics(auth, { albumId: ownAlbum }),
+        (counts) => counts,
+      );
+      // The counts are of what the list shows, so a private photo's activity is not counted either.
+      if (Array.isArray(activity) && typeof statistics === 'object') {
+        expect(statistics).toEqual({
+          comments: activity.filter((item) => !item.endsWith(':like')).length,
+          likes: activity.filter((item) => item.endsWith(':like')).length,
+        });
+      }
+      return { activity, statistics };
+    });
+    expectNoPrivateLeak(result);
+    expect(result).toMatchSnapshot();
+  });
+
+  // The counts beside the covers are the viewer's.
+  it('album covers and Space cards', async () => {
+    const albumService = world.ctx.getService(AlbumService);
+    const spaceService = world.ctx.getService(SharedSpaceService);
+    const timeline = world.ctx.getService(TimelineService);
+    const { space } = world.ids;
+    const covers: Record<string, unknown> = {};
+    const counts: Record<string, unknown> = {};
+    for (const [actor, auth] of Object.entries(world.actors)) {
+      const albums = await settle(() => albumService.getAll(auth, {}));
+      const cards = await settle(() => spaceService.getAll(auth));
+      const card = await settle(() => spaceService.get(auth, space));
+      const buckets = await settle(() => timeline.getTimeBuckets(auth, { spaceId: space }));
+      // The Space's count is its timeline's, so it cannot hold a photo the timeline hides (the leak check sees labels).
+      if (typeof card !== 'string' && Array.isArray(buckets)) {
+        const shown = buckets.reduce((sum, { count }) => sum + count, 0);
+        expect({ actor, assetCount: card.assetCount }).toEqual({ actor, assetCount: shown });
+      }
+      covers[actor] = {
+        albums: Array.isArray(albums)
+          ? Object.fromEntries(
+              albums.map(({ id, albumThumbnailAssetId }) => [name(id), coverOf(albumThumbnailAssetId)]),
+            )
+          : albums,
+        cards: Array.isArray(cards)
+          ? Object.fromEntries(
+              cards.map(({ id, recentAssetIds, thumbnailAssetId }) => [
+                name(id),
+                {
+                  recent: sorted((recentAssetIds ?? []).map((assetId) => coverOf(assetId))),
+                  cover: coverOf(thumbnailAssetId),
+                },
+              ]),
+            )
+          : cards,
+        space: typeof card === 'string' ? card : coverOf(card.thumbnailAssetId),
+      };
+      counts[actor] = {
+        cards: Array.isArray(cards)
+          ? Object.fromEntries(
+              cards.map(({ id, assetCount, newAssetCount }) => [name(id), { assetCount, newAssetCount }]),
+            )
+          : cards,
+        space: typeof card === 'string' ? card : card.assetCount,
+      };
+    }
+    // A stored cover may be private (the owner's choice); everyone but the unlocked owner gets a stand-in.
+    expectNoPrivateLeak(covers);
+    expectNoPrivateLeak(counts);
+    expect({ covers, counts }).toMatchSnapshot();
+  });
+
+  it('stack children: asset detail and stacks by id', async () => {
+    const assetService = world.ctx.getService(AssetService);
+    const stackService = world.ctx.getService(StackService);
+    const result: Record<string, unknown> = {};
+    for (const [actor, auth] of Object.entries(world.actors)) {
+      const detail: string[] = [];
+      for (const [assetLabel, id] of Object.entries(world.assets)) {
+        const asset = await settle(() => assetService.get(auth, id));
+        if (typeof asset === 'string' || !('stack' in asset) || !asset.stack) {
+          continue;
+        }
+        const { stack } = asset;
+        detail.push(`${assetLabel} in ${name(stack.id)}: primary ${name(stack.primaryAssetId)} of ${stack.assetCount}`);
+      }
+      const byId: Record<string, unknown> = {};
+      for (const [holding, id] of Object.entries(world.ids.stacks)) {
+        byId[holding] = await attempt(
+          () => stackService.get(auth, id),
+          ({ primaryAssetId, assets }) => ({ primary: name(primaryAssetId), assets: assetList(assets) }),
+        );
+      }
+      result[actor] = { detail: sorted(detail), byId };
+    }
+    expectNoPrivateLeak(result);
+    expect(result).toMatchSnapshot();
+  });
+
+  // Found by this oracle and fixed: AssetRepository.getById's stack join kept a private primary's id and counted it.
+  // A locked viewer now gets a stand-in primary, and with one photo left, as here, no stack at all
+  // (src/gallery/utils/stack-stand-in.ts; the spec's "Counts and covers").
+  it('stack children: a stack whose primary is private is left out of its other photo for locked viewers', async () => {
+    const assetService = world.ctx.getService(AssetService);
+    const result: Record<string, unknown> = {};
+    for (const [actor, auth] of Object.entries(world.actors)) {
+      const asset = await settle(() => assetService.get(auth, world.assets.openStackMember));
+      if (typeof asset === 'string') {
+        result[actor] = asset;
+        continue;
+      }
+      result[actor] =
+        'stack' in asset && asset.stack
+          ? { stack: name(asset.stack.id), primary: name(asset.stack.primaryAssetId), count: asset.stack.assetCount }
+          : null;
+    }
+    expectNoPrivateLeak(result);
+    for (const actor of ['owner', 'partner'] as const) {
+      expect({ actor, stack: result[actor] }).toEqual({ actor, stack: null });
+    }
+    expect(result.ownerPrivateUnlocked).toEqual({
+      stack: 'privatePrimaryStack',
+      primary: 'privateModeStackPrimary',
+      count: 2,
+    });
+  });
+
+  // Found by this oracle and fixed: PersonService.getStatistics passed no private viewer, so the unlocked owner's
+  // counts left out their own private photos. The pet has a face on petAsset and on privateModeSpaceAsset; locked, the
+  // owner counts petAsset only.
+  it('people: the unlocked owner counts their own private photos in a person', async () => {
+    const sut = world.ctx.getService(PersonService);
+    const { pet, privateModePerson } = world.ids;
+    const { owner, ownerPrivateUnlocked } = world.actors;
+    expect(await sut.getStatistics(ownerPrivateUnlocked, pet)).toEqual({ assets: 2, faces: 2 });
+    expect(await sut.getStatistics(ownerPrivateUnlocked, privateModePerson)).toEqual({ assets: 1, faces: 1 });
+    expect(await sut.getStatistics(owner, pet)).toEqual({ assets: 1, faces: 1 });
+    expect(await sut.getStatistics(owner, privateModePerson)).toEqual({ assets: 0, faces: 0 });
+  });
+
+  // The People page list (withSharedSpaces) and the face picker read faces through an identity, and no private face
+  // above has one. This links privateModePerson's face and a face of `human` on privateModeSpaceAsset, asks the
+  // locked and the unlocked owner, and unlinks them again.
+  it('people: a private face joined to an identity is shown to the unlocked owner only', async () => {
+    const faceIdentity = world.ctx.get(FaceIdentityRepository);
+    const people = world.ctx.getService(PersonService);
+    const picker = world.ctx.getService(GalleryPeopleService);
+    const { privateModePerson } = world.ids;
+    const { human } = world.ids.people;
+    const privateFace = await world.ctx.database
+      .selectFrom('asset_face')
+      .select('id')
+      .where('personGroupId', '=', privateModePerson)
+      .executeTakeFirstOrThrow();
+    const { assetFace: humanFace } = await world.ctx.newAssetFace({
+      assetId: world.assets.privateModeSpaceAsset,
+      personGroupId: human,
+    });
+    const identityOf = (personId: string) => faceIdentity.ensurePersonIdentity(personId).then(({ id }) => id);
+    const links = [
+      { assetFaceId: privateFace.id, identityId: await identityOf(privateModePerson) },
+      { assetFaceId: humanFace.id, identityId: await identityOf(human) },
+    ];
+    for (const link of links) {
+      await faceIdentity.linkFace({ ...link, source: 'owner-person' });
+    }
+    const seen = async (auth: Auth) => {
+      const shared = await people.getAll(auth, { page: 1, size: 100, withSharedSpaces: true } as PersonSearchDto);
+      const { faces } = await picker.getFacesForPicker(auth, human, { page: 1, size: 100 });
+      return { shared: labelsOf(shared.people), picker: sorted(faces.map(({ assetId }) => name(assetId))) };
+    };
+    try {
+      const locked = await seen(world.actors.owner);
+      expect(locked.shared).toContain('human');
+      expect(privateLabelsIn(locked)).toEqual([]);
+      expect(await seen(world.actors.ownerPrivateUnlocked)).toEqual({
+        shared: sorted([...locked.shared, 'privateModePerson']),
+        picker: sorted([...locked.picker, 'privateModeSpaceAsset']),
+      });
+    } finally {
+      await faceIdentity.unlinkFaces(links.map(({ assetFaceId }) => assetFaceId));
+      await world.ctx.database.deleteFrom('asset_face').where('id', '=', humanFace.id).execute();
+    }
+  });
+
+  // Private fixtures the world above leaves out, added here and taken away again: the two private stacks in an album,
+  // a tag on a private photo only, and a private Space cover.
+  it('album stacks, a tag and a Space cover reached only through a private photo', async () => {
+    const { database } = world.ctx;
+    const albumService = world.ctx.getService(GalleryAlbumService);
+    const searchService = world.ctx.getService(SearchService);
+    const spaceService = world.ctx.getService(SharedSpaceService);
+    const { ownAlbum, space, stacks } = world.ids;
+    const {
+      privateModeStackPrimary,
+      openStackMember,
+      openStackPrimary,
+      privateModeStackMember,
+      privateModeSpaceAsset,
+    } = world.assets;
+    const stacked = [privateModeStackPrimary, openStackMember, openStackPrimary, privateModeStackMember];
+    await database
+      .insertInto('album_asset')
+      .values(stacked.map((assetId) => ({ albumId: ownAlbum, assetId })))
+      .execute();
+    const { tag } = await world.ctx.newTag({ userId: world.ids.owner, value: 'privateModeTag' });
+    world.labels.set(tag.id, 'privateModeTag');
+    await world.ctx.newTagAsset({ tagIds: [tag.id], assetIds: [privateModeSpaceAsset] });
+    const { thumbnailAssetId } = await database
+      .selectFrom('shared_space')
+      .select('thumbnailAssetId')
+      .where('id', '=', space)
+      .executeTakeFirstOrThrow();
+    await database
+      .updateTable('shared_space')
+      .set({ thumbnailAssetId: privateModeSpaceAsset })
+      .where('id', '=', space)
+      .execute();
+    try {
+      const result: Record<string, Record<string, unknown>> = {};
+      for (const [actor, auth] of Object.entries(world.actors)) {
+        result[actor] = {
+          withPrivatePrimary: await attempt(
+            () => albumService.getStack(auth, ownAlbum, stacks.withPrivatePrimary),
+            ({ assets }) => assetList(assets),
+          ),
+          withPrivateMember: await attempt(
+            () => albumService.getStack(auth, ownAlbum, stacks.withPrivateMember),
+            ({ assets }) => assetList(assets),
+          ),
+          tags: await attempt(() => searchService.getTagSuggestions(auth, { withSharedSpaces: true }), labelsOf),
+          spaceTags: await attempt(() => searchService.getTagSuggestions(auth, { spaceId: space }), labelsOf),
+          spaceCover: await attempt(
+            () => spaceService.get(auth, space),
+            ({ thumbnailAssetId }) => coverOf(thumbnailAssetId),
+          ),
+        };
+      }
+      expectNoPrivateLeak(result);
+      // Locked, each stack keeps one photo, a plain photo and no stack (src/gallery/utils/stack-stand-in.ts), and the
+      // Space shows a stand-in cover; the member's suggestions still list the Space's other tags.
+      const { owner, ownerPrivateUnlocked, spaceViewer } = result;
+      expect(owner).toMatchObject({
+        withPrivatePrimary: 'error:BadRequestException',
+        withPrivateMember: 'error:BadRequestException',
+        spaceCover: 'notPrivate',
+      });
+      expect(spaceViewer.spaceTags).toContain('tagSpace');
+      expect(ownerPrivateUnlocked).toEqual({
+        withPrivatePrimary: ['openStackMember', 'privateModeStackPrimary'],
+        withPrivateMember: ['openStackPrimary', 'privateModeStackMember'],
+        tags: sorted([...(owner.tags as string[]), 'privateModeTag']),
+        spaceTags: sorted([...(owner.spaceTags as string[]), 'privateModeTag']),
+        spaceCover: 'privateModeSpaceAsset',
+      });
+    } finally {
+      await database
+        .deleteFrom('album_asset')
+        .where('albumId', '=', ownAlbum)
+        .where('assetId', 'in', stacked)
+        .execute();
+      await database.deleteFrom('tag').where('id', '=', tag.id).execute();
+      world.labels.delete(tag.id);
+      await database.updateTable('shared_space').set({ thumbnailAssetId }).where('id', '=', space).execute();
+    }
   });
 
   // The one write surface here: which assets each actor can put its own tag on through PUT /tags/assets. #734 lets a
@@ -1064,6 +1827,7 @@ describe('viewer-scope RBAC oracle', () => {
       result[actor] = { bulk, tagged: labelsOf(tagged) };
       await world.ctx.database.deleteFrom('tag').where('id', '=', tag.id).execute();
     }
+    expectNoPrivateLeak(result);
     expect(result).toMatchSnapshot();
   });
 });

@@ -4,6 +4,7 @@ import { controllers } from 'src/controllers/index.js';
 import { GalleryAssetController } from 'src/gallery/controllers/gallery-asset.controller.js';
 import { DataSaverVideoService } from 'src/gallery/services/data-saver-video.service.js';
 import { GalleryAssetService } from 'src/gallery/services/gallery-asset.service.js';
+import { PrivateModeService } from 'src/gallery/services/private-mode.service.js';
 import { SpatialSceneService } from 'src/gallery/services/spatial-scene.service.js';
 import { factory } from 'test/small.factory.js';
 import { ControllerContext, controllerSetup, mockBaseService } from 'test/utils.js';
@@ -13,12 +14,14 @@ describe(GalleryAssetController.name, () => {
   const service = mockBaseService(GalleryAssetService);
   const spatialScene = mockBaseService(SpatialSceneService);
   const dataSaverVideo = mockBaseService(DataSaverVideoService);
+  const privateMode = mockBaseService(PrivateModeService);
 
   beforeAll(async () => {
     ctx = await controllerSetup(GalleryAssetController, [
       { provide: GalleryAssetService, useValue: service },
       { provide: SpatialSceneService, useValue: spatialScene },
       { provide: DataSaverVideoService, useValue: dataSaverVideo },
+      { provide: PrivateModeService, useValue: privateMode },
     ]);
     return () => ctx.close();
   });
@@ -27,6 +30,7 @@ describe(GalleryAssetController.name, () => {
     service.resetAllMocks();
     spatialScene.resetAllMocks();
     dataSaverVideo.resetAllMocks();
+    privateMode.resetAllMocks();
     ctx.reset();
   });
 
@@ -45,6 +49,30 @@ describe(GalleryAssetController.name, () => {
       const { status } = await request(ctx.getHttpServer()).put('/assets/favorites').send({ ids, isFavorite: true });
       expect(status).toBe(204);
       expect(service.updateFavorites).toHaveBeenCalledWith(undefined, { ids, isFavorite: true });
+    });
+  });
+
+  describe('PUT /assets/private', () => {
+    it('should be an authenticated route', async () => {
+      await request(ctx.getHttpServer()).put('/assets/private');
+      expect(ctx.authenticate).toHaveBeenCalled();
+    });
+
+    it('marks for the caller', async () => {
+      const ids = [factory.uuid()];
+      const { status } = await request(ctx.getHttpServer()).put('/assets/private').send({ ids, isPrivate: true });
+      expect(status).toBe(204);
+      expect(privateMode.setPrivate).toHaveBeenCalledWith(undefined, { ids, isPrivate: true });
+    });
+
+    it.each([
+      ['no ids', { ids: [], isPrivate: true }],
+      ['a bad id', { ids: ['not-a-uuid'], isPrivate: true }],
+      ['no flag', { ids: [factory.uuid()] }],
+    ])('rejects %s', async (_label, body) => {
+      const { status } = await request(ctx.getHttpServer()).put('/assets/private').send(body);
+      expect(status).toBe(400);
+      expect(privateMode.setPrivate).not.toHaveBeenCalled();
     });
   });
 

@@ -9,6 +9,10 @@ exports[`checkAccess oracle > activity.create 1`] = `
     "ownAlbum",
     "spaceAlbum",
   ],
+  "ownerPrivateUnlocked": [
+    "ownAlbum",
+    "spaceAlbum",
+  ],
 }
 `;
 
@@ -44,6 +48,10 @@ exports[`checkAccess oracle > album.delete 1`] = `
     "ownAlbum",
     "spaceAlbum",
   ],
+  "ownerPrivateUnlocked": [
+    "ownAlbum",
+    "spaceAlbum",
+  ],
 }
 `;
 
@@ -56,6 +64,10 @@ exports[`checkAccess oracle > album.download 1`] = `
     "ownAlbum",
   ],
   "owner": [
+    "ownAlbum",
+    "spaceAlbum",
+  ],
+  "ownerPrivateUnlocked": [
     "ownAlbum",
     "spaceAlbum",
   ],
@@ -83,6 +95,10 @@ exports[`checkAccess oracle > album.read 1`] = `
     "ownAlbum",
     "spaceAlbum",
   ],
+  "ownerPrivateUnlocked": [
+    "ownAlbum",
+    "spaceAlbum",
+  ],
   "spaceAlbumLink": [
     "spaceAlbum",
   ],
@@ -101,6 +117,10 @@ exports[`checkAccess oracle > album.share 1`] = `
     "ownAlbum",
     "spaceAlbum",
   ],
+  "ownerPrivateUnlocked": [
+    "ownAlbum",
+    "spaceAlbum",
+  ],
 }
 `;
 
@@ -109,6 +129,10 @@ exports[`checkAccess oracle > album.statistics 1`] = `{}`;
 exports[`checkAccess oracle > album.update 1`] = `
 {
   "owner": [
+    "ownAlbum",
+    "spaceAlbum",
+  ],
+  "ownerPrivateUnlocked": [
     "ownAlbum",
     "spaceAlbum",
   ],
@@ -121,6 +145,10 @@ exports[`checkAccess oracle > albumAsset.create 1`] = `
     "ownAlbum",
     "spaceAlbum",
   ],
+  "ownerPrivateUnlocked": [
+    "ownAlbum",
+    "spaceAlbum",
+  ],
   "spaceEditor": [
     "spaceAlbum",
   ],
@@ -130,6 +158,10 @@ exports[`checkAccess oracle > albumAsset.create 1`] = `
 exports[`checkAccess oracle > albumAsset.delete 1`] = `
 {
   "owner": [
+    "ownAlbum",
+    "spaceAlbum",
+  ],
+  "ownerPrivateUnlocked": [
     "ownAlbum",
     "spaceAlbum",
   ],
@@ -165,6 +197,9 @@ exports[`checkAccess oracle > archive.read 1`] = `
   "owner": [
     "owner",
   ],
+  "ownerPrivateUnlocked": [
+    "owner",
+  ],
   "partner": [
     "partner",
   ],
@@ -190,6 +225,23 @@ exports[`checkAccess oracle > asset.copy 1`] = `
     "spaceAsset",
     "stackAsset",
   ],
+  "ownerPrivateUnlocked": [
+    "albumSpaceAsset",
+    "archivedSpaceAsset",
+    "libraryAsset",
+    "ownAsset",
+    "privateModeAlbumAsset",
+    "privateModeArchived",
+    "privateModeAsset",
+    "privateModeLinkAsset",
+    "privateModeLiveStill",
+    "privateModeLiveVideo",
+    "privateModeSpaceAsset",
+    "privateModeStackMember",
+    "privateModeStackPrimary",
+    "spaceAsset",
+    "stackAsset",
+  ],
   "spaceEditor": [
     "contributedAsset",
     "editorAsset",
@@ -204,6 +256,23 @@ exports[`checkAccess oracle > asset.delete 1`] = `
     "archivedSpaceAsset",
     "libraryAsset",
     "ownAsset",
+    "spaceAsset",
+    "stackAsset",
+  ],
+  "ownerPrivateUnlocked": [
+    "albumSpaceAsset",
+    "archivedSpaceAsset",
+    "libraryAsset",
+    "ownAsset",
+    "privateModeAlbumAsset",
+    "privateModeArchived",
+    "privateModeAsset",
+    "privateModeLinkAsset",
+    "privateModeLiveStill",
+    "privateModeLiveVideo",
+    "privateModeSpaceAsset",
+    "privateModeStackMember",
+    "privateModeStackPrimary",
     "spaceAsset",
     "stackAsset",
   ],
@@ -224,6 +293,9 @@ exports[`checkAccess oracle > asset.download 1`] = `
   "albumViewer": [
     "ownAsset",
   ],
+  "individualLink": [
+    "ownAsset",
+  ],
   "owner": [
     "albumSpaceAsset",
     "archivedSpaceAsset",
@@ -231,6 +303,25 @@ exports[`checkAccess oracle > asset.download 1`] = `
     "editorAsset",
     "libraryAsset",
     "ownAsset",
+    "spaceAsset",
+    "stackAsset",
+  ],
+  "ownerPrivateUnlocked": [
+    "albumSpaceAsset",
+    "archivedSpaceAsset",
+    "contributedAsset",
+    "editorAsset",
+    "libraryAsset",
+    "ownAsset",
+    "privateModeAlbumAsset",
+    "privateModeArchived",
+    "privateModeAsset",
+    "privateModeLinkAsset",
+    "privateModeLiveStill",
+    "privateModeLiveVideo",
+    "privateModeSpaceAsset",
+    "privateModeStackMember",
+    "privateModeStackPrimary",
     "spaceAsset",
     "stackAsset",
   ],
@@ -280,6 +371,25 @@ exports[`checkAccess oracle > asset.edit.create 1`] = `
     "spaceAsset",
     "stackAsset",
   ],
+  "ownerPrivateUnlocked": [
+    "albumSpaceAsset",
+    "archivedSpaceAsset",
+    "contributedAsset",
+    "editorAsset",
+    "libraryAsset",
+    "ownAsset",
+    "privateModeAlbumAsset",
+    "privateModeArchived",
+    "privateModeAsset",
+    "privateModeLinkAsset",
+    "privateModeLiveStill",
+    "privateModeLiveVideo",
+    "privateModeSpaceAsset",
+    "privateModeStackMember",
+    "privateModeStackPrimary",
+    "spaceAsset",
+    "stackAsset",
+  ],
   "spaceEditor": [
     "albumSpaceAsset",
     "archivedSpaceAsset",
@@ -300,6 +410,25 @@ exports[`checkAccess oracle > asset.edit.delete 1`] = `
     "editorAsset",
     "libraryAsset",
     "ownAsset",
+    "spaceAsset",
+    "stackAsset",
+  ],
+  "ownerPrivateUnlocked": [
+    "albumSpaceAsset",
+    "archivedSpaceAsset",
+    "contributedAsset",
+    "editorAsset",
+    "libraryAsset",
+    "ownAsset",
+    "privateModeAlbumAsset",
+    "privateModeArchived",
+    "privateModeAsset",
+    "privateModeLinkAsset",
+    "privateModeLiveStill",
+    "privateModeLiveVideo",
+    "privateModeSpaceAsset",
+    "privateModeStackMember",
+    "privateModeStackPrimary",
     "spaceAsset",
     "stackAsset",
   ],
@@ -326,6 +455,25 @@ exports[`checkAccess oracle > asset.edit.get 1`] = `
     "spaceAsset",
     "stackAsset",
   ],
+  "ownerPrivateUnlocked": [
+    "albumSpaceAsset",
+    "archivedSpaceAsset",
+    "contributedAsset",
+    "editorAsset",
+    "libraryAsset",
+    "ownAsset",
+    "privateModeAlbumAsset",
+    "privateModeArchived",
+    "privateModeAsset",
+    "privateModeLinkAsset",
+    "privateModeLiveStill",
+    "privateModeLiveVideo",
+    "privateModeSpaceAsset",
+    "privateModeStackMember",
+    "privateModeStackPrimary",
+    "spaceAsset",
+    "stackAsset",
+  ],
   "spaceEditor": [
     "albumSpaceAsset",
     "archivedSpaceAsset",
@@ -345,6 +493,9 @@ exports[`checkAccess oracle > asset.read 1`] = `
   "albumViewer": [
     "ownAsset",
   ],
+  "individualLink": [
+    "ownAsset",
+  ],
   "owner": [
     "albumSpaceAsset",
     "archivedSpaceAsset",
@@ -352,6 +503,25 @@ exports[`checkAccess oracle > asset.read 1`] = `
     "editorAsset",
     "libraryAsset",
     "ownAsset",
+    "spaceAsset",
+    "stackAsset",
+  ],
+  "ownerPrivateUnlocked": [
+    "albumSpaceAsset",
+    "archivedSpaceAsset",
+    "contributedAsset",
+    "editorAsset",
+    "libraryAsset",
+    "ownAsset",
+    "privateModeAlbumAsset",
+    "privateModeArchived",
+    "privateModeAsset",
+    "privateModeLinkAsset",
+    "privateModeLiveStill",
+    "privateModeLiveVideo",
+    "privateModeSpaceAsset",
+    "privateModeStackMember",
+    "privateModeStackPrimary",
     "spaceAsset",
     "stackAsset",
   ],
@@ -402,6 +572,23 @@ exports[`checkAccess oracle > asset.share 1`] = `
     "spaceAsset",
     "stackAsset",
   ],
+  "ownerPrivateUnlocked": [
+    "albumSpaceAsset",
+    "archivedSpaceAsset",
+    "libraryAsset",
+    "ownAsset",
+    "privateModeAlbumAsset",
+    "privateModeArchived",
+    "privateModeAsset",
+    "privateModeLinkAsset",
+    "privateModeLiveStill",
+    "privateModeLiveVideo",
+    "privateModeSpaceAsset",
+    "privateModeStackMember",
+    "privateModeStackPrimary",
+    "spaceAsset",
+    "stackAsset",
+  ],
   "partner": [
     "albumSpaceAsset",
     "libraryAsset",
@@ -428,6 +615,23 @@ exports[`checkAccess oracle > asset.update 1`] = `
     "spaceAsset",
     "stackAsset",
   ],
+  "ownerPrivateUnlocked": [
+    "albumSpaceAsset",
+    "archivedSpaceAsset",
+    "libraryAsset",
+    "ownAsset",
+    "privateModeAlbumAsset",
+    "privateModeArchived",
+    "privateModeAsset",
+    "privateModeLinkAsset",
+    "privateModeLiveStill",
+    "privateModeLiveVideo",
+    "privateModeSpaceAsset",
+    "privateModeStackMember",
+    "privateModeStackPrimary",
+    "spaceAsset",
+    "stackAsset",
+  ],
   "spaceEditor": [
     "contributedAsset",
     "editorAsset",
@@ -441,6 +645,9 @@ exports[`checkAccess oracle > asset.upload 1`] = `
     "albumViewer",
   ],
   "owner": [
+    "owner",
+  ],
+  "ownerPrivateUnlocked": [
     "owner",
   ],
   "partner": [
@@ -459,6 +666,7 @@ exports[`checkAccess oracle > asset.upload 1`] = `
     "archivedSpaceAsset",
     "contributedAsset",
     "editorAsset",
+    "individualLink",
     "libraryAsset",
     "libraryFace",
     "libraryPerson",
@@ -470,7 +678,9 @@ exports[`checkAccess oracle > asset.upload 1`] = `
     "partialSpaceStack",
     "partner",
     "privateFace",
+    "privateMemberStack",
     "privatePerson",
+    "privatePrimaryStack",
     "session",
     "space",
     "spaceAlbum",
@@ -504,6 +714,9 @@ exports[`checkAccess oracle > asset.view 1`] = `
   "albumViewer": [
     "ownAsset",
   ],
+  "individualLink": [
+    "ownAsset",
+  ],
   "owner": [
     "albumSpaceAsset",
     "archivedSpaceAsset",
@@ -511,6 +724,25 @@ exports[`checkAccess oracle > asset.view 1`] = `
     "editorAsset",
     "libraryAsset",
     "ownAsset",
+    "spaceAsset",
+    "stackAsset",
+  ],
+  "ownerPrivateUnlocked": [
+    "albumSpaceAsset",
+    "archivedSpaceAsset",
+    "contributedAsset",
+    "editorAsset",
+    "libraryAsset",
+    "ownAsset",
+    "privateModeAlbumAsset",
+    "privateModeArchived",
+    "privateModeAsset",
+    "privateModeLinkAsset",
+    "privateModeLiveStill",
+    "privateModeLiveVideo",
+    "privateModeSpaceAsset",
+    "privateModeStackMember",
+    "privateModeStackPrimary",
     "spaceAsset",
     "stackAsset",
   ],
@@ -548,17 +780,38 @@ exports[`checkAccess oracle > asset.view 1`] = `
 }
 `;
 
-exports[`checkAccess oracle > assetFile.delete 1`] = `{}`;
+exports[`checkAccess oracle > assetFile.delete 1`] = `
+{
+  "ownerPrivateUnlocked": [
+    "privateModeFile",
+  ],
+}
+`;
 
-exports[`checkAccess oracle > assetFile.download 1`] = `{}`;
+exports[`checkAccess oracle > assetFile.download 1`] = `
+{
+  "ownerPrivateUnlocked": [
+    "privateModeFile",
+  ],
+}
+`;
 
-exports[`checkAccess oracle > assetFile.read 1`] = `{}`;
+exports[`checkAccess oracle > assetFile.read 1`] = `
+{
+  "ownerPrivateUnlocked": [
+    "privateModeFile",
+  ],
+}
+`;
 
 exports[`checkAccess oracle > auth.changePassword 1`] = `{}`;
 
 exports[`checkAccess oracle > authDevice.delete 1`] = `
 {
   "owner": [
+    "session",
+  ],
+  "ownerPrivateUnlocked": [
     "session",
   ],
 }
@@ -602,6 +855,13 @@ exports[`checkAccess oracle > face.delete 1`] = `
     "privateFace",
     "spaceFace",
   ],
+  "ownerPrivateUnlocked": [
+    "albumFace",
+    "libraryFace",
+    "privateFace",
+    "privateModeFace",
+    "spaceFace",
+  ],
 }
 `;
 
@@ -638,12 +898,18 @@ exports[`checkAccess oracle > memory.delete 1`] = `
   "owner": [
     "memory",
   ],
+  "ownerPrivateUnlocked": [
+    "memory",
+  ],
 }
 `;
 
 exports[`checkAccess oracle > memory.read 1`] = `
 {
   "owner": [
+    "memory",
+  ],
+  "ownerPrivateUnlocked": [
     "memory",
   ],
 }
@@ -654,6 +920,9 @@ exports[`checkAccess oracle > memory.statistics 1`] = `{}`;
 exports[`checkAccess oracle > memory.update 1`] = `
 {
   "owner": [
+    "memory",
+  ],
+  "ownerPrivateUnlocked": [
     "memory",
   ],
 }
@@ -699,12 +968,25 @@ exports[`checkAccess oracle > person.create 1`] = `
     "privateFace",
     "spaceFace",
   ],
+  "ownerPrivateUnlocked": [
+    "albumFace",
+    "libraryFace",
+    "privateFace",
+    "privateModeFace",
+    "spaceFace",
+  ],
 }
 `;
 
 exports[`checkAccess oracle > person.delete 1`] = `
 {
   "owner": [
+    "albumPerson",
+    "libraryPerson",
+    "privatePerson",
+    "spacePerson",
+  ],
+  "ownerPrivateUnlocked": [
     "albumPerson",
     "libraryPerson",
     "privatePerson",
@@ -721,12 +1003,24 @@ exports[`checkAccess oracle > person.merge 1`] = `
     "privatePerson",
     "spacePerson",
   ],
+  "ownerPrivateUnlocked": [
+    "albumPerson",
+    "libraryPerson",
+    "privatePerson",
+    "spacePerson",
+  ],
 }
 `;
 
 exports[`checkAccess oracle > person.read 1`] = `
 {
   "owner": [
+    "albumPerson",
+    "libraryPerson",
+    "privatePerson",
+    "spacePerson",
+  ],
+  "ownerPrivateUnlocked": [
     "albumPerson",
     "libraryPerson",
     "privatePerson",
@@ -753,6 +1047,13 @@ exports[`checkAccess oracle > person.reassign 1`] = `
     "privateFace",
     "spaceFace",
   ],
+  "ownerPrivateUnlocked": [
+    "albumFace",
+    "libraryFace",
+    "privateFace",
+    "privateModeFace",
+    "spaceFace",
+  ],
 }
 `;
 
@@ -761,6 +1062,12 @@ exports[`checkAccess oracle > person.statistics 1`] = `{}`;
 exports[`checkAccess oracle > person.update 1`] = `
 {
   "owner": [
+    "albumPerson",
+    "libraryPerson",
+    "privatePerson",
+    "spacePerson",
+  ],
+  "ownerPrivateUnlocked": [
     "albumPerson",
     "libraryPerson",
     "privatePerson",
@@ -807,6 +1114,25 @@ exports[`checkAccess oracle > requireAssetEditAccess 1`] = `
     "spaceAsset",
     "stackAsset",
   ],
+  "ownerPrivateUnlocked": [
+    "albumSpaceAsset",
+    "archivedSpaceAsset",
+    "contributedAsset",
+    "editorAsset",
+    "libraryAsset",
+    "ownAsset",
+    "privateModeAlbumAsset",
+    "privateModeArchived",
+    "privateModeAsset",
+    "privateModeLinkAsset",
+    "privateModeLiveStill",
+    "privateModeLiveVideo",
+    "privateModeSpaceAsset",
+    "privateModeStackMember",
+    "privateModeStackPrimary",
+    "spaceAsset",
+    "stackAsset",
+  ],
   "spaceEditor": [
     "albumSpaceAsset",
     "archivedSpaceAsset",
@@ -841,12 +1167,18 @@ exports[`checkAccess oracle > session.delete 1`] = `
   "owner": [
     "session",
   ],
+  "ownerPrivateUnlocked": [
+    "session",
+  ],
 }
 `;
 
 exports[`checkAccess oracle > session.lock 1`] = `
 {
   "owner": [
+    "session",
+  ],
+  "ownerPrivateUnlocked": [
     "session",
   ],
 }
@@ -857,12 +1189,18 @@ exports[`checkAccess oracle > session.read 1`] = `
   "owner": [
     "session",
   ],
+  "ownerPrivateUnlocked": [
+    "session",
+  ],
 }
 `;
 
 exports[`checkAccess oracle > session.update 1`] = `
 {
   "owner": [
+    "session",
+  ],
+  "ownerPrivateUnlocked": [
     "session",
   ],
 }
@@ -883,6 +1221,9 @@ exports[`checkAccess oracle > sharedSpace.delete 1`] = `{}`;
 exports[`checkAccess oracle > sharedSpace.read 1`] = `
 {
   "owner": [
+    "space",
+  ],
+  "ownerPrivateUnlocked": [
     "space",
   ],
   "spaceEditor": [
@@ -931,6 +1272,16 @@ exports[`checkAccess oracle > stack.delete 1`] = `
   "owner": [
     "albumSpaceStack",
     "partialSpaceStack",
+    "privateMemberStack",
+    "privatePrimaryStack",
+    "spaceStack",
+    "stack",
+  ],
+  "ownerPrivateUnlocked": [
+    "albumSpaceStack",
+    "partialSpaceStack",
+    "privateMemberStack",
+    "privatePrimaryStack",
     "spaceStack",
     "stack",
   ],
@@ -942,6 +1293,16 @@ exports[`checkAccess oracle > stack.read 1`] = `
   "owner": [
     "albumSpaceStack",
     "partialSpaceStack",
+    "privateMemberStack",
+    "privatePrimaryStack",
+    "spaceStack",
+    "stack",
+  ],
+  "ownerPrivateUnlocked": [
+    "albumSpaceStack",
+    "partialSpaceStack",
+    "privateMemberStack",
+    "privatePrimaryStack",
     "spaceStack",
     "stack",
   ],
@@ -961,6 +1322,16 @@ exports[`checkAccess oracle > stack.update 1`] = `
   "owner": [
     "albumSpaceStack",
     "partialSpaceStack",
+    "privateMemberStack",
+    "privatePrimaryStack",
+    "spaceStack",
+    "stack",
+  ],
+  "ownerPrivateUnlocked": [
+    "albumSpaceStack",
+    "partialSpaceStack",
+    "privateMemberStack",
+    "privatePrimaryStack",
     "spaceStack",
     "stack",
   ],
@@ -988,6 +1359,9 @@ exports[`checkAccess oracle > tag.asset 1`] = `
   "owner": [
     "tag",
   ],
+  "ownerPrivateUnlocked": [
+    "tag",
+  ],
 }
 `;
 
@@ -998,6 +1372,9 @@ exports[`checkAccess oracle > tag.delete 1`] = `
   "owner": [
     "tag",
   ],
+  "ownerPrivateUnlocked": [
+    "tag",
+  ],
 }
 `;
 
@@ -1006,12 +1383,18 @@ exports[`checkAccess oracle > tag.read 1`] = `
   "owner": [
     "tag",
   ],
+  "ownerPrivateUnlocked": [
+    "tag",
+  ],
 }
 `;
 
 exports[`checkAccess oracle > tag.update 1`] = `
 {
   "owner": [
+    "tag",
+  ],
+  "ownerPrivateUnlocked": [
     "tag",
   ],
 }
@@ -1023,6 +1406,9 @@ exports[`checkAccess oracle > timeline.download 1`] = `
     "albumViewer",
   ],
   "owner": [
+    "owner",
+  ],
+  "ownerPrivateUnlocked": [
     "owner",
   ],
   "partner": [
@@ -1046,6 +1432,9 @@ exports[`checkAccess oracle > timeline.read 1`] = `
     "albumViewer",
   ],
   "owner": [
+    "owner",
+  ],
+  "ownerPrivateUnlocked": [
     "owner",
   ],
   "partner": [

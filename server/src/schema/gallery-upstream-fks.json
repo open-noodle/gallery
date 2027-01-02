@@ -41,6 +41,7 @@
         "asset_favorite_assetId_fkey",
         "asset_image_adjust_assetId_fkey",
         "asset_job_status_gallery_assetId_fkey",
+        "asset_private_assetId_fkey",
         "asset_quality_assetId_fkey",
         "asset_spatial_scene_assetId_fkey",
         "asset_spatial_scene_offer_assetId_fkey",
@@ -76,6 +77,15 @@
         "person_group_split_splitGroupId_fkey",
         "person_identity_personGroupId_fkey",
         "person_pet_personGroupId_fkey"
+      ]
+    },
+    "session_pkey": {
+      "table": "session",
+      "columns": [
+        "id"
+      ],
+      "forkForeignKeys": [
+        "session_private_unlock_sessionId_fkey"
       ]
     },
     "shared_link_pkey": {
@@ -124,7 +134,8 @@
         "shared_space_person_nameSetById_fkey",
         "shared_space_withheld_names_userId_fkey",
         "user_group_createdById_fkey",
-        "user_group_member_userId_fkey"
+        "user_group_member_userId_fkey",
+        "user_private_mode_userId_fkey"
       ]
     }
   }

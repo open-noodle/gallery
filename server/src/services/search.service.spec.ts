@@ -1851,6 +1851,7 @@ describe(SearchService.name, () => {
         [authStub.user1.user.id],
         undefined,
         authStub.user1.user.id,
+        { userId: 'user-id', sessionId: 'token-id' },
       );
       expect(result).toHaveLength(1);
     });
@@ -2144,6 +2145,7 @@ describe(SearchService.name, () => {
     const dto = { size: 10, withSharedSpaces: true, personIds: [`space-person:${newUuid()}`] };
     const auth = authStub.user1;
     const userIds = [auth.user.id];
+    const viewer = { userId: 'user-id', sessionId: 'token-id' };
 
     beforeEach(() => {
       vi.mocked(sut.resolveViewerScope).mockResolvedValue(scope);
@@ -2214,13 +2216,13 @@ describe(SearchService.name, () => {
       await sut.getAssetsByCity(auth);
 
       expect(sut.resolveViewerScope).toHaveBeenCalledWith(auth, 'search', { withSharedSpaces: true });
-      expect(mocks.asset.getAssetIdByCity).toHaveBeenCalledWith(auth.user.id, {
-        maxFields: 12,
-        minAssetsPerField: 5,
-        timelineSpaceIds: [spaceId],
-      });
+      expect(mocks.asset.getAssetIdByCity).toHaveBeenCalledWith(
+        auth.user.id,
+        { maxFields: 12, minAssetsPerField: 5, timelineSpaceIds: [spaceId] },
+        viewer,
+      );
       // #763 threads the caller as a third argument so the row can project isFavoriteForUser.
-      expect(mocks.search.getAssetsByCity).toHaveBeenCalledWith(userIds, [spaceId], auth.user.id);
+      expect(mocks.search.getAssetsByCity).toHaveBeenCalledWith(userIds, [spaceId], auth.user.id, viewer);
     });
 
     // #763: a favourite-filtered search spans every space the caller belongs to; the call sites opt in.

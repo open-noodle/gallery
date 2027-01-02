@@ -124,6 +124,14 @@ from
   and "asset"."visibility" in ($6, $7)
 where
   "link"."albumId" in ($8)
+  and not exists (
+    select
+      1 as "private"
+    from
+      "asset_private"
+    where
+      "asset_private"."assetId" = "asset"."id"
+  )
   and (
     exists (
       select
@@ -175,6 +183,14 @@ from
   and "asset"."visibility" in ($6, $7)
 where
   "link"."albumId" in ($8)
+  and not exists (
+    select
+      1 as "private"
+    from
+      "asset_private"
+    where
+      "asset_private"."assetId" = "asset"."id"
+  )
   and (
     exists (
       select
@@ -316,6 +332,14 @@ where
   "asset"."deletedAt" is null
   and "asset"."isOffline" = $7
   and "asset"."visibility" in ($8, $9)
+  and not exists (
+    select
+      1 as "private"
+    from
+      "asset_private"
+    where
+      "asset_private"."assetId" = "asset"."id"
+  )
 
 -- SharedSpaceRepository.getAssetSummary
 with
@@ -373,9 +397,18 @@ where
   "asset"."deletedAt" is null
   and "asset"."isOffline" = $8
   and "asset"."visibility" in ($9, $10)
+  and not exists (
+    select
+      1 as "private"
+    from
+      "asset_private"
+    where
+      "asset_private"."assetId" = "asset"."id"
+  )
 order by
   "isCover" desc,
-  "asset"."fileCreatedAt" desc
+  "asset"."fileCreatedAt" desc,
+  "asset"."id"
 limit
   $11
 
@@ -678,6 +711,14 @@ select
         "asset"."id" = "album"."albumThumbnailAssetId"
         and "asset"."deletedAt" is null
         and "asset"."visibility" in ($3, $4)
+        and not exists (
+          select
+            1 as "private"
+          from
+            "asset_private"
+          where
+            "asset_private"."assetId" = "asset"."id"
+        )
     ),
     (
       select
@@ -689,6 +730,14 @@ select
         "album_asset"."albumId" = "album"."id"
         and "asset"."deletedAt" is null
         and "asset"."visibility" in ($5, $6)
+        and not exists (
+          select
+            1 as "private"
+          from
+            "asset_private"
+          where
+            "asset_private"."assetId" = "asset"."id"
+        )
       order by
         "asset"."fileCreatedAt" desc,
         "asset"."id" asc
@@ -960,6 +1009,14 @@ from
       and "asset"."deletedAt" is null
       and "asset"."isOffline" = $2
       and "asset"."visibility" in ($3, $4)
+      and not exists (
+        select
+          1 as "private"
+        from
+          "asset_private"
+        where
+          "asset_private"."assetId" = "asset"."id"
+      )
     union
     select
       "asset"."createdAt" as "ts"
@@ -971,6 +1028,14 @@ from
       and "asset"."deletedAt" is null
       and "asset"."isOffline" = $6
       and "asset"."visibility" in ($7, $8)
+      and not exists (
+        select
+          1 as "private"
+        from
+          "asset_private"
+        where
+          "asset_private"."assetId" = "asset"."id"
+      )
     union
     select
       "asset"."createdAt" as "ts"
@@ -986,6 +1051,14 @@ from
       and "asset"."deletedAt" is null
       and "asset"."isOffline" = $11
       and "asset"."visibility" in ($12, $13)
+      and not exists (
+        select
+          1 as "private"
+        from
+          "asset_private"
+        where
+          "asset_private"."assetId" = "asset"."id"
+      )
     union
     select
       "asset"."createdAt" as "ts"
@@ -1009,6 +1082,14 @@ from
       and "asset"."deletedAt" is null
       and "asset"."isOffline" = $16
       and "asset"."visibility" in ($17, $18)
+      and not exists (
+        select
+          1 as "private"
+        from
+          "asset_private"
+        where
+          "asset_private"."assetId" = "asset"."id"
+      )
   ) as "combined"
 
 -- SharedSpaceRepository.getNewAssetCount
@@ -1027,6 +1108,14 @@ from
       and "asset"."deletedAt" is null
       and "asset"."isOffline" = $3
       and "asset"."visibility" in ($4, $5)
+      and not exists (
+        select
+          1 as "private"
+        from
+          "asset_private"
+        where
+          "asset_private"."assetId" = "asset"."id"
+      )
     union
     select
       "asset"."id"
@@ -1039,6 +1128,14 @@ from
       and "asset"."deletedAt" is null
       and "asset"."isOffline" = $8
       and "asset"."visibility" in ($9, $10)
+      and not exists (
+        select
+          1 as "private"
+        from
+          "asset_private"
+        where
+          "asset_private"."assetId" = "asset"."id"
+      )
     union
     select
       "asset"."id"
@@ -1055,6 +1152,14 @@ from
       and "asset"."deletedAt" is null
       and "asset"."isOffline" = $14
       and "asset"."visibility" in ($15, $16)
+      and not exists (
+        select
+          1 as "private"
+        from
+          "asset_private"
+        where
+          "asset_private"."assetId" = "asset"."id"
+      )
     union
     select
       "asset"."id"
@@ -1079,6 +1184,14 @@ from
       and "asset"."deletedAt" is null
       and "asset"."isOffline" = $20
       and "asset"."visibility" in ($21, $22)
+      and not exists (
+        select
+          1 as "private"
+        from
+          "asset_private"
+        where
+          "asset_private"."assetId" = "asset"."id"
+      )
   ) as "combined"
 
 -- SharedSpaceRepository.getLastContributor
@@ -1099,6 +1212,14 @@ from
       and "asset"."deletedAt" is null
       and "asset"."isOffline" = $3
       and "asset"."visibility" in ($4, $5)
+      and not exists (
+        select
+          1 as "private"
+        from
+          "asset_private"
+        where
+          "asset_private"."assetId" = "asset"."id"
+      )
     union
     select
       "asset"."ownerId" as "userId",
@@ -1112,6 +1233,14 @@ from
       and "asset"."deletedAt" is null
       and "asset"."isOffline" = $8
       and "asset"."visibility" in ($9, $10)
+      and not exists (
+        select
+          1 as "private"
+        from
+          "asset_private"
+        where
+          "asset_private"."assetId" = "asset"."id"
+      )
     union
     select
       "asset"."ownerId" as "userId",
@@ -1129,6 +1258,14 @@ from
       and "asset"."deletedAt" is null
       and "asset"."isOffline" = $14
       and "asset"."visibility" in ($15, $16)
+      and not exists (
+        select
+          1 as "private"
+        from
+          "asset_private"
+        where
+          "asset_private"."assetId" = "asset"."id"
+      )
     union
     select
       "asset"."ownerId" as "userId",
@@ -1154,6 +1291,14 @@ from
       and "asset"."deletedAt" is null
       and "asset"."isOffline" = $20
       and "asset"."visibility" in ($21, $22)
+      and not exists (
+        select
+          1 as "private"
+        from
+          "asset_private"
+        where
+          "asset_private"."assetId" = "asset"."id"
+      )
   ) as "contrib"
   inner join "user" on "user"."id" = "contrib"."userId"
   and "user"."deletedAt" is null
@@ -1187,6 +1332,14 @@ from
       and "asset"."deletedAt" is null
       and "asset"."isOffline" = $2
       and "asset"."visibility" in ($3, $4)
+      and not exists (
+        select
+          1 as "private"
+        from
+          "asset_private"
+        where
+          "asset_private"."assetId" = "asset"."id"
+      )
     union
     select
       "shared_space_library"."addedById" as "userId",
@@ -1199,6 +1352,14 @@ from
       and "asset"."deletedAt" is null
       and "asset"."isOffline" = $6
       and "asset"."visibility" in ($7, $8)
+      and not exists (
+        select
+          1 as "private"
+        from
+          "asset_private"
+        where
+          "asset_private"."assetId" = "asset"."id"
+      )
     union
     select
       "shared_space_album"."addedById" as "userId",
@@ -1215,6 +1376,14 @@ from
       and "asset"."deletedAt" is null
       and "asset"."isOffline" = $11
       and "asset"."visibility" in ($12, $13)
+      and not exists (
+        select
+          1 as "private"
+        from
+          "asset_private"
+        where
+          "asset_private"."assetId" = "asset"."id"
+      )
     union
     select
       "album_space_asset"."addedById" as "userId",
@@ -1232,6 +1401,14 @@ from
       and "asset"."deletedAt" is null
       and "asset"."isOffline" = $16
       and "asset"."visibility" in ($17, $18)
+      and not exists (
+        select
+          1 as "private"
+        from
+          "asset_private"
+        where
+          "asset_private"."assetId" = "asset"."id"
+      )
   ) as "combined"
 where
   "combined"."userId" is not null
@@ -1251,6 +1428,14 @@ where
   and "asset"."deletedAt" is null
   and "asset"."isOffline" = $2
   and "asset"."visibility" in ($3, $4)
+  and not exists (
+    select
+      1 as "private"
+    from
+      "asset_private"
+    where
+      "asset_private"."assetId" = "asset"."id"
+  )
 order by
   "shared_space_asset"."addedById",
   "shared_space_asset"."addedAt" desc
@@ -1290,7 +1475,15 @@ from
   inner join "asset" on "asset"."id" = "combined"."id"
   inner join "asset_exif" on "asset"."id" = "asset_exif"."assetId"
 where
-  "asset_exif"."latitude" is not null
+  not exists (
+    select
+      1 as "private"
+    from
+      "asset_private"
+    where
+      "asset_private"."assetId" = "asset"."id"
+  )
+  and "asset_exif"."latitude" is not null
   and "asset_exif"."longitude" is not null
 
 -- SharedSpaceRepository.getFilteredMapMarkers
@@ -1308,6 +1501,14 @@ where
   "asset"."visibility" = $1
   and "asset"."ownerId" = any ($2::uuid[])
   and "asset"."deletedAt" is null
+  and not exists (
+    select
+      1 as "private"
+    from
+      "asset_private"
+    where
+      "asset_private"."assetId" = "asset"."id"
+  )
   and "asset_exif"."latitude" is not null
   and "asset_exif"."longitude" is not null
 
@@ -1362,18 +1563,77 @@ from
 where
   "spaceId" = $1
   and "type" = $2
+  and (
+    not exists (
+      select
+        "asset_face"."id"
+      from
+        "shared_space_person_face"
+        inner join "asset_face" on "asset_face"."id" = "shared_space_person_face"."assetFaceId"
+        inner join "asset" on "asset"."id" = "asset_face"."assetId"
+      where
+        "shared_space_person_face"."personId" = "shared_space_person"."id"
+        and "asset_face"."deletedAt" is null
+        and "asset_face"."isVisible" = $3
+        and "asset"."deletedAt" is null
+    )
+    or exists (
+      select
+        "asset_face"."id"
+      from
+        "shared_space_person_face"
+        inner join "asset_face" on "asset_face"."id" = "shared_space_person_face"."assetFaceId"
+        inner join "asset" on "asset"."id" = "asset_face"."assetId"
+      where
+        "shared_space_person_face"."personId" = "shared_space_person"."id"
+        and "asset_face"."deletedAt" is null
+        and "asset_face"."isVisible" = $4
+        and "asset"."deletedAt" is null
+        and not exists (
+          select
+            1 as "private"
+          from
+            "asset_private"
+          where
+            "asset_private"."assetId" = "asset_face"."assetId"
+        )
+    )
+  )
 
 -- SharedSpaceRepository.getPersonsBySpaceId
 select
   "shared_space_person".*
 from
   "shared_space_person"
+  left join (
+    select
+      "shared_space_person_face"."personId",
+      count(*) as "faces",
+      count(distinct ("asset_face"."assetId")) as "assets"
+    from
+      "asset_private"
+      inner join "asset" on "asset"."id" = "asset_private"."assetId"
+      inner join "asset_face" on "asset_face"."assetId" = "asset"."id"
+      inner join "shared_space_person_face" on "shared_space_person_face"."assetFaceId" = "asset_face"."id"
+      inner join "shared_space_person" as "counted_person" on "counted_person"."id" = "shared_space_person_face"."personId"
+    where
+      "counted_person"."spaceId" = $1
+      and "asset_face"."deletedAt" is null
+      and "asset_face"."isVisible" = $2
+      and "asset"."deletedAt" is null
+      and "asset"."visibility" = 'timeline'
+    group by
+      "shared_space_person_face"."personId"
+  ) as "hidden" on "hidden"."personId" = "shared_space_person"."id"
 where
-  "shared_space_person"."spaceId" = $1
-  and "shared_space_person"."isHidden" = $2
+  "shared_space_person"."spaceId" = $3
+  and "shared_space_person"."isHidden" = $4
   and (
-    "shared_space_person"."name" != $3
-    or "shared_space_person"."assetCount" >= $4
+    "shared_space_person"."name" != $5
+    or greatest(
+      0,
+      "shared_space_person"."assetCount" - coalesce("hidden"."assets", 0)
+    ) >= $6
   )
   and exists (
     select
@@ -1384,10 +1644,18 @@ where
     where
       "spf2"."personId" = "shared_space_person"."id"
       and "af2"."deletedAt" is null
-      and "af2"."isVisible" = $5
+      and "af2"."isVisible" = $7
       and "asset"."deletedAt" is null
-      and "asset"."isOffline" = $6
-      and "asset"."visibility" in ($7, $8)
+      and "asset"."isOffline" = $8
+      and "asset"."visibility" in ($9, $10)
+      and not exists (
+        select
+          1 as "private"
+        from
+          "asset_private"
+        where
+          "asset_private"."assetId" = "asset"."id"
+      )
       and (
         exists (
           select
@@ -1396,7 +1664,7 @@ where
             "shared_space_asset"
           where
             "shared_space_asset"."assetId" = "asset"."id"
-            and "shared_space_asset"."spaceId" = $9::uuid
+            and "shared_space_asset"."spaceId" = $11::uuid
         )
         or exists (
           select
@@ -1405,7 +1673,7 @@ where
             "shared_space_library"
           where
             "shared_space_library"."libraryId" = "asset"."libraryId"
-            and "shared_space_library"."spaceId" = $10::uuid
+            and "shared_space_library"."spaceId" = $12::uuid
         )
         or (
           exists (
@@ -1418,7 +1686,7 @@ where
               and "linked_album"."deletedAt" is null
             where
               "album_asset"."assetId" = "asset"."id"
-              and "shared_space_album"."spaceId" = $11::uuid
+              and "shared_space_album"."spaceId" = $13::uuid
           )
           or exists (
             select
@@ -1431,7 +1699,7 @@ where
               and "linked_album"."deletedAt" is null
             where
               "album_space_asset"."assetId" = "asset"."id"
-              and "shared_space_album"."spaceId" = $12::uuid
+              and "shared_space_album"."spaceId" = $14::uuid
           )
         )
       )
@@ -1440,21 +1708,44 @@ order by
   "shared_space_person"."isHidden" asc,
   NULLIF(BTRIM(shared_space_person.name), '') asc nulls last,
   CASE
-    WHEN NULLIF(BTRIM(shared_space_person.name), '') IS NULL THEN "shared_space_person"."assetCount"
+    WHEN NULLIF(BTRIM(shared_space_person.name), '') IS NULL THEN greatest(
+      0,
+      "shared_space_person"."assetCount" - coalesce("hidden"."assets", 0)
+    )
   END desc nulls last,
   "shared_space_person"."id"
 limit
-  $13
+  $15
 
 -- SharedSpaceRepository.getPersonsBySpaceId (type: pet)
 select
   "shared_space_person".*
 from
   "shared_space_person"
+  left join (
+    select
+      "shared_space_person_face"."personId",
+      count(*) as "faces",
+      count(distinct ("asset_face"."assetId")) as "assets"
+    from
+      "asset_private"
+      inner join "asset" on "asset"."id" = "asset_private"."assetId"
+      inner join "asset_face" on "asset_face"."assetId" = "asset"."id"
+      inner join "shared_space_person_face" on "shared_space_person_face"."assetFaceId" = "asset_face"."id"
+      inner join "shared_space_person" as "counted_person" on "counted_person"."id" = "shared_space_person_face"."personId"
+    where
+      "counted_person"."spaceId" = $1
+      and "asset_face"."deletedAt" is null
+      and "asset_face"."isVisible" = $2
+      and "asset"."deletedAt" is null
+      and "asset"."visibility" = 'timeline'
+    group by
+      "shared_space_person_face"."personId"
+  ) as "hidden" on "hidden"."personId" = "shared_space_person"."id"
 where
-  "shared_space_person"."spaceId" = $1
-  and "shared_space_person"."isHidden" = $2
-  and "shared_space_person"."type" = $3
+  "shared_space_person"."spaceId" = $3
+  and "shared_space_person"."isHidden" = $4
+  and "shared_space_person"."type" = $5
   and (
     exists (
       select
@@ -1476,8 +1767,11 @@ where
     )
   )
   and (
-    "shared_space_person"."name" != $4
-    or "shared_space_person"."assetCount" >= $5
+    "shared_space_person"."name" != $6
+    or greatest(
+      0,
+      "shared_space_person"."assetCount" - coalesce("hidden"."assets", 0)
+    ) >= $7
     or "shared_space_person"."type" = 'pet'
   )
   and exists (
@@ -1489,10 +1783,18 @@ where
     where
       "spf2"."personId" = "shared_space_person"."id"
       and "af2"."deletedAt" is null
-      and "af2"."isVisible" = $6
+      and "af2"."isVisible" = $8
       and "asset"."deletedAt" is null
-      and "asset"."isOffline" = $7
-      and "asset"."visibility" in ($8, $9)
+      and "asset"."isOffline" = $9
+      and "asset"."visibility" in ($10, $11)
+      and not exists (
+        select
+          1 as "private"
+        from
+          "asset_private"
+        where
+          "asset_private"."assetId" = "asset"."id"
+      )
       and (
         exists (
           select
@@ -1501,7 +1803,7 @@ where
             "shared_space_asset"
           where
             "shared_space_asset"."assetId" = "asset"."id"
-            and "shared_space_asset"."spaceId" = $10::uuid
+            and "shared_space_asset"."spaceId" = $12::uuid
         )
         or exists (
           select
@@ -1510,7 +1812,7 @@ where
             "shared_space_library"
           where
             "shared_space_library"."libraryId" = "asset"."libraryId"
-            and "shared_space_library"."spaceId" = $11::uuid
+            and "shared_space_library"."spaceId" = $13::uuid
         )
         or (
           exists (
@@ -1523,7 +1825,7 @@ where
               and "linked_album"."deletedAt" is null
             where
               "album_asset"."assetId" = "asset"."id"
-              and "shared_space_album"."spaceId" = $12::uuid
+              and "shared_space_album"."spaceId" = $14::uuid
           )
           or exists (
             select
@@ -1536,7 +1838,7 @@ where
               and "linked_album"."deletedAt" is null
             where
               "album_space_asset"."assetId" = "asset"."id"
-              and "shared_space_album"."spaceId" = $13::uuid
+              and "shared_space_album"."spaceId" = $15::uuid
           )
         )
       )
@@ -1545,11 +1847,14 @@ order by
   "shared_space_person"."isHidden" asc,
   NULLIF(BTRIM(shared_space_person.name), '') asc nulls last,
   CASE
-    WHEN NULLIF(BTRIM(shared_space_person.name), '') IS NULL THEN "shared_space_person"."assetCount"
+    WHEN NULLIF(BTRIM(shared_space_person.name), '') IS NULL THEN greatest(
+      0,
+      "shared_space_person"."assetCount" - coalesce("hidden"."assets", 0)
+    )
   END desc nulls last,
   "shared_space_person"."id"
 limit
-  $14
+  $16
 
 -- SharedSpaceRepository.countPersonsBySpaceId
 WITH
@@ -1601,6 +1906,14 @@ WITH
       "asset"."deletedAt" IS NULL
       AND "asset"."isOffline" = false
       AND "asset"."visibility" IN ($5, $6)
+      AND not exists (
+        select
+          1 as "private"
+        from
+          "asset_private"
+        where
+          "asset_private"."assetId" = "asset"."id"
+      )
   ),
   "person_rows" AS (
     SELECT
@@ -1611,12 +1924,37 @@ WITH
       "shared_space_person"."isHidden"
     FROM
       "shared_space_person"
+      LEFT JOIN (
+        (
+          select
+            "shared_space_person_face"."personId",
+            count(*) as "faces",
+            count(distinct ("asset_face"."assetId")) as "assets"
+          from
+            "asset_private"
+            inner join "asset" on "asset"."id" = "asset_private"."assetId"
+            inner join "asset_face" on "asset_face"."assetId" = "asset"."id"
+            inner join "shared_space_person_face" on "shared_space_person_face"."assetFaceId" = "asset_face"."id"
+            inner join "shared_space_person" as "counted_person" on "counted_person"."id" = "shared_space_person_face"."personId"
+          where
+            "counted_person"."spaceId" = $7
+            and "asset_face"."deletedAt" is null
+            and "asset_face"."isVisible" = $8
+            and "asset"."deletedAt" is null
+            and "asset"."visibility" = 'timeline'
+          group by
+            "shared_space_person_face"."personId"
+        )
+      ) AS "hidden" ON "hidden"."personId" = "shared_space_person"."id"
     WHERE
-      "shared_space_person"."spaceId" = $7
-      AND f_unaccent ("shared_space_person"."name") ILIKE f_unaccent ($8) ESCAPE '\'
+      "shared_space_person"."spaceId" = $9
+      AND f_unaccent ("shared_space_person"."name") ILIKE f_unaccent ($10) ESCAPE '\'
       AND (
         "shared_space_person"."name" != ''
-        OR "shared_space_person"."assetCount" >= $9
+        OR greatest(
+          0,
+          "shared_space_person"."assetCount" - coalesce("hidden"."assets", 0)
+        ) >= $11
       )
       AND EXISTS (
         SELECT
@@ -1667,8 +2005,8 @@ WITH
           INNER JOIN "shared_space_person" ON "shared_space_person"."id" = "shared_space_person_face"."personId"
         WHERE
           "shared_space_person_face"."assetFaceId" = "asset_face"."id"
-          AND "shared_space_person"."spaceId" = $10
-          AND f_unaccent ("shared_space_person"."name") ILIKE f_unaccent ($11) ESCAPE '\'
+          AND "shared_space_person"."spaceId" = $12
+          AND f_unaccent ("shared_space_person"."name") ILIKE f_unaccent ($13) ESCAPE '\'
       )
   )
 SELECT
@@ -1729,6 +2067,14 @@ WITH
       "asset"."deletedAt" IS NULL
       AND "asset"."isOffline" = false
       AND "asset"."visibility" IN ($5, $6)
+      AND not exists (
+        select
+          1 as "private"
+        from
+          "asset_private"
+        where
+          "asset_private"."assetId" = "asset"."id"
+      )
   ),
   "person_rows" AS (
     SELECT
@@ -1739,9 +2085,31 @@ WITH
       "shared_space_person"."isHidden"
     FROM
       "shared_space_person"
+      LEFT JOIN (
+        (
+          select
+            "shared_space_person_face"."personId",
+            count(*) as "faces",
+            count(distinct ("asset_face"."assetId")) as "assets"
+          from
+            "asset_private"
+            inner join "asset" on "asset"."id" = "asset_private"."assetId"
+            inner join "asset_face" on "asset_face"."assetId" = "asset"."id"
+            inner join "shared_space_person_face" on "shared_space_person_face"."assetFaceId" = "asset_face"."id"
+            inner join "shared_space_person" as "counted_person" on "counted_person"."id" = "shared_space_person_face"."personId"
+          where
+            "counted_person"."spaceId" = $7
+            and "asset_face"."deletedAt" is null
+            and "asset_face"."isVisible" = $8
+            and "asset"."deletedAt" is null
+            and "asset"."visibility" = 'timeline'
+          group by
+            "shared_space_person_face"."personId"
+        )
+      ) AS "hidden" ON "hidden"."personId" = "shared_space_person"."id"
     WHERE
-      "shared_space_person"."spaceId" = $7
-      AND "shared_space_person"."type" = $8
+      "shared_space_person"."spaceId" = $9
+      AND "shared_space_person"."type" = $10
       AND (
         EXISTS (
           SELECT
@@ -1762,10 +2130,13 @@ WITH
             "spf"."personId" = "shared_space_person"."id"
         )
       )
-      AND f_unaccent ("shared_space_person"."name") ILIKE f_unaccent ($9) ESCAPE '\'
+      AND f_unaccent ("shared_space_person"."name") ILIKE f_unaccent ($11) ESCAPE '\'
       AND (
         "shared_space_person"."name" != ''
-        OR "shared_space_person"."assetCount" >= $10
+        OR greatest(
+          0,
+          "shared_space_person"."assetCount" - coalesce("hidden"."assets", 0)
+        ) >= $12
         OR "shared_space_person"."type" = 'pet'
       )
       AND EXISTS (
@@ -1817,8 +2188,8 @@ WITH
           INNER JOIN "shared_space_person" ON "shared_space_person"."id" = "shared_space_person_face"."personId"
         WHERE
           "shared_space_person_face"."assetFaceId" = "asset_face"."id"
-          AND "shared_space_person"."spaceId" = $11
-          AND f_unaccent ("shared_space_person"."name") ILIKE f_unaccent ($12) ESCAPE '\'
+          AND "shared_space_person"."spaceId" = $13
+          AND f_unaccent ("shared_space_person"."name") ILIKE f_unaccent ($14) ESCAPE '\'
       )
   )
 SELECT
@@ -1879,6 +2250,14 @@ WITH
       "asset"."deletedAt" IS NULL
       AND "asset"."isOffline" = false
       AND "asset"."visibility" IN ($5, $6)
+      AND not exists (
+        select
+          1 as "private"
+        from
+          "asset_private"
+        where
+          "asset_private"."assetId" = "asset"."id"
+      )
   ),
   "detected_faces" AS (
     SELECT DISTINCT
@@ -1903,7 +2282,10 @@ WITH
           AND f_unaccent ("shared_space_person"."name") ILIKE f_unaccent ($7) ESCAPE '\'
           AND (
             "shared_space_person"."name" != ''
-            OR "shared_space_person"."assetCount" >= $8
+            OR greatest(
+              0,
+              "shared_space_person"."assetCount" - coalesce("hidden"."assets", 0)
+            ) >= $8
           )
         ),
         false
@@ -1914,7 +2296,10 @@ WITH
           AND f_unaccent ("shared_space_person"."name") ILIKE f_unaccent ($9) ESCAPE '\'
           AND (
             "shared_space_person"."name" != ''
-            OR "shared_space_person"."assetCount" >= $10
+            OR greatest(
+              0,
+              "shared_space_person"."assetCount" - coalesce("hidden"."assets", 0)
+            ) >= $10
           )
         ),
         false
@@ -1925,7 +2310,10 @@ WITH
           AND f_unaccent ("shared_space_person"."name") ILIKE f_unaccent ($11) ESCAPE '\'
           AND (
             "shared_space_person"."name" != ''
-            OR "shared_space_person"."assetCount" >= $12
+            OR greatest(
+              0,
+              "shared_space_person"."assetCount" - coalesce("hidden"."assets", 0)
+            ) >= $12
           )
         ),
         false
@@ -1935,6 +2323,28 @@ WITH
       LEFT JOIN "shared_space_person_face" ON "shared_space_person_face"."assetFaceId" = "detected_faces"."assetFaceId"
       LEFT JOIN "shared_space_person" ON "shared_space_person"."id" = "shared_space_person_face"."personId"
       AND "shared_space_person"."spaceId" = $13
+      LEFT JOIN (
+        (
+          select
+            "shared_space_person_face"."personId",
+            count(*) as "faces",
+            count(distinct ("asset_face"."assetId")) as "assets"
+          from
+            "asset_private"
+            inner join "asset" on "asset"."id" = "asset_private"."assetId"
+            inner join "asset_face" on "asset_face"."assetId" = "asset"."id"
+            inner join "shared_space_person_face" on "shared_space_person_face"."assetFaceId" = "asset_face"."id"
+            inner join "shared_space_person" as "counted_person" on "counted_person"."id" = "shared_space_person_face"."personId"
+          where
+            "counted_person"."spaceId" = $14
+            and "asset_face"."deletedAt" is null
+            and "asset_face"."isVisible" = $15
+            and "asset"."deletedAt" is null
+            and "asset"."visibility" = 'timeline'
+          group by
+            "shared_space_person_face"."personId"
+        )
+      ) AS "hidden" ON "hidden"."personId" = "shared_space_person"."id"
     GROUP BY
       "detected_faces"."assetFaceId"
   ),
@@ -1958,10 +2368,10 @@ WITH
       "detected_faces"
       INNER JOIN "shared_space_person_face" ON "shared_space_person_face"."assetFaceId" = "detected_faces"."assetFaceId"
       INNER JOIN "shared_space_person" ON "shared_space_person"."id" = "shared_space_person_face"."personId"
-      AND "shared_space_person"."spaceId" = $14
+      AND "shared_space_person"."spaceId" = $16
     WHERE
       true
-      AND f_unaccent ("shared_space_person"."name") ILIKE f_unaccent ($15) ESCAPE '\'
+      AND f_unaccent ("shared_space_person"."name") ILIKE f_unaccent ($17) ESCAPE '\'
   ),
   "matching_person_keys" AS (
     SELECT
@@ -2061,6 +2471,14 @@ WITH
       "asset"."deletedAt" IS NULL
       AND "asset"."isOffline" = false
       AND "asset"."visibility" IN ($7, $8)
+      AND not exists (
+        select
+          1 as "private"
+        from
+          "asset_private"
+        where
+          "asset_private"."assetId" = "asset"."id"
+      )
   ),
   "selected_faces" AS (
     SELECT DISTINCT
@@ -2107,6 +2525,14 @@ where
   and "asset"."deletedAt" is null
   and "asset"."isOffline" = $5
   and "asset"."visibility" in ($6, $7)
+  and not exists (
+    select
+      1 as "private"
+    from
+      "asset_private"
+    where
+      "asset_private"."assetId" = "asset_face"."assetId"
+  )
   and (
     exists (
       select
@@ -2173,6 +2599,14 @@ where
   and "asset"."deletedAt" is null
   and "asset"."isOffline" = $4
   and "asset"."visibility" in ($5, $6)
+  and not exists (
+    select
+      1 as "private"
+    from
+      "asset_private"
+    where
+      "asset_private"."assetId" = "asset_face"."assetId"
+  )
   and (
     exists (
       select
@@ -2543,6 +2977,14 @@ from
   inner join "asset" on "asset"."id" = "asset_face"."assetId"
 where
   "shared_space_person_face"."personId" = $1
+  and not exists (
+    select
+      1 as "private"
+    from
+      "asset_private"
+    where
+      "asset_private"."assetId" = "asset"."id"
+  )
   and "asset"."deletedAt" is null
   and "asset"."isOffline" = $2
   and "asset"."visibility" in ($3, $4)

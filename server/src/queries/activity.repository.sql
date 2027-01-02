@@ -32,6 +32,14 @@ where
     )
     or "asset"."id" is null
   )
+  and not exists (
+    select
+      1 as "private"
+    from
+      "asset_private"
+    where
+      "asset_private"."assetId" = "activity"."assetId"
+  )
 order by
   "activity"."createdAt" asc
 
@@ -93,6 +101,14 @@ where
     )
     or "asset"."id" is null
   )
+  and not exists (
+    select
+      1 as "private"
+    from
+      "asset_private"
+    where
+      "asset_private"."assetId" = "activity"."assetId"
+  )
 
 -- ActivityRepository.getStatistics
 select
@@ -114,4 +130,12 @@ where
   and (
     "asset"."deletedAt" is null
     and "asset"."visibility" in ('archive', 'timeline')
+  )
+  and not exists (
+    select
+      1 as "private"
+    from
+      "asset_private"
+    where
+      "asset_private"."assetId" = "activity"."assetId"
   )

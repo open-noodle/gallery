@@ -3,16 +3,21 @@ Access oracle: runs checkAccess for every Permission, for a fixed cast of actors
 snapshots the granted ids by label. Any change to who can reach what shows up as a snapshot diff, so a refactor of
 the grant code (upstream switch plus src/gallery/utils/access-grants.ts) must leave this file's snapshot untouched.
 A new upstream Permission adds a snapshot entry: review it, then update with `-u`.
+
+Private mode (specs/2026-12-27-private-mode-design.md, Tests): the `privateMode*` fixtures are marked private, and
+`expectNoPrivateLeak` checks every permission against the truth table before the snapshot: only the owner on an
+unlocked session (`ownerPrivateUnlocked`) is granted them, on top of exactly what the locked `owner` is granted.
 */
 import { Kysely } from 'kysely';
 import { AuthDto } from 'src/dtos/auth.dto.js';
-import { AlbumUserRole, AssetVisibility, Permission, SharedLinkType } from 'src/enum.js';
+import { AlbumUserRole, AssetFileType, AssetVisibility, Permission, SharedLinkType } from 'src/enum.js';
 import { checkAssetEditAccess } from 'src/gallery/utils/access-grants.js';
 import { AccessRepository } from 'src/repositories/access.repository.js';
 import { LoggingRepository } from 'src/repositories/logging.repository.js';
 import { DB } from 'src/schema/index.js';
 import { BaseService } from 'src/services/base.service.js';
 import { checkAccess } from 'src/utils/access.js';
+import { unlockSessions } from 'test/gallery/private-mode.js';
 import { newMediumService } from 'test/medium.factory.js';
 import { factory } from 'test/small.factory.js';
 import { getKyselyDB } from 'test/utils.js';
@@ -139,6 +144,77 @@ const seed = async () => {
     albumStackOriginal.id,
   ]);
 
+  // Private mode (specs/2026-12-27-private-mode-design.md, Tests): photos marked private, one per arm that could grant
+  // them by id. Only the owner on an unlocked session (`ownerPrivateUnlocked`) may be granted the `privateMode*`
+  // labels, and never `privateModeContribution`, which is the space editor's. The stacks' other photos stay
+  // unlabeled, so the stack labels are the only new non-photo labels; stacks are narrowed where their contents are
+  // read, not by id.
+  const markPrivate = (assetIds: string[]) =>
+    ctx.database
+      .insertInto('asset_private')
+      .values(assetIds.map((assetId) => ({ assetId })))
+      .execute();
+  const { asset: privateModeAsset } = await ctx.newAsset({ ownerId: owner.id });
+  const { asset: privateModeArchived } = await ctx.newAsset({ ownerId: owner.id, visibility: AssetVisibility.Archive });
+  const { asset: privateModeSpaceAsset } = await ctx.newAsset({ ownerId: owner.id });
+  await ctx.newSharedSpaceAsset({ spaceId: space.id, assetId: privateModeSpaceAsset.id });
+  const { result: privateModeFace } = await ctx.newAssetFace({
+    assetId: privateModeSpaceAsset.id,
+    personGroupId: spacePerson.personGroupId,
+  });
+  const [{ id: privateModeFile }] = await ctx.database
+    .insertInto('asset_file')
+    .values({ assetId: privateModeAsset.id, type: AssetFileType.Thumbnail, path: '/oracle/private-mode-thumbnail.jpg' })
+    .returning('id')
+    .execute();
+  const { asset: privateModeAlbumAsset } = await ctx.newAsset({ ownerId: owner.id });
+  await ctx.newAlbumAsset({ albumId: ownAlbum.id, assetId: privateModeAlbumAsset.id });
+  const { asset: privateModeLinkAsset } = await ctx.newAsset({ ownerId: owner.id });
+  const { sharedLink: individualLink } = await ctx.newSharedLink({
+    userId: owner.id,
+    type: SharedLinkType.Individual,
+    assetIds: [ownAsset.id, privateModeLinkAsset.id],
+  });
+  const { asset: privateModeContribution } = await ctx.newAsset({ ownerId: spaceEditor.id });
+  await ctx.newAlbumSpaceAsset({
+    albumId: spaceAlbum.id,
+    assetId: privateModeContribution.id,
+    spaceId: space.id,
+    addedById: spaceEditor.id,
+  });
+  const { asset: privateModeStackPrimary } = await ctx.newAsset({ ownerId: owner.id });
+  const { asset: openStackMember } = await ctx.newAsset({ ownerId: owner.id });
+  const { stack: privatePrimaryStack } = await ctx.newStack({ ownerId: owner.id }, [
+    privateModeStackPrimary.id,
+    openStackMember.id,
+  ]);
+  const { asset: openStackPrimary } = await ctx.newAsset({ ownerId: owner.id });
+  const { asset: privateModeStackMember } = await ctx.newAsset({ ownerId: owner.id });
+  const { stack: privateMemberStack } = await ctx.newStack({ ownerId: owner.id }, [
+    openStackPrimary.id,
+    privateModeStackMember.id,
+  ]);
+  const { asset: privateModeLiveVideo } = await ctx.newAsset({ ownerId: owner.id, visibility: AssetVisibility.Hidden });
+  const { asset: privateModeLiveStill } = await ctx.newAsset({
+    ownerId: owner.id,
+    livePhotoVideoId: privateModeLiveVideo.id,
+  });
+  await markPrivate([
+    privateModeAsset.id,
+    privateModeArchived.id,
+    privateModeSpaceAsset.id,
+    privateModeAlbumAsset.id,
+    privateModeLinkAsset.id,
+    privateModeContribution.id,
+    privateModeStackPrimary.id,
+    privateModeStackMember.id,
+    privateModeLiveStill.id,
+    privateModeLiveVideo.id,
+  ]);
+  const { session: unlockedSession } = await ctx.newSession({ userId: owner.id });
+  const { session: editorUnlockedSession } = await ctx.newSession({ userId: spaceEditor.id });
+  await unlockSessions(ctx.database, unlockedSession.id, editorUnlockedSession.id);
+
   const labels = new Map<string, string>(
     Object.entries({
       owner: owner.id,
@@ -177,13 +253,30 @@ const seed = async () => {
       spaceStack: spaceStack.id,
       partialSpaceStack: partialSpaceStack.id,
       albumSpaceStack: albumSpaceStack.id,
+      privateModeAsset: privateModeAsset.id,
+      privateModeArchived: privateModeArchived.id,
+      privateModeSpaceAsset: privateModeSpaceAsset.id,
+      privateModeFace,
+      privateModeFile,
+      privateModeAlbumAsset: privateModeAlbumAsset.id,
+      privateModeLinkAsset: privateModeLinkAsset.id,
+      individualLink: individualLink.id,
+      privateModeContribution: privateModeContribution.id,
+      privateModeStackPrimary: privateModeStackPrimary.id,
+      privateModeStackMember: privateModeStackMember.id,
+      privatePrimaryStack: privatePrimaryStack.id,
+      privateMemberStack: privateMemberStack.id,
+      privateModeLiveStill: privateModeLiveStill.id,
+      privateModeLiveVideo: privateModeLiveVideo.id,
     }).map(([label, id]) => [id as string, label]),
   );
 
   const user = (id: string, sessionId?: string) =>
     factory.auth({ user: { id }, session: sessionId ? { id: sessionId } : undefined });
   const actors = {
+    // `owner` is on a session with no unlock row: locked, so it is granted no private photo.
     owner: user(owner.id, session.id),
+    ownerPrivateUnlocked: user(owner.id, unlockedSession.id),
     spaceEditor: user(spaceEditor.id),
     spaceViewer: user(spaceViewer.id),
     partner: user(partner.id),
@@ -198,9 +291,13 @@ const seed = async () => {
       user: { id: owner.id },
       sharedLink: { id: spaceAlbumLink.id, albumId: spaceAlbum.id, spaceId: space.id },
     }),
+    individualLink: factory.auth({ user: { id: owner.id }, sharedLink: { id: individualLink.id } }),
   };
 
-  return { accessRepo: ctx.get(AccessRepository), labels, actors };
+  // Not in `actors`: only its own test asks about it.
+  const spaceEditorPrivateUnlocked = user(spaceEditor.id, editorUnlockedSession.id);
+
+  return { accessRepo: ctx.get(AccessRepository), labels, actors, spaceEditorPrivateUnlocked };
 };
 
 let world: Awaited<ReturnType<typeof seed>>;
@@ -210,11 +307,40 @@ beforeAll(async () => {
   world = await seed();
 });
 
-const grantedBy = async (check: (auth: AuthDto, ids: string[]) => Promise<Set<string>>) => {
+/**
+The private-mode truth table, independent of the snapshot: no actor but `ownerPrivateUnlocked` is granted a private
+photo, and that actor is granted exactly what the locked `owner` is plus the owner's own private photos.
+*/
+const isPrivateLabel = (name: string) => name.startsWith('privateMode');
+const expectNoPrivateLeak = (granted: Record<string, string[]>) => {
+  const leaks = Object.entries(granted)
+    .map(([actor, names]) => [
+      actor,
+      names.filter((name) =>
+        actor === 'ownerPrivateUnlocked' ? name === 'privateModeContribution' : isPrivateLabel(name),
+      ),
+    ])
+    .filter(([, leaked]) => leaked.length > 0);
+  expect(Object.fromEntries(leaks)).toEqual({});
+  const unlockedWithoutPrivate = (granted.ownerPrivateUnlocked ?? []).filter((name) => !isPrivateLabel(name));
+  expect(unlockedWithoutPrivate).toEqual(granted.owner ?? []);
+};
+
+const grantedBy = async (
+  check: (auth: AuthDto, ids: string[]) => Promise<Set<string>>,
+  { idsNamePhotos = true } = {},
+) => {
   const { labels, actors } = world;
+  // Where the ids name users rather than photos, the private photos are left out of the request: they would only
+  // be echoed back.
+  const requested = labels
+    .entries()
+    .filter(([, label]) => idsNamePhotos || !isPrivateLabel(label))
+    .map(([id]) => id)
+    .toArray();
   const granted: Record<string, string[]> = {};
   for (const [actor, auth] of Object.entries(actors)) {
-    const ids = await check(auth, labels.keys().toArray());
+    const ids = await check(auth, requested);
     const names = ids
       .values()
       .map((id) => labels.get(id) ?? `unknown:${id}`)
@@ -224,13 +350,77 @@ const grantedBy = async (check: (auth: AuthDto, ids: string[]) => Promise<Set<st
       granted[actor] = names;
     }
   }
+  expectNoPrivateLeak(granted);
   return granted;
 };
 
 describe('checkAccess oracle', () => {
   it.each(Object.values(Permission))('%s', async (permission) => {
-    const granted = await grantedBy((auth, ids) => checkAccess(world.accessRepo, { auth, permission, ids }));
+    // asset.upload's ids name the uploader, not a photo: a link that allows uploads grants every id it is given.
+    const granted = await grantedBy((auth, ids) => checkAccess(world.accessRepo, { auth, permission, ids }), {
+      idsNamePhotos: permission !== Permission.AssetUpload,
+    });
     expect(granted).toMatchSnapshot();
+  });
+
+  // The other half of the truth table: the unlocked owner is granted each of their private photos, the Live Photo's
+  // video half included, and not the space editor's.
+  it('grants the unlocked owner their own private photos', async () => {
+    const granted = await grantedBy((auth, ids) =>
+      checkAccess(world.accessRepo, { auth, permission: Permission.AssetRead, ids }),
+    );
+    expect(granted.ownerPrivateUnlocked.filter((name) => isPrivateLabel(name))).toEqual([
+      'privateModeAlbumAsset',
+      'privateModeArchived',
+      'privateModeAsset',
+      'privateModeLinkAsset',
+      'privateModeLiveStill',
+      'privateModeLiveVideo',
+      'privateModeSpaceAsset',
+      'privateModeStackMember',
+      'privateModeStackPrimary',
+    ]);
+  });
+
+  // Truth-table rows with no actor in the cast: the owner's API key is never unlocked, even beside the unlocked
+  // session, so it is granted what the locked owner is; a server admin who is no member is granted no private photo.
+  it('grants an API key of the owner what the locked owner is, and an admin who is no member no private photo', async () => {
+    const { accessRepo, labels, actors } = world;
+    const ids = labels.keys().toArray();
+    const apiKey = factory.auth({
+      user: { id: actors.owner.user.id },
+      apiKey: {},
+      session: { id: actors.ownerPrivateUnlocked.session!.id },
+    });
+    const admin = factory.auth({ user: { id: actors.stranger.user.id, isAdmin: true }, session: {} });
+    const grantedTo = async (auth: AuthDto, permission: Permission) => {
+      const granted = await checkAccess(accessRepo, { auth, permission, ids });
+      return [...granted].map((id) => labels.get(id) ?? id).toSorted();
+    };
+    for (const permission of Object.values(Permission)) {
+      expect({ permission, apiKey: await grantedTo(apiKey, permission) }).toEqual({
+        permission,
+        apiKey: await grantedTo(actors.owner, permission),
+      });
+      const adminGranted = await grantedTo(admin, permission);
+      expect({ permission, admin: adminGranted.filter((name) => isPrivateLabel(name)) }).toEqual({
+        permission,
+        admin: [],
+      });
+    }
+  });
+
+  // privateModeContribution is the space editor's photo in the owner's space album: unlocked, the editor is granted
+  // it, and no other private photo.
+  it('grants the unlocked space editor their own private contribution', async () => {
+    const { accessRepo, labels, spaceEditorPrivateUnlocked: auth } = world;
+    const granted = await checkAccess(accessRepo, {
+      auth,
+      permission: Permission.AssetRead,
+      ids: labels.keys().toArray(),
+    });
+    const names = granted.values().map((id) => labels.get(id) ?? id);
+    expect(names.filter((name) => isPrivateLabel(name)).toArray()).toEqual(['privateModeContribution']);
   });
 
   // The space editor's asset edits (owner, then space Owner/Editor), granted at the call sites that want them.

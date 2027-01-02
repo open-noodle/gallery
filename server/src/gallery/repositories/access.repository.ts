@@ -1,8 +1,10 @@
 import { type ExpressionBuilder, type Kysely, type ReferenceExpression } from 'kysely';
 import { ChunkedSet, DATABASE_PARAMETER_CHUNK_SIZE, DummyValue, GenerateSql } from 'src/decorators.js';
 import { AssetVisibility, SharedSpaceRole } from 'src/enum.js';
+import { isPrivate, notPrivateFor, privateUnlocked, type PrivateViewer } from 'src/gallery/utils/asset-private.js';
 import { DB } from 'src/schema/index.js';
 import { withDefaultVisibility } from 'src/utils/database.js';
+import { asBaseEb } from 'src/utils/shared-link-space-tether.js';
 import {
   sharedWithViewer,
   spaceAlbumAssetExists,
@@ -547,5 +549,133 @@ export class SharedSpaceAccess {
       )
       .execute()
       .then((rows) => new Set(rows.map((row) => row.id)));
+  }
+}
+
+/** What the ids of a permission name: the photo itself, one of its files, or one of its faces. */
+export type PrivateIdKind = 'asset' | 'assetFile' | 'face';
+
+/** Private mode (specs/2026-12-27-private-mode-design.md, "By-id access narrows in `checkAccess`"). */
+export class AssetPrivateAccess {
+  constructor(private db: Kysely<DB>) {}
+
+  /** Whether the photo is marked private, for the owner's `isPrivate` field on the asset response. */
+  @GenerateSql({ params: [DummyValue.UUID] })
+  async isMarked(assetId: string): Promise<boolean> {
+    const row = await this.db
+      .selectFrom('asset')
+      .select((eb) => isPrivate(eb, 'asset.id').as('isPrivate'))
+      .where('asset.id', '=', assetId)
+      .executeTakeFirst();
+    return !!row?.isPrivate;
+  }
+
+  /**
+  Of `ids`, those already on the individual link that the viewer may see. Link reads leave out every private photo, even
+  for its unlocked owner (a visitor is never the owner), so an add checks the stored rows too: the unlocked owner is told
+  "duplicate" rather than the insert failing, and anyone else gets the answer a photo they may not share gets.
+  */
+  @GenerateSql({
+    params: [DummyValue.UUID, { userId: DummyValue.UUID, sessionId: DummyValue.UUID }, [DummyValue.UUID]],
+  })
+  async getLinkAssetIdsSeenBy(sharedLinkId: string, viewer: PrivateViewer | undefined, ids: string[]) {
+    if (ids.length === 0) {
+      return new Set<string>();
+    }
+    const rows = await this.db
+      .selectFrom('shared_link_asset')
+      .innerJoin('asset', 'asset.id', 'shared_link_asset.assetId')
+      .select('shared_link_asset.assetId')
+      .where('shared_link_asset.sharedLinkId', '=', sharedLinkId)
+      .where('shared_link_asset.assetId', 'in', ids)
+      .where((eb) => notPrivateFor(eb, viewer))
+      .execute();
+    return new Set(rows.map(({ assetId }) => assetId));
+  }
+
+  /**
+  Whether a comment or like may name the photo in the album: it is in the album (what the activity foreign key onto
+  `album_asset` accepts) and the viewer may see it. A private photo the viewer may not see answers as one that is not
+  in the album.
+  */
+  @GenerateSql({ params: [{ userId: DummyValue.UUID, sessionId: DummyValue.UUID }, DummyValue.UUID, DummyValue.UUID] })
+  async isAlbumPhotoFor(viewer: PrivateViewer | undefined, albumId: string, assetId: string): Promise<boolean> {
+    const row = await this.db
+      .selectFrom('album_asset')
+      .innerJoin('asset', 'asset.id', 'album_asset.assetId')
+      .select('album_asset.assetId')
+      .where('album_asset.albumId', '=', albumId)
+      .where('album_asset.assetId', '=', assetId)
+      .where((eb) => notPrivateFor(eb, viewer))
+      .executeTakeFirst();
+    return !!row;
+  }
+
+  /**
+  The ids whose photo the viewer may not see: a private photo that is not the viewer's own while their session is
+  unlocked (no viewer: every private photo). checkAccess drops them from what it grants. Ids of rows that do not exist are not returned; nothing grants those anyway.
+  */
+  @GenerateSql({ params: [{ userId: DummyValue.UUID, sessionId: DummyValue.UUID }, 'asset', DummyValue.UUID_SET] })
+  @ChunkedSet({ paramIndex: 2 })
+  async getDeniedIds(viewer: PrivateViewer | undefined, kind: PrivateIdKind, ids: Set<string>) {
+    if (ids.size === 0) {
+      return new Set<string>();
+    }
+
+    const denied = (eb: ExpressionBuilder<DB, 'asset'>) => eb.not(notPrivateFor(eb, viewer));
+
+    const rows = await (kind === 'asset'
+      ? this.db
+          .selectFrom('asset')
+          .select('asset.id')
+          .where('asset.id', 'in', [...ids])
+          .where(denied)
+          .execute()
+      : kind === 'assetFile'
+        ? this.db
+            .selectFrom('asset_file')
+            .innerJoin('asset', 'asset.id', 'asset_file.assetId')
+            .select('asset_file.id')
+            .where('asset_file.id', 'in', [...ids])
+            .where(denied)
+            .execute()
+        : this.db
+            .selectFrom('asset_face')
+            .innerJoin('asset', 'asset.id', 'asset_face.assetId')
+            .select('asset_face.id')
+            .where('asset_face.id', 'in', [...ids])
+            .where(denied)
+            .execute());
+    return new Set(rows.map((row) => row.id));
+  }
+
+  /**
+  Who may get a websocket push carrying these photos, sent to `userId`: `privateIds` are the private ones, and
+  `sessionIds` the user's sessions unlocked for the private ones they own. A private photo of someone else is pushed
+  to nobody. With no private photo among `assetIds` it costs one query.
+  */
+  @GenerateSql({ params: [DummyValue.UUID, DummyValue.UUID_SET] })
+  async getPrivatePushRecipients(userId: string, assetIds: Set<string>) {
+    const privateIds = await this.getDeniedIds(undefined, 'asset', assetIds);
+    if (privateIds.size === 0) {
+      return { privateIds, ownedIds: new Set<string>(), sessionIds: [] as string[] };
+    }
+
+    const [owned, unlocked] = await Promise.all([
+      this.db
+        .selectFrom('asset')
+        .select('asset.id')
+        .where('asset.id', 'in', [...privateIds])
+        .where('asset.ownerId', '=', userId)
+        .execute(),
+      this.db
+        .selectFrom('session')
+        .select('session.id')
+        .where('session.userId', '=', userId)
+        .where((eb) => privateUnlocked(asBaseEb(eb), eb.ref('session.id')))
+        .execute(),
+    ]);
+    const ownedIds = new Set(owned.map((row) => row.id));
+    return { privateIds, ownedIds, sessionIds: ownedIds.size === 0 ? [] : unlocked.map(({ id }) => id) };
   }
 }

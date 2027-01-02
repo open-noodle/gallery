@@ -71,6 +71,14 @@ drop as (
       )
     )
     and "asset"."deletedAt" is null
+    and not exists (
+      select
+        1 as "private"
+      from
+        "asset_private"
+      where
+        "asset_private"."assetId" = "asset"."id"
+    )
     and (smart_search.embedding <=> $10) <= $11
     and "smart_search"."embedding" is not null
 )
@@ -1211,6 +1219,14 @@ WITH
         inner join "ocr_search" on "asset"."id" = "ocr_search"."assetId"
       where
         "asset"."deletedAt" is null
+        and not exists (
+          select
+            1 as "private"
+          from
+            "asset_private"
+          where
+            "asset_private"."assetId" = "asset"."id"
+        )
         and "asset"."visibility" = $3
         and (
           "asset"."ownerId" = any ($4::uuid[])
@@ -1535,6 +1551,14 @@ from
   inner join "ocr_search" on "asset"."id" = "ocr_search"."assetId"
 where
   "asset"."deletedAt" is null
+  and not exists (
+    select
+      1 as "private"
+    from
+      "asset_private"
+    where
+      "asset_private"."assetId" = "asset"."id"
+  )
   and "asset"."visibility" = $3
   and (
     "asset"."ownerId" = any ($4::uuid[])
@@ -1660,6 +1684,14 @@ from
   inner join "asset_exif" as "facet_exif" on "facet_exif"."assetId" = "asset"."id"
 where
   "asset"."deletedAt" is null
+  and not exists (
+    select
+      1 as "private"
+    from
+      "asset_private"
+    where
+      "asset_private"."assetId" = "asset"."id"
+  )
   and "asset"."visibility" = $3
   and (
     "asset"."ownerId" = any ($4::uuid[])
@@ -1783,6 +1815,14 @@ from
   inner join "asset_exif" as "facet_exif" on "facet_exif"."assetId" = "asset"."id"
 where
   "asset"."deletedAt" is null
+  and not exists (
+    select
+      1 as "private"
+    from
+      "asset_private"
+    where
+      "asset_private"."assetId" = "asset"."id"
+  )
   and "asset"."visibility" = $3
   and (
     "asset"."ownerId" = any ($4::uuid[])
@@ -1908,6 +1948,14 @@ from
   inner join "asset_exif" as "facet_exif" on "facet_exif"."assetId" = "asset"."id"
 where
   "asset"."deletedAt" is null
+  and not exists (
+    select
+      1 as "private"
+    from
+      "asset_private"
+    where
+      "asset_private"."assetId" = "asset"."id"
+  )
   and "asset"."visibility" = $3
   and (
     "asset"."ownerId" = any ($4::uuid[])
@@ -2033,6 +2081,14 @@ from
   inner join "tag" as "facet_tag" on "facet_tag"."id" = "facet_closure"."id_ancestor"
 where
   "asset"."deletedAt" is null
+  and not exists (
+    select
+      1 as "private"
+    from
+      "asset_private"
+    where
+      "asset_private"."assetId" = "asset"."id"
+  )
   and "asset"."visibility" = $3
   and (
     "asset"."ownerId" = any ($4::uuid[])
@@ -2148,6 +2204,14 @@ from
   inner join "ocr_search" on "asset"."id" = "ocr_search"."assetId"
 where
   "asset"."deletedAt" is null
+  and not exists (
+    select
+      1 as "private"
+    from
+      "asset_private"
+    where
+      "asset_private"."assetId" = "asset"."id"
+  )
   and "asset"."visibility" = $3
   and (
     "asset"."ownerId" = any ($4::uuid[])
@@ -2275,6 +2339,14 @@ from
   inner join "asset_exif" as "facet_exif" on "facet_exif"."assetId" = "asset"."id"
 where
   "asset"."deletedAt" is null
+  and not exists (
+    select
+      1 as "private"
+    from
+      "asset_private"
+    where
+      "asset_private"."assetId" = "asset"."id"
+  )
   and "asset"."visibility" = $3
   and (
     "asset"."ownerId" = any ($4::uuid[])
@@ -2394,6 +2466,14 @@ from
   inner join "asset_exif" as "facet_exif" on "facet_exif"."assetId" = "asset"."id"
 where
   "asset"."deletedAt" is null
+  and not exists (
+    select
+      1 as "private"
+    from
+      "asset_private"
+    where
+      "asset_private"."assetId" = "asset"."id"
+  )
   and "asset"."visibility" = $3
   and (
     "asset"."ownerId" = any ($4::uuid[])
@@ -2513,6 +2593,14 @@ from
   inner join "asset_exif" as "facet_exif" on "facet_exif"."assetId" = "asset"."id"
 where
   "asset"."deletedAt" is null
+  and not exists (
+    select
+      1 as "private"
+    from
+      "asset_private"
+    where
+      "asset_private"."assetId" = "asset"."id"
+  )
   and "asset"."visibility" = $3
   and (
     "asset"."ownerId" = any ($4::uuid[])
@@ -2636,6 +2724,14 @@ from
   inner join "face_identity_face" as "facet_fif" on "facet_fif"."assetFaceId" = "facet_face"."id"
 where
   "asset"."deletedAt" is null
+  and not exists (
+    select
+      1 as "private"
+    from
+      "asset_private"
+    where
+      "asset_private"."assetId" = "asset"."id"
+  )
   and "asset"."visibility" = $3
   and (
     "asset"."ownerId" = any ($4::uuid[])
@@ -2800,6 +2896,14 @@ from
   inner join "ocr_search" on "asset"."id" = "ocr_search"."assetId"
 where
   "asset"."deletedAt" is null
+  and not exists (
+    select
+      1 as "private"
+    from
+      "asset_private"
+    where
+      "asset_private"."assetId" = "asset"."id"
+  )
   and "asset"."visibility" = $3
   and (
     "asset"."ownerId" = any ($4::uuid[])
@@ -2921,6 +3025,14 @@ from
   inner join "ocr_search" on "asset"."id" = "ocr_search"."assetId"
 where
   "asset"."deletedAt" is null
+  and not exists (
+    select
+      1 as "private"
+    from
+      "asset_private"
+    where
+      "asset_private"."assetId" = "asset"."id"
+  )
   and "asset"."visibility" = $3
   and (
     "asset"."ownerId" = any ($4::uuid[])
@@ -3042,6 +3154,14 @@ from
   inner join "ocr_search" on "asset"."id" = "ocr_search"."assetId"
 where
   "asset"."deletedAt" is null
+  and not exists (
+    select
+      1 as "private"
+    from
+      "asset_private"
+    where
+      "asset_private"."assetId" = "asset"."id"
+  )
   and "asset"."visibility" = $3
   and (
     "asset"."ownerId" = any ($4::uuid[])
@@ -3205,6 +3325,14 @@ from
   inner join "ocr_search" on "asset"."id" = "ocr_search"."assetId"
 where
   "asset"."deletedAt" is null
+  and not exists (
+    select
+      1 as "private"
+    from
+      "asset_private"
+    where
+      "asset_private"."assetId" = "asset"."id"
+  )
   and "asset"."visibility" = $3
   and (
     "asset"."ownerId" = any ($4::uuid[])
@@ -3368,6 +3496,14 @@ from
   inner join "ocr_search" on "asset"."id" = "ocr_search"."assetId"
 where
   "asset"."deletedAt" is null
+  and not exists (
+    select
+      1 as "private"
+    from
+      "asset_private"
+    where
+      "asset_private"."assetId" = "asset"."id"
+  )
   and "asset"."visibility" = $3
   and (
     "asset"."ownerId" = any ($4::uuid[])
@@ -3488,6 +3624,14 @@ from
   inner join "ocr_search" on "asset"."id" = "ocr_search"."assetId"
 where
   "asset"."deletedAt" is null
+  and not exists (
+    select
+      1 as "private"
+    from
+      "asset_private"
+    where
+      "asset_private"."assetId" = "asset"."id"
+  )
   and "asset"."visibility" = $3
   and (
     "asset"."ownerId" = any ($4::uuid[])
@@ -3590,6 +3734,14 @@ from
   "asset"
 where
   "asset"."deletedAt" is null
+  and not exists (
+    select
+      1 as "private"
+    from
+      "asset_private"
+    where
+      "asset_private"."assetId" = "asset"."id"
+  )
   and "asset"."visibility" = $1
   and (
     "asset"."ownerId" = any ($2::uuid[])
@@ -3823,6 +3975,14 @@ from
   "asset"
 where
   "asset"."deletedAt" is null
+  and not exists (
+    select
+      1 as "private"
+    from
+      "asset_private"
+    where
+      "asset_private"."assetId" = "asset"."id"
+  )
   and "asset"."visibility" = $1
   and (
     "asset"."ownerId" = any ($2::uuid[])
@@ -3931,6 +4091,14 @@ from
   inner join "ocr_search" on "asset"."id" = "ocr_search"."assetId"
 where
   "asset"."deletedAt" is null
+  and not exists (
+    select
+      1 as "private"
+    from
+      "asset_private"
+    where
+      "asset_private"."assetId" = "asset"."id"
+  )
   and "asset"."visibility" = $3
   and (
     "asset"."ownerId" = any ($4::uuid[])

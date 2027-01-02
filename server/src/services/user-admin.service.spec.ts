@@ -2,6 +2,7 @@ import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import { describe } from 'vitest';
 import { UserAdminCreateDto, mapUserAdmin } from 'src/dtos/user.dto.js';
 import { AlbumUserRole, JobName, UserMetadataKey, UserStatus } from 'src/enum.js';
+import { PROCESSING } from 'src/gallery/utils/asset-private.js';
 import { Resource } from 'src/resource-paths.js';
 import { UserAdminService } from 'src/services/user-admin.service.js';
 import { AlbumFactory } from 'test/factories/album.factory.js';
@@ -519,7 +520,7 @@ describe(UserAdminService.name, () => {
       const result = await sut.getStatistics(authStub.admin, userStub.user1.id, {});
 
       expect(result).toBeDefined();
-      expect(mocks.asset.getStatistics).toHaveBeenCalledWith(userStub.user1.id, {});
+      expect(mocks.asset.getStatistics).toHaveBeenCalledWith(userStub.user1.id, {}, PROCESSING);
     });
   });
 

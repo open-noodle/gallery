@@ -109,6 +109,29 @@ describe(FaceRepairService.name, () => {
     // assert that a mock rejects, not that the real filtering exists — deliberately not duplicated.
   });
 
+  // Private mode: the admin has no exception (specs/2026-12-27-private-mode-design.md, "Who may see or act").
+  describe('a face in a private photo', () => {
+    beforeEach(() => {
+      const face = AssetFaceFactory.create({ id: 'face-1', assetId: 'asset-1' });
+      mocks.galleryPerson.getFaceByIdIncludingTombstoned.mockResolvedValue(getForAssetFace(face));
+      mocks.galleryPerson.getFaceByIdOnLiveAsset.mockResolvedValue(getForAssetFace(face));
+      mocks.asset.getForThumbnail.mockResolvedValue({ path: '/preview.jpg' } as any);
+      mocks.access.assetPrivate.getDeniedIds.mockResolvedValue(new Set(['asset-1']));
+    });
+
+    it('is not cropped for the admin', async () => {
+      await expect(sut.getAdminFaceThumbnail('face-1')).rejects.toThrow(NotFoundException);
+      expect(mocks.access.assetPrivate.getDeniedIds).toHaveBeenCalledWith(undefined, 'asset', new Set(['asset-1']));
+      expect(mocks.media.generateThumbnail).not.toHaveBeenCalled();
+    });
+
+    it('is not previewed for the admin', async () => {
+      const serve = stubServe();
+      await expect(sut.getAdminFacePreview('face-1')).rejects.toThrow(NotFoundException);
+      expect(serve).not.toHaveBeenCalled();
+    });
+  });
+
   describe('getAdminFacePreview', () => {
     it('T2.1/T2.2/T2.7/T2.8: serves another user’s preview uncropped, via the backend, cached', async () => {
       const face = AssetFaceFactory.create({ id: 'face-1', assetId: 'asset-1' });

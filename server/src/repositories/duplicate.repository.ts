@@ -6,6 +6,8 @@ import { columns } from 'src/database.js';
 import { Chunked, DummyValue, GenerateSql } from 'src/decorators.js';
 import { MapAsset } from 'src/dtos/asset-response.dto.js';
 import { AssetType, VectorIndex } from 'src/enum.js';
+import type { PrivateViewer } from 'src/gallery/utils/asset-private.js';
+import { notPrivateWhere } from 'src/gallery/utils/private-where.js';
 import { projectedDuration } from 'src/gallery/utils/projected-duration.js';
 import { probes } from 'src/repositories/database.repository.js';
 import { DB } from 'src/schema/index.js';
@@ -35,7 +37,7 @@ export class DuplicateRepository {
   constructor(@InjectKysely() private db: Kysely<DB>) {}
 
   @GenerateSql({ params: [DummyValue.UUID] })
-  getAll(userId: string) {
+  getAll(userId: string, privateViewer?: PrivateViewer) {
     return (
       this.db
         .with('duplicates', (qb) =>
@@ -82,6 +84,7 @@ export class DuplicateRepository {
             .$narrowType<{ duplicateId: NotNull }>()
             .where('asset.deletedAt', 'is', null)
             .where('asset.stackId', 'is', null)
+            .where(notPrivateWhere(privateViewer))
             .groupBy('asset.duplicateId'),
         )
         .selectFrom('duplicates')
@@ -116,7 +119,11 @@ export class DuplicateRepository {
   }
 
   @GenerateSql({ params: [DummyValue.UUID, DummyValue.UUID] })
-  async get(userId: string, duplicateId: string): Promise<{ duplicateId: string; assets: MapAsset[] } | undefined> {
+  async get(
+    userId: string,
+    duplicateId: string,
+    privateViewer?: PrivateViewer,
+  ): Promise<{ duplicateId: string; assets: MapAsset[] } | undefined> {
     const result = await this.db
       .selectFrom('asset')
       .$call(withDefaultVisibility)
@@ -150,6 +157,7 @@ export class DuplicateRepository {
       .where('asset.duplicateId', '=', asUuid(duplicateId))
       .where('asset.deletedAt', 'is', null)
       .where('asset.stackId', 'is', null)
+      .where(notPrivateWhere(privateViewer))
       .groupBy('asset.duplicateId')
       .executeTakeFirst();
 
@@ -160,19 +168,27 @@ export class DuplicateRepository {
     return { duplicateId: result.duplicateId, assets: result.assets };
   }
 
-  @GenerateSql({ params: [DummyValue.UUID, DummyValue.UUID] })
-  async delete(userId: string, id: string): Promise<void> {
+  // Private mode: dismissing a group (delete, deleteAll) changes only the photos the caller sees in it.
+  @GenerateSql(
+    { params: [DummyValue.UUID, DummyValue.UUID] },
+    {
+      name: 'with privateViewer',
+      params: [DummyValue.UUID, DummyValue.UUID, { userId: DummyValue.UUID, sessionId: DummyValue.UUID }],
+    },
+  )
+  async delete(userId: string, id: string, privateViewer?: PrivateViewer): Promise<void> {
     await this.db
       .updateTable('asset')
       .set({ duplicateId: null })
       .where('ownerId', '=', userId)
       .where('duplicateId', '=', id)
+      .where(notPrivateWhere(privateViewer))
       .execute();
   }
 
   @GenerateSql({ params: [DummyValue.UUID, [DummyValue.UUID]] })
   @Chunked({ paramIndex: 1 })
-  async deleteAll(userId: string, ids: string[]): Promise<void> {
+  async deleteAll(userId: string, ids: string[], privateViewer?: PrivateViewer): Promise<void> {
     if (ids.length === 0) {
       return;
     }
@@ -182,6 +198,7 @@ export class DuplicateRepository {
       .set({ duplicateId: null })
       .where('ownerId', '=', userId)
       .where('duplicateId', 'in', ids)
+      .where(notPrivateWhere(privateViewer))
       .execute();
   }
 

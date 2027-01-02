@@ -1,4 +1,5 @@
 import { getFilteredAlbumMapMarkersQuery } from '#lib/gallery/album/album-map.query.ts';
+import { getPrivateModeQuery } from '#lib/gallery/private-mode/private-mode.query.ts';
 import { getSpaceAssetFacesQuery } from '#lib/gallery/queries/face.query.ts';
 import { getAllSpacesQuery, getSpaceAlbumsQuery, getSpaceMapMarkersQuery } from '#lib/gallery/spaces/space.query.ts';
 import { getAlbumStackStripIdsQuery } from '#lib/gallery/stack/album-stack-strip.ts';
@@ -20,6 +21,7 @@ const queries: Record<string, { query: { queryKey: readonly unknown[] }; follows
   },
   getSpaceAssetFacesQuery: { query: getSpaceAssetFacesQuery(id, 'asset-id'), follows: '/faces' },
   getAlbumStackStripIdsQuery: { query: getAlbumStackStripIdsQuery(id, 'album-id'), follows: `/stacks/${id}` },
+  getPrivateModeQuery: { query: getPrivateModeQuery(), follows: '/private-mode' },
 };
 
 const queryModules = import.meta.glob<Record<string, unknown>>(['./**/*.query.ts', './stack/album-stack-strip.ts'], {

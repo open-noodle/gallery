@@ -1,8 +1,11 @@
 import { BadRequestException } from '@nestjs/common';
-import { sql, type SqlBool } from 'kysely';
+import { expressionBuilder, sql, type SqlBool } from 'kysely';
 import type { AuthDto } from 'src/dtos/auth.dto.js';
+import type { PrivateViewer } from 'src/gallery/utils/asset-private.js';
 import { trimmedPersonDisplayName } from 'src/gallery/utils/person-display-name.js';
+import { spacePersonNotOnlyPrivate } from 'src/gallery/utils/person-private.js';
 import { personIsPet } from 'src/gallery/utils/person-sidecar.js';
+import { DB } from 'src/schema/index.js';
 import { anyUuid, asUuid } from 'src/utils/database.js';
 
 /**
@@ -15,6 +18,7 @@ export type UnidentifiedPeopleViewer = {
   timelineSpaceIds?: string[];
   albumId?: string;
   albumIds?: string[];
+  privateViewer?: PrivateViewer;
 };
 
 const isBlank = (column: string) => sql<SqlBool>`NULLIF(${trimmedPersonDisplayName(column)}, '') IS NULL`;
@@ -39,7 +43,7 @@ Whether the outer `asset` has at least one visible face `authUserId` has no name
 3. On another member's photo, a face of a space person without a name, in a space the viewer is a member of.
 
 A person has a name as soon as the viewer can see one: their own, their nickname for a space person, or the name a space
-gives the same identity. People the viewer hid and pets never count, nor, on another member's photo, people hidden in the
+gives the same identity, unless every face of that space person is on a photo hidden from the viewer by private mode. People the viewer hid and pets never count, nor, on another member's photo, people hidden in the
 space or by the photo's owner. A face of no person on another member's photo does not count, because only the owner is
 shown it (#437), and neither does a photo that reaches the viewer only through a partner or a shared album, because the
 viewer cannot name the people on it.
@@ -55,6 +59,7 @@ export const hasUnidentifiedPeople = (viewer: UnidentifiedPeopleViewer) => {
   if (!viewer.authUserId) {
     return sql<SqlBool>`false`;
   }
+  const eb = expressionBuilder<DB, 'shared_space_person'>();
   const viewerId = asUuid(viewer.authUserId);
   const scopeSpaceIds = viewer.spaceId ? [viewer.spaceId] : (viewer.timelineSpaceIds ?? []);
   const albumIds = viewer.spaceId ? [] : [...(viewer.albumIds ?? []), ...(viewer.albumId ? [viewer.albumId] : [])];
@@ -75,6 +80,7 @@ export const hasUnidentifiedPeople = (viewer: UnidentifiedPeopleViewer) => {
       AND "named_space_person"."isHidden" = false
       AND NOT (${isBlank('named_space_person.name')} AND ${isBlank('named_alias.alias')})
       AND "named_space_person"."spaceId" IN (${viewerSpaceIds})
+      AND ${spacePersonNotOnlyPrivate(eb, viewer.privateViewer, 'named_space_person.id')}
   )`;
 
   const ownUngroupedFaces = sql`

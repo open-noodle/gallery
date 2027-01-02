@@ -17,6 +17,7 @@ import { GallerySearchController } from 'src/gallery/controllers/gallery-search.
 import { GalleryServerController } from 'src/gallery/controllers/gallery-server.controller.js';
 import { GallerySpacePersonController } from 'src/gallery/controllers/gallery-space-person.controller.js';
 import { GalleryTimelineController } from 'src/gallery/controllers/gallery-timeline.controller.js';
+import { PrivateModeController } from 'src/gallery/controllers/private-mode.controller.js';
 import { GalleryRawUploadController } from 'src/gallery/controllers/raw-upload.controller.js';
 import { SpatialSceneAdminController } from 'src/gallery/controllers/spatial-scene-admin.controller.js';
 import { CleanupRepository } from 'src/gallery/repositories/cleanup.repository.js';
@@ -34,6 +35,7 @@ import { GalleryRepositories } from 'src/gallery/repositories/index.js';
 import { MemoryRuleAssetRepository } from 'src/gallery/repositories/memory-rule-asset.repository.js';
 import { PersonCoverRepository } from 'src/gallery/repositories/person-cover.repository.js';
 import { PetFaceRepository } from 'src/gallery/repositories/pet-face.repository.js';
+import { PrivateModeRepository } from 'src/gallery/repositories/private-mode.repository.js';
 import { QueueMaintenanceRepository } from 'src/gallery/repositories/queue-maintenance.repository.js';
 import { SmartFacetRepository } from 'src/gallery/repositories/smart-facet.repository.js';
 import { SpaceAlbumRepository } from 'src/gallery/repositories/space-album.repository.js';
@@ -52,6 +54,7 @@ import { GalleryPeopleService } from 'src/gallery/services/gallery-people.servic
 import { GallerySearchService } from 'src/gallery/services/gallery-search.service.js';
 import { GalleryStackService } from 'src/gallery/services/gallery-stack.service.js';
 import { PersonCoverService } from 'src/gallery/services/person-cover.service.js';
+import { PrivateModeService } from 'src/gallery/services/private-mode.service.js';
 import { GalleryRawUploadService } from 'src/gallery/services/raw-upload.service.js';
 import { RuleMemoryService } from 'src/gallery/services/rule-memory.service.js';
 import { SpatialSceneService } from 'src/gallery/services/spatial-scene.service.js';
@@ -104,6 +107,7 @@ export const galleryControllers = [
   GallerySearchController,
   GallerySpacePersonController,
   LibraryManifestController,
+  PrivateModeController,
   SharedSpaceController,
   StorageMigrationController,
   UserGroupController,
@@ -149,6 +153,7 @@ export const galleryRepositories = [
   DataSaverVideoRepository,
   VideoFaceRepository,
   PersonCoverRepository,
+  PrivateModeRepository,
 ];
 
 export const galleryServices = [
@@ -170,6 +175,7 @@ export const galleryServices = [
   LibraryManifestService,
   PersonCoverService,
   PetDetectionService,
+  PrivateModeService,
   SpatialSceneService,
   DataSaverVideoService,
   PetRecognitionService,

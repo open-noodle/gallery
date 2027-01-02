@@ -1,6 +1,7 @@
 <script lang="ts">
   import { initInput } from '#lib/actions/focus.ts';
   import UserAvatar from '#lib/components/shared-components/UserAvatar.svelte';
+  import PrivateShareNotice from '#lib/gallery/private-mode/PrivateShareNotice.svelte';
   import { createQuery } from '#lib/queries/client.ts';
   import { searchUsersQuery } from '#lib/queries/user.query.ts';
   import { normalizeSearchString } from '#lib/utils/string-utils.ts';
@@ -17,6 +18,8 @@
     onAddUsers: (users: UserResponseDto[]) => Promise<boolean | undefined>;
     usersQuery?: typeof searchUsersQuery;
     onClose: () => void;
+    /** Gallery: the album being shared, for the notice of the private photos it leaves out. */
+    albumId?: string;
   };
 
   let search = $state('');
@@ -27,6 +30,7 @@
     onAddUsers,
     usersQuery = searchUsersQuery,
     onClose,
+    albumId,
   }: Props = $props();
 
   const query = createQuery(usersQuery);
@@ -119,6 +123,7 @@
   disabled={selectedUsers.size === 0}
   {onClose}
 >
+  {#if albumId}<PrivateShareNotice {albumId} kind="users" />{/if}
   {#if query.isPending}
     <div class="flex w-full place-content-center place-items-center">
       <LoadingSpinner />

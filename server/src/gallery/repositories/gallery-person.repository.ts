@@ -4,7 +4,18 @@ import { jsonObjectFrom } from 'kysely/helpers/postgres';
 import { InjectKysely } from 'nestjs-kysely';
 import { DummyValue, GenerateSql } from 'src/decorators.js';
 import { AssetFileType, AssetVisibility, SourceType } from 'src/enum.js';
+import { notPrivateFor, type PrivateViewer } from 'src/gallery/utils/asset-private.js';
 import { identityFavorite, reconcileIdentityFavorites } from 'src/gallery/utils/identity-favorite.js';
+import {
+  faceArea,
+  hiddenSpacePersonCounts,
+  notPrivateSql,
+  spacePersonNotOnlyPrivate,
+  spacePersonViewerFaceId,
+  viewerAssetCount,
+  viewerFaceCount,
+  type PrivateViewerOption,
+} from 'src/gallery/utils/person-private.js';
 import {
   clearOrphanPersonIdentity,
   personIdentityId,
@@ -14,6 +25,7 @@ import {
   setPersonIdentity,
   writePersonSidecars,
 } from 'src/gallery/utils/person-sidecar.js';
+import { notPrivateWhere } from 'src/gallery/utils/private-where.js';
 import { type PeopleFaceStatisticsOptions } from 'src/repositories/person.repository.js';
 import { DB } from 'src/schema/index.js';
 import { PersonTable } from 'src/schema/tables/person.table.js';
@@ -65,6 +77,13 @@ export interface RepresentativeFaceListOptions {
   hasElevatedPermission?: boolean;
   /** The caller. A face reached only through the person's identity is listed only if the caller can read its asset (#1317). */
   viewerId: string;
+  /** Private mode: faces on photos this viewer may see; the unlocked owner's private photos included. */
+  privateViewer?: PrivateViewer;
+  /**
+  `largest` puts the biggest face first, then the newest photo: the stand-in picture of a person whose chosen face the
+  caller can't see (specs/2026-12-27-private-mode-design.md, "Counts and covers"). Default: newest photo first.
+  */
+  order?: 'newest' | 'largest';
 }
 
 export interface RepresentativeFaceUpdateOptions {
@@ -72,6 +91,8 @@ export interface RepresentativeFaceUpdateOptions {
   assetFaceId: string;
   /** See RepresentativeFaceListOptions.viewerId. */
   viewerId: string;
+  /** See RepresentativeFaceListOptions.privateViewer. */
+  privateViewer?: PrivateViewer;
 }
 
 /**
@@ -127,12 +148,75 @@ export class GalleryPersonRepository {
   constructor(@InjectKysely() private db: Kysely<DB>) {}
 
   /**
+  Private mode: of `personIds`, the space people `privateViewer` may not see: they have faces, and every one is on a
+  photo hidden from that viewer (specs/2026-12-27-private-mode-design.md, "Counts and covers").
+  */
+  @GenerateSql({ params: [[DummyValue.UUID], { userId: DummyValue.UUID, sessionId: DummyValue.UUID }] })
+  async getSpacePeopleHiddenFor(personIds: string[], privateViewer?: PrivateViewer): Promise<Set<string>> {
+    if (personIds.length === 0) {
+      return new Set();
+    }
+    const rows = await this.db
+      .selectFrom('shared_space_person')
+      .select('shared_space_person.id')
+      .where('shared_space_person.id', 'in', personIds)
+      .where((eb) => eb.not(spacePersonNotOnlyPrivate(eb, privateViewer)))
+      .execute();
+    return new Set(rows.map(({ id }) => id));
+  }
+
+  /** The photo a face is on, in any state (trashed, offline, the face hidden or deleted); undefined with no face. */
+  @GenerateSql({ params: [DummyValue.UUID] })
+  async getFaceAssetIdAnyState(assetFaceId: string): Promise<string | undefined> {
+    const row = await this.db
+      .selectFrom('asset_face')
+      .select('asset_face.assetId')
+      .where('asset_face.id', '=', assetFaceId)
+      .executeTakeFirst();
+    return row?.assetId;
+  }
+
+  /**
+  Private mode: a space person's counts and face as `privateViewer` sees them (`hiddenSpacePersonCounts`), for the
+  REST responses. No viewer: the strict form.
+  */
+  @GenerateSql({ params: [[DummyValue.UUID], { userId: DummyValue.UUID, sessionId: DummyValue.UUID }] })
+  async getSpacePersonViewerFields(
+    personIds: string[],
+    privateViewer?: PrivateViewer,
+  ): Promise<Map<string, { faceCount: number; assetCount: number; representativeFaceId: string | null }>> {
+    if (personIds.length === 0) {
+      return new Map();
+    }
+    const rows = await this.db
+      .selectFrom('shared_space_person')
+      .leftJoin(
+        (eb) => hiddenSpacePersonCounts(eb, privateViewer, { personIds }).as('hidden'),
+        (join) => join.onRef('hidden.personId', '=', 'shared_space_person.id'),
+      )
+      .select(['shared_space_person.id', viewerFaceCount.as('faceCount'), viewerAssetCount.as('assetCount')])
+      .select((eb) => spacePersonViewerFaceId(eb, privateViewer))
+      .where('shared_space_person.id', 'in', personIds)
+      .execute();
+    return new Map(
+      rows.map(({ id, faceCount, assetCount, representativeFaceId }) => [
+        id,
+        { faceCount: Number(faceCount), assetCount: Number(assetCount), representativeFaceId },
+      ]),
+    );
+  }
+
+  /**
   Photo counts for the owner-only people list (#1232), counted like the People page's grouped list
   (`FaceIdentityRepository` asset_counts): distinct live timeline assets with a visible face of the
   person. People with no such asset are absent from the map.
   */
   @GenerateSql({ params: [DummyValue.UUID, [DummyValue.UUID]] })
-  async getOwnedPersonAssetCounts(ownerId: string, personGroupIds: string[]): Promise<Map<string, number>> {
+  async getOwnedPersonAssetCounts(
+    ownerId: string,
+    personGroupIds: string[],
+    { privateViewer }: PrivateViewerOption = {},
+  ): Promise<Map<string, number>> {
     if (personGroupIds.length === 0) {
       return new Map();
     }
@@ -148,6 +232,7 @@ export class GalleryPersonRepository {
       .where('asset.deletedAt', 'is', null)
       .where('asset.isOffline', 'is', false)
       .where('asset.visibility', '=', AssetVisibility.Timeline)
+      .where((eb) => notPrivateFor(eb, privateViewer))
       .groupBy('asset_face.personGroupId')
       .execute();
 
@@ -432,6 +517,7 @@ export class GalleryPersonRepository {
       .executeTakeFirstOrThrow();
   }
 
+  /** Private mode: faces on photos `privateViewer` may see, so the unlocked owner may choose a private one. */
   @GenerateSql({ params: [{ personId: DummyValue.UUID, take: 50, skip: 0, viewerId: DummyValue.UUID }] })
   getRepresentativeFaces(options: RepresentativeFaceListOptions) {
     return this.db
@@ -472,6 +558,7 @@ export class GalleryPersonRepository {
         ),
       )
       .where((eb) => identityFaceReadableBy(eb, options.viewerId))
+      .where(notPrivateWhere(options.privateViewer, 'asset_face.assetId'))
       .$if(!options.hasElevatedPermission, (qb) => qb.where('asset.visibility', '!=', AssetVisibility.Locked))
       .$if(!!options.scope, (qb) =>
         qb.where((eb) =>
@@ -492,6 +579,7 @@ export class GalleryPersonRepository {
           ]),
         ),
       )
+      .$if(options.order === 'largest', (qb) => qb.orderBy(faceArea, 'desc'))
       .orderBy('asset.fileCreatedAt', 'desc')
       .orderBy('asset_face.id')
       .offset(options.skip)
@@ -504,7 +592,13 @@ export class GalleryPersonRepository {
   first. A hidden space person publishes nothing. When several spaces hold the person, a named profile wins.
   */
   @GenerateSql({ params: [{ viewerId: DummyValue.UUID, personIds: [DummyValue.UUID], spaceId: DummyValue.UUID }] })
-  async getSpaceMetadataForViewer(input: { viewerId: string; personIds: string[]; spaceId?: string }) {
+  async getSpaceMetadataForViewer(input: {
+    viewerId: string;
+    personIds: string[];
+    spaceId?: string;
+    /** Private mode: the space shows the person only through a face on a photo this viewer may see. */
+    privateViewer?: PrivateViewer;
+  }) {
     const metadata = new Map<
       string,
       { name: string; birthDate: string | null; spacePersonId: string; spaceId: string }
@@ -533,8 +627,10 @@ export class GalleryPersonRepository {
       .select(
         sql<string>`COALESCE(NULLIF(shared_space_person_alias.alias, ''), shared_space_person.name, '')`.as('name'),
       )
+      .innerJoin('asset', 'asset.id', 'asset_face.assetId')
       .where('asset_face.personGroupId', 'in', input.personIds)
       .where('asset_face.deletedAt', 'is', null)
+      .where(notPrivateWhere(input.privateViewer, 'asset_face.assetId'))
       .where('shared_space_person.isHidden', '=', false)
       .$if(!!input.spaceId, (qb) => qb.where('shared_space_person.spaceId', '=', input.spaceId!))
       .orderBy('asset_face.personGroupId')
@@ -552,6 +648,7 @@ export class GalleryPersonRepository {
     return metadata;
   }
 
+  /** Private mode: as getRepresentativeFaces, a face on a photo `privateViewer` may see. */
   @GenerateSql({ params: [{ personId: DummyValue.UUID, assetFaceId: DummyValue.UUID, viewerId: DummyValue.UUID }] })
   getRepresentativeFaceForUpdate(options: RepresentativeFaceUpdateOptions) {
     return this.db
@@ -575,6 +672,7 @@ export class GalleryPersonRepository {
       .where('person.personGroupId', '=', options.personId)
       .where('asset_face.id', '=', options.assetFaceId)
       .where((eb) => identityFaceReadableBy(eb, options.viewerId))
+      .where(notPrivateWhere(options.privateViewer, 'asset_face.assetId'))
       .where('asset_face.deletedAt', 'is', null)
       .where('asset_face.isVisible', '=', true)
       .where('asset.deletedAt', 'is', null)
@@ -612,6 +710,7 @@ export class GalleryPersonRepository {
           AND "asset"."visibility" IN (${sql.join(peopleAssetVisibilities)})
           AND "asset_face"."deletedAt" IS NULL
           AND "asset_face"."isVisible" = true
+          AND ${notPrivateSql(options.privateViewer)}
       ),
       "eligible_people" AS (
         SELECT
@@ -662,6 +761,7 @@ export class GalleryPersonRepository {
           AND "asset"."visibility" IN (${sql.join(peopleAssetVisibilities)})
           AND "asset_face"."deletedAt" IS NULL
           AND "asset_face"."isVisible" = true
+          AND ${notPrivateSql(options.privateViewer)}
       ),
       "person_face_counts" AS (
         SELECT

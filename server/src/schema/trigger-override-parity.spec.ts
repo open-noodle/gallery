@@ -100,3 +100,16 @@ describe('asset_favorite_delete_audit trigger parity (#763, migration 1794000000
     expect(migrationSource('1794000000000-AddAssetFavoriteTables.ts')).toContain(expected);
   });
 });
+
+describe('private mode trigger parity (migrations 1802400000000 and 1802410000000)', () => {
+  it.each([
+    ['asset_private_delete_audit', '1802400000000-AddPrivateMode.ts'],
+    ['user_pin_code_private_lock', '1802400000000-AddPrivateMode.ts'],
+    ['asset_live_photo_private', '1802400000000-AddPrivateMode.ts'],
+    ['asset_private_stand_in_update', '1802410000000-AddPrivateStandInTouch.ts'],
+    ['asset_private_stand_in_delete', '1802410000000-AddPrivateStandInTouch.ts'],
+    ['asset_private_stand_in_deleted', '1802410000000-AddPrivateStandInTouch.ts'],
+  ])('generates %s byte-identical to the statement %s executed', (name, migration) => {
+    expect(migrationSource(migration)).toContain(overrideSql(`trigger_${name}`));
+  });
+});

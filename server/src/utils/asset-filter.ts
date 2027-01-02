@@ -2,6 +2,7 @@ import { Expression, Kysely, SelectQueryBuilder, SqlBool, expressionBuilder, sql
 import type { AssetAspectClass } from 'src/enum.js';
 import { ASPECT_CLASS_QUALIFIED_SQL } from 'src/gallery/utils/aspect-class-sql.js';
 import { withLibraryView } from 'src/gallery/utils/library-view.js';
+import { notPrivateWhere } from 'src/gallery/utils/private-where.js';
 import { hasUnidentifiedPeople, type UnidentifiedPeopleViewer } from 'src/gallery/utils/unidentified-people.js';
 import type { AssetSearchBuilderOptions } from 'src/repositories/search.repository.js';
 import { DB } from 'src/schema/index.js';
@@ -143,26 +144,35 @@ export function withAssetFilter<T extends SelectQueryBuilder<DB, any, any>>(
 /**
 Upstream search (`searchAssetBuilderLegacy`) with its taken range swapped for this module's, so
 search results agree with the timeline, suggestions and facets, and narrowed to the timeline's
-library view (#1038). Everything else stays upstream.
+library view (#1038) and to the private check (private mode; `privateViewer` comes from resolveViewerScope, and
+without it no private photo is returned). Everything else stays upstream.
 A stock or third-party client (`upstreamTakenRange`, set by resolveViewerScope) builds its range from
 device-local instants for upstream's inclusive `fileCreatedAt` bounds, so it gets upstream's builder unchanged.
 */
 export function searchAssetBuilderWithLocalTaken(
   kysely: Kysely<DB>,
   options: AssetSearchBuilderOptions &
-    Pick<ViewerScope, 'upstreamTakenRange'> &
+    Pick<ViewerScope, 'upstreamTakenRange' | 'privateViewer'> &
     Pick<AssetFilter, 'aspectClasses' | 'hasUnidentifiedPeople'>,
 ) {
   const libraryView = { ...options, callerId: options.authUserId };
-  const { aspectClasses, hasUnidentifiedPeople, authUserId, spaceId, timelineSpaceIds, albumIds } = options;
-  const galleryFilter = { aspectClasses, hasUnidentifiedPeople, authUserId, spaceId, timelineSpaceIds, albumIds };
-  if (options.upstreamTakenRange) {
-    return withLibraryView(withAssetFilter(searchAssetBuilderLegacy(kysely, options), galleryFilter), libraryView);
-  }
-  const query = withAssetFilter(searchAssetBuilderLegacy(kysely, without(options, 'takenAfter', 'takenBefore')), {
-    takenAfter: options.takenAfter,
-    takenBefore: options.takenBefore,
-    ...galleryFilter,
-  });
-  return withLibraryView(query, libraryView);
+  const { aspectClasses, hasUnidentifiedPeople, authUserId, spaceId, timelineSpaceIds, albumIds, privateViewer } =
+    options;
+  const galleryFilter = {
+    aspectClasses,
+    hasUnidentifiedPeople,
+    authUserId,
+    spaceId,
+    timelineSpaceIds,
+    albumIds,
+    privateViewer,
+  };
+  const query = options.upstreamTakenRange
+    ? withAssetFilter(searchAssetBuilderLegacy(kysely, options), galleryFilter)
+    : withAssetFilter(searchAssetBuilderLegacy(kysely, without(options, 'takenAfter', 'takenBefore')), {
+        takenAfter: options.takenAfter,
+        takenBefore: options.takenBefore,
+        ...galleryFilter,
+      });
+  return withLibraryView(query, libraryView).where(notPrivateWhere(options.privateViewer));
 }

@@ -22,6 +22,7 @@ import { AuthDto } from 'src/dtos/auth.dto.js';
 import { AssetEditAction } from 'src/dtos/editing.dto.js';
 import { AssetVisibility, SourceType } from 'src/enum.js';
 import { personSidecarColumns } from 'src/gallery/utils/person-sidecar.js';
+import { AccessRepository } from 'src/repositories/access.repository.js';
 import { AssetEditRepository } from 'src/repositories/asset-edit.repository.js';
 import { AssetRepository } from 'src/repositories/asset.repository.js';
 import { DatabaseRepository } from 'src/repositories/database.repository.js';
@@ -1304,6 +1305,8 @@ describe('attach propagates to the owner, but only for the attached identity (F-
 // rotate a member's asset, making a rotated preview a likely path rather than an exotic one.
 describe('createSpaceAssetFace', () => {
   const realRepos = [
+    // private mode: the service refuses a photo hidden from the caller through access.assetPrivate
+    AccessRepository,
     FacePersonVerdictRepository,
     SharedSpaceRepository,
     FaceIdentityRepository,
@@ -1481,6 +1484,8 @@ describe('createSpaceAssetFace', () => {
 // opposite conventions, and every crop in the editor's panel cut from the wrong region.
 describe('getSpaceAssetFaces coordinate space', () => {
   const realRepos = [
+    // private mode: the service refuses a photo hidden from the caller through access.assetPrivate
+    AccessRepository,
     FacePersonVerdictRepository,
     SharedSpaceRepository,
     FaceIdentityRepository,
@@ -1603,6 +1608,8 @@ describe('getSpaceAssetFaces coordinate space', () => {
 // implementation that forgets the check would pass F-18 and fail only F-19.
 describe('deleteSpaceAssetFace', () => {
   const realRepos = [
+    // private mode: the service refuses a photo hidden from the caller through access.assetPrivate
+    AccessRepository,
     FacePersonVerdictRepository,
     SharedSpaceRepository,
     FaceIdentityRepository,

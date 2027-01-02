@@ -21,6 +21,7 @@ import {
   QueueName,
   StorageFolder,
 } from 'src/enum.js';
+import { PROCESSING } from 'src/gallery/utils/asset-private.js';
 import {
   getTemplateLibraryRoot,
   isManualOnlyTemplateMove,
@@ -355,7 +356,7 @@ export class StorageTemplateService extends BaseService {
           albumName = album.albumName || null;
 
           if (this.template.needsAlbumMetadata) {
-            const [metadata] = await this.albumRepository.getMetadataForIds([album.id]);
+            const [metadata] = await this.albumRepository.getMetadataForIds([album.id], { privateViewer: PROCESSING });
             albumStartDate = metadata?.startDate || null;
             albumEndDate = metadata?.endDate || null;
           }

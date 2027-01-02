@@ -8,6 +8,7 @@
   import Logo from '#lib/components/shared-components/Logo.svelte';
   import NotificationPanel from '#lib/components/shared-components/navigation-bar/NotificationPanel.svelte';
   import SkipLink from '#lib/elements/SkipLink.svelte';
+  import PrivateModeLockRing from '#lib/gallery/private-mode/PrivateModeLockRing.svelte';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
   import { globalSearchManager } from '#lib/managers/global-search-manager.svelte.ts';
   import { createQuery } from '#lib/queries/client.ts';
@@ -199,6 +200,7 @@
           />
         {/if}
 
+        <PrivateModeLockRing />
         <ThemeButton />
 
         <div

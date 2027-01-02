@@ -49,6 +49,9 @@
       "isImage": [
         true
       ],
+      "isPrivate": [
+        false
+      ],
       "isTrashed": [
         false
       ],

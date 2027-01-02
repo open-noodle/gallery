@@ -19,6 +19,7 @@ import {
   GenerateSql,
 } from 'src/decorators.js';
 import { assetOwnerTagIds } from 'src/gallery/utils/asset-owner-tags.js';
+import { notPrivateWhere } from 'src/gallery/utils/private-where.js';
 import { LoggingRepository } from 'src/repositories/logging.repository.js';
 import { DB } from 'src/schema/index.js';
 import { TagAssetTable } from 'src/schema/tables/tag-asset.table.js';
@@ -86,7 +87,8 @@ export class TagRepository {
   }
 
   // The tag explorer lists tags for assets a user can actually see: their own tags, plus tags on any
-  // asset shared with them through a space they are a member of (issue #647).
+  // asset shared with them through a space they are a member of (issue #647). Private mode: another
+  // member's tag is listed only through a photo that is not private.
   private ownedOrSpaceAccessible(eb: ExpressionBuilder<DB, 'tag'>, userId: string) {
     return eb.or([
       eb('tag.userId', '=', asUuid(userId)),
@@ -95,7 +97,8 @@ export class TagRepository {
           .selectFrom('tag_asset')
           .innerJoin('asset', 'asset.id', 'tag_asset.assetId')
           .whereRef('tag_asset.tagId', '=', 'tag.id')
-          .where((eb) => sharedWithViewer(eb, { scope: { memberUserId: userId }, albumTimelineGate: 'none' })),
+          .where((eb) => sharedWithViewer(eb, { scope: { memberUserId: userId }, albumTimelineGate: 'none' }))
+          .where(notPrivateWhere(undefined)),
       ),
     ]);
   }

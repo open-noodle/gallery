@@ -4,7 +4,16 @@ import { jsonArrayFrom } from 'kysely/helpers/postgres';
 import { InjectKysely } from 'nestjs-kysely';
 import { columns } from 'src/database.js';
 import { DummyValue, GenerateSql } from 'src/decorators.js';
+import type { PrivateViewer } from 'src/gallery/utils/asset-private.js';
+import { notPrivateWhere } from 'src/gallery/utils/private-where.js';
 import { projectedDuration } from 'src/gallery/utils/projected-duration.js';
+import {
+  shownStack,
+  shownStacks,
+  stackHoldingAsset,
+  stackPrivateFlags,
+  stackShownBy,
+} from 'src/gallery/utils/stack-stand-in.js';
 import { DB } from 'src/schema/index.js';
 import { StackTable } from 'src/schema/tables/stack.table.js';
 import { asUuid, withDefaultVisibility } from 'src/utils/database.js';
@@ -20,7 +29,12 @@ export interface StackSearch {
 // caller and the stack's ownerId are always the same user; still passed explicitly rather than
 // read off the entity, per the slice 1 caller-id convention). Optional and only used to project
 // `isFavoriteForUser` onto each stack asset for mapAsset (via stack.dto.ts's mapStack).
-const withAssets = (eb: ExpressionBuilder<DB, 'stack'>, withTags = false, authUserId?: string) => {
+const withAssets = (
+  eb: ExpressionBuilder<DB, 'stack'>,
+  withTags = false,
+  authUserId?: string,
+  privateViewer?: PrivateViewer,
+) => {
   return jsonArrayFrom(
     eb
       .selectFrom('asset')
@@ -59,6 +73,7 @@ const withAssets = (eb: ExpressionBuilder<DB, 'stack'>, withTags = false, authUs
       )
       .where('asset.deletedAt', 'is', null)
       .whereRef('asset.stackId', '=', 'stack.id')
+      .where(notPrivateWhere(privateViewer))
       .$call(withDefaultVisibility)
       .orderBy('asset.fileCreatedAt', 'asc'),
   ).as('assets');
@@ -71,23 +86,34 @@ export class StackRepository {
   @GenerateSql(
     { params: [{ ownerId: DummyValue.UUID }] },
     { name: 'with authUserId', params: [{ ownerId: DummyValue.UUID }, DummyValue.UUID] },
+    {
+      name: 'with privateViewer',
+      params: [{ ownerId: DummyValue.UUID }, DummyValue.UUID, { userId: DummyValue.UUID, sessionId: DummyValue.UUID }],
+    },
   )
-  search(query: StackSearch, authUserId?: string) {
+  search(query: StackSearch, authUserId?: string, privateViewer?: PrivateViewer) {
     return this.db
       .selectFrom('stack')
       .selectAll('stack')
-      .select((eb) => withAssets(eb, false, authUserId))
+      .select((eb) => withAssets(eb, false, authUserId, privateViewer))
+      .select((eb) => stackPrivateFlags(eb, privateViewer))
       .where('stack.ownerId', '=', query.ownerId)
-      .$if(!!query.primaryAssetId, (eb) => eb.where('stack.primaryAssetId', '=', query.primaryAssetId!))
-      .execute();
+      .$if(!!query.primaryAssetId, (eb) => eb.where((eb) => stackHoldingAsset(eb, query.primaryAssetId!)))
+      .execute()
+      .then((stacks) => shownStacks(stacks, query.primaryAssetId));
   }
 
-  async create(entity: Omit<Insertable<StackTable>, 'primaryAssetId'>, assetIds: string[], authUserId?: string) {
+  async create(
+    entity: Omit<Insertable<StackTable>, 'primaryAssetId'>,
+    assetIds: string[],
+    authUserId?: string,
+    privateViewer?: PrivateViewer,
+  ) {
     return this.db.transaction().execute(async (tx) => {
       const stacks = await tx
         .selectFrom('stack')
         .where('stack.ownerId', '=', entity.ownerId)
-        .where('stack.primaryAssetId', 'in', assetIds)
+        .where((eb) => stackShownBy(eb, assetIds, privateViewer))
         .select('stack.id')
         .select((eb) =>
           jsonArrayFrom(
@@ -140,7 +166,7 @@ export class StackRepository {
       return tx
         .selectFrom('stack')
         .selectAll('stack')
-        .select((eb) => withAssets(eb, false, authUserId))
+        .select((eb) => withAssets(eb, false, authUserId, privateViewer))
         .where('id', '=', newRecord.id)
         .executeTakeFirstOrThrow();
     });
@@ -155,24 +181,28 @@ export class StackRepository {
     await this.db.deleteFrom('stack').where('id', 'in', ids).execute();
   }
 
-  update(id: string, entity: Updateable<StackTable>, authUserId?: string) {
+  update(id: string, entity: Updateable<StackTable>, authUserId?: string, privateViewer?: PrivateViewer) {
     return this.db
       .updateTable('stack')
       .set(entity)
       .where('id', '=', asUuid(id))
       .returningAll('stack')
-      .returning((eb) => withAssets(eb, true, authUserId))
-      .executeTakeFirstOrThrow();
+      .returning((eb) => withAssets(eb, true, authUserId, privateViewer))
+      .returning((eb) => stackPrivateFlags(eb, privateViewer))
+      .executeTakeFirstOrThrow()
+      .then((stack) => shownStack(stack) ?? stack);
   }
 
   @GenerateSql({ params: [DummyValue.UUID] }, { name: 'with authUserId', params: [DummyValue.UUID, DummyValue.UUID] })
-  getById(id: string, authUserId?: string) {
+  getById(id: string, authUserId?: string, privateViewer?: PrivateViewer) {
     return this.db
       .selectFrom('stack')
       .selectAll()
-      .select((eb) => withAssets(eb, true, authUserId))
+      .select((eb) => withAssets(eb, true, authUserId, privateViewer))
+      .select((eb) => stackPrivateFlags(eb, privateViewer))
       .where('id', '=', asUuid(id))
-      .executeTakeFirst();
+      .executeTakeFirst()
+      .then((stack) => shownStack(stack));
   }
 
   @GenerateSql({ params: [DummyValue.UUID, DummyValue.UUID] })

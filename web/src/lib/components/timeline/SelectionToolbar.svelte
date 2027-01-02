@@ -12,6 +12,7 @@
   import ArchiveAction from '#lib/gallery/actions/ArchiveAction.svelte';
   import FavoriteAction from '#lib/gallery/actions/FavoriteAction.svelte';
   import type { OnArchive, OnFavorite } from '#lib/gallery/actions/on-archive.ts';
+  import PrivateMarkMenuItems from '#lib/gallery/private-mode/PrivateMarkMenuItems.svelte';
   import AlbumStackBulkActions from '#lib/gallery/stack/AlbumStackBulkActions.svelte';
   import ChangeDate from '#lib/gallery/timeline/actions/ChangeDateAction.svelte';
   import ChangeDescription from '#lib/gallery/timeline/actions/ChangeDescriptionAction.svelte';
@@ -276,6 +277,7 @@
       {/if}
       {#if caps.canSetVisibility}
         <ArchiveAction menuItem unarchive={assetInteraction.isAllArchived} {onArchive} />
+        <PrivateMarkMenuItems />
         {#if onVisibilitySet}
           <SetVisibilityAction menuItem {onVisibilitySet} />
         {/if}

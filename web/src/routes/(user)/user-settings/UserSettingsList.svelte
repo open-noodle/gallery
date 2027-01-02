@@ -2,6 +2,7 @@
   import SettingAccordion from '#lib/components/shared-components/settings/SettingAccordion.svelte';
   import GroupSettings from '#lib/components/user-settings-page/group-settings.svelte';
   import { OpenQueryParam, QueryParameter } from '#lib/constants.ts';
+  import PrivateModeSettings from '#lib/gallery/private-mode/PrivateModeSettings.svelte';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
   import { createPreloadedQuery } from '#lib/queries/client.ts';
   import { getUserConfigQuery } from '#lib/queries/config-user.query.ts';
@@ -158,6 +159,8 @@
 >
   <PinCodeSettings />
 </SettingAccordion>
+
+<PrivateModeSettings />
 
 <SettingAccordion
   icon={mdiKeyOutline}

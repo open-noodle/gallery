@@ -160,7 +160,7 @@ seed() {
   # Media is generated with the server image's own ffmpeg; distinct sizes keep checksums distinct.
   local media=$STATE_DIR/media
   mkdir -p "$media"
-  for size in 64x48 80x60 96x72 112x84 128x96 144x108 160x120; do
+  for size in 64x48 80x60 96x72 112x84 128x96 144x108 160x120 176x132; do
     docker exec server ffmpeg -loglevel error -y -f lavfi -i "testsrc=size=$size" -frames:v 1 "/tmp/$size.jpg"
     docker cp "server:/tmp/$size.jpg" "$media/$size.jpg"
   done
@@ -230,6 +230,24 @@ seed() {
   partner_link_id=$(api POST /shared-links "$owner" "{\"type\":\"INDIVIDUAL\",\"assetIds\":[\"$partner_photo\"]}" | jq -r .id)
   partner_link=$(api GET "/shared-links/$partner_link_id" "$owner" | jq -r .key)
   psql_q "INSERT INTO shared_link_asset (\"sharedLinkId\", \"assetId\") VALUES ('$partner_link_id', '$partner_archived')" >/dev/null
+
+  # A private photo, in an album of the owner's and on a plain link of theirs. Gallery shows it to neither; Immich has
+  # no private mode, so the revert moves it to the owner's Locked Folder and takes it out of both
+  # (scripts/revert-to-immich.sql, 0b; specs/2026-12-27-private-mode-design.md).
+  local private_photo private_album private_link_id private_link
+  private_photo=$(upload "$owner" "$media/176x132.jpg")
+  private_album=$(api POST /albums "$owner" "{\"albumName\":\"Private album\",\"assetIds\":[\"$private_photo\"]}" | jq -r .id)
+  private_link_id=$(api POST /shared-links "$owner" "{\"type\":\"INDIVIDUAL\",\"assetIds\":[\"$private_photo\"]}" | jq -r .id)
+  private_link=$(api GET "/shared-links/$private_link_id" "$owner" | jq -r .key)
+  [ "$(status GET "/assets/$private_photo?key=$private_link")" = 200 ] ||
+    fail "seed: the link does not serve the photo before it is private, so the check below would prove nothing"
+  api POST /auth/pin-code "$owner" '{"pinCode":"123456"}' >/dev/null
+  api PUT /private-mode "$owner" '{"enabled":true}' >/dev/null
+  api PUT /assets/private "$owner" "{\"ids\":[\"$private_photo\"],\"isPrivate\":true}" >/dev/null
+  [ "$(psql_q "SELECT count(*) FROM asset_private WHERE \"assetId\" = '$private_photo'")" = 1 ] ||
+    fail "seed: marking did not write asset_private"
+  [ "$(status GET "/assets/$private_photo?key=$private_link")" != 200 ] ||
+    fail "seed: Gallery's link still serves the private photo"
 
   # Album links the owner made from the space: to the member's album (no album role), to member
   # albums shared with the owner as editor and as viewer, and to the owner's own album.
@@ -332,6 +350,9 @@ VIEWER_ALBUM=$viewer_album
 PARTNER_PHOTO=$partner_photo
 PARTNER_ARCHIVED=$partner_archived
 PARTNER_LINK=$partner_link
+PRIVATE_PHOTO=$private_photo
+PRIVATE_ALBUM=$private_album
+PRIVATE_LINK=$private_link
 PHOTO_A_SHA=$(sha1sum "$media/64x48.jpg" | cut -d' ' -f1)
 EOF
   echo "::notice::seed: Gallery data written"
@@ -402,7 +423,11 @@ stock_assert() {
   local bucket
   bucket=$(api GET '/timeline/bucket?timeBucket=2024-01-01&visibility=timeline' "$owner")
   check stock 'timeline holds the owner photos and video' \
-    "$(jq -c '[.id[]] | sort' <<<"$bucket")" "$(jq -nc --arg a "$PHOTO_A" --arg b "$PHOTO_B" --arg v "$VIDEO" '[$a, $b, $v] | sort')"
+    "$(jq -c '[.id[]] | sort' <<<"$bucket")" \
+    "$(jq -nc --arg a "$PHOTO_A" --arg b "$PHOTO_B" --arg v "$VIDEO" --arg p "$PRIVATE_PHOTO" '[$a, $b, $v, $p] | sort')"
+  # Unreverted, stock Immich can't see private mode: the private photo is an ordinary one (the design's table of
+  # clients), which is why the switch-back guide asks for the revert, and why the trial boot is only a trial.
+  check stock 'private photo is ordinary to stock Immich' "$(status GET "/assets/$PRIVATE_PHOTO?key=$PRIVATE_LINK")" 200
   check stock 'timeline favorites' "$(jq -c '[.id as $ids | .isFavorite | to_entries[] | select(.value) | $ids[.key]]' <<<"$bucket")" "[\"$PHOTO_A\"]"
   check stock 'timeline video duration' \
     "$(jq -r --arg v "$VIDEO" '.duration[.id | index($v)]' <<<"$bucket")" "$ORIGINAL_DURATION"
@@ -483,6 +508,9 @@ gallery_assert() {
   check gallery 'depth map kept' "$(psql_q "SELECT count(*) FROM asset_spatial_scene WHERE \"assetId\" = '$PHOTO_A'")" 1
   check gallery 'video face frame kept' "$(psql_q "
     SELECT count(*) FROM asset_face_video_frame v JOIN asset_face f ON f.id = v.\"faceId\" WHERE f.\"assetId\" = '$VIDEO'")" 1
+  check gallery 'private photo still private' "$(psql_q "SELECT count(*) FROM asset_private WHERE \"assetId\" = '$PRIVATE_PHOTO'")" 1
+  check gallery 'private photo hidden from its link again' \
+    "$([ "$(status GET "/assets/$PRIVATE_PHOTO?key=$PRIVATE_LINK")" != 200 ] && echo yes)" yes
   check gallery 'rule memory kept' "$(psql_q "SELECT count(*) FROM memory WHERE type = 'rule'")" 1
   check gallery 'plugin row kept' "$(psql_q "SELECT id FROM plugin WHERE name = 'gallery-core' AND enabled")" "$(cat "$STATE_DIR/plugin-id")"
   check gallery 'plugin workflow step kept' "$(psql_q "
@@ -559,6 +587,13 @@ assert() {
   check assert 'stock favorite toggle works' "$(api PUT "/assets/$PHOTO_B" "$owner" '{"isFavorite":true}' | jq -r .isFavorite)" true
   check assert 'stock unfavorite works' "$(api PUT "/assets/$PHOTO_B" "$owner" '{"isFavorite":false}' | jq -r .isFavorite)" false
 
+  check assert 'private photo moved to the Locked Folder' "$(psql_q "SELECT visibility FROM asset WHERE id = '$PRIVATE_PHOTO'")" locked
+  check assert 'private photo out of its album' \
+    "$(psql_q "SELECT count(*) FROM album_asset WHERE \"albumId\" = '$PRIVATE_ALBUM' AND \"assetId\" = '$PRIVATE_PHOTO'")" 0
+  check assert 'private photo out of its link' "$(psql_q "SELECT count(*) FROM shared_link_asset WHERE \"assetId\" = '$PRIVATE_PHOTO'")" 0
+  check assert 'stock link does not serve the private photo' \
+    "$([ "$(status GET "/assets/$PRIVATE_PHOTO?key=$PRIVATE_LINK")" != 200 ] && echo yes)" yes
+  check assert 'private-mode tables removed' "$(psql_q "SELECT to_regclass('public.asset_private') IS NULL")" t
   check assert 'pet person removed' "$(psql_q "SELECT count(*) FROM person WHERE name = 'Revert Pet'")" 0
   check assert 'pet faces removed' "$(psql_q "SELECT count(*) FROM asset_face WHERE \"assetId\" = '$PHOTO_B'")" 0
   check assert 'human face kept' "$(psql_q "SELECT count(*) FROM asset_face f JOIN person p ON p.\"personGroupId\" = f.\"personGroupId\" WHERE p.name = 'Revert Human'")" 1

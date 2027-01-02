@@ -6,6 +6,7 @@ import {
   type FilterState,
 } from '#lib/components/filter-panel/filter-panel.ts';
 import { QueryParameter } from '#lib/constants.ts';
+import { privateMode } from '#lib/gallery/private-mode/private-mode.svelte.ts';
 import { featureFlagsManager } from '#lib/managers/feature-flags-manager.svelte.ts';
 import SearchAddAllToCollectionModal from '#lib/modals/SearchAddAllToCollectionModal.svelte';
 import type { SearchTerms } from '#lib/services/search.service.ts';
@@ -122,14 +123,19 @@ export class MapFilterController {
     });
 
     // Fetch time buckets for the temporal picker
+    // Both read the lock too: a lock or an unlock changes which photos the map may show.
     $effect(() => {
+      void privateMode.viewVersion;
       void getTimeBuckets(this.#timeBucketOptions).then((buckets) => {
         this.timeBuckets = buckets.map((b) => ({ timeBucket: b.timeBucket, count: b.count }));
       });
     });
 
     // Debounced marker fetch when filters change
-    $effect(() => this.#fetchMarkers());
+    $effect(() => {
+      void privateMode.viewVersion;
+      this.#fetchMarkers();
+    });
 
     $effect(() => {
       const nextFilterSearch = withoutAtParam(page.url.search);

@@ -190,6 +190,7 @@ export class TimelineMonth {
         id: bucketAssets.id[i],
         visibility: bucketAssets.visibility[i],
         isFavorite: bucketAssets.isFavorite[i],
+        isPrivate: bucketAssets.isPrivate?.[i],
         isImage: bucketAssets.isImage[i],
         isTrashed: bucketAssets.isTrashed[i],
         isVideo: !bucketAssets.isImage[i],

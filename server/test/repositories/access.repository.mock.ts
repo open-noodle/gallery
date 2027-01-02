@@ -115,5 +115,15 @@ export const newAccessRepositoryMock = (): IAccessRepositoryMock => {
       checkMemberAccess: vitest.fn().mockResolvedValue(new Set()),
       checkTagAccess: vitest.fn().mockResolvedValue(new Set()),
     },
+
+    assetPrivate: {
+      isMarked: vitest.fn().mockResolvedValue(false),
+      isAlbumPhotoFor: vitest.fn().mockResolvedValue(true),
+      getLinkAssetIdsSeenBy: vitest.fn().mockResolvedValue(new Set()),
+      getDeniedIds: vitest.fn().mockResolvedValue(new Set()),
+      getPrivatePushRecipients: vitest
+        .fn()
+        .mockResolvedValue({ privateIds: new Set(), ownedIds: new Set(), sessionIds: [] }),
+    },
   };
 };

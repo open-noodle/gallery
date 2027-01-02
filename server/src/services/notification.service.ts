@@ -22,6 +22,8 @@ import {
   Permission,
   QueueName,
 } from 'src/enum.js';
+import { albumCoverForEveryone } from 'src/gallery/utils/album-private.js';
+import { clientSendAsset } from 'src/gallery/utils/private-outbound.js';
 import { EmailTemplate } from 'src/repositories/email.repository.js';
 import type { ArgOf } from 'src/repositories/event.repository.js';
 import { Resource } from 'src/resource-paths.js';
@@ -222,9 +224,11 @@ export class NotificationService extends BaseService {
     const [asset] = await this.assetRepository.getByIdsWithAllRelationsButStacks([assetId], userId);
     if (asset) {
       // userId is the owner (MetadataService emits asset.ownerId), so the owner's projection is the recipient's favorite.
-      this.websocketRepository.clientSend(
+      await clientSendAsset(
+        { access: this.accessRepository, websocket: this.websocketRepository },
         'on_asset_update',
         userId,
+        assetId,
         mapAsset({ ...asset, isFavoriteForUser: asset.isFavorite }, { auth: { user: { id: userId } } as AuthDto }),
       );
     }
@@ -544,14 +548,17 @@ export class NotificationService extends BaseService {
   }
 
   private async getAlbumThumbnailAttachment(album: {
+    id: string;
     albumThumbnailAssetId: string | null;
   }): Promise<EmailImageAttachment | undefined> {
-    if (!album.albumThumbnailAssetId) {
+    // Private mode: an email is read outside any session, so a private cover gives way to a photo everyone sees.
+    const albumThumbnailAssetId = await albumCoverForEveryone(this.accessRepository, this.spaceAlbumRepository, album);
+    if (!albumThumbnailAssetId) {
       return;
     }
 
     const albumThumbnailFiles = await this.assetJobRepository.getAlbumThumbnailFiles(
-      album.albumThumbnailAssetId,
+      albumThumbnailAssetId,
       AssetFileType.Thumbnail,
     );
 

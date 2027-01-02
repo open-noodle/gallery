@@ -11,6 +11,9 @@ import {
   SharedSpacePersonFaceSync,
   SharedSpacePersonSync,
 } from 'src/gallery/repositories/space-people-sync.repository.js';
+import { albumCoverFor, spaceCoverForSync, spaceCropForSync } from 'src/gallery/utils/cover-stand-in.js';
+import { spaceSyncGate, syncNotPrivate, syncNotPrivateUnlessOwn } from 'src/gallery/utils/private-sync.js';
+import { isShownStackPrimary, syncFoldedStackIdColumns, syncStackColumnsOn } from 'src/gallery/utils/stack-stand-in.js';
 import {
   BaseSync,
   type SyncBackfillOptions,
@@ -82,6 +85,7 @@ export class GallerySyncRepository {
   sharedSpacePersonAlias: SharedSpacePersonAliasSync;
   faceIdentityFavorite: FaceIdentityFavoriteSync;
   personIdentity: PersonIdentitySync;
+  assetPrivate: AssetPrivateSync;
 
   constructor(@InjectKysely() private db: Kysely<DB>) {
     this.assetFavorite = new AssetFavoriteSync(this.db);
@@ -108,6 +112,7 @@ export class GallerySyncRepository {
     this.sharedSpacePersonAlias = new SharedSpacePersonAliasSync(this.db);
     this.faceIdentityFavorite = new FaceIdentityFavoriteSync(this.db);
     this.personIdentity = new PersonIdentitySync(this.db);
+    this.assetPrivate = new AssetPrivateSync(this.db);
   }
 }
 
@@ -119,6 +124,14 @@ export class GallerySyncRepository {
 // cross-user re-sync of the underlying asset (see AssetSync.getUpserts in sync.repository.ts and
 // SharedSpaceAssetSync below, both of which resolve isFavorite via a read-only correlated EXISTS and never
 // write here).
+// Private mode's unmark tombstones, which the phone apps' private stream reads once they learn private mode (PR 4);
+// until then only pruned (specs/2026-12-27-private-mode-design.md, "Sync").
+class AssetPrivateSync extends BaseSync {
+  cleanupAuditTable(daysAgo: number) {
+    return this.auditCleanup('asset_private_audit', daysAgo);
+  }
+}
+
 class AssetFavoriteSync extends BaseSync {
   @GenerateSql({ params: [dummyQueryOptions], stream: true })
   getDeletes(options: SyncQueryOptions) {
@@ -135,8 +148,10 @@ class AssetFavoriteSync extends BaseSync {
   @GenerateSql({ params: [dummyQueryOptions], stream: true })
   getUpserts(options: SyncQueryOptions) {
     return this.upsertQuery('asset_favorite', options)
+      .innerJoin('asset', 'asset.id', 'asset_favorite.assetId')
       .select(['asset_favorite.assetId', 'asset_favorite.updateId'])
       .where('asset_favorite.userId', '=', options.userId)
+      .where(syncNotPrivateUnlessOwn(options.userId, 'asset_favorite.assetId', 'asset.ownerId'))
       .stream();
   }
 }
@@ -163,8 +178,6 @@ const SHARED_SPACE_SYNC_COLUMNS = [
   'shared_space.description',
   'shared_space.color',
   'shared_space.createdById',
-  'shared_space.thumbnailAssetId',
-  'shared_space.thumbnailCropY',
   'shared_space.faceRecognitionEnabled',
   'shared_space.petsEnabled',
   'shared_space.lastActivityAt',
@@ -210,10 +223,14 @@ export class SharedSpaceSync extends BaseSync {
 
   @GenerateSql({ params: [dummyQueryOptions], stream: true })
   getUpserts(options: SyncQueryOptions) {
-    return this.upsertQuery('shared_space', options)
-      .where('shared_space.id', 'in', (eb) => accessibleSpaces(eb, options.userId))
-      .select(SHARED_SPACE_SYNC_COLUMNS)
-      .stream();
+    return (
+      this.upsertQuery('shared_space', options)
+        .where('shared_space.id', 'in', (eb) => accessibleSpaces(eb, options.userId))
+        .select(SHARED_SPACE_SYNC_COLUMNS)
+        // Private mode: the stand-in for a cover the phone may not have, uncropped (src/gallery/utils/cover-stand-in.ts).
+        .select((eb) => [spaceCoverForSync(eb).as('thumbnailAssetId'), spaceCropForSync(eb).as('thumbnailCropY')])
+        .stream()
+    );
   }
 }
 
@@ -276,11 +293,11 @@ export class SharedSpaceAssetSync extends BaseSync {
     return (
       this.backfillQuery('shared_space_asset', options)
         .innerJoin('asset', 'asset.id', 'shared_space_asset.assetId')
-        .select(columns.syncSharedSpaceAsset)
+        .select(syncFoldedStackIdColumns(columns.syncSharedSpaceAsset))
         .select((eb) => favoriteExistsFor(eb, userId).as('isFavorite'))
         .select('shared_space_asset.updateId')
         .where('shared_space_asset.spaceId', '=', spaceId)
-        .where((eb) => spaceVisibilityGate(eb))
+        .where((eb) => spaceSyncGate(eb))
         // M-2: never backfill a trashed asset's metadata/thumbhash/EXIF to a space member. getUpdates
         // stays unfiltered — that's the device-purge convergence channel (asset.updateId bump rides through).
         .where('asset.deletedAt', 'is', null)
@@ -299,11 +316,11 @@ export class SharedSpaceAssetSync extends BaseSync {
     return (
       this.upsertQuery('shared_space_asset', options)
         .innerJoin('asset', 'asset.id', 'shared_space_asset.assetId')
-        .select(columns.syncSharedSpaceAsset)
+        .select(syncFoldedStackIdColumns(columns.syncSharedSpaceAsset))
         .select((eb) => favoriteExistsFor(eb, userId).as('isFavorite'))
         .select('shared_space_asset.updateId')
         .where('shared_space_asset.spaceId', 'in', (eb) => accessibleSpaces(eb, options.userId))
-        .where((eb) => spaceVisibilityGate(eb))
+        .where((eb) => spaceSyncGate(eb))
         // M-2: getCreates must not introduce a trashed asset a device didn't already have (getUpdates is the
         // convergence channel for state changes on already-known assets).
         .where('asset.deletedAt', 'is', null)
@@ -321,12 +338,12 @@ export class SharedSpaceAssetSync extends BaseSync {
     const userId = options.userId;
     return this.upsertQuery('asset', options)
       .innerJoin('shared_space_asset', 'shared_space_asset.assetId', 'asset.id')
-      .select(columns.syncSharedSpaceAsset)
+      .select(syncFoldedStackIdColumns(columns.syncSharedSpaceAsset))
       .select((eb) => favoriteExistsFor(eb, userId).as('isFavorite'))
       .select('asset.updateId')
       .where('shared_space_asset.updateId', '<=', sharedSpaceToAssetAck.updateId)
       .where('shared_space_asset.spaceId', 'in', (eb) => accessibleSpaces(eb, options.userId))
-      .where((eb) => spaceVisibilityGate(eb))
+      .where((eb) => spaceSyncGate(eb))
       .stream();
   }
   // Note: shared_space_asset_audit cleanup is owned by SharedSpaceToAssetSync below,
@@ -343,7 +360,7 @@ export class SharedSpaceAssetExifSync extends BaseSync {
         .select(columns.syncAssetExif)
         .select('shared_space_asset.updateId')
         .where('shared_space_asset.spaceId', '=', spaceId)
-        .where((eb) => spaceVisibilityGate(eb))
+        .where((eb) => spaceSyncGate(eb))
         // M-2: never backfill a trashed asset's metadata/thumbhash/EXIF to a space member. getUpdates
         // stays unfiltered — that's the device-purge convergence channel (asset.updateId bump rides through).
         .where('asset.deletedAt', 'is', null)
@@ -360,7 +377,7 @@ export class SharedSpaceAssetExifSync extends BaseSync {
         .select(columns.syncAssetExif)
         .select('shared_space_asset.updateId')
         .where('shared_space_asset.spaceId', 'in', (eb) => accessibleSpaces(eb, options.userId))
-        .where((eb) => spaceVisibilityGate(eb))
+        .where((eb) => spaceSyncGate(eb))
         // M-2: getCreates must not introduce a trashed asset a device didn't already have (getUpdates is the
         // convergence channel for state changes on already-known assets).
         .where('asset.deletedAt', 'is', null)
@@ -377,7 +394,7 @@ export class SharedSpaceAssetExifSync extends BaseSync {
       .select('asset_exif.updateId')
       .where('shared_space_asset.updateId', '<=', sharedSpaceToAssetAck.updateId)
       .where('shared_space_asset.spaceId', 'in', (eb) => accessibleSpaces(eb, options.userId))
-      .where((eb) => spaceVisibilityGate(eb))
+      .where((eb) => spaceSyncGate(eb))
       .stream();
   }
 }
@@ -402,7 +419,7 @@ export class SharedSpaceToAssetSync extends BaseSync {
         .where('shared_space_asset.spaceId', '=', spaceId)
         // correctness-1/security-6: flat visibility gate — never stream a link row for a
         // Hidden/Locked asset (matches the SharedSpaceAssetSync content sibling; converges on restore).
-        .where((eb) => spaceVisibilityGate(eb))
+        .where((eb) => spaceSyncGate(eb))
         // M-2: don't backfill a link row for a trashed asset either (getUpserts stays the convergence channel).
         .where('asset.deletedAt', 'is', null)
         .stream()
@@ -440,7 +457,7 @@ export class SharedSpaceToAssetSync extends BaseSync {
         .where('shared_space_asset.spaceId', 'in', (eb) => accessibleSpaces(eb, options.userId))
         // correctness-1/security-6: flat visibility gate — a restore's updateId bump must not re-add a
         // now-Hidden asset after the delete tombstone (resurrection); also blocks the metadata leak.
-        .where((eb) => spaceVisibilityGate(eb))
+        .where((eb) => spaceSyncGate(eb))
         .stream()
     );
   }
@@ -565,7 +582,7 @@ export class LibraryAssetSync extends BaseSync {
   getBackfill(options: SyncBackfillOptions, libraryId: string, userId: string) {
     return (
       this.backfillQuery('asset', options)
-        .select(columns.syncLibraryAsset)
+        .select(syncFoldedStackIdColumns(columns.syncLibraryAsset))
         .select((eb) => favoriteExistsFor(eb, userId).as('isFavorite'))
         .select('asset.updateId')
         .where('asset.libraryId', '=', libraryId)
@@ -577,6 +594,8 @@ export class LibraryAssetSync extends BaseSync {
             eb.and([spaceVisibilityGate(eb), eb('asset.deletedAt', 'is', null)]),
           ]),
         )
+        // Private mode: the owner too; their phones get the row as hidden from AssetSync.
+        .where(syncNotPrivate('asset.id'))
         .stream()
     );
   }
@@ -594,12 +613,13 @@ export class LibraryAssetSync extends BaseSync {
   getUpserts(options: SyncQueryOptions) {
     const userId = options.userId;
     return this.upsertQuery('asset', options)
-      .select(columns.syncLibraryAsset)
+      .select(syncFoldedStackIdColumns(columns.syncLibraryAsset))
       .select((eb) => favoriteExistsFor(eb, userId).as('isFavorite'))
       .select('asset.updateId')
       .where('asset.libraryId', 'is not', null)
       .where('asset.libraryId', 'in', (eb) => accessibleLibraries(eb, userId))
       .where((eb) => eb.or([eb('asset.ownerId', '=', userId), spaceVisibilityGate(eb)]))
+      .where(syncNotPrivate('asset.id'))
       .stream();
   }
 
@@ -691,6 +711,8 @@ export class LibraryAssetExifSync extends BaseSync {
             eb.and([spaceVisibilityGate(eb), eb('asset.deletedAt', 'is', null)]),
           ]),
         )
+        // Private mode: the owner too; their phones get the row as hidden from AssetSync.
+        .where(syncNotPrivate('asset.id'))
         .stream()
     );
   }
@@ -711,6 +733,7 @@ export class LibraryAssetExifSync extends BaseSync {
       .where('asset.libraryId', 'is not', null)
       .where('asset.libraryId', 'in', (eb) => accessibleLibraries(eb, options.userId))
       .where((eb) => eb.or([eb('asset.ownerId', '=', options.userId), spaceVisibilityGate(eb)]))
+      .where(syncNotPrivate('asset_exif.assetId'))
       .stream();
   }
 }
@@ -819,7 +842,8 @@ export class SharedSpaceAlbumSync extends BaseSync {
         'album.description',
         'album.createdAt',
         'album.updatedAt',
-        'album.albumThumbnailAssetId as thumbnailAssetId',
+        // Private mode: the stand-in for a cover the phone may not have (src/gallery/utils/cover-stand-in.ts).
+        (eb) => albumCoverFor(eb, undefined).as('thumbnailAssetId'),
         'album.isActivityEnabled',
         'album.order',
         'album.updateId',
@@ -1034,7 +1058,7 @@ class SharedSpaceAlbumToAssetSync extends BaseSync {
       .where('album_asset.updateId', '<=', beforeUpdateId)
       .$if(!!afterUpdateId, (qb) => qb.where('album_asset.updateId', '>', afterUpdateId!))
       // correctness-1/security-6: flat visibility gate — never backfill a Hidden/Locked asset's link.
-      .where((eb) => spaceVisibilityGate(eb))
+      .where((eb) => spaceSyncGate(eb))
       // M-2: don't backfill a link row for a trashed album asset either (getUpserts stays convergence).
       .where('asset.deletedAt', 'is', null);
 
@@ -1052,7 +1076,7 @@ class SharedSpaceAlbumToAssetSync extends BaseSync {
       .where('album_space_asset.updateId', '<', nowId)
       .where('album_space_asset.updateId', '<=', beforeUpdateId)
       .$if(!!afterUpdateId, (qb) => qb.where('album_space_asset.updateId', '>', afterUpdateId!))
-      .where((eb) => spaceVisibilityGate(eb))
+      .where((eb) => spaceSyncGate(eb))
       // #764/§8.3: only members of the space this contribution was made via may receive it.
       .where((eb) => contributionVisibleToMember(eb, userId))
       // M-2: don't backfill a link row for a trashed contributed asset either (getUpserts stays convergence).
@@ -1124,7 +1148,7 @@ class SharedSpaceAlbumToAssetSync extends BaseSync {
       .$if(!!ack, (qb) => qb.where('album_asset.updateId', '>', ack!.updateId))
       // correctness-1/security-6: flat visibility gate — a restore's updateId bump must not re-add a
       // now-Hidden asset after the delete tombstone (resurrection); also blocks the metadata leak.
-      .where((eb) => spaceVisibilityGate(eb));
+      .where((eb) => spaceSyncGate(eb));
 
     const contributedArm = options.trx
       .unwrap()
@@ -1140,7 +1164,7 @@ class SharedSpaceAlbumToAssetSync extends BaseSync {
       .where('album_space_asset.albumId', 'in', (eb) => accessibleSpaceAlbums(eb, userId))
       .where('album_space_asset.updateId', '<', nowId)
       .$if(!!ack, (qb) => qb.where('album_space_asset.updateId', '>', ack!.updateId))
-      .where((eb) => spaceVisibilityGate(eb))
+      .where((eb) => spaceSyncGate(eb))
       // #764/§8.3: only members of the space this contribution was made via may receive it.
       .where((eb) => contributionVisibleToMember(eb, userId));
 
@@ -1176,7 +1200,7 @@ class SharedSpaceAlbumAssetSync extends BaseSync {
       .selectFrom('album_asset')
       .innerJoin('asset', 'asset.id', 'album_asset.assetId')
       .innerJoin('album', 'album.id', 'album_asset.albumId')
-      .select(columns.syncAlbumAsset)
+      .select(syncFoldedStackIdColumns(columns.syncAlbumAsset))
       .select((eb) => favoriteExistsFor(eb, userId).as('isFavorite'))
       .select('album_asset.updateId')
       .where('album_asset.albumId', '=', albumId)
@@ -1184,7 +1208,7 @@ class SharedSpaceAlbumAssetSync extends BaseSync {
       .where('album_asset.updateId', '<', nowId)
       .where('album_asset.updateId', '<=', beforeUpdateId)
       .$if(!!afterUpdateId, (qb) => qb.where('album_asset.updateId', '>', afterUpdateId!))
-      .where((eb) => spaceVisibilityGate(eb))
+      .where((eb) => spaceSyncGate(eb))
       // M-2: never backfill a trashed owner-arm album asset to a space member either.
       .where('asset.deletedAt', 'is', null);
 
@@ -1194,7 +1218,7 @@ class SharedSpaceAlbumAssetSync extends BaseSync {
       .selectFrom('album_space_asset')
       .innerJoin('asset', 'asset.id', 'album_space_asset.assetId')
       .innerJoin('album', 'album.id', 'album_space_asset.albumId')
-      .select(columns.syncAlbumAsset)
+      .select(syncFoldedStackIdColumns(columns.syncAlbumAsset))
       .select((eb) => favoriteExistsFor(eb, userId).as('isFavorite'))
       .select('album_space_asset.updateId')
       .where('album_space_asset.albumId', '=', albumId)
@@ -1202,7 +1226,7 @@ class SharedSpaceAlbumAssetSync extends BaseSync {
       .where('album_space_asset.updateId', '<', nowId)
       .where('album_space_asset.updateId', '<=', beforeUpdateId)
       .$if(!!afterUpdateId, (qb) => qb.where('album_space_asset.updateId', '>', afterUpdateId!))
-      .where((eb) => spaceVisibilityGate(eb))
+      .where((eb) => spaceSyncGate(eb))
       // #764/§8.3: only members of the space this contribution was made via may receive it.
       .where((eb) => contributionVisibleToMember(eb, userId))
       // M-2: never backfill a trashed contributed asset's metadata/thumbhash/EXIF to a space member.
@@ -1221,7 +1245,7 @@ class SharedSpaceAlbumAssetSync extends BaseSync {
       .selectFrom('asset')
       .innerJoin('album_asset', 'album_asset.assetId', 'asset.id')
       .innerJoin('shared_space_album_user', 'shared_space_album_user.albumId', 'album_asset.albumId')
-      .select(columns.syncAlbumAsset)
+      .select(syncFoldedStackIdColumns(columns.syncAlbumAsset))
       .select((eb) => favoriteExistsFor(eb, userId).as('isFavorite'))
       .select('asset.updateId')
       .where('asset.updateId', '<', nowId)
@@ -1229,7 +1253,7 @@ class SharedSpaceAlbumAssetSync extends BaseSync {
       .where('album_asset.updateId', '<=', albumToAssetAck.updateId) // Ensure we only send updates for assets that the client already knows about
       .where('shared_space_album_user.userId', '=', userId)
       .where('album_asset.albumId', 'in', (eb) => accessibleSpaceAlbums(eb, userId))
-      .where((eb) => spaceVisibilityGate(eb));
+      .where((eb) => spaceSyncGate(eb));
 
     // album_space_asset arm — cross-owner contributions (#764). Mechanical mirror keyed on updateId.
     const contributedArm = options.trx
@@ -1237,7 +1261,7 @@ class SharedSpaceAlbumAssetSync extends BaseSync {
       .selectFrom('asset')
       .innerJoin('album_space_asset', 'album_space_asset.assetId', 'asset.id')
       .innerJoin('shared_space_album_user', 'shared_space_album_user.albumId', 'album_space_asset.albumId')
-      .select(columns.syncAlbumAsset)
+      .select(syncFoldedStackIdColumns(columns.syncAlbumAsset))
       .select((eb) => favoriteExistsFor(eb, userId).as('isFavorite'))
       .select('asset.updateId')
       .where('asset.updateId', '<', nowId)
@@ -1245,7 +1269,7 @@ class SharedSpaceAlbumAssetSync extends BaseSync {
       .where('album_space_asset.updateId', '<=', albumToAssetAck.updateId)
       .where('shared_space_album_user.userId', '=', userId)
       .where('album_space_asset.albumId', 'in', (eb) => accessibleSpaceAlbums(eb, userId))
-      .where((eb) => spaceVisibilityGate(eb))
+      .where((eb) => spaceSyncGate(eb))
       // #764/§8.3: only members of the space this contribution was made via may receive it.
       .where((eb) => contributionVisibleToMember(eb, userId));
 
@@ -1262,14 +1286,14 @@ class SharedSpaceAlbumAssetSync extends BaseSync {
       .selectFrom('album_asset')
       .innerJoin('asset', 'asset.id', 'album_asset.assetId')
       .innerJoin('shared_space_album_user', 'shared_space_album_user.albumId', 'album_asset.albumId')
-      .select(columns.syncAlbumAsset)
+      .select(syncFoldedStackIdColumns(columns.syncAlbumAsset))
       .select((eb) => favoriteExistsFor(eb, userId).as('isFavorite'))
       .select('album_asset.updateId')
       .where('shared_space_album_user.userId', '=', userId)
       .where('album_asset.albumId', 'in', (eb) => accessibleSpaceAlbums(eb, userId))
       .where('album_asset.updateId', '<', nowId)
       .$if(!!ack, (qb) => qb.where('album_asset.updateId', '>', ack!.updateId))
-      .where((eb) => spaceVisibilityGate(eb))
+      .where((eb) => spaceSyncGate(eb))
       // M-2: getCreates must not introduce a trashed owner-arm album asset a device didn't already have.
       .where('asset.deletedAt', 'is', null);
 
@@ -1279,14 +1303,14 @@ class SharedSpaceAlbumAssetSync extends BaseSync {
       .selectFrom('album_space_asset')
       .innerJoin('asset', 'asset.id', 'album_space_asset.assetId')
       .innerJoin('shared_space_album_user', 'shared_space_album_user.albumId', 'album_space_asset.albumId')
-      .select(columns.syncAlbumAsset)
+      .select(syncFoldedStackIdColumns(columns.syncAlbumAsset))
       .select((eb) => favoriteExistsFor(eb, userId).as('isFavorite'))
       .select('album_space_asset.updateId')
       .where('shared_space_album_user.userId', '=', userId)
       .where('album_space_asset.albumId', 'in', (eb) => accessibleSpaceAlbums(eb, userId))
       .where('album_space_asset.updateId', '<', nowId)
       .$if(!!ack, (qb) => qb.where('album_space_asset.updateId', '>', ack!.updateId))
-      .where((eb) => spaceVisibilityGate(eb))
+      .where((eb) => spaceSyncGate(eb))
       // #764/§8.3: only members of the space this contribution was made via may receive it.
       .where((eb) => contributionVisibleToMember(eb, userId))
       // M-2: getCreates must not introduce a trashed contributed asset a device didn't already have.
@@ -1320,7 +1344,7 @@ class SharedSpaceAlbumAssetExifSync extends BaseSync {
       .where('album_asset.updateId', '<', nowId)
       .where('album_asset.updateId', '<=', beforeUpdateId)
       .$if(!!afterUpdateId, (qb) => qb.where('album_asset.updateId', '>', afterUpdateId!))
-      .where((eb) => spaceVisibilityGate(eb))
+      .where((eb) => spaceSyncGate(eb))
       // M-2: never backfill a trashed owner-arm album asset to a space member either.
       .where('asset.deletedAt', 'is', null);
 
@@ -1338,7 +1362,7 @@ class SharedSpaceAlbumAssetExifSync extends BaseSync {
       .where('album_space_asset.updateId', '<', nowId)
       .where('album_space_asset.updateId', '<=', beforeUpdateId)
       .$if(!!afterUpdateId, (qb) => qb.where('album_space_asset.updateId', '>', afterUpdateId!))
-      .where((eb) => spaceVisibilityGate(eb))
+      .where((eb) => spaceSyncGate(eb))
       // #764/§8.3: only members of the space this contribution was made via may receive it.
       .where((eb) => contributionVisibleToMember(eb, userId))
       // M-2: never backfill a trashed contributed asset's metadata/thumbhash/EXIF to a space member.
@@ -1365,7 +1389,7 @@ class SharedSpaceAlbumAssetExifSync extends BaseSync {
       .where('album_asset.updateId', '<=', albumToAssetAck.updateId) // Ensure we only send exif updates for assets that the client already knows about
       .where('shared_space_album_user.userId', '=', userId)
       .where('album_asset.albumId', 'in', (eb) => accessibleSpaceAlbums(eb, userId))
-      .where((eb) => spaceVisibilityGate(eb));
+      .where((eb) => spaceSyncGate(eb));
 
     // album_space_asset arm — cross-owner contributions (#764). Mechanical mirror keyed on updateId.
     const contributedArm = options.trx
@@ -1381,7 +1405,7 @@ class SharedSpaceAlbumAssetExifSync extends BaseSync {
       .where('album_space_asset.updateId', '<=', albumToAssetAck.updateId)
       .where('shared_space_album_user.userId', '=', userId)
       .where('album_space_asset.albumId', 'in', (eb) => accessibleSpaceAlbums(eb, userId))
-      .where((eb) => spaceVisibilityGate(eb))
+      .where((eb) => spaceSyncGate(eb))
       // #764/§8.3: only members of the space this contribution was made via may receive it.
       .where((eb) => contributionVisibleToMember(eb, userId));
 
@@ -1405,7 +1429,7 @@ class SharedSpaceAlbumAssetExifSync extends BaseSync {
       .where('album_asset.albumId', 'in', (eb) => accessibleSpaceAlbums(eb, userId))
       .where('album_asset.updateId', '<', nowId)
       .$if(!!ack, (qb) => qb.where('album_asset.updateId', '>', ack!.updateId))
-      .where((eb) => spaceVisibilityGate(eb))
+      .where((eb) => spaceSyncGate(eb))
       // M-2: getCreates must not introduce a trashed owner-arm album asset a device didn't already have.
       .where('asset.deletedAt', 'is', null);
 
@@ -1422,7 +1446,7 @@ class SharedSpaceAlbumAssetExifSync extends BaseSync {
       .where('album_space_asset.albumId', 'in', (eb) => accessibleSpaceAlbums(eb, userId))
       .where('album_space_asset.updateId', '<', nowId)
       .$if(!!ack, (qb) => qb.where('album_space_asset.updateId', '>', ack!.updateId))
-      .where((eb) => spaceVisibilityGate(eb))
+      .where((eb) => spaceSyncGate(eb))
       // #764/§8.3: only members of the space this contribution was made via may receive it.
       .where((eb) => contributionVisibleToMember(eb, userId))
       // M-2: getCreates must not introduce a trashed contributed asset's EXIF a device didn't already have.
@@ -1464,13 +1488,14 @@ class SharedSpaceStackSync extends BaseSync {
     const stackArm = options.trx
       .unwrap()
       .selectFrom('stack')
-      .innerJoin('asset', 'asset.id', 'stack.primaryAssetId')
-      .select(columns.syncStack)
+      .innerJoin('asset', 'asset.stackId', 'stack.id')
+      .where(isShownStackPrimary)
+      .select(syncStackColumnsOn('asset.id'))
       .select('stack.updateId')
       .where('stack.updateId', '<', nowId)
       .$if(!!ack, (qb) => qb.where('stack.updateId', '>', ack!.updateId))
       .where('stack.ownerId', '!=', userId)
-      .where((eb) => spaceVisibilityGate(eb))
+      .where((eb) => spaceSyncGate(eb))
       .where((eb) =>
         eb.or(
           spaceAssetPathBranches(eb, {
@@ -1485,58 +1510,62 @@ class SharedSpaceStackSync extends BaseSync {
     const spaceArm = options.trx
       .unwrap()
       .selectFrom('shared_space_asset')
-      .innerJoin('stack', 'stack.primaryAssetId', 'shared_space_asset.assetId')
-      .innerJoin('asset', 'asset.id', 'stack.primaryAssetId')
-      .select(columns.syncStack)
+      .innerJoin('asset', 'asset.id', 'shared_space_asset.assetId')
+      .innerJoin('stack', 'stack.id', 'asset.stackId')
+      .where(isShownStackPrimary)
+      .select(syncStackColumnsOn('asset.id'))
       .select('shared_space_asset.updateId')
       .where('shared_space_asset.updateId', '<', nowId)
       .$if(!!ack, (qb) => qb.where('shared_space_asset.updateId', '>', ack!.updateId))
       .where('shared_space_asset.spaceId', 'in', (eb) => accessibleSpaces(eb, userId))
       .where('stack.ownerId', '!=', userId)
-      .where((eb) => spaceVisibilityGate(eb));
+      .where((eb) => spaceSyncGate(eb));
 
     const albumArm = options.trx
       .unwrap()
       .selectFrom('album_asset')
       .innerJoin('shared_space_album_user', 'shared_space_album_user.albumId', 'album_asset.albumId')
-      .innerJoin('stack', 'stack.primaryAssetId', 'album_asset.assetId')
-      .innerJoin('asset', 'asset.id', 'stack.primaryAssetId')
-      .select(columns.syncStack)
+      .innerJoin('asset', 'asset.id', 'album_asset.assetId')
+      .innerJoin('stack', 'stack.id', 'asset.stackId')
+      .where(isShownStackPrimary)
+      .select(syncStackColumnsOn('asset.id'))
       .select('album_asset.updateId')
       .where('album_asset.updateId', '<', nowId)
       .$if(!!ack, (qb) => qb.where('album_asset.updateId', '>', ack!.updateId))
       .where('shared_space_album_user.userId', '=', userId)
       .where('album_asset.albumId', 'in', (eb) => accessibleSpaceAlbums(eb, userId))
       .where('stack.ownerId', '!=', userId)
-      .where((eb) => spaceVisibilityGate(eb));
+      .where((eb) => spaceSyncGate(eb));
 
     const contributedArm = options.trx
       .unwrap()
       .selectFrom('album_space_asset')
       .innerJoin('shared_space_album_user', 'shared_space_album_user.albumId', 'album_space_asset.albumId')
-      .innerJoin('stack', 'stack.primaryAssetId', 'album_space_asset.assetId')
-      .innerJoin('asset', 'asset.id', 'stack.primaryAssetId')
-      .select(columns.syncStack)
+      .innerJoin('asset', 'asset.id', 'album_space_asset.assetId')
+      .innerJoin('stack', 'stack.id', 'asset.stackId')
+      .where(isShownStackPrimary)
+      .select(syncStackColumnsOn('asset.id'))
       .select('album_space_asset.updateId')
       .where('album_space_asset.updateId', '<', nowId)
       .$if(!!ack, (qb) => qb.where('album_space_asset.updateId', '>', ack!.updateId))
       .where('shared_space_album_user.userId', '=', userId)
       .where('album_space_asset.albumId', 'in', (eb) => accessibleSpaceAlbums(eb, userId))
       .where('stack.ownerId', '!=', userId)
-      .where((eb) => spaceVisibilityGate(eb))
+      .where((eb) => spaceSyncGate(eb))
       .where((eb) => contributionVisibleToMember(eb, userId));
 
     const libraryArm = options.trx
       .unwrap()
       .selectFrom('asset')
-      .innerJoin('stack', 'stack.primaryAssetId', 'asset.id')
-      .select(columns.syncStack)
+      .innerJoin('stack', 'stack.id', 'asset.stackId')
+      .where(isShownStackPrimary)
+      .select(syncStackColumnsOn('asset.id'))
       .select('asset.updateId')
       .where('asset.updateId', '<', nowId)
       .$if(!!ack, (qb) => qb.where('asset.updateId', '>', ack!.updateId))
       .where('asset.libraryId', 'in', (eb) => accessibleLibraries(eb, userId))
       .where('stack.ownerId', '!=', userId)
-      .where((eb) => spaceVisibilityGate(eb));
+      .where((eb) => spaceSyncGate(eb));
 
     return stackArm
       .union(spaceArm)
@@ -1550,13 +1579,14 @@ class SharedSpaceStackSync extends BaseSync {
   @GenerateSql({ params: [dummyBackfillOptions, DummyValue.UUID, DummyValue.UUID], stream: true })
   getSpaceBackfill(options: SyncBackfillOptions, spaceId: string, userId: string) {
     return this.backfillQuery('shared_space_asset', options)
-      .innerJoin('stack', 'stack.primaryAssetId', 'shared_space_asset.assetId')
-      .innerJoin('asset', 'asset.id', 'stack.primaryAssetId')
-      .select(columns.syncStack)
+      .innerJoin('asset', 'asset.id', 'shared_space_asset.assetId')
+      .innerJoin('stack', 'stack.id', 'asset.stackId')
+      .where(isShownStackPrimary)
+      .select(syncStackColumnsOn('asset.id'))
       .select('shared_space_asset.updateId')
       .where('shared_space_asset.spaceId', '=', spaceId)
       .where('stack.ownerId', '!=', userId)
-      .where((eb) => spaceVisibilityGate(eb))
+      .where((eb) => spaceSyncGate(eb))
       .stream();
   }
 
@@ -1568,9 +1598,10 @@ class SharedSpaceStackSync extends BaseSync {
       .unwrap()
       .selectFrom('album_asset')
       .innerJoin('album', 'album.id', 'album_asset.albumId')
-      .innerJoin('stack', 'stack.primaryAssetId', 'album_asset.assetId')
-      .innerJoin('asset', 'asset.id', 'stack.primaryAssetId')
-      .select(columns.syncStack)
+      .innerJoin('asset', 'asset.id', 'album_asset.assetId')
+      .innerJoin('stack', 'stack.id', 'asset.stackId')
+      .where(isShownStackPrimary)
+      .select(syncStackColumnsOn('asset.id'))
       .select('album_asset.updateId')
       .where('album_asset.albumId', '=', albumId)
       .where('album.deletedAt', 'is', null)
@@ -1578,15 +1609,16 @@ class SharedSpaceStackSync extends BaseSync {
       .where('album_asset.updateId', '<=', beforeUpdateId)
       .$if(!!afterUpdateId, (qb) => qb.where('album_asset.updateId', '>', afterUpdateId!))
       .where('stack.ownerId', '!=', userId)
-      .where((eb) => spaceVisibilityGate(eb));
+      .where((eb) => spaceSyncGate(eb));
 
     const contributedArm = options.trx
       .unwrap()
       .selectFrom('album_space_asset')
       .innerJoin('album', 'album.id', 'album_space_asset.albumId')
-      .innerJoin('stack', 'stack.primaryAssetId', 'album_space_asset.assetId')
-      .innerJoin('asset', 'asset.id', 'stack.primaryAssetId')
-      .select(columns.syncStack)
+      .innerJoin('asset', 'asset.id', 'album_space_asset.assetId')
+      .innerJoin('stack', 'stack.id', 'asset.stackId')
+      .where(isShownStackPrimary)
+      .select(syncStackColumnsOn('asset.id'))
       .select('album_space_asset.updateId')
       .where('album_space_asset.albumId', '=', albumId)
       .where('album.deletedAt', 'is', null)
@@ -1594,7 +1626,7 @@ class SharedSpaceStackSync extends BaseSync {
       .where('album_space_asset.updateId', '<=', beforeUpdateId)
       .$if(!!afterUpdateId, (qb) => qb.where('album_space_asset.updateId', '>', afterUpdateId!))
       .where('stack.ownerId', '!=', userId)
-      .where((eb) => spaceVisibilityGate(eb))
+      .where((eb) => spaceSyncGate(eb))
       .where((eb) => contributionVisibleToMember(eb, userId));
 
     return albumArm.union(contributedArm).orderBy('updateId', 'asc').stream();
@@ -1603,12 +1635,13 @@ class SharedSpaceStackSync extends BaseSync {
   @GenerateSql({ params: [dummyBackfillOptions, DummyValue.UUID, DummyValue.UUID], stream: true })
   getLibraryBackfill(options: SyncBackfillOptions, libraryId: string, userId: string) {
     return this.backfillQuery('asset', options)
-      .innerJoin('stack', 'stack.primaryAssetId', 'asset.id')
-      .select(columns.syncStack)
+      .innerJoin('stack', 'stack.id', 'asset.stackId')
+      .where(isShownStackPrimary)
+      .select(syncStackColumnsOn('asset.id'))
       .select('asset.updateId')
       .where('asset.libraryId', '=', libraryId)
       .where('stack.ownerId', '!=', userId)
-      .where((eb) => spaceVisibilityGate(eb))
+      .where((eb) => spaceSyncGate(eb))
       .stream();
   }
 }

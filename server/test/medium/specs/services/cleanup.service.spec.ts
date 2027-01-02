@@ -3,6 +3,7 @@ import { AssetStatus, CleanupQueue, JobName, JobStatus } from 'src/enum.js';
 import { CleanupRepository } from 'src/gallery/repositories/cleanup.repository.js';
 import { CleanupService } from 'src/gallery/services/cleanup.service.js';
 import { CLEANUP_QUALITY_VERSION, CLEANUP_SCREENSHOT_VERSION } from 'src/gallery/utils/cleanup.js';
+import { AccessRepository } from 'src/repositories/access.repository.js';
 import { AssetRepository } from 'src/repositories/asset.repository.js';
 import { ConfigRepository } from 'src/repositories/config.repository.js';
 import { DatabaseRepository } from 'src/repositories/database.repository.js';
@@ -22,7 +23,7 @@ const setup = () => {
   const { sut, ctx } = newMediumService(CleanupService, {
     database: defaultDatabase,
     // Config + system metadata: commit reads `trash.enabled` to choose soft- or force-delete.
-    real: [AssetRepository, CleanupRepository, ConfigRepository, SystemMetadataRepository],
+    real: [AccessRepository, AssetRepository, CleanupRepository, ConfigRepository, SystemMetadataRepository],
     mock: [EventRepository, JobRepository, LoggingRepository],
   });
 

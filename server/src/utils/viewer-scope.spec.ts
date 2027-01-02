@@ -336,9 +336,11 @@ describe('resolveViewerScope', () => {
     async ({ surface, request, elevated, hidden, noSpaces, queriesSpaces, queriesMemberSpaces, people, expected }) => {
       const { repos, sharedSpaceRepository, faceIdentityRepository } = setup({ hidden, noSpaces });
 
-      const scope = await resolveViewerScope(repos, authFor(elevated), surface, request);
+      const auth = authFor(elevated);
+      const scope = await resolveViewerScope(repos, auth, surface, request);
 
-      expect(scope).toEqual(expected);
+      // Private mode: every surface carries the session viewer for the private check.
+      expect(scope).toEqual({ ...expected, privateViewer: { userId, sessionId: auth.session!.id } });
       expect(sharedSpaceRepository.getSpaceIdsForTimeline).toHaveBeenCalledTimes(queriesSpaces ? 1 : 0);
       expect(sharedSpaceRepository.getAllMemberSpaceIds).toHaveBeenCalledTimes(queriesMemberSpaces ? 1 : 0);
       if (people) {

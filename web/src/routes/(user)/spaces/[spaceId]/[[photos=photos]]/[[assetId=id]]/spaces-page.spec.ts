@@ -2,6 +2,7 @@ import TestWrapper from '#lib/components/TestWrapper.svelte';
 import type { FilterState } from '#lib/components/filter-panel/filter-panel.ts';
 import { reactivePageMock as mockPage } from '#lib/gallery/__mocks__/reactive-page.mock.svelte.ts';
 import { sdkMock } from '#lib/gallery/__mocks__/sdk.mock.ts';
+import { privateMode } from '#lib/gallery/private-mode/private-mode.svelte.ts';
 import { spaceUiManager } from '#lib/managers/space-ui-manager.svelte.ts';
 import type { TimelineAsset } from '#lib/managers/timeline-manager/types.ts';
 import { lang } from '#lib/stores/preferences.store.ts';
@@ -294,6 +295,16 @@ describe('Spaces page search URL state', () => {
       hasAssetsNotInAlbum: true,
     });
     sdkMock.getSearchSuggestions.mockResolvedValue([]);
+  });
+
+  // The new-photos count counts the unlocked owner's private photos, and the page keeps the Space it loaded.
+  it('fetches the Space again when a lock or an unlock changes what it counts', async () => {
+    await renderPage();
+    sdkMock.getSpace.mockClear();
+
+    privateMode.reloadViews();
+
+    await expect.poll(() => sdkMock.getSpace.mock.calls).toEqual([[{ id: 'space-1' }]]);
   });
 
   it('renders search results from q without a local search input', async () => {

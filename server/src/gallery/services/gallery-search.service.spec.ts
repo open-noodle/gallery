@@ -262,6 +262,20 @@ describe(GallerySearchService.name, () => {
 
       expect(mocks.smartFacet.getSearchOptions).toHaveBeenCalledTimes(3);
     });
+
+    it.each([
+      ['locked', undefined, false],
+      ['unlocked', { expiresAt: null }, true],
+    ])('computes a %s key with the private viewer only when unlocked', async (_label, unlock, withViewer) => {
+      const session = AuthFactory.from().session().build();
+      const viewer = { userId: session.user.id, sessionId: session.session!.id };
+      vi.mocked(sut.resolveViewerScope).mockResolvedValue({ visibility: 'not-locked', privateViewer: viewer });
+      mocks.privateMode.getUnlock.mockResolvedValue(unlock);
+
+      await sut.getSearchOptions(session, { dimensions: ['total'] });
+
+      expect(browse().timeline.privateViewer).toEqual(withViewer ? viewer : undefined);
+    });
   });
 
   describe('rejected combinations (same messages as the existing search endpoints)', () => {

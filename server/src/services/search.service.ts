@@ -32,6 +32,7 @@ import {
   TagSuggestionRequestDto,
   TagSuggestionResponseDto,
 } from 'src/gallery/dtos/search.dto.js';
+import { PrivateViewer, privateViewer, privateViewerArgs } from 'src/gallery/utils/private-where.js';
 import { assertGallerySearchScope } from 'src/gallery/utils/search-scope.js';
 import { AssetSearchScope } from 'src/repositories/search.repository.js';
 import { BaseService } from 'src/services/base.service.js';
@@ -69,6 +70,7 @@ type ResolvedSmartSearch = {
     userIds?: string[];
     callerId?: string;
     authUserId: string;
+    privateViewer?: PrivateViewer;
     timelineSpaceIds?: string[];
     // #763: the widened space scope the hasFavorites facet runs under — see the note where it is
     // resolved in resolveSmartSearch. Declared here so it survives the trip to the repository
@@ -95,12 +97,14 @@ export class SearchService extends BaseService {
         withHidden: dto.withHidden,
         limit: 50,
         minimumFaceCount: machineLearning.facialRecognition.minFaces,
+        privateViewer: privateViewer(auth),
       });
     }
 
     const people = await this.personRepository.getByName(auth.user.id, dto.name, {
       withHidden: dto.withHidden,
       hasElevatedPermission: auth.session?.hasElevatedPermission,
+      privateViewer: privateViewer(auth),
     });
     return people.map((person) => mapPerson(person));
   }
@@ -121,7 +125,7 @@ export class SearchService extends BaseService {
     const { timelineSpaceIds } = await this.resolveViewerScope(auth, 'search', { withSharedSpaces: true });
     const options = { maxFields: 12, minAssetsPerField: 5, timelineSpaceIds };
 
-    const cities = await this.assetRepository.getAssetIdByCity(auth.user.id, options);
+    const cities = await this.assetRepository.getAssetIdByCity(auth.user.id, options, ...privateViewerArgs(auth));
     const cityAssets = await this.assetRepository.getByIdsWithAllRelationsButStacks(
       cities.items.map(({ data }) => data),
       auth.user.id,
@@ -129,7 +133,11 @@ export class SearchService extends BaseService {
     );
     const cityItems = cityAssets.map((asset) => ({ value: asset.exifInfo!.city!, data: mapAsset(asset, { auth }) }));
 
-    const recents = await this.assetRepository.getRecentlyCreatedAssetIds(auth.user.id, options.maxFields);
+    const recents = await this.assetRepository.getRecentlyCreatedAssetIds(
+      auth.user.id,
+      options.maxFields,
+      ...privateViewerArgs(auth),
+    );
     const recentAssets = await this.assetRepository.getByIdsWithAllRelationsButStacks(
       recents.items.map((item) => item.data),
       auth.user.id,
@@ -329,7 +337,12 @@ export class SearchService extends BaseService {
   async getAssetsByCity(auth: AuthDto): Promise<AssetResponseDto[]> {
     const userIds = await this.getUserIdsToSearch(auth);
     const { timelineSpaceIds } = await this.resolveViewerScope(auth, 'search', { withSharedSpaces: true });
-    const assets = await this.searchRepository.getAssetsByCity(userIds, timelineSpaceIds, auth.user.id);
+    const assets = await this.searchRepository.getAssetsByCity(
+      userIds,
+      timelineSpaceIds,
+      auth.user.id,
+      ...privateViewerArgs(auth),
+    );
     return assets.map((asset) => mapAsset(asset, { auth }));
   }
 

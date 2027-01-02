@@ -8,6 +8,46 @@ set
 where
   "ownerId" = $3
   and "status" = $4
+  and not exists (
+    select
+      1 as "private"
+    from
+      "asset_private"
+    where
+      "asset_private"."assetId" = "asset"."id"
+  )
+
+-- TrashRepository.restore (with privateViewer)
+update "asset"
+set
+  "status" = $1,
+  "deletedAt" = $2
+where
+  "ownerId" = $3
+  and "status" = $4
+  and not exists (
+    select
+      1 as "private"
+    from
+      "asset_private"
+    where
+      "asset_private"."assetId" = "asset"."id"
+      and (
+        "asset"."ownerId" <> $5::uuid
+        or not exists (
+          select
+            1 as "unlocked"
+          from
+            "session_private_unlock"
+          where
+            "session_private_unlock"."sessionId" = $6::uuid
+            and (
+              "session_private_unlock"."expiresAt" is null
+              or "session_private_unlock"."expiresAt" > now()
+            )
+        )
+      )
+  )
 
 -- TrashRepository.empty
 update "asset"
@@ -16,6 +56,45 @@ set
 where
   "ownerId" = $2
   and "status" = $3
+  and not exists (
+    select
+      1 as "private"
+    from
+      "asset_private"
+    where
+      "asset_private"."assetId" = "asset"."id"
+  )
+
+-- TrashRepository.empty (with privateViewer)
+update "asset"
+set
+  "status" = $1
+where
+  "ownerId" = $2
+  and "status" = $3
+  and not exists (
+    select
+      1 as "private"
+    from
+      "asset_private"
+    where
+      "asset_private"."assetId" = "asset"."id"
+      and (
+        "asset"."ownerId" <> $4::uuid
+        or not exists (
+          select
+            1 as "unlocked"
+          from
+            "session_private_unlock"
+          where
+            "session_private_unlock"."sessionId" = $5::uuid
+            and (
+              "session_private_unlock"."expiresAt" is null
+              or "session_private_unlock"."expiresAt" > now()
+            )
+        )
+      )
+  )
 
 -- TrashRepository.restoreAll
 update "asset"

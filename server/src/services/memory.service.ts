@@ -19,6 +19,7 @@ import {
 } from 'src/gallery/services/memory-rules/memory-type.metadata.js';
 import { getOnThisDayUsers } from 'src/gallery/services/rule-memory.service.js';
 import { GallerySyncStreams } from 'src/gallery/utils/gallery-sync.streams.js';
+import { privateViewerArgs } from 'src/gallery/utils/private-where.js';
 import { type YearMonthDay } from 'src/repositories/asset.repository.js';
 import { Resource } from 'src/resource-paths.js';
 import { BaseService } from 'src/services/base.service.js';
@@ -174,6 +175,7 @@ export class MemoryService extends BaseService {
       hiddenScope,
       visibleSpaceIds,
       GallerySyncStreams.syncedMemoryTypes(!auth.stockClient, !auth.legacyGalleryApp),
+      ...privateViewerArgs(auth),
     );
     const assetIds = memories.flatMap((memory) => memory.assets.map((asset) => asset.id));
     const allowedAssetIds = await this.checkAccess({ auth, permission: Permission.AssetView, ids: assetIds });
@@ -197,6 +199,7 @@ export class MemoryService extends BaseService {
       auth.user.id,
       dto,
       GallerySyncStreams.syncedMemoryTypes(!auth.stockClient, !auth.legacyGalleryApp),
+      ...privateViewerArgs(auth),
     );
   }
 
@@ -230,6 +233,7 @@ export class MemoryService extends BaseService {
       },
       allowedAssetIds,
       auth.user.id,
+      ...privateViewerArgs(auth),
     );
     this.resourceRepository.send({ userIds: [auth.user.id], changed: [Resource.memories()] });
 
@@ -247,6 +251,7 @@ export class MemoryService extends BaseService {
         seenAt: dto.seenAt,
       },
       auth.user.id,
+      ...privateViewerArgs(auth),
     );
     this.sendMemoryChange(auth, id);
 
@@ -305,6 +310,9 @@ export class MemoryService extends BaseService {
     // #1041 §4: leave the memory's assets hidden from a viewer's own timeline immediately, not just
     // after the next generation pass — see the repository doc comment.
     const { hiddenScope, visibleSpaceIds } = await this.resolveViewerScope(auth, 'memories');
-    return findOrFail(() => this.memoryRepository.get(id, auth.user.id, hiddenScope, visibleSpaceIds), 'Memory');
+    return findOrFail(
+      () => this.memoryRepository.get(id, auth.user.id, hiddenScope, visibleSpaceIds, ...privateViewerArgs(auth)),
+      'Memory',
+    );
   }
 }

@@ -94,14 +94,15 @@ docker compose run --rm immich-server "immich-admin switch-to-immich"
 
 Keep the quotes: the image needs the whole command as one argument.
 
-The command first checks that Gallery is stopped, that no file is in S3 and that this Gallery version ran last on the database. It shows how much it will remove, asks whether to keep your shared spaces, and waits until you type `leave gallery`. It then saves a database backup in the `backups` folder of your upload location, removes Gallery's data and clears the job queues. If a step fails before the end, your database stays as it was.
+The command first checks that Gallery is stopped, that no file is in S3 and that this Gallery version ran last on the database. It shows how much it will remove, asks whether to keep your shared spaces and whether to move private photos to the Locked Folder, and waits until you type `leave gallery`. It then saves a database backup in the `backups` folder of your upload location, removes Gallery's data and clears the job queues. If a step fails before the end, your database stays as it was.
 
-| Option             | Effect                                                                         |
-| ------------------ | ------------------------------------------------------------------------------ |
-| `--dry-run`        | Check and show what would be removed, then stop                                |
-| `--yes`            | Do not ask anything. Shared spaces are kept as albums                          |
-| `--discard-spaces` | Delete shared spaces instead of keeping them                                   |
-| `--keep-favorites` | Keep favorites on other people's photos, as a private album for each such user |
+| Option                  | Effect                                                                                    |
+| ----------------------- | ----------------------------------------------------------------------------------------- |
+| `--dry-run`             | Check and show what would be removed, then stop                                           |
+| `--yes`                 | Do not ask anything. Shared spaces are kept as albums, private photos go to Locked Folder |
+| `--discard-spaces`      | Delete shared spaces instead of keeping them                                              |
+| `--keep-favorites`      | Keep favorites on other people's photos, as a private album for each such user            |
+| `--private-as-ordinary` | Leave private photos as ordinary photos instead of moving them to the Locked Folder       |
 
 If your release does not have the command yet, update Gallery first, or [run the script by hand](#run-the-script-by-hand).
 
@@ -150,6 +151,10 @@ Gallery lets members favorite each other's photos; Immich only keeps favorites o
 
 The Immich mobile app picks up the new albums as shared albums on its next sync.
 
+### What happens to private photos
+
+Immich has no [private mode](/features/private-mode). By default each private photo goes to its owner's Locked Folder, as if the owner had moved it there: it leaves every album and share link, and only the owner sees it, with the Locked Folder PIN. A Live Photo's video goes with it. With `--private-as-ordinary`, or by answering `n`, private photos become ordinary photos, and everyone they are shared with sees them again.
+
 ### Should I restore my old backup instead?
 
 Only if you switched to Gallery very recently. A `pg_dump` from before the switch takes you back to exactly that moment: photos uploaded since then stay on disk, but Immich does not list them any more, and albums and edits made since then are gone.
@@ -187,7 +192,7 @@ The command runs `revert-to-immich.sql`, which every Gallery release also has as
      -f /tmp/revert-to-immich.sql
    ```
 
-   The first setting confirms that you accept the data loss; the script refuses to run without it. The second keeps shared spaces as albums; leave that line out to delete them. To also keep favorites on other people's photos, add `-c "SET gallery.convert_favorites = 'on';"`.
+   The first setting confirms that you accept the data loss; the script refuses to run without it. The second keeps shared spaces as albums; leave that line out to delete them. To also keep favorites on other people's photos, add `-c "SET gallery.convert_favorites = 'on';"`. Private photos go to the Locked Folder; to leave them as ordinary photos instead, add `-c "SET gallery.private_photos = 'ordinary';"`.
 
    On success the last line reads `NOTICE: revert-to-immich: cleanup finished.` The script is one transaction, so a failure rolls everything back.
 
@@ -202,6 +207,7 @@ Here is what the command, and the script it runs, change:
 - It keeps `asset.isFavorite`, the upstream Immich column that holds each owner's favorites, and drops `asset_favorite`, the overlay Gallery uses so each space member can favorite independently. On a database last run by a Gallery release that had removed the column, it first restores the column and fills it from the overlay, for the asset's owner only. Favorites belonging to anyone else (for example, a shared-space viewer who favorited another member's photo) have no equivalent in plain Immich's single-favorite-flag model and are discarded. Your own favorites on your own assets are preserved.
 - It deletes pets: their people, the faces detected on them and their recognition data. Without this they would show up as people.
 - It deletes rule memories, which the Immich mobile app cannot read.
+- It moves private photos to their owners' Locked Folders, out of every album and share link, unless you chose to leave them as ordinary photos, and drops the private mode tables `asset_private`, `asset_private_audit`, `session_private_unlock` and `user_private_mode`.
 - It drops the record of each photo's [Spatial Scene](/features/spatial-scene) depth map, and the per-photo choices of whether to offer it. The depth maps themselves, named `<asset id>_depth.png`, stay in the thumbnails folder, where Immich ignores them. They can be deleted.
 - It undoes video trims: the full-length video comes back, and the trim and its trimmed video and thumbnails are no longer referenced. On a database last run by an older Gallery release, which stored the trimmed length as the video's duration, it also restores the original duration. Those files stay on disk. The blurred placeholder Immich shows while a thumbnail loads is cleared and rebuilt from the original by the nightly missing thumbnails task.
 - It undoes photo adjustments (exposure, contrast, saturation and invert), which Immich has no equivalent for. Crops, rotations and mirroring stay. The adjusted thumbnails are no longer referenced and stay on disk; Immich's nightly missing thumbnails task rebuilds them from the remaining edits, or from the original when the adjustment was the photo's only edit.

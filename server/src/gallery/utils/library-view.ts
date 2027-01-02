@@ -2,6 +2,7 @@ import { BadRequestException } from '@nestjs/common';
 import type { SelectQueryBuilder } from 'kysely';
 import { AuthDto } from 'src/dtos/auth.dto.js';
 import { LibraryView } from 'src/enum.js';
+import type { PrivateViewer } from 'src/gallery/utils/asset-private.js';
 import { DB } from 'src/schema/index.js';
 import { sharedWithViewer, spaceAssetPathBranches } from 'src/utils/shared-space-album-scope.js';
 import type { ViewerSurface } from 'src/utils/viewer-scope.js';
@@ -11,10 +12,17 @@ export type LibraryViewOptions = { libraryView?: LibraryView };
 /** Options of the fork's timeline scope, mixed into upstream's `TimeBucketOptions`. */
 export type TimelineScopeOptions = LibraryViewOptions & {
   /**
+  Private mode: who is asking, set by `resolveViewerScope` (galleryTimeBucketOptions spreads it). Absent means no
+  private photo is shown, so a path that does not thread it fails closed.
+  */
+  privateViewer?: PrivateViewer;
+  /**
   The query reads the whole timeline, not the dates of some buckets, so a space scope starts from the spaces' own
   rows (`spaceAssetIdIn`, #1466). Set by `galleryTimeBucketOptions`.
   */
   wholeScope?: boolean;
+  /** Private mode: only the viewer's own private photos (the settings page's Show); none unless unlocked. */
+  isPrivate?: boolean;
 };
 
 /** #1038: the view narrows the caller's own photos: on the timeline, their own `userId` (album and space pages send none). */
