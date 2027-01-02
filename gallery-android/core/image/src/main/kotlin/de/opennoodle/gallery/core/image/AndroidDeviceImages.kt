@@ -62,7 +62,8 @@ internal class AndroidDeviceImages(private val context: Context, private val dis
   } catch (e: ImageError) {
     throw e
   } catch (e: FileNotFoundException) {
-    throw ImageError.Missing(e)
+    // A file that was there but has no thumbnail says the same as one that is gone.
+    throw if (isThere(location)) ImageError.Undecodable(null, e) else ImageError.Missing(e)
   } catch (e: SecurityException) {
     // Access may be given back.
     throw ImageError.Unavailable(e)
