@@ -270,14 +270,31 @@ select
     from
       (
         select
-          "asset_edit"."action",
-          "asset_edit"."parameters"
+          "edit"."action",
+          "edit"."parameters"
         from
-          "asset_edit"
-        where
-          "asset_edit"."assetId" = "asset"."id"
+          (
+            select
+              "asset_edit"."sequence",
+              "asset_edit"."parameters",
+              asset_edit.action::text as "action"
+            from
+              "asset_edit"
+            where
+              "asset_edit"."assetId" = "asset"."id"
+            union all
+            select
+              -1 as "sequence",
+              jsonb_build_object('degrees', asset_image_adjust.straighten) as "parameters",
+              'straighten' as "action"
+            from
+              "asset_image_adjust"
+            where
+              "asset_image_adjust"."assetId" = "asset"."id"
+              and "asset_image_adjust"."straighten" <> $4
+          ) as "edit"
         order by
-          "asset_edit"."sequence" asc
+          "edit"."sequence" asc
       ) as agg
   ) as "edits",
   (
@@ -383,7 +400,7 @@ from
   inner join "asset_exif" on "asset"."id" = "asset_exif"."assetId"
   left join "asset_video" on "asset_video"."assetId" = "asset"."id"
 where
-  "asset"."id" = $4
+  "asset"."id" = $5
 
 -- AssetJobRepository.getForMetadataExtraction
 select
@@ -581,14 +598,31 @@ select
     from
       (
         select
-          "asset_edit"."action",
-          "asset_edit"."parameters"
+          "edit"."action",
+          "edit"."parameters"
         from
-          "asset_edit"
-        where
-          "asset_edit"."assetId" = "asset"."id"
+          (
+            select
+              "asset_edit"."sequence",
+              "asset_edit"."parameters",
+              asset_edit.action::text as "action"
+            from
+              "asset_edit"
+            where
+              "asset_edit"."assetId" = "asset"."id"
+            union all
+            select
+              -1 as "sequence",
+              jsonb_build_object('degrees', asset_image_adjust.straighten) as "parameters",
+              'straighten' as "action"
+            from
+              "asset_image_adjust"
+            where
+              "asset_image_adjust"."assetId" = "asset"."id"
+              and "asset_image_adjust"."straighten" <> $1
+          ) as "edit"
         order by
-          "asset_edit"."sequence" asc
+          "edit"."sequence" asc
       ) as agg
   ) as "edits",
   (
@@ -647,7 +681,7 @@ from
   "asset"
   inner join "asset_exif" on "asset"."id" = "asset_exif"."assetId"
 where
-  "asset"."id" = $1
+  "asset"."id" = $2
 
 -- AssetJobRepository.getForOcr
 select

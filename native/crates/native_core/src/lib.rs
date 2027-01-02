@@ -15,6 +15,10 @@ pub mod image;
 #[cfg(feature = "server")]
 pub mod io;
 #[cfg(feature = "server")]
+pub mod markup;
+#[cfg(feature = "server")]
+pub mod portrait;
+#[cfg(feature = "server")]
 pub mod raw;
 #[cfg(feature = "rotate")]
 pub use codecs::rotate;
