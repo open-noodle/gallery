@@ -1,7 +1,9 @@
 package de.opennoodle.gallery.ui.design.components
 
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -24,6 +26,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.opennoodle.gallery.ui.design.Host
@@ -186,5 +189,44 @@ class PartsTest {
     compose.onNodeWithText("Could not load").assertIsDisplayed()
     compose.onNodeWithTag("empty-action").performClick()
     assertEquals(1, taps)
+  }
+
+  /** A value's row, [width] wide, with its count at the end. */
+  private fun value(name: String, width: Int) = show { ActionRow(null, name, "row", Modifier.width(width.dp), trailing = { Text("1,204", Modifier.testTag("end")) }, keepsWords = true) {} }
+
+  private fun name(name: String) = compose.onNodeWithText(name, useUnmergedTree = true)
+
+  private fun end() = compose.onNodeWithTag("end", useUnmergedTree = true).getBoundsInRoot()
+
+  /** The lines a text is drawn in. */
+  private fun SemanticsNodeInteraction.lines(): List<String> {
+    val results = mutableListOf<TextLayoutResult>()
+    fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action!!(results)
+    return results.single().run { List(lineCount) { layoutInput.text.text.substring(getLineStart(it), getLineEnd(it)).trim() } }
+  }
+
+  @Test
+  fun `a value's end stands beside its name while the words fit, also on two lines`() {
+    value("United Arab Emirates", 220)
+    assertEquals(listOf("United Arab", "Emirates"), name("United Arab Emirates").lines())
+    val name = name("United Arab Emirates").getBoundsInRoot()
+    assertTrue("${end()} beside $name", end().left >= name.right && end().top < name.bottom)
+  }
+
+  @Test
+  fun `a value's end goes under its name rather than break a word`() {
+    value("Liechtenstein", 160)
+    assertEquals(listOf("Liechtenstein"), name("Liechtenstein").lines())
+    val name = name("Liechtenstein").getBoundsInRoot()
+    val row = compose.onNodeWithTag("row").getBoundsInRoot()
+    assertTrue("${end()} under $name", end().top >= name.bottom)
+    assertEquals("at the row's end, as in the rows beside it", row.right - 14.dp, end().right)
+    assertTrue("$row holds it", end().bottom <= row.bottom)
+  }
+
+  @Test
+  fun `a word with a hyphen is one word, as the text's own lines have it`() {
+    value("Guinea-Bissau", 160)
+    assertEquals(listOf("Guinea-Bissau"), name("Guinea-Bissau").lines())
   }
 }

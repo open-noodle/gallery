@@ -6,6 +6,7 @@ import de.opennoodle.gallery.core.api.TileFlags
 import de.opennoodle.gallery.core.api.TimelineOrder
 import de.opennoodle.gallery.core.api.TimelineScope
 import de.opennoodle.gallery.core.model.AccountKey
+import de.opennoodle.gallery.core.model.GeoBounds
 import kotlinx.coroutines.ensureActive
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonPrimitive
@@ -85,8 +86,7 @@ private class Listed(
 
 /** What lies within the map, as `_watchMapBucket` and `inBounds` have it. */
 private class MapTimeline(private val account: AccountKey, private val scope: TimelineScope.Map, private val now: () -> Long) : IndexQuery {
-  private val sql = MAP.replace(DIRECTION, "DESC")
-  override val statements get() = listOf(sql)
+  override val statements get() = listOf(MAP_BY_PLACE)
 
   // A favorite decides whether a photo is here at all.
   override val isPatchable get() = !scope.filter.onlyFavorites
@@ -96,7 +96,9 @@ private class MapTimeline(private val account: AccountKey, private val scope: Ti
     val out = IndexBuilder(version, 1024)
     val within = scope.bounds
     val arguments = mapArguments(account, scope.filter, now()) + listOf(within.south, within.north, within.west, within.east, scope.places?.let(::jsonOf))
-    sql.use(this.sql, arguments.toTypedArray()) {
+    // A search by place is for few of them.
+    val query = if (scope.places == null && sql.isMapFull(scope.filter, within)) MAP_BY_PHOTO else MAP_BY_PLACE
+    sql.use(query, arguments.toTypedArray()) {
       var row = 0
       while (step()) {
         if (row++ and 0xfff == 0) coroutineContext.ensureActive()
@@ -211,6 +213,31 @@ AND (NOT ?3 OR r.is_favorite = 1)
 AND (?5 IS NULL OR r.created_at >= ?5) AND (?6 IS NULL OR r.created_at <= ?6)
 AND (r.owner_id = ?1 OR ?4 AND r.owner_id IN $OWNERS OR $THROUGH_SPACE)"""
 
+/** From the places: each photo is looked up, all over the table. What there is to do is as much as there are places. */
+internal const val PHOTOS_BY_PLACE = "FROM remote_exif e CROSS JOIN remote_asset r ON r.id = e.asset_id"
+
+/**
+ * From the timeline's index, which has only what is in the timeline: both tables are read nearly as they lie, and no photo of another time
+ * is looked up, but every photo of the library is passed, however few have a place.
+ */
+internal const val PLACES_BY_PHOTO =
+  "FROM remote_asset r INDEXED BY remote_asset_timeline CROSS JOIN remote_exif e ON e.asset_id = r.id AND r.visibility = 'timeline' AND r.deleted_at IS NULL"
+
+/** With one photo in so many on the map, reading by place and by photo take as long; with more, by photo is faster. */
+private const val FULL = 2
+
+// Row keys count up, so the last is at least how many there are. Nothing but the index of places is read, and no more of it than decides.
+private const val IS_MAP_FULL = """
+SELECT (SELECT count(*) FROM (
+  SELECT 1 FROM remote_exif e WHERE e.latitude BETWEEN ?1 AND ?2
+  AND CASE WHEN ?3 <= ?4 THEN e.longitude BETWEEN ?3 AND ?4 ELSE e.longitude >= ?3 OR e.longitude <= ?4 END
+  LIMIT (SELECT max(row_key) / $FULL FROM remote_asset)
+)) >= (SELECT max(row_key) / $FULL FROM remote_asset)"""
+
+/** Whether so many photos are [within] the map that it is read by photo ([PLACES_BY_PHOTO]), which finds none of the archive. */
+internal fun Sql.isMapFull(filter: MapFilter, within: GeoBounds): Boolean =
+  !filter.archived && long(IS_MAP_FULL, within.south, within.north, within.west, within.east) == 1L
+
 /** [names] as one parameter, read with `json_each`. A server may name a place anything. */
 private fun jsonOf(names: Set<String>): String = JsonArray(names.map { JsonPrimitive(it) }).toString()
 
@@ -319,14 +346,18 @@ SELECT $COLUMNS FROM remote_exif e CROSS JOIN remote_asset r ON r.id = e.asset_i
 WHERE e.city = ?2 AND $IN_TIMELINE AND $VISIBLE_TO_VIEWER
 $ORDER"""
 
-private const val MAP = """
-SELECT $COLUMNS FROM remote_exif e CROSS JOIN remote_asset r ON r.id = e.asset_id
+private const val ON_THE_MAP = """
 WHERE e.latitude BETWEEN ?7 AND ?8 AND (
   CASE WHEN ?9 <= ?10 THEN e.longitude BETWEEN ?9 AND ?10 ELSE e.longitude >= ?9 OR e.longitude <= ?10 END
 ) AND (
   ?11 IS NULL OR e.city IN (SELECT value FROM json_each(?11)) OR e.country IN (SELECT value FROM json_each(?11))
 ) AND $ON_MAP
-$ORDER"""
+ORDER BY r.group_day DESC, r.created_at DESC, r.row_key DESC"""
+
+internal const val MAP_BY_PLACE = "SELECT $COLUMNS $PHOTOS_BY_PLACE $ON_THE_MAP"
+
+/** In the index's own order, so nothing is sorted. */
+internal const val MAP_BY_PHOTO = "SELECT $COLUMNS $PLACES_BY_PHOTO $ON_THE_MAP"
 
 private const val NAMED = """
 SELECT $COLUMNS FROM remote_asset r

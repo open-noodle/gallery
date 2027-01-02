@@ -76,6 +76,9 @@ class ResultsIndex(
   private val month: suspend (String) -> List<SearchHit>,
 ) : TimelineSource {
   private val hits = ConcurrentHashMap<RowKey, SearchHit>()
+
+  /** Hearts given (true) and taken since the answer was read: it still has them as they were. */
+  private val hearts = ConcurrentHashMap<RowKey, Boolean>()
   private val months: List<Month>
   private val loading = Semaphore(MONTHS)
   private val own = CoroutineScope(work.coroutineContext + SupervisorJob(work.coroutineContext[Job]))
@@ -144,7 +147,7 @@ class ResultsIndex(
   override suspend fun details(rows: Collection<RowKey>): List<AssetDetails> = rows.mapNotNull { row ->
     hits[row]?.let { hit ->
       positions[row]?.let(::reach)
-      details(hit)
+      details(hit, isFavorite(hit))
     } ?: run {
       // Its own month alone. Reading the next one too made a chain: each month read is a new snapshot, whose new photos the grid
       // asks for ahead, which read the month after, and so on through all of them, a new list and a redraw for every one.
@@ -175,6 +178,14 @@ class ResultsIndex(
   /** The photos read so far, in the answer's order: what the viewer swipes through. */
   fun shownIds(): List<RemoteId> = snapshot?.let { list -> (0 until list.size).mapNotNull { idOf(list.key(it)) } }.orEmpty()
 
+  /** The user gave [photos] a heart, or took it. Which photos the answer has stays as it is until it is asked again. */
+  fun favorite(photos: List<RemoteId>, on: Boolean) {
+    photos.forEach { hearts[RowKey(it.high, it.low)] = on }
+    changed()
+  }
+
+  private fun isFavorite(hit: SearchHit): Boolean = keyOf(hit)?.let(hearts::get) ?: hit.isFavorite
+
   /** The server's id of [row]. */
   fun idOf(row: RowKey): RemoteId? = hits[row]?.let { RemoteId.parse(it.id) }
 
@@ -183,6 +194,7 @@ class ResultsIndex(
    * long, or through.
    */
   override fun refresh() {
+    hearts.clear()
     if (!isPaged) return rereadMonths()
     synchronized(this) {
       reading?.cancel()
@@ -359,7 +371,7 @@ class ResultsIndex(
     val high = LongArray(size) { all[it].first.high }
     val low = LongArray(size) { all[it].first.low }
     val day = days.toIntArray()
-    val flags = IntArray(size) { i -> all[i].second?.let(::flagsOf) ?: 0 }
+    val flags = IntArray(size) { i -> all[i].second?.let { flagsOf(it, isFavorite(it)) } ?: 0 }
     val colors = IntArray(size) { i -> thumbhashColor(all[i].second?.thumbHash) }
     val shapes = ShortArray(size) { i -> all[i].second?.ratio?.let(::shapeOf) ?: 0 }
     val sections = ArrayList<Int>()
@@ -418,8 +430,8 @@ class ResultsIndex(
 
     fun keyOf(hit: SearchHit): RowKey? = RemoteId.parse(hit.id)?.let { RowKey(it.high, it.low) }?.takeIf { it.high != 0L && it.high != STAND_IN }
 
-    private fun flagsOf(hit: SearchHit): Int =
-      TileFlags.ON_SERVER or (if (hit.isVideo) TileFlags.VIDEO else 0) or (if (hit.isFavorite) TileFlags.FAVORITE else 0) or (if (hit.livePhoto != null) TileFlags.MOTION else 0)
+    private fun flagsOf(hit: SearchHit, isFavorite: Boolean): Int =
+      TileFlags.ON_SERVER or (if (hit.isVideo) TileFlags.VIDEO else 0) or (if (isFavorite) TileFlags.FAVORITE else 0) or (if (hit.livePhoto != null) TileFlags.MOTION else 0)
 
     /** Height over width from width over height. */
     private fun shapeOf(ratio: Float): Short = if (ratio > 0f) IndexSnapshot.Shape.encode((ratio * SHAPE_SIDE).toLong(), SHAPE_SIDE) else 0
@@ -427,13 +439,13 @@ class ResultsIndex(
     private const val SHAPE_SIDE = 10_000L
 
     /** What a tile and the viewer need, as far as the answer says. */
-    fun details(hit: SearchHit): AssetDetails? {
+    fun details(hit: SearchHit, isFavorite: Boolean = hit.isFavorite): AssetDetails? {
       val id = RemoteId.parse(hit.id) ?: return null
       val ref = AssetRef(RowKey(id.high, id.low), id)
       return AssetDetails(
         ref = ref, owner = hit.owner?.let(RemoteId::parse), kind = if (hit.isVideo) AssetKind.Video else AssetKind.Image, name = hit.name.orEmpty(),
         createdAt = hit.takenAt ?: hit.localTime ?: 0, localDateTime = hit.localTime, width = null, height = null, durationMs = hit.durationMs,
-        isFavorite = hit.isFavorite, isEdited = false, motionVideo = hit.livePhoto?.let(RemoteId::parse), isMotion = hit.livePhoto != null,
+        isFavorite = isFavorite, isEdited = false, motionVideo = hit.livePhoto?.let(RemoteId::parse), isMotion = hit.livePhoto != null,
         isAnimated = false, visibility = when (hit.visibility) {
           "archive" -> AssetVisibility.Archive
           "timeline" -> AssetVisibility.Timeline

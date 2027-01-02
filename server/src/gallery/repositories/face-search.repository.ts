@@ -11,7 +11,7 @@ import { anyUuid } from 'src/utils/database.js';
 import { spaceAssetPathBranches, spaceVisibilityGate } from 'src/utils/shared-space-album-scope.js';
 
 // Owner- or Space-scoped face KNN for suggestions, face repair and space matching. Owner recognition runs
-// upstream's SearchRepository.searchFaces: under Option M a cluster group holds exactly one user.
+// upstream's SearchRepository.searchFaces with `ownerId`: accounts that switched from Immich can share a cluster group.
 export interface ScopedFaceEmbeddingSearch extends Omit<SearchEmbeddingOptions, 'userIds' | 'maxDistance'> {
   userIds?: string[];
   spaceId?: string;

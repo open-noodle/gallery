@@ -39,14 +39,15 @@ public final class ServerSignIn: SignIn {
 
   public convenience init(
     _ sessions: SessionManager, _ store: DeviceSessionStore, _ wire: Wire, _ settings: NetworkSettings, _ network: any NetworkState,
-    _ redactor: Redactor, _ cookies: ProxyCookies
+    _ redactor: Redactor, _ cookies: ProxyCookies, localNetwork: LocalNetwork
   ) {
-    self.init(sessions, store, wire, settings, network, redactor, cookies, resolve: systemResolve)
+    self.init(sessions, store, wire, settings, network, redactor, cookies, resolve: systemResolve, localNetwork: localNetwork)
   }
 
   init(
     _ sessions: SessionManager, _ store: DeviceSessionStore, _ wire: Wire, _ settings: NetworkSettings, _ network: any NetworkState,
-    _ redactor: Redactor, _ cookies: ProxyCookies, resolve: @escaping Resolve, demoServer: String = SignInAddress.demo,
+    _ redactor: Redactor, _ cookies: ProxyCookies, resolve: @escaping Resolve, localNetwork: LocalNetwork = LocalNetwork(),
+    demoServer: String = SignInAddress.demo,
     now: @escaping @Sendable () -> Date = { Date() }, logoutTimeout: Double = 7
   ) {
     self.sessions = sessions
@@ -61,7 +62,7 @@ public final class ServerSignIn: SignIn {
     self.now = now
     let places = Places(network: network, resolve: resolve)
     self.places = places
-    discovery = Discovery(wire, cookies: cookies, guardian: { places.staying(places.place()) }) { settings.headers(for: $0) }
+    discovery = Discovery(wire, cookies: cookies, localNetwork: localNetwork, guardian: { places.staying(places.place()) }) { settings.headers(for: $0) }
     // Signed in by whatever means, or out: the attempt of before is over.
     sessions.state.observe { [weak self] in self?.cancelOAuth() }
   }
@@ -90,6 +91,11 @@ public final class ServerSignIn: SignIn {
     case .notAServer: return .failed(.notAServer)
     case .localNetworkDenied: return .failed(.localNetwork)
     }
+  }
+
+  public func localNetworkOpened(_ text: String) async -> Bool {
+    guard let address = ServerAddress.parse(text) else { return false }
+    return await discovery.opened(address)
   }
 
   /// An API's path is part of where the server is; a page's is not.

@@ -133,6 +133,12 @@ struct DetailsText: Sendable {
     return [pixels, size].compactMap(\.self).joined(separator: Self.separator)
   }
 
+  /// Whether the server has the photo, and where it is beside that.
+  static func whereabouts(onServer: Bool, onDevice: Bool, inCloud: Bool) -> (kept: StringKey, here: StringKey) {
+    let here = inCloud ? S.viewer_in_icloud : !onDevice ? S.viewer_not_here : onServer ? S.viewer_also_here : S.viewer_only_here
+    return (onServer ? S.viewer_backed_up : S.viewer_not_backed_up, here)
+  }
+
   // MARK: for VoiceOver
 
   func label(_ row: ViewerRow?, video: Bool, motion: Bool, animated: Bool, day: String, place: String?) -> String {

@@ -77,9 +77,15 @@ import UITimeline
   public func perform(_ item: SelectionItem, asksQuality: Bool = false) {
     guard !actions.isDisabled(item), let view = grid.view, !view.chosen.isEmpty else { return }
     let chosen = view.chosen
-    // Known, it begins in the frame of the tap.
-    if let rows = facts.known(chosen) { return run(item, rows, asksQuality) }
-    Task { run(item, await facts.all(chosen), asksQuality) }
+    if item != .action(.delete), let rows = facts.known(chosen) { return run(item, rows, asksQuality) }
+    Task {
+      let rows = await facts.all(chosen)
+      if item == .action(.delete) {
+        guard view.chosen == chosen else { return }
+        guard rows.count == chosen.count else { return actions.toasts.say(actions.strings(S.scaffold_body_error_occurred)) }
+      }
+      run(item, rows, asksQuality)
+    }
   }
 
   /// What another slice added to More, on the selected photos as they are now.

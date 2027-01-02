@@ -29,6 +29,7 @@ public enum WhatsNew {
     Highlight(id: "burst-backup", title: S.burst_backup_title, body: S.burst_backup_body, symbol: "square.stack.3d.down.right"),
     Highlight(id: "backup-pictures", title: S.backup_pictures_title, body: S.backup_pictures_body, symbol: "icloud.and.arrow.up"),
     Highlight(id: "large-duplicates", title: S.large_duplicates_title, body: S.large_duplicates_body, symbol: "square.on.square"),
+    Highlight(id: "faster-map", title: S.faster_map_title, body: S.faster_map_body, symbol: "map"),
     // Android has its own.
     Highlight(id: "ios-fixes", title: S.ios_fixes_title, body: S.ios_fixes_body, symbol: "wrench.and.screwdriver"),
   ]

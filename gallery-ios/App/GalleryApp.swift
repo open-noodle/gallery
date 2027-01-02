@@ -52,7 +52,7 @@ struct GalleryApp: App {
       // Some seconds to hand over what is on its way, asked before the backup in front stops.
       if phase == .background { base.system.left() }
       // A system sheet in front leaves the screen up.
-      base.foreground.set(phase != .background)
+      base.foreground.set(phase != .background, isActive: phase == .active)
       if phase == .active { startup.unlocked() }
     }
   }

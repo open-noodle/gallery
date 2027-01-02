@@ -4,6 +4,8 @@ import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.core.model.DeviceKey
 import de.opennoodle.gallery.core.model.RemoteId
 import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 import java.time.OffsetDateTime
 
 /** A change the user asks for. [assets] are those it is to act on: what [eligibility] gave. */
@@ -154,6 +156,9 @@ class MutationResult(
 
 /** Favorite, archive, trash and the rest. */
 interface AssetMutationsPort {
+  /** Hearts given and taken, as the server confirmed them: for what shows photos the database does not follow. */
+  val favorites: Flow<Mutation.SetFavorite> get() = emptyFlow()
+
   /**
    * Begins at once and goes on whatever becomes of the caller. The server is told in steps, and what it confirmed shows at once.
    * Without the server it fails at once, and nothing is kept for later (offline edits could conflict). Those that share photos run in the order they came.

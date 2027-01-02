@@ -66,6 +66,7 @@ describe('isTemplateDestinationTaken', () => {
 
   afterEach(() => {
     (storageBackends as any).s3Backend = previousS3Backend;
+    storageBackends.writeBackendType = 'disk';
     vi.restoreAllMocks();
   });
 
@@ -157,6 +158,17 @@ describe('isTemplateDestinationTaken', () => {
       expect(mocks.logger.warn).toHaveBeenCalledWith(
         'Unable to check whether S3 holds library/admin/IMG_1.jpg, treating /data/library/admin/IMG_1.jpg as free: SlowDown',
       );
+    });
+
+    // the file on disk is then an upload the bucket refused, which a storage migration will send to that key
+    it('should fail for a disk destination when S3 cannot be asked and takes new files', async () => {
+      const error = new Error('SlowDown');
+      s3.exists.mockRejectedValue(error);
+      storageBackends.writeBackendType = 's3';
+
+      await expect(
+        isTemplateDestinationTaken('/data/library/admin/IMG_1.jpg', mocks.storage as any, mocks.logger as any),
+      ).rejects.toBe(error);
     });
 
     it('should fail for a key destination when S3 cannot be asked', async () => {

@@ -97,6 +97,8 @@ public final class ConnectModel {
   @ObservationIgnored private var pending: PendingPassword?
   @ObservationIgnored private var account: PendingAccount?
   @ObservationIgnored private var work: Task<Void, Never>?
+  /// While the page says that the local network is not allowed: goes on by itself when it is.
+  @ObservationIgnored private var untilAllowed: Task<Void, Never>?
   /// The address whose warning was answered, and the network it was answered on: on another one another machine may have it.
   @ObservationIgnored private var allowedPlain: (address: String, place: String)?
   @ObservationIgnored private var whenAllowed: (() -> Void)?
@@ -120,6 +122,7 @@ public final class ConnectModel {
 
   private func edited(_ change: (inout Saved) -> Void) {
     problem = nil
+    untilAllowed?.cancel()
     save(change)
   }
 
@@ -158,8 +161,17 @@ public final class ConnectModel {
       switch found {
       case let .found(server): show(server)
       case let .redirects(from, to): ask(.redirect(from: from, to: to))
-      case let .failed(reason): problem = .find(reason)
+      case let .failed(reason):
+        problem = .find(reason)
+        if reason == .localNetwork { findWhenAllowed(text) }
       }
+    }
+  }
+
+  private func findWhenAllowed(_ text: String) {
+    untilAllowed = Task { [weak self, signIn] in
+      guard await signIn.localNetworkOpened(text), let self, !Task.isCancelled, problem == .find(.localNetwork), address == text else { return }
+      find()
     }
   }
 
@@ -246,6 +258,7 @@ public final class ConnectModel {
   @discardableResult
   public func back() -> Bool {
     work?.cancel()
+    untilAllowed?.cancel()
     switch step {
     case .address: return false
     case .login:
@@ -399,6 +412,7 @@ public final class ConnectModel {
     guard busy == nil else { return }
     busy = new
     problem = nil
+    untilAllowed?.cancel()
     work = Task {
       try? await body()
       if busy == new, !Task.isCancelled { busy = nil }

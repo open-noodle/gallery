@@ -4,6 +4,7 @@ import { OnJob } from 'src/decorators.js';
 import { SystemConfig } from 'src/dtos/config.dto.js';
 import { AssetFileType, JobName, JobStatus, QueueName } from 'src/enum.js';
 import { getEditedEncodedVideoPath, getRelativeEditedEncodedVideoPath } from 'src/gallery/utils/storage-keys.js';
+import { probeTrimmedStream } from 'src/gallery/utils/trimmed-hls.js';
 import { trimFramePath, trimWorkPath } from 'src/gallery/utils/work-files.js';
 import { AssetJobRepository } from 'src/repositories/asset-job.repository.js';
 import { MediaService } from 'src/services/media.service.js';
@@ -110,6 +111,12 @@ export class VideoTrimService extends MediaService {
       // trimmed video is durably persisted (below), so a mid-op failure can't leave the trim's
       // duration pointing at a video that was never stored.
       const probeResult = await this.mediaRepository.probe(outputPath);
+      const stream = config.ffmpeg.realtime.enabled
+        ? await probeTrimmedStream(this.mediaRepository, outputPath, probeResult).catch((error: unknown) => {
+            this.logger.warn(`Failed to probe trimmed video packets for asset ${asset.id}: ${error}`);
+            return null;
+          })
+        : null;
       const probedDuration = probeResult.format.duration;
       let newDuration: number;
       if (probedDuration && probedDuration > 0) {
@@ -164,7 +171,7 @@ export class VideoTrimService extends MediaService {
       );
 
       // Commit the new duration only now that the trimmed video + files are persisted.
-      await this.videoTrimRepository.setDuration(asset.id, newDuration);
+      await this.videoTrimRepository.setDuration(asset.id, newDuration, stream);
 
       if (
         thumbnailResult.thumbhash &&

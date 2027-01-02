@@ -78,6 +78,9 @@ describe('Cleanup hub page', () => {
 
   beforeEach(() => {
     vi.resetAllMocks();
+    // Away from the days the tests hover: the banner already shows today, so hovering it loads nothing.
+    // Tests that fake timers must fake 'Date' too, or the real date comes back.
+    vi.setSystemTime(new Date('2026-06-15T12:00:00Z'));
     observers.callbacks = [];
     // resetAllMocks clears the global matchMedia stub; the calendar's touch check needs one.
     vi.stubGlobal('matchMedia', (media: string) => ({
@@ -168,7 +171,7 @@ describe('Cleanup hub page', () => {
   });
 
   it('swaps the banner to a hovered day and back to today when the pointer leaves the calendar', async () => {
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
     await renderPage();
     await vi.advanceTimersByTimeAsync(0);
 
@@ -250,7 +253,7 @@ describe('Cleanup hub page', () => {
   });
 
   it('peeks only the last day hovered within the debounce, dropping the earlier one', async () => {
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
     const slow = deferred<{ years: { year: number; count: number }[] }>();
     sdk.getCleanupRewindYears.mockImplementation(({ monthDay }: { monthDay: number }) =>
       monthDay === 101 ? slow.promise : Promise.resolve({ years: [{ year: 2024, count: 1 }] }),
@@ -286,7 +289,7 @@ describe('Cleanup hub page', () => {
   });
 
   it('does not restart the peek when the hovered cell then receives focus', async () => {
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
     await renderPage();
     await vi.advanceTimersByTimeAsync(0);
     sdk.getCleanupRewindYears.mockClear();

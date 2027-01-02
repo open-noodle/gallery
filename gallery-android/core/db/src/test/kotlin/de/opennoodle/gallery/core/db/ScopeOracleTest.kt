@@ -171,5 +171,26 @@ class ScopeOracleTest {
     assertTrue("$marked", marked > 500)
   }
 
+  /** The two ways to read a map, each on its own, whichever the app would take: the same rows, columns and order. */
+  @Test
+  fun `a map read by photo is the map read by place`() {
+    var rows = 0
+    val world = listOf(-90.0, 90.0, -180.0, 180.0, null)
+    val areas = listOf(world, listOf(-40.0, 60.0, -90.0, 90.0, null), listOf(-90.0, 90.0, 90.0, -90.0, null), world.dropLast(1) + "[\"Berlin\"]")
+    for (seed in 200L..240L) world {
+      everyPath(seed)
+      for (favorites in listOf(false, true)) for (partners in listOf(false, true)) for (from in listOf(null, "2024-01-02T00:00:00Z")) for (to in listOf(null, "2024-01-02T12:00:00Z")) {
+        val filter = MapFilter(favorites, partners = partners, from = from?.let(World::millis), to = to?.let(World::millis))
+        val arguments = mapArguments(session.account, filter, World.millis(World.NOW))
+        suspend fun read(sql: String, arguments: List<Any?>, columns: Int) = db.read { query(sql, *arguments.toTypedArray()) { row -> List(columns) { row.value(it) } } }
+        val markers = read(MARKERS_BY_PLACE, arguments, 6)
+        assertEquals("seed $seed, $filter", markers, read(MARKERS_BY_PHOTO, arguments, 6))
+        for (area in areas) assertEquals("seed $seed, $filter, $area", read(MAP_BY_PLACE, arguments + area, 2), read(MAP_BY_PHOTO, arguments + area, 2))
+        rows += markers.size
+      }
+    }
+    assertTrue("$rows", rows > 1000)
+  }
+
   private fun sections(index: IndexSnapshot) = (0 until index.size).filter { it == 0 || index.days[it] != index.days[it - 1] }
 }

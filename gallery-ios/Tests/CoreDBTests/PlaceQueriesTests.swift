@@ -248,4 +248,113 @@ struct PlaceQueriesTests {
       #expect(try await places.location(of: w.id("none")) == nil)
     }
   }
+
+  // MARK: the two ways to read a map
+
+  private func rows(_ w: World, _ sql: String, _ args: [(any Bindable)?], _ columns: Int32) async throws -> [String] {
+    try await w.db.read { try $0.query(sql, args) { row in (0..<columns).map { row.textOrNil($0) ?? "-" }.joined(separator: "|") } }
+  }
+
+  /// Each on its own, whichever the app would take: the same rows, columns and order.
+  @Test(arguments: 300..<330 as Range<UInt64>) func aMapReadByPhotoIsTheMapReadByPlace(seed: UInt64) async throws {
+    try await world { w in
+      var random = SplitMix64(seed)
+      try await w.partner("partner")
+      let days = (1...4).flatMap { day in (0..<3).map { "2024-01-0\(day)T12:00:0\($0)Z" } }
+      for i in 0..<40 {
+        let at = random.one(of: days)
+        try await w.asset(
+          "photo \(i)", owner: random.one(of: ["viewer", "viewer", "partner", "stranger"]), at: at, local: .some(random.one(of: days)),
+          visibility: random.chance(80) ? "timeline" : random.one(of: ["archive", "hidden", "locked"]), deleted: random.chance(10),
+          favorite: random.chance(40))
+        guard random.chance(80) else { continue }
+        let (lat, lon) = random.one(of: [(50.0, 10.0), (-10.0, 179.0), (-10.0, -179.0), (90.0, 180.0), (0.0, 0.0)])
+        let city = random.one(of: ["Berlin", "Lisbon", nil])
+        if random.chance(90) { try await exif(w, "photo \(i)", lat, lon, city: city) } else { try await exif(w, "photo \(i)", nil, nil, city: city) }
+      }
+      var count = 0
+      for favorites in [false, true] {
+        for from in [nil, millis("2024-01-02T00:00:00Z")] {
+          for to in [nil, millis("2024-01-02T12:00:01Z")] {
+            var o = all()
+            (o.onlyFavorites, o.from, o.to) = (favorites, from, to)
+            let filter = MapFilter(w.id(w.viewer), o, millis("2026-01-01T00:00:00Z"))
+            let markers = try await rows(w, DatabasePlaces.markers.byPlace, filter.arguments, 7)
+            #expect(try await rows(w, DatabasePlaces.markers.byPhoto, filter.arguments, 7) == markers, "\(o)")
+            count += markers.count
+            for (bounds, places) in [
+              (MapBounds.world, nil), (MapBounds(south: -20, west: 170, north: 60, east: -170), nil),
+              (MapBounds(south: 40, west: 0, north: 60, east: 20), nil), (MapBounds.world, Set(["Berlin"])),
+            ] as [(MapBounds, Set<String>?)] {
+              let args = filter.arguments(bounds, places)
+              let list = try await rows(w, MapTimeline.photos.byPlace, args, 4)
+              #expect(try await rows(w, MapTimeline.photos.byPhoto, args, 4) == list, "\(o) \(bounds)")
+            }
+          }
+        }
+      }
+      #expect(count > 20, "\(count)")
+    }
+  }
+
+  /// Measured with 200,000 photos: reading by photo takes about 0.3 s however few there are, by place as long as there are many.
+  @Test func aMapOfMostPhotosIsReadByPhotoAnyOtherByPlace() async throws {
+    try await world { w in
+      func isFull(_ o: MapOptions = MapOptions(), _ bounds: MapBounds = .world) async throws -> Bool {
+        let filter = MapFilter(w.id(w.viewer), o, 0)
+        return try await w.db.read { try filter.isFull($0, bounds) }
+      }
+      for i in 1...12 { try await w.asset("photo \(i)") }
+      for i in 1...5 { try await exif(w, "photo \(i)", 50, 10) }
+      #expect(try await !isFull(), "five of twelve")
+      try await exif(w, "photo 6", -10, 179)
+      #expect(try await isFull(), "half")
+      var archived = MapOptions()
+      archived.includeArchived = true
+      #expect(try await !isFull(archived), "the archive is not in the timeline's index")
+      #expect(try await !isFull(MapOptions(), MapBounds(south: 40, west: 0, north: 60, east: 20)), "part of the map")
+      for i in 7...12 { try await exif(w, "photo \(i)", -10, -179) }
+      #expect(try await isFull(MapOptions(), MapBounds(south: -20, west: 170, north: 0, east: -170)), "across the date line")
+      #expect(try await !isFull(MapOptions(), MapBounds(south: -20, west: 170, north: 0, east: -179.5)), "only one of them lies here")
+      #expect(try await !isFull(MapOptions(), MapBounds(south: -20, west: -170, north: 0, east: 170)), "and not the other way around")
+    }
+  }
+
+  @Test func aMapThatIsOpenFollowsWhatIsSyncedWhicheverWayItIsRead() async throws {
+    try await world { w in
+      for i in 1...6 { try await w.asset("photo \(i)") }
+      try await exif(w, "photo 1", 50, 10)
+      let opened = DatabasePlaces(w.db).markers(of: w.id(w.viewer), MapOptions()) { 0 }
+      let (sizes, heard) = AsyncStream<Int>.makeStream()
+      let map = Task { for try await found in opened { heard.yield(found.count) } }
+      defer { map.cancel() }
+      func becomes(_ count: Int) async throws {
+        try await within(.seconds(10)) { for await size in sizes where size == count { return } }
+      }
+      try await becomes(1)
+      for i in 2...5 { try await exif(w, "photo \(i)", 50, 10) }
+      try await becomes(5)
+      let filter = MapFilter(w.id(w.viewer), MapOptions(), 0)
+      #expect(try await w.db.read { try filter.isFull($0, .world) })
+      try await exif(w, "photo 6", 50, 10)
+      try await becomes(6)
+      for i in 2...6 { try await w.asset("photo \(i)", visibility: "archive") }
+      try await becomes(1)
+    }
+  }
+
+  @Test func readByPhotoAMapFollowsTheTimelinesIndexAndItsListIsNotSorted() async throws {
+    try await world { w in
+      func plan(_ sql: String, _ count: Int) async throws -> [String] {
+        try await w.db.read { try $0.query("EXPLAIN QUERY PLAN " + sql, [(any Bindable)?](repeating: nil, count: count)) { $0.text(3) } }
+      }
+      let list = try await plan(MapTimeline.photos.byPhoto, 11)
+      for plan in [list, try await plan(DatabasePlaces.markers.byPhoto, 5)] {
+        #expect(plan.first == "SCAN r USING INDEX remote_asset_timeline", "\(plan)")
+        #expect(plan.contains { $0.hasPrefix("SEARCH e USING") && $0.hasSuffix("(asset_id=?)") }, "\(plan)")
+      }
+      #expect(!list.contains { $0.contains("TEMP B-TREE") }, "\(list)")
+      #expect(try await plan(MapTimeline.photos.byPlace, 11).contains { $0.hasPrefix("SEARCH e USING INDEX remote_exif_place") })
+    }
+  }
 }
