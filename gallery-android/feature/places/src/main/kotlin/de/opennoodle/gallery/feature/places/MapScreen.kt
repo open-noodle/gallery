@@ -35,6 +35,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberBottomSheetScaffoldState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -101,6 +102,7 @@ import de.opennoodle.gallery.ui.map.MapPosition
 import de.opennoodle.gallery.ui.map.MapState
 import de.opennoodle.gallery.ui.map.MarkerPictures
 import de.opennoodle.gallery.ui.map.rememberMapState
+import de.opennoodle.gallery.ui.timeline.LocalGridInSheet
 import de.opennoodle.gallery.ui.timeline.overview.rememberOverviewState
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
@@ -239,7 +241,9 @@ private fun Below(frame: Frame, photos: ShownPhotos?, host: PhotosHost, height: 
   OnBack(BackLayer.Details, sheet.bottomSheetState.currentValue == SheetValue.Expanded) { scope.launch { sheet.bottomSheetState.partialExpand() } }
   BottomSheetScaffold(
     sheetContent = {
-      Column(Modifier.fillMaxWidth().height(height * .75f - HANDLE)) { List(frame, photos, host, Modifier.weight(1f)) }
+      Column(Modifier.fillMaxWidth().height(height * .75f - HANDLE)) {
+        CompositionLocalProvider(LocalGridInSheet provides true) { List(frame, photos, host, Modifier.weight(1f)) }
+      }
     },
     scaffoldState = sheet, sheetPeekHeight = peek, sheetMaxWidth = Dp.Unspecified, containerColor = MaterialTheme.colorScheme.surface,
     sheetContainerColor = MaterialTheme.colorScheme.surface, sheetDragHandle = { BottomSheetDefaults.DragHandle() },
@@ -280,7 +284,7 @@ private fun List(frame: Frame, photos: ShownPhotos?, host: PhotosHost, modifier:
       when {
         frame.state.photos is PhotosState.Failed -> Note(Icons.Warning, tr(S.failed_to_load_assets), "photos-failed", onRetry = frame.state.photos.retry)
         photos == null || photos.snapshot.size == 0 -> Unit
-        else -> host.Photos(photos, grouping, frame.actions::details, bottom + 16.dp, Modifier.fillMaxSize())
+        else -> host.Photos(photos, grouping, bottom + 16.dp, Modifier.fillMaxSize())
       }
     }
   }

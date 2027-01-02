@@ -547,7 +547,7 @@
   "albums_empty_hint": "Zaznacz zdjęcia na osi czasu i dodaj je do nowego albumu.",
   "albums_empty_title": "Nie ma jeszcze albumów",
   "all_albums_and_spaces": "Wszystkie",
-  "android_fixes_body": "Zdjęcia i filmy w folderze zablokowanym otwierają się po dotknięciu. Wyniki wyszukiwania pokazują długość filmów, a jedno puste zdjęcie nie zatrzymuje już kopii zapasowej. Lista „Dodaj do albumu lub Space” otwiera się na pełną wysokość.",
+  "android_fixes_body": "Zdjęcia i filmy w folderze zablokowanym otwierają się po dotknięciu. Wyniki wyszukiwania pokazują długość filmów, a jedno puste zdjęcie nie zatrzymuje już kopii zapasowej. Lista „Dodaj do albumu lub Space” otwiera się na pełną wysokość. Zdjęcia pod mapą i na stronie miejsca można powiększać i pomniejszać dwoma palcami.",
   "android_fixes_title": "Poprawki w aplikacji na Androida",
   "apply_changes": "Zastosuj zmiany",
   "asset_count": "Liczba zasobów",

@@ -88,9 +88,9 @@ class PlacesModel(scope: CoroutineScope, collections: CollectionsPort, server: F
     .stateIn(scope, SharingStarted.WhileSubscribed(KEPT_MS), PlacesState())
 }
 
-/** Photos that are shown. Of an earlier [scope] while those of the next are read. */
+/** Photos that are shown. Of an earlier [scope] while those of the next are read; [source] is asked about them, open or closed. */
 @Immutable
-class ShownPhotos(val scope: TimelineScope, val snapshot: IndexSnapshot)
+class ShownPhotos(val scope: TimelineScope, val snapshot: IndexSnapshot, val source: TimelineSource)
 
 sealed interface PhotosState {
   data object Loading : PhotosState
@@ -99,17 +99,16 @@ sealed interface PhotosState {
   data class Shown(val photos: ShownPhotos) : PhotosState
 }
 
-/** Opens [scope] for as long as it is collected. [onOpen] is told the timeline before its first photos. */
-internal fun TimelinePort.photos(scope: TimelineScope, onOpen: (TimelineSource) -> Unit = {}): Flow<PhotosState> = flow {
+/** Opens [scope] for as long as it is collected. */
+internal fun TimelinePort.photos(scope: TimelineScope): Flow<PhotosState> = flow {
   val source = open(scope) ?: return@flow emit(PhotosState.Failed())
-  onOpen(source)
   source.use {
     source.state.collect { state ->
       emit(
         when (state) {
           TimelineState.Loading -> PhotosState.Loading
           is TimelineState.Failed -> PhotosState.Failed(source::refresh)
-          is TimelineState.Ready -> PhotosState.Shown(ShownPhotos(scope, state.snapshot))
+          is TimelineState.Ready -> PhotosState.Shown(ShownPhotos(scope, state.snapshot, source))
         },
       )
     }
@@ -123,14 +122,8 @@ class PlaceState(val city: String, val photos: PhotosState = PhotosState.Loading
 class PlaceModel(scope: CoroutineScope, collections: CollectionsPort, timelines: TimelinePort, server: Flow<MapServer>, city: String) {
   private val at = collections.places.list.map { list -> list.firstOrNull { it.city == city }?.at }.onStart { emit(null) }
 
-  /** The timeline whose photos [state] has. */
-  @Volatile private var source: TimelineSource? = null
-
-  val state: StateFlow<PlaceState> = combine(timelines.photos(TimelineScope.Place(city)) { source = it }, at, server) { photos, at, server -> PlaceState(city, photos, at, server) }
+  val state: StateFlow<PlaceState> = combine(timelines.photos(TimelineScope.Place(city)), at, server) { photos, at, server -> PlaceState(city, photos, at, server) }
     .stateIn(scope, SharingStarted.WhileSubscribed(KEPT_MS), PlaceState(city))
-
-  /** From the timeline itself, not the phone's list: a search shown on the page has rows of its own. */
-  suspend fun details(rows: List<RowKey>): List<AssetDetails> = source?.details(rows).orEmpty()
 }
 
 @Immutable

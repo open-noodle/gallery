@@ -250,16 +250,17 @@ class ModelsTest {
     }
     val model = PlaceModel(backgroundScope, FakeCollections(places), port, server, "Berlin")
     backgroundScope.launch { model.state.collect { } }
+    suspend fun details(rows: List<RowKey>) = (model.state.value.photos as PhotosState.Shown).photos.source.details(rows)
     own.state.value = ready(1)
     runCurrent()
-    assertEquals(listOf("photo 1.jpg"), model.details(listOf(RowKey(0, 1))).map { it.name })
+    assertEquals(listOf("photo 1.jpg"), details(listOf(RowKey(0, 1))).map { it.name })
     page.show(search)
     search.state.value = ready(1)
     runCurrent()
-    assertEquals(listOf("found.jpg"), model.details(listOf(RowKey(0, 900))).map { it.name })
+    assertEquals(listOf("found.jpg"), details(listOf(RowKey(0, 900))).map { it.name })
     page.show(null)
     runCurrent()
-    assertEquals(listOf("photo 1.jpg"), model.details(listOf(RowKey(0, 1))).map { it.name })
+    assertEquals(listOf("photo 1.jpg"), details(listOf(RowKey(0, 1))).map { it.name })
   }
 
   @Test

@@ -22,6 +22,7 @@ import androidx.core.view.ViewCompat
 import de.opennoodle.gallery.ui.motion.Duration
 import de.opennoodle.gallery.ui.motion.Haptic
 import de.opennoodle.gallery.ui.motion.MotionPolicy
+import de.opennoodle.gallery.ui.timeline.SheetDrag
 import de.opennoodle.gallery.ui.timeline.scrub.ScrubColors
 import de.opennoodle.gallery.ui.timeline.scrub.ScrubMark
 import de.opennoodle.gallery.ui.timeline.scrub.ScrubTrackArea
@@ -485,6 +486,7 @@ class CardsView(context: Context, val yearly: Boolean, fontScale: Float = contex
 
   private var mode = Mode.None
   private var velocity: VelocityTracker? = null
+  private val sheet = SheetDrag(this)
   private var downX = 0f
   private var downY = 0f
   private var lastY = 0f
@@ -500,6 +502,7 @@ class CardsView(context: Context, val yearly: Boolean, fontScale: Float = contex
     if (mode == Mode.Pinch) scroll.endPinch()
     if (mode == Mode.Scrub) scrubber.end(clock())
     mode = Mode.None
+    sheet.end(0f)
     velocity?.recycle()
     velocity = null
   }
@@ -517,7 +520,7 @@ class CardsView(context: Context, val yearly: Boolean, fontScale: Float = contex
   override fun onTouchEvent(event: MotionEvent): Boolean {
     if (hold || !scroll.hasCards) return false
     val tracker = velocity ?: VelocityTracker.obtain().also { velocity = it }
-    tracker.addMovement(event)
+    sheet.track(event, tracker)
     when (event.actionMasked) {
       MotionEvent.ACTION_DOWN -> down(event)
       MotionEvent.ACTION_POINTER_DOWN -> if (mode != Mode.Scrub && event.pointerCount == 2) beginPinch(event)
@@ -532,7 +535,8 @@ class CardsView(context: Context, val yearly: Boolean, fontScale: Float = contex
   private fun down(event: MotionEvent) {
     downX = event.x
     downY = event.y
-    lastY = event.y
+    lastY = event.y + sheet.offset(event)
+    sheet.begin()
     pointer = event.getPointerId(0)
     // A finger that catches what flies past is not a tap.
     caught = !scroller.isFinished && abs(scroller.currVelocity) > config.scaledMinimumFlingVelocity || scroll.isMoving
@@ -554,6 +558,7 @@ class CardsView(context: Context, val yearly: Boolean, fontScale: Float = contex
     mode = Mode.Pinch
     span = spread(event)
     parent?.requestDisallowInterceptTouchEvent(true)
+    sheet.end(0f)
     scroll.beginPinch()
   }
 
@@ -589,11 +594,12 @@ class CardsView(context: Context, val yearly: Boolean, fontScale: Float = contex
           mode = Mode.Scroll
           parent?.requestDisallowInterceptTouchEvent(true)
           // It follows from where the finger was when it began to mean this, without a jump.
-          lastY = y
+          lastY = y + sheet.offset(event)
           return
         }
-        drag(lastY - y, event.getX(k))
-        lastY = y
+        val at = y + sheet.offset(event)
+        drag(lastY - at, event.getX(k))
+        lastY = at
       }
       Mode.None -> Unit
     }
@@ -603,9 +609,10 @@ class CardsView(context: Context, val yearly: Boolean, fontScale: Float = contex
     var left = by
     // What is stretched gives back first.
     if (left > 0 && !ends[0].isFinished) left -= relax(ends[0], left, x) else if (left < 0 && !ends[1].isFinished) left += relax(ends[1], -left, 1 - x / width)
+    left = sheet.before(left.toDouble()).toFloat()
     val before = scroll.y
     moveTo(before + left)
-    val rest = left - (scroll.y - before)
+    val rest = sheet.after((left - (scroll.y - before)).toDouble()).toFloat()
     if (scroll.most <= 0f && rest < 0 || rest < 0 && scroll.y <= 0f) pull(ends[0], -rest / height, x / width)
     if (rest > 0) pull(ends[1], rest / height, 1 - x / width)
   }
@@ -640,7 +647,7 @@ class CardsView(context: Context, val yearly: Boolean, fontScale: Float = contex
     if (event.getPointerId(event.actionIndex) == pointer) {
       val other = if (event.actionIndex == 0) 1 else 0
       pointer = event.getPointerId(other)
-      lastY = event.getY(other)
+      lastY = event.getY(other) + sheet.offset(event)
       velocity?.clear()
     }
   }
@@ -659,11 +666,12 @@ class CardsView(context: Context, val yearly: Boolean, fontScale: Float = contex
         val tracker = velocity
         tracker?.computeCurrentVelocity(1000, config.scaledMaximumFlingVelocity.toFloat())
         val speed = -(tracker?.getYVelocity(pointer) ?: 0f)
-        if (abs(speed) > config.scaledMinimumFlingVelocity && scroll.most > 0f) fling(speed)
+        if (!sheet.end(speed) && abs(speed) > config.scaledMinimumFlingVelocity && scroll.most > 0f) fling(speed)
       }
       Mode.Pinch -> scroll.endPinch()
       Mode.None -> Unit
     }
+    sheet.end(0f)
     release()
     unpress()
     mode = Mode.None

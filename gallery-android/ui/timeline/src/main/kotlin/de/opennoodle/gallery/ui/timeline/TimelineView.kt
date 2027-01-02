@@ -852,6 +852,7 @@ class TimelineView(context: Context, private val fontScale: Float = context.reso
           glowTop.onRelease()
           glowBottom.onRelease()
           throwAfter = 0f
+          sheet.end(0f)
           painter.finishReflow()
           pictures?.pages?.prepare(emptyList())
           model.pinchBegin(midX(e), midY(e), now)
@@ -897,6 +898,7 @@ class TimelineView(context: Context, private val fontScale: Float = context.reso
   private var lastX = 0f
   private var lastY = 0f
   private var tracker: VelocityTracker? = null
+  private val sheet = SheetDrag(this)
   private var selectFrom = -1
   private var selectTo = -1
 
@@ -924,14 +926,14 @@ class TimelineView(context: Context, private val fontScale: Float = context.reso
     if (!model.hasPhotos) return false
     twoFingers(e)
     val velocity = tracker ?: VelocityTracker.obtain().also { tracker = it }
-    velocity.addMovement(e)
+    sheet.track(e, velocity)
     when (e.actionMasked) {
       MotionEvent.ACTION_DOWN -> down(e)
       MotionEvent.ACTION_POINTER_UP -> {
         // The finger that stays does not make the list jump.
         val k = if (e.actionIndex == 0) 1 else 0
         lastX = e.getX(k)
-        lastY = e.getY(k)
+        lastY = e.getY(k) + sheet.offset(e)
       }
       MotionEvent.ACTION_MOVE -> moved(e)
       MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> up(e, velocity)
@@ -943,8 +945,9 @@ class TimelineView(context: Context, private val fontScale: Float = context.reso
     downX = e.x
     downY = e.y
     lastX = e.x
-    lastY = e.y
+    lastY = e.y + sheet.offset(e)
     painter.cursor = -1
+    sheet.begin()
     val wasMoving = !scroller.isFinished
     scroller.abortAnimation()
     if (scrubber.isOnHandle(e.x, e.y) && selection.size == 0) {
@@ -968,6 +971,7 @@ class TimelineView(context: Context, private val fontScale: Float = context.reso
   }
 
   private fun moved(e: MotionEvent) {
+    val y = e.y + sheet.offset(e)
     when (mode) {
       Mode.Press -> if (abs(e.y - downY) > slop || abs(e.x - downX) > slop * 2) {
         pressed(-1)
@@ -975,13 +979,13 @@ class TimelineView(context: Context, private val fontScale: Float = context.reso
         // From the crossing on, so nothing jumps.
         parent?.requestDisallowInterceptTouchEvent(true)
       }
-      Mode.Scroll -> if (model.isZooming) model.carry(e.y - lastY) else drag(e.y - lastY, e.x)
+      Mode.Scroll -> if (model.isZooming) model.carry(y - lastY) else drag(y - lastY, e.x)
       Mode.Select -> selectTo(model.layout().at(e.x, model.scroll + e.y, false))
       Mode.Scrub -> scrubber.move(e.y)
       Mode.Pinch, Mode.None -> Unit
     }
     lastX = e.x
-    lastY = e.y
+    lastY = y
     if (mode == Mode.Select) push()
     postInvalidateOnAnimation()
   }
@@ -1001,7 +1005,8 @@ class TimelineView(context: Context, private val fontScale: Float = context.reso
       if (position >= 0) tapped(position)
       else if (heading >= 0 && selection.size > 0) selectSection(heading)
     }
-    if (mode == Mode.Scroll && isUp) {
+    val isSheets = sheet.end(if (mode == Mode.Scroll && isUp) -velocity.yVelocity else 0f)
+    if (mode == Mode.Scroll && isUp && !isSheets) {
       if (model.isZooming) throwAfter = -velocity.yVelocity
       else if (abs(velocity.yVelocity) > config.scaledMinimumFlingVelocity) fling(-velocity.yVelocity)
     }
@@ -1022,9 +1027,10 @@ class TimelineView(context: Context, private val fontScale: Float = context.reso
     val place = x / width
     if (d > 0 && EdgeEffectCompat.getDistance(glowTop) > 0f) d += EdgeEffectCompat.onPullDistance(glowTop, (-d / height).toFloat(), place) * height
     if (d < 0 && EdgeEffectCompat.getDistance(glowBottom) > 0f) d -= EdgeEffectCompat.onPullDistance(glowBottom, (d / height).toFloat(), 1 - place) * height
+    d = sheet.before(d)
     val before = model.scroll
     moveTo(before + d, byUser = true)
-    val over = d - (model.scroll - before)
+    val over = sheet.after(d - (model.scroll - before))
     if (over < -.5) EdgeEffectCompat.onPullDistance(glowTop, (-over / height).toFloat(), place)
     if (over > .5) EdgeEffectCompat.onPullDistance(glowBottom, (over / height).toFloat(), 1 - place)
   }
