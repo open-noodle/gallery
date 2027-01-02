@@ -124,6 +124,9 @@ export const getGalleryMocks = (loggerMock: { setContext: () => void }) => {
   mocks.sharedSpace.getFaceMatchTargets.mockResolvedValue([]);
   // PersonService.getAll adds photo counts to the owner-only list (#1232).
   mocks.galleryPerson.getOwnedPersonAssetCounts.mockResolvedValue(new Map());
+  // StorageMigrationService asks both about the names under library/.
+  mocks.storageMigration.isNameInUse.mockResolvedValue(false);
+  mocks.storageMigration.isLibraryFileInUse.mockResolvedValue(false);
 
   return mocks;
 };

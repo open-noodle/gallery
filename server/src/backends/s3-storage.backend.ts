@@ -117,6 +117,11 @@ export interface S3StorageConfig {
   presignedUrlExpiry: number;
   serveMode: 'redirect' | 'proxy';
   proxyReadConcurrency?: number;
+  /**
+  Ends a request after this many milliseconds without any traffic on its connection. Without it, a server that takes the
+  connection and never answers is waited for until it closes it.
+  */
+  socketTimeout?: number;
   /** Tests only: the largest object copied with one CopyObject (default 5 GiB, CopyObject's limit). */
   multipartCopyThreshold?: number;
   /** Tests only: the smallest part of a multipart copy (default 512 MiB; raised to stay within 10,000 parts). */
@@ -157,6 +162,7 @@ export class S3StorageBackend implements StorageBackend {
               secretAccessKey: config.secretAccessKey,
             }
           : undefined,
+      ...(config.socketTimeout && { requestHandler: { socketTimeout: config.socketTimeout } }),
     });
   }
 
@@ -311,10 +317,10 @@ export class S3StorageBackend implements StorageBackend {
     }
   }
 
-  async stat(key: string): Promise<{ size: number }> {
+  async stat(key: string): Promise<{ size: number; etag?: string }> {
     // a missing object rejects with NotFound rather than reading as empty
     const head = await this.client.send(new HeadObjectCommand({ Bucket: this.bucket, Key: key }));
-    return { size: head.ContentLength ?? 0 };
+    return { size: head.ContentLength ?? 0, etag: head.ETag };
   }
 
   async delete(key: string): Promise<void> {

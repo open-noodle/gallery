@@ -56,6 +56,9 @@ describe('isTemplateDestinationTaken', () => {
   let s3: { exists: Mock };
   let previousS3Backend: unknown;
 
+  const isTaken = (destination: string) =>
+    isTemplateDestinationTaken(destination, mocks.storage as any, mocks.logger as any, mocks.lock as any);
+
   beforeEach(() => {
     mocks = getMocks();
     StorageCore.setMediaLocation('/data');
@@ -78,10 +81,9 @@ describe('isTemplateDestinationTaken', () => {
     it.each([true, false])('should be upstream disk check alone (%s)', async (exists) => {
       mocks.storage.checkFileExists.mockResolvedValue(exists);
 
-      await expect(
-        isTemplateDestinationTaken('/data/library/admin/IMG_1.jpg', mocks.storage as any, mocks.logger as any),
-      ).resolves.toBe(exists);
+      await expect(isTaken('/data/library/admin/IMG_1.jpg')).resolves.toBe(exists);
 
+      expect(mocks.lock.lock).not.toHaveBeenCalled();
       expect(mocks.storage.checkFileExists).toHaveBeenCalledTimes(1);
       expect(mocks.storage.checkFileExists).toHaveBeenCalledWith('/data/library/admin/IMG_1.jpg');
     });
@@ -89,9 +91,7 @@ describe('isTemplateDestinationTaken', () => {
     it('should check a key destination at its place under the media location', async () => {
       mocks.storage.checkFileExists.mockResolvedValue(true);
 
-      await expect(
-        isTemplateDestinationTaken('library/admin/IMG_1.jpg', mocks.storage as any, mocks.logger as any),
-      ).resolves.toBe(true);
+      await expect(isTaken('library/admin/IMG_1.jpg')).resolves.toBe(true);
 
       expect(mocks.storage.checkFileExists).toHaveBeenCalledTimes(1);
       expect(mocks.storage.checkFileExists).toHaveBeenCalledWith('/data/library/admin/IMG_1.jpg');
@@ -106,9 +106,7 @@ describe('isTemplateDestinationTaken', () => {
     it('should check the disk equivalent of a key destination first, then S3', async () => {
       s3.exists.mockResolvedValue(true);
 
-      await expect(
-        isTemplateDestinationTaken('library/admin/IMG_1.jpg', mocks.storage as any, mocks.logger as any),
-      ).resolves.toBe(true);
+      await expect(isTaken('library/admin/IMG_1.jpg')).resolves.toBe(true);
 
       expect(mocks.storage.checkFileExists).toHaveBeenCalledWith('/data/library/admin/IMG_1.jpg');
       expect(s3.exists).toHaveBeenCalledWith('library/admin/IMG_1.jpg');
@@ -120,17 +118,13 @@ describe('isTemplateDestinationTaken', () => {
     it('should be taken by a disk file without asking S3', async () => {
       mocks.storage.checkFileExists.mockResolvedValue(true);
 
-      await expect(
-        isTemplateDestinationTaken('library/admin/IMG_1.jpg', mocks.storage as any, mocks.logger as any),
-      ).resolves.toBe(true);
+      await expect(isTaken('library/admin/IMG_1.jpg')).resolves.toBe(true);
 
       expect(s3.exists).not.toHaveBeenCalled();
     });
 
     it('should be free when neither backend holds a key destination', async () => {
-      await expect(
-        isTemplateDestinationTaken('library/admin/IMG_1.jpg', mocks.storage as any, mocks.logger as any),
-      ).resolves.toBe(false);
+      await expect(isTaken('library/admin/IMG_1.jpg')).resolves.toBe(false);
 
       expect(mocks.storage.checkFileExists).toHaveBeenCalledTimes(1);
       expect(s3.exists).toHaveBeenCalledTimes(1);
@@ -139,9 +133,7 @@ describe('isTemplateDestinationTaken', () => {
     it('should check the S3 key of a disk destination under the media location', async () => {
       s3.exists.mockResolvedValue(true);
 
-      await expect(
-        isTemplateDestinationTaken('/data/library/admin/IMG_1.jpg', mocks.storage as any, mocks.logger as any),
-      ).resolves.toBe(true);
+      await expect(isTaken('/data/library/admin/IMG_1.jpg')).resolves.toBe(true);
 
       expect(mocks.storage.checkFileExists).toHaveBeenCalledWith('/data/library/admin/IMG_1.jpg');
       expect(s3.exists).toHaveBeenCalledWith('library/admin/IMG_1.jpg');
@@ -150,9 +142,7 @@ describe('isTemplateDestinationTaken', () => {
     it('should treat the key of a disk destination as free when S3 cannot be asked', async () => {
       s3.exists.mockRejectedValue(new Error('SlowDown'));
 
-      await expect(
-        isTemplateDestinationTaken('/data/library/admin/IMG_1.jpg', mocks.storage as any, mocks.logger as any),
-      ).resolves.toBe(false);
+      await expect(isTaken('/data/library/admin/IMG_1.jpg')).resolves.toBe(false);
 
       expect(s3.exists).toHaveBeenCalledWith('library/admin/IMG_1.jpg');
       expect(mocks.logger.warn).toHaveBeenCalledWith(
@@ -166,29 +156,61 @@ describe('isTemplateDestinationTaken', () => {
       s3.exists.mockRejectedValue(error);
       storageBackends.writeBackendType = 's3';
 
-      await expect(
-        isTemplateDestinationTaken('/data/library/admin/IMG_1.jpg', mocks.storage as any, mocks.logger as any),
-      ).rejects.toBe(error);
+      await expect(isTaken('/data/library/admin/IMG_1.jpg')).rejects.toBe(error);
     });
 
     it('should fail for a key destination when S3 cannot be asked', async () => {
       const error = new Error('SlowDown');
       s3.exists.mockRejectedValue(error);
 
-      await expect(
-        isTemplateDestinationTaken('library/admin/IMG_1.jpg', mocks.storage as any, mocks.logger as any),
-      ).rejects.toBe(error);
+      await expect(isTaken('library/admin/IMG_1.jpg')).rejects.toBe(error);
+    });
+
+    describe('while a storage migration sends a file to that name', () => {
+      beforeEach(() => {
+        vi.useFakeTimers();
+        mocks.lock.lock.mockReturnValue(new Promise(() => {}));
+      });
+
+      afterEach(() => {
+        vi.useRealTimers();
+      });
+
+      it.each(['library/admin/IMG_1.jpg', '/data/library/admin/IMG_1.jpg'])(
+        'should be taken (%s)',
+        async (destination) => {
+          const taken = isTaken(destination);
+          await vi.advanceTimersByTimeAsync(1000);
+
+          await expect(taken).resolves.toBe(true);
+          expect(mocks.lock.lock).toHaveBeenCalledExactlyOnceWith('storage-name:library/admin/IMG_1.jpg');
+        },
+      );
+
+      // the file arrives before the name is free again, so looking for it first would miss it
+      it('should not look for a file before it has the name', async () => {
+        const { promise, resolve } = Promise.withResolvers<AsyncDisposable>();
+        mocks.lock.lock.mockReturnValue(promise);
+
+        const taken = isTaken('/data/library/admin/IMG_1.jpg');
+        await vi.advanceTimersByTimeAsync(999);
+        expect(mocks.storage.checkFileExists).not.toHaveBeenCalled();
+        expect(s3.exists).not.toHaveBeenCalled();
+
+        mocks.storage.checkFileExists.mockResolvedValue(true);
+        resolve({ [Symbol.asyncDispose]: () => Promise.resolve() });
+        await expect(taken).resolves.toBe(true);
+      });
     });
 
     it.each(['/mnt/photos/library/admin/IMG_1.jpg', '/data2/library/admin/IMG_1.jpg'])(
       'should not consult S3 for a disk destination outside the media location (%s)',
       async (destination) => {
-        await expect(isTemplateDestinationTaken(destination, mocks.storage as any, mocks.logger as any)).resolves.toBe(
-          false,
-        );
+        await expect(isTaken(destination)).resolves.toBe(false);
 
         expect(mocks.storage.checkFileExists).toHaveBeenCalledWith(destination);
         expect(s3.exists).not.toHaveBeenCalled();
+        expect(mocks.lock.lock).not.toHaveBeenCalled();
       },
     );
   });

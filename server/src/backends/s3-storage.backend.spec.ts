@@ -222,10 +222,13 @@ describe('S3StorageBackend', () => {
   });
 
   describe('stat', () => {
-    it('should return the ContentLength from HeadObject', async () => {
-      mockSend.mockResolvedValueOnce({ ContentLength: 1234, ContentType: 'image/jpeg' });
+    it('should return the ContentLength and the ETag from HeadObject', async () => {
+      mockSend.mockResolvedValueOnce({ ContentLength: 1234, ContentType: 'image/jpeg', ETag: '"0cc175b9c0f1b6a8"' });
 
-      await expect(backend.stat('library/admin/2024/IMG_0001.jpg')).resolves.toEqual({ size: 1234 });
+      await expect(backend.stat('library/admin/2024/IMG_0001.jpg')).resolves.toEqual({
+        size: 1234,
+        etag: '"0cc175b9c0f1b6a8"',
+      });
       expect(mockSend).toHaveBeenCalledWith(
         expect.objectContaining({
           _type: 'HeadObjectCommand',

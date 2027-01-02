@@ -66,8 +66,8 @@ export interface StorageBackend {
   */
   copy(fromKey: string, toKey: string): Promise<void>;
 
-  /** The size in bytes of the content at `key`. Rejects when nothing is stored there. */
-  stat(key: string): Promise<{ size: number }>;
+  /** The size in bytes of the content at `key`, and its ETag in S3. Rejects when nothing is stored there. */
+  stat(key: string): Promise<{ size: number; etag?: string }>;
 
   /** Delete the content at the given key */
   delete(key: string): Promise<void>;

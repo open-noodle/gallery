@@ -186,6 +186,7 @@ export type GalleryJobItem =
   // Storage Backend Migration
   | { name: JobName.StorageBackendMigrationQueueAll; data: IStorageMigrationQueueAllJob }
   | { name: JobName.StorageBackendMigrationSingle; data: IStorageMigrationJob }
+  | { name: JobName.S3UploadRetry; data?: IBaseJob }
 
   // Shared Space Face Recognition
   | { name: JobName.SharedSpaceFaceMatch; data: ISharedSpaceFaceMatchJob }
@@ -241,4 +242,9 @@ export interface GallerySystemMetadata extends Record<SystemMetadataKey, Record<
   [SystemMetadataKey.SharedSpaceFaceJobCleanupState]: { cleanedAt?: string };
   [SystemMetadataKey.SpacePersonMetadataRestoreState]: { finishedAt?: string };
   [SystemMetadataKey.StorageTemplateS3State]: { pending: boolean; decidedAt: string; clearedAt?: string };
+  /**
+  `since`: since when uploads go to S3, unset while they go to disk. `refused`: the assets S3 had refused when uploads last
+  went back to disk.
+  */
+  [SystemMetadataKey.S3UploadState]: { since?: string; refused?: string[] };
 }

@@ -1,10 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import { Insertable, Kysely, sql } from 'kysely';
 import { InjectKysely } from 'nestjs-kysely';
+import { join } from 'node:path';
 import { AssetFileType } from 'src/enum.js';
+import { toS3Key } from 'src/gallery/utils/s3-key.js';
 import { DB } from 'src/schema/index.js';
 import { StorageMigrationLogTable } from 'src/schema/tables/storage-migration-log.table.js';
-import { escapeLikePattern } from 'src/utils/database.js';
+import { anyUuid, escapeLikePattern } from 'src/utils/database.js';
 
 export type StorageMigrationDirection = 'toS3' | 'toDisk';
 
@@ -121,6 +123,78 @@ export class StorageMigrationRepository {
       .$if(direction === 'toS3', (qb) => qb.where('profileImagePath', 'like', '/%'))
       .$if(direction === 'toDisk', (qb) => qb.where('profileImagePath', 'not like', '/%'))
       .stream();
+  }
+
+  /**
+  Assets created in this period, or since before it if `ids` names them, that have a file on disk which belongs in S3: any
+  file of an upload, or a file Gallery made from a library's photo. A library's own files stay with it: its originals,
+  their sidecars, and the videos taken out of its motion photos, which have its `libraryId` without being external.
+  `photoId` is set for the video of a live photo.
+
+  Without those in the trash, unless `withDeleted` is set. In random order, because the caller stops after some errors in
+  a row: files that fail every night must not always come first.
+  */
+  getUploadsOnDisk({
+    since,
+    before,
+    ids = [],
+    withDeleted = false,
+  }: {
+    since: Date;
+    before: Date;
+    ids?: string[];
+    withDeleted?: boolean;
+  }): Promise<{ id: string; photoId: string | null }[]> {
+    return this.db
+      .selectFrom('asset')
+      .select((eb) => [
+        'asset.id',
+        eb
+          .selectFrom('asset as photo')
+          .select('photo.id')
+          .whereRef('photo.livePhotoVideoId', '=', 'asset.id')
+          .limit(1)
+          .as('photoId'),
+      ])
+      .where((eb) => eb.or([eb('asset.createdAt', '>=', since), eb('asset.id', '=', anyUuid(ids))]))
+      .where('asset.createdAt', '<', before)
+      .$if(!withDeleted, (qb) => qb.where('asset.deletedAt', 'is', null))
+      .where((eb) =>
+        eb.or([
+          eb.and([eb('asset.libraryId', 'is', null), eb('asset.originalPath', 'like', '/%')]),
+          eb.exists(
+            eb
+              .selectFrom('asset_file')
+              .select('asset_file.id')
+              .whereRef('asset_file.assetId', '=', 'asset.id')
+              .where('asset_file.path', 'like', '/%')
+              .where((eb) =>
+                eb.or([eb('asset.libraryId', 'is', null), eb('asset_file.type', '!=', AssetFileType.Sidecar)]),
+              ),
+          ),
+        ]),
+      )
+      .orderBy(sql`random()`)
+      .execute();
+  }
+
+  /**
+  Whether any asset, trashed or not, has its original or another file at `path`, on disk or as a key. Neither column has
+  an index that helps here, so this is not for every file of a migration.
+  */
+  async isPathInUse(path: string): Promise<boolean> {
+    const { found } = await this.db
+      .selectNoFrom((eb) =>
+        eb
+          .or([
+            eb.exists(eb.selectFrom('asset').select('asset.id').where('asset.originalPath', '=', path)),
+            eb.exists(eb.selectFrom('asset_file').select('asset_file.id').where('asset_file.path', '=', path)),
+          ])
+          .as('found'),
+      )
+      .executeTakeFirstOrThrow();
+
+    return !!found;
   }
 
   /** whether any asset, trashed or not, has its original stored as an S3 key */
@@ -343,6 +417,43 @@ export class StorageMigrationRepository {
       }
     }
     return false;
+  }
+
+  /**
+  Whether another uploaded photo or video, trashed or not, has the name `path` (on disk, or its key on S3). `exceptId`
+  is the asset or the sidecar whose own name does not count. A sidecar lies beside its original, so its name is also in
+  use when that of its original is.
+
+  It goes through the index on `(libraryId, originalPath)`, so unlike isPathInUse it can be asked for every file of a
+  migration. But it does not find a sidecar that stayed behind when its original was renamed.
+  */
+  async isNameInUse(path: string, exceptId: string, mediaLocation: string): Promise<boolean> {
+    const uploads = this.db.selectFrom('asset').select('asset.id').where('asset.libraryId', 'is', null).limit(1);
+    if (!path.endsWith('.xmp')) {
+      const asset = await uploads
+        .where('asset.originalPath', '=', path)
+        .where('asset.id', '!=', exceptId)
+        .executeTakeFirst();
+      return !!asset;
+    }
+
+    // one of the two may have moved between the disk and S3 while the other has not
+    const original = path.slice(0, -'.xmp'.length);
+    const key = toS3Key(original, mediaLocation) ?? original;
+    const asset = await uploads
+      .leftJoin('asset_file', (on) =>
+        on
+          .onRef('asset_file.assetId', '=', 'asset.id')
+          .on('asset_file.type', '=', AssetFileType.Sidecar)
+          .on('asset_file.path', '=', path),
+      )
+      .where('asset.originalPath', 'in', [key, join(mediaLocation, key)])
+      .where((eb) => eb.or([eb('asset.originalPath', '=', original), eb('asset_file.id', 'is not', null)]))
+      .where('asset.id', 'is distinct from', (eb) =>
+        eb.selectFrom('asset_file as own').select('own.assetId').where('own.id', '=', exceptId),
+      )
+      .executeTakeFirst();
+    return !!asset;
   }
 
   // --- Optimistic update methods ---

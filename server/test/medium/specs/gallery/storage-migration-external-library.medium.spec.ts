@@ -7,6 +7,7 @@ import { Readable } from 'node:stream';
 import { DiskStorageBackend } from 'src/backends/disk-storage.backend.js';
 import { StorageCore } from 'src/cores/storage.core.js';
 import { AssetFileType, JobStatus } from 'src/enum.js';
+import { DatabaseRepository } from 'src/repositories/database.repository.js';
 import { LibraryRepository } from 'src/repositories/library.repository.js';
 import { LoggingRepository } from 'src/repositories/logging.repository.js';
 import { StorageMigrationRepository } from 'src/repositories/storage-migration.repository.js';
@@ -49,7 +50,7 @@ afterEach(async () => {
 const setup = () => {
   const { sut, ctx } = newMediumService(StorageMigrationService, {
     database,
-    real: [LibraryRepository],
+    real: [DatabaseRepository, LibraryRepository],
     mock: [LoggingRepository],
   });
   const repository = new StorageMigrationRepository(database);
@@ -71,8 +72,11 @@ const setup = () => {
     };
   };
 
-  // the medium factory builds neither of these two
-  Object.assign(sut, { storageMigrationRepository: repository, lockRepository: { lock } });
+  // The medium factory builds neither of these two. `backendMedia`, which locks the sidecars, took its repositories from
+  // the service when that was built, so it needs the lock as well.
+  const lockRepository = { lock };
+  Object.assign(sut, { storageMigrationRepository: repository, lockRepository });
+  Object.assign(sut['backendMedia']['deps'], { lockRepository });
 
   vi.spyOn(StorageCore, 'getMediaLocation').mockReturnValue(join(root, 'data'));
   vi.spyOn(StorageService, 'getDiskBackend').mockReturnValue(
@@ -86,6 +90,7 @@ const setup = () => {
     exists: (key: string) => Promise.resolve(bucket.has(key)),
     stat: (key: string) => Promise.resolve({ size: bucket.get(key)!.length }),
     get: (key: string) => Promise.resolve({ stream: Readable.from([bucket.get(key)!]) }),
+    readAll: (key: string) => Promise.resolve(bucket.get(key)!),
     put: async (key: string, stream: Readable) => {
       bucket.set(key, Buffer.concat(await stream.toArray()));
     },

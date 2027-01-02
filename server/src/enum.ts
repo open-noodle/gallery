@@ -451,6 +451,7 @@ export enum SystemMetadataKey {
   PersonSuggestionScanJobCleanupState = 'person-suggestion-scan-job-cleanup-state',
   SpacePersonMetadataRestoreState = 'space-person-metadata-restore-state',
   StorageTemplateS3State = 'storage-template-s3-state',
+  S3UploadState = 's3-upload-state',
 }
 
 export enum UserMetadataKey {
@@ -1099,6 +1100,7 @@ export enum JobName {
   // Storage Backend Migration
   StorageBackendMigrationQueueAll = 'StorageBackendMigrationQueueAll',
   StorageBackendMigrationSingle = 'StorageBackendMigrationSingle',
+  S3UploadRetry = 'S3UploadRetry',
 
   // Shared Space Face Recognition
   SharedSpaceFaceMatch = 'SharedSpaceFaceMatch',

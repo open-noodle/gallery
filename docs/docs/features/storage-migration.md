@@ -137,7 +137,7 @@ Reverts all path changes from the specified batch.
 - Back up your database before you start. The migration is built to be safe, but a backup is a cheap extra net.
 - Start with a low concurrency (3 to 5) and raise it if your system handles it well.
 - Leave "delete source" off for the first migration, so you can check that everything works before removing source files.
-- Only one migration runs at a time. Starting a second one while the first is in progress returns an error.
+- Only one migration runs at a time. Starting a second one while the first is in progress returns an error. The [nightly retry](/features/s3-storage#faq) of uploads that S3 refused counts as one while it runs.
 
 ## Technical Implementation
 
@@ -188,6 +188,14 @@ The orchestrator job streams file records from 8 sources (assets, asset files by
 
 A file already at the target (usually this file's own copy, from an earlier run or from a migration in the other direction with "delete source" off) is reused only when its size matches the source. A different size fails that file with an error naming both paths, and the asset keeps its current file rather than being pointed at the wrong one. To fix it, first open the target file named in the error. If it shows the same photo or video as the source, even cut short, it is left over: delete it and start the migration again. If it shows a different one, it belongs to another asset: leave it where it is. The asset that failed keeps working from its current location. Interrupted copies never leave a partial target: disk writes go to a temporary file that is renamed into place, and S3 uploads are atomic. A partial target is left by an older release, or by a host crash or power loss right after a disk write. Thumbnails and encoded videos made while Gallery stores files in S3 are rendered on disk at this same path and then uploaded, so a render that stopped part-way or an upload that failed also leaves a file at the target of a later migration to disk.
 
+For originals and sidecars under `library/`, and for those of external libraries, the contents have to match as well. RAW files from one camera often have the same size, and an edit can leave a file at its old size. Gallery can usually tell from the object's ETag that the contents match. If not, for example because the bucket encrypts with its own KMS key, it downloads the object and compares it. Other contents fail like a different size.
+
+While S3 cannot be reached, the [storage template](/features/s3-storage#storage-template-on-s3) can give a photo on disk the name that another photo has in S3. A migration cannot put both in one place. So the second one fails with an error naming both paths, and keeps working from its current location.
+
+A sidecar is always compared by its contents, because an edit can leave its size the same. On the way to S3, an older copy in the bucket that no photo uses is replaced with the current one. On the way to disk, a sidecar with other contents fails like any other file.
+
+"Delete source" keeps a file that another photo or video still uses.
+
 ### Path Transformation
 
 The migration converts between absolute disk paths and relative S3 keys:
@@ -202,6 +210,8 @@ The S3 storage backend uses relative paths, the disk backend absolute ones. That
 
 Each per-file job uses **optimistic concurrency** when updating the database: the UPDATE statement includes a WHERE clause matching the old path. If the path was changed by a concurrent upload or another migration job, the UPDATE affects 0 rows and the job logs a skip rather than corrupting data. This makes migrations safe to run while the system is serving live uploads.
 
+An original or a sidecar under `library/` also keeps its name reserved while it is copied. Its photo can be renamed or deleted in that time, and the storage template could otherwise give the name to another photo, whose file the copy would then replace.
+
 ### Rollback
 
-Rollback reads every log entry for a given `batchId` and reverses each path update with the same optimistic concurrency pattern (UPDATE WHERE path = newPath, SET path = oldPath). If all reversals succeed, the log entries for that batch are deleted. If any fail, the log is kept for debugging. A file the [storage template](/features/s3-storage#storage-template-on-s3) moved after the migration no longer has the migrated path, so rollback skips it. An original or a sidecar of an external library whose old key is inside one of Gallery's own folders (`library/`, `upload/` and so on) is not reversed either: it counts as failed and stays on disk, because an uploaded photo can have that key by now. Rollback never moves files. It only reverts database paths, so if source files were deleted during the migration you need a migration in the opposite direction to bring the files back.
+Rollback reads every log entry for a given `batchId` and reverses each path update with the same optimistic concurrency pattern (UPDATE WHERE path = newPath, SET path = oldPath). If all reversals succeed, the log entries for that batch are deleted. If any fail, the log is kept for debugging. A file the [storage template](/features/s3-storage#storage-template-on-s3) moved after the migration no longer has the migrated path, so rollback skips it. An original or a sidecar of an external library whose old key is inside one of Gallery's own folders (`library/`, `upload/` and so on) is not reversed either: it counts as failed and stays on disk, because an uploaded photo can have that key by now. The same goes for an original or a sidecar whose old path under `library/` is another photo's by now: it keeps its current path and counts as failed. Rollback never moves files. It only reverts database paths, so if source files were deleted during the migration you need a migration in the opposite direction to bring the files back.

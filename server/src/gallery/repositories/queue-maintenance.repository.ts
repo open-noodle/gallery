@@ -341,6 +341,10 @@ export class QueueMaintenanceRepository {
       case JobName.FacialRecognitionQueueAll: {
         return { jobId: JobName.FacialRecognitionQueueAll, removeOnComplete: true };
       }
+      case JobName.S3UploadRetry: {
+        // One at a time: with many uploads or a slow bucket, a run can still be busy the next night.
+        return { jobId: 's3-upload-retry', removeOnComplete: true, removeOnFail: true };
+      }
       case JobName.StorageTemplateMigrationSingle: {
         // Upstream uses the asset id for every source, so a job queued by a metadata save right after the upload
         // made BullMQ ignore the upload's own. Only these two sources go on to the thumbnails, faces and search
