@@ -53,9 +53,15 @@ const observeThumbnail = (service: PersonService | SharedSpaceService) => {
   );
 };
 
-const image = async (result: Promise<ImmichFileResponse | ImmichStreamResponse>) => {
+const image = async (result: ReturnType<PersonService['getThumbnail']>): Promise<string> => {
   const response = await result;
-  return response instanceof ImmichFileResponse ? response.path : text(response.stream);
+  if (response instanceof ImmichFileResponse) {
+    return response.path;
+  }
+  if (response instanceof ImmichStreamResponse) {
+    return text(response.stream);
+  }
+  throw new Error('Unexpected redirect from the thumbnail fixture');
 };
 
 const seed = async (actor: Actor = SharedSpaceRole.Viewer) => {
