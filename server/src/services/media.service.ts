@@ -880,6 +880,8 @@ export class MediaService extends BaseService {
       await this.assetRepository.upsertFiles(toUpsert);
     }
 
+    // Gallery: deletes the pictures of a photo's removed edit itself (src/gallery/utils/edited-files.ts)
+    await this.deleteEditedFiles(toDelete);
     if (toDelete.size > 0) {
       const toDeleteArray = [...toDelete];
       for (const file of toDeleteArray) {
