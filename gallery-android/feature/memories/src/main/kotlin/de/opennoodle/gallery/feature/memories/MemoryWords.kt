@@ -70,8 +70,19 @@ class MemoryWords(private val strings: Strings, private val today: () -> LocalDa
       "on_this_day_place" -> said(S.memory_on_this_day_place_title, "city", text("city"))
       "people_together" -> text("personAName")?.let { a -> text("personBName")?.let { b -> strings.get(S.memory_people_together_title, "nameA" to a, "nameB" to b) } }
       "person_throwback" -> said(S.memory_person_throwback_title, "name", text("personName"))
+      "person_over_years" -> said(S.memory_person_over_years_title, "name", text("personName"))
+      "place_over_years" -> said(S.memory_place_over_years_title, "city", text("city"))
+      "back_in_the_day" -> said(S.memory_back_in_the_day_title, "monthYear", monthYear)
+      "random_day" -> said(S.memory_random_day_title, "date", number("year")?.let { year -> number("month")?.let { month -> number("day")?.let { dayOf(year, month, it) } } })
+      "random_place" -> said(S.memory_random_place_title, "city", text("city"))
       else -> null
     }
+  }
+
+  private fun dayOf(year: Int, month: Int, day: Int): String? = try {
+    long(LocalDate.of(year, month, day))
+  } catch (_: DateTimeException) {
+    null
   }
 
   /** "September 2025", in the order and case of the language. */

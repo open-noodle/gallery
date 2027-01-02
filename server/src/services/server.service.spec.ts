@@ -231,6 +231,11 @@ describe(ServerService.name, () => {
           'trip_anniversary',
           'themed',
           'person_throwback',
+          'person_over_years',
+          'place_over_years',
+          'back_in_the_day',
+          'random_day',
+          'random_place',
         ],
       });
       expect(mocks.systemMetadata.get).toHaveBeenCalled();
@@ -277,6 +282,11 @@ describe(ServerService.name, () => {
         'trip_anniversary',
         'themed',
         'person_throwback',
+        'person_over_years',
+        'place_over_years',
+        'back_in_the_day',
+        'random_day',
+        'random_place',
       ]);
     });
 

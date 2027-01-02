@@ -14,7 +14,7 @@ implements `evaluate({ ownerId, target }) → MemoryRuleCandidate[]`. Candidates
 - sorts all candidates by `score` descending,
 - de-duplicates by `dedupeKey` and by `hasRuleMemory(ownerId, ruleId, dedupeKey)` (a
   given memory is only ever inserted once),
-- inserts up to `RULE_DAILY_LIMIT` (currently **6**) rule memories per day.
+- inserts up to `RULE_DAILY_LIMIT` (currently **8**) rule memories per day.
 
 Registering a new type is two lines: an entry in `MEMORY_TYPE_METADATA`
 (`memory-type.metadata.ts`) and a factory in `RULE_FACTORIES`
@@ -29,7 +29,8 @@ toggles, `availableMemoryTypes`, and the visibility filter — derives from the 
 - Adding rules **increases competition for the daily slots** — weak candidates simply
   lose on score. This is by design. `RULE_DAILY_LIMIT` is the tuning knob if the surface
   ever feels starved; it was raised from 2 to 6 once the multi-day recaps landed, since
-  four lingering windows could otherwise crowd out the date-anchored 1-day rules.
+  four lingering windows could otherwise crowd out the date-anchored 1-day rules, and
+  from 6 to 8 with the over-the-years and random rules, for the same reason.
 - The **admin settings list is hardcoded** (`memoryTypeKeys` in
   `MemoriesSettings.svelte`); user settings auto-derive from `availableMemoryTypes`.
   Every new type needs 4 i18n keys (admin label+desc, user label+desc) in `en.json`.
@@ -76,6 +77,22 @@ Spec (#5): [`2026-07-16-memory-types-tier2-people-together-spec.md`](./2026-07-1
 | 12  | Semantic themes (CLIP)   | "Time in nature", "City lights" with no tag, via embeddings | 🔴     | Very high | The real Apple/Google magic; keep the rule interface plug-ready. Note: `themed` (PR #812) already rides smart-search CLIP embeddings — the remaining work here is vocabulary breadth and `themeMaxDistance` calibration, not new infrastructure |
 | 13  | "Best of" aesthetic rank | Auto-picks your most beautiful shots                        | 🔴     | High      | Needs an aesthetic-scoring model (none today)                                                                                                                                                                                                   |
 | 14  | Named trip stories       | Full trip recap with map + day-by-day route                 | 🔴     | High      | A feature, not a rule                                                                                                                                                                                                                           |
+
+### Over the years and at random (2026-12)
+
+| #   | Idea                       | Surfaces                                           | Effort | Impact    | Status                                                |
+| --- | -------------------------- | -------------------------------------------------- | ------ | --------- | ----------------------------------------------------- |
+| 15  | Someone over the years     | One person or pet, photos from every year          | 🟡     | High      | **Shipped**: `person_over_years` (covers #10 too)     |
+| 16  | A place over the years     | A city visited in three years or more              | 🟡     | High      | **Shipped**: `place_over_years`                       |
+| 17  | Back in the day            | The fullest week of a month five years ago or more | 🟡     | High      | **Shipped**: `back_in_the_day`                        |
+| 18  | A random day               | Any well-photographed day more than a year ago     | 🟡     | Medium    | **Shipped**: `random_day`                             |
+| 19  | A random place             | A city not visited for a year                      | 🟡     | Medium    | **Shipped**: `random_place`                           |
+| 20  | Year recap, all time       | Statistics and photos of every year                | 🔴     | Very high | Planned: a page of its own, counted when it is opened |
+| 21  | Growing up                 | A child by age, from the birth date                | 🟡     | High      | Idea                                                  |
+| 22  | First photos of someone    | The first photos of a person or pet                | 🟢     | Medium    | Idea                                                  |
+| 23  | Holidays through the years | One holiday in every year                          | 🟠     | High      | Idea; needs a calendar per country                    |
+
+Design: [`2026-12-23-memories-over-the-years-design.md`](./2026-12-23-memories-over-the-years-design.md)
 
 ## Sequencing
 

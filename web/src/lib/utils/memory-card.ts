@@ -63,6 +63,18 @@ const monthYearOf = (context: RuleContext, locale: string | undefined) => {
   return year === undefined || month === undefined ? undefined : formatMonthYear(locale, year, month);
 };
 
+/** "June 3, 2019", in the viewer's language. */
+const dayOf = (context: RuleContext, locale: string | undefined) => {
+  const year = asNumber(context, 'year');
+  const month = asNumber(context, 'month');
+  const day = asNumber(context, 'day');
+  return year === undefined || month === undefined || day === undefined
+    ? undefined
+    : new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeZone: 'UTC' }).format(
+        new Date(Date.UTC(year, month - 1, day)),
+      );
+};
+
 const TITLE_BUILDERS: Record<string, Builder> = {
   birthday: (context, translate) => {
     const name = asString(context, 'personName');
@@ -130,12 +142,58 @@ const TITLE_BUILDERS: Record<string, Builder> = {
     const name = asString(context, 'personName');
     return name === undefined ? undefined : translate('memory_person_throwback_title', { values: { name } });
   },
+
+  person_over_years: (context, translate) => {
+    const name = asString(context, 'personName');
+    return name === undefined ? undefined : translate('memory_person_over_years_title', { values: { name } });
+  },
+
+  place_over_years: (context, translate) => {
+    const city = asString(context, 'city');
+    return city === undefined ? undefined : translate('memory_place_over_years_title', { values: { city } });
+  },
+
+  back_in_the_day: (context, translate, locale) => {
+    const monthYear = monthYearOf(context, locale);
+    return monthYear === undefined ? undefined : translate('memory_back_in_the_day_title', { values: { monthYear } });
+  },
+
+  random_day: (context, translate, locale) => {
+    const date = dayOf(context, locale);
+    return date === undefined ? undefined : translate('memory_random_day_title', { values: { date } });
+  },
+
+  random_place: (context, translate) => {
+    const city = asString(context, 'city');
+    return city === undefined ? undefined : translate('memory_random_place_title', { values: { city } });
+  },
 };
 
 /** "12 photos" — shared by every rule whose subtitle is nothing but a photo count. */
 const assetCountSubtitle: Builder = (context, translate) => {
   const count = asNumber(context, 'count');
   return count === undefined ? undefined : translate('memory_assets_count', { values: { count } });
+};
+
+/** "30 photos · 2019–2025" — for the rules that show something over the years. */
+const overYearsSubtitle: Builder = (context, translate) => {
+  const count = asNumber(context, 'count');
+  const firstYear = asNumber(context, 'firstYear');
+  const lastYear = asNumber(context, 'lastYear');
+  return count === undefined || firstYear === undefined || lastYear === undefined
+    ? undefined
+    : translate('memory_over_years_subtitle', {
+        values: { count, firstYear: String(firstYear), lastYear: String(lastYear) },
+      });
+};
+
+/** "23 photos · August 2023" */
+const countAndMonthSubtitle: Builder = (context, translate, locale) => {
+  const count = asNumber(context, 'count');
+  const monthYear = monthYearOf(context, locale);
+  return count === undefined || monthYear === undefined
+    ? undefined
+    : translate('memory_person_throwback_subtitle', { values: { count, monthYear } });
 };
 
 const SUBTITLE_BUILDERS: Record<string, Builder> = {
@@ -221,12 +279,19 @@ const SUBTITLE_BUILDERS: Record<string, Builder> = {
       : translate('memory_people_together_subtitle', { values: { count, monthYear } });
   },
 
-  person_throwback: (context, translate, locale) => {
+  person_throwback: countAndMonthSubtitle,
+  random_place: countAndMonthSubtitle,
+  person_over_years: overYearsSubtitle,
+  place_over_years: overYearsSubtitle,
+  // The title says when.
+  back_in_the_day: assetCountSubtitle,
+
+  random_day: (context, translate) => {
     const count = asNumber(context, 'count');
-    const monthYear = monthYearOf(context, locale);
-    return count === undefined || monthYear === undefined
-      ? undefined
-      : translate('memory_person_throwback_subtitle', { values: { count, monthYear } });
+    const city = asString(context, 'city');
+    return count === undefined || city === undefined
+      ? assetCountSubtitle(context, translate)
+      : translate('memory_random_day_subtitle', { values: { count, city } });
   },
 };
 

@@ -28,6 +28,11 @@ const getDefaultPreferences = (): UserPreferences => ({
       trip_anniversary: true,
       themed: true,
       person_throwback: true,
+      person_over_years: true,
+      place_over_years: true,
+      back_in_the_day: true,
+      random_day: true,
+      random_place: true,
     },
   },
   people: {
@@ -202,6 +207,11 @@ describe('getPreferences', () => {
       trip_anniversary: true,
       themed: true,
       person_throwback: true,
+      person_over_years: true,
+      place_over_years: true,
+      back_in_the_day: true,
+      random_day: true,
+      random_place: true,
     });
   });
 

@@ -88,12 +88,19 @@ struct MemoryTitleTests {
     #expect(rule("people_together", #"{"personAName": "Anna", "personBName": "Ben"}"#) == .together("Anna", "Ben"))
     #expect(rule("themed", #"{"year": 2023, "theme": "city_night"}"#) == .theme(.cityNight, year: 2023))
     #expect(rule("person_throwback", #"{"personName": "Anna", "month": 8}"#) == .person("Anna"))
+    #expect(rule("person_over_years", #"{"personName": "Anna", "firstYear": 2019}"#) == .personOverYears("Anna"))
+    #expect(rule("place_over_years", #"{"city": "Lisbon", "firstYear": 2019}"#) == .placeOverYears("Lisbon"))
+    #expect(rule("back_in_the_day", #"{"year": 2014, "month": 3}"#) == .backInTheDay(year: 2014, month: 3))
+    #expect(rule("random_day", #"{"year": 2019, "month": 10, "day": 3}"#) == .randomDay(CalendarDay(year: 2019, month: 10, day: 3)))
+    #expect(rule("random_day", #"{"year": 2019, "month": 2, "day": 30}"#) == .memory)
+    #expect(rule("random_place", #"{"city": "Porto"}"#) == .randomPlace("Porto"))
   }
 
   @Test(arguments: [
     "some_future_rule", "month_recap", "season_recap", "trip_anniversary", "recent_trip", "birthday", "favorites_throwback",
     "video_moments",
-    "on_this_day_place", "people_together", "themed", "person_throwback",
+    "on_this_day_place", "people_together", "themed", "person_throwback", "person_over_years", "place_over_years", "back_in_the_day",
+    "random_day", "random_place",
   ])
   func withoutItsFactsItIsAMemory(_ id: String) {
     #expect(rule(id, "{}") == .memory && title(.rule, "{\"ruleId\": \"\(id)\"}") == .memory)

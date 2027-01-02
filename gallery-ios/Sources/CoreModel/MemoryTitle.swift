@@ -28,6 +28,11 @@ public enum MemoryTitle: Hashable, Sendable {
   case happyBirthday(name: String)
   case together(String, String)
   case person(String)
+  case personOverYears(String)
+  case placeOverYears(String)
+  case backInTheDay(year: Int, month: Int)
+  case randomDay(CalendarDay)
+  case randomPlace(String)
   /// A birthday, with the age on the photo that shows if it is at least one.
   case birthday(name: String, age: Int?)
   case birthdayOfUnknown
@@ -48,6 +53,11 @@ public enum MemoryTitle: Hashable, Sendable {
     case .happyBirthday: "memory_birthday_title"
     case .together: "memory_people_together_title"
     case .person: "memory_person_throwback_title"
+    case .personOverYears: "memory_person_over_years_title"
+    case .placeOverYears: "memory_place_over_years_title"
+    case .backInTheDay: "memory_back_in_the_day_title"
+    case .randomDay: "memory_random_day_title"
+    case .randomPlace: "memory_random_place_title"
     case let .birthday(_, age): age == nil ? "birthday_memory_title" : "birthday_memory_title_with_age"
     case .birthdayOfUnknown: "unknown"
     }
@@ -138,6 +148,15 @@ public struct MemoryFacts: @unchecked Sendable {
     case "on_this_day_place": text("city").map { .onThisDay(place: $0) }
     case "people_together": text("personAName").flatMap { a in text("personBName").map { .together(a, $0) } }
     case "person_throwback": text("personName").map { .person($0) }
+    case "person_over_years": text("personName").map { .personOverYears($0) }
+    case "place_over_years": text("city").map { .placeOverYears($0) }
+    case "back_in_the_day": month { .backInTheDay(year: $0, month: $1) }
+    case "random_day":
+        month { year, month in
+          guard let day = Self.number(facts["day"]), day >= 1, day <= CalendarDay.lastDay(year: year, month: month).day else { return .memory }
+          return .randomDay(CalendarDay(year: year, month: month, day: day))
+        }
+    case "random_place": text("city").map { .randomPlace($0) }
     // A rule of a newer server, or one whose facts are not all there.
     default: nil
     }

@@ -70,6 +70,11 @@ class MemoryWordsTest {
     assertEquals("Video moments from July 2023", rule("video_moments", numbers = mapOf("year" to 2023, "month" to 7)))
     assertEquals("Sunsets from 2023", rule("themed", mapOf("theme" to "sunset"), mapOf("year" to 2023)))
     assertEquals("Times with Anna", rule("person_throwback", mapOf("personName" to "Anna")))
+    assertEquals("Anna over the years", rule("person_over_years", mapOf("personName" to "Anna"), mapOf("firstYear" to 2019)))
+    assertEquals("Lisbon over the years", rule("place_over_years", mapOf("city" to "Lisbon"), mapOf("firstYear" to 2019)))
+    assertEquals("Back in the day: March 2014", rule("back_in_the_day", numbers = mapOf("year" to 2014, "month" to 3)))
+    assertEquals("Remember October 3, 2019?", rule("random_day", numbers = mapOf("year" to 2019, "month" to 10, "day" to 3)))
+    assertEquals("Remember Porto?", rule("random_place", mapOf("city" to "Porto")))
   }
 
   @Test
@@ -85,6 +90,7 @@ class MemoryWordsTest {
     for (name in listOf("season_recap", "month_recap", "themed", "people_together", "recent_trip")) assertEquals(name, "Memory", rule(name, numbers = mapOf("count" to 20)))
     assertEquals("Memory", rule("season_recap", mapOf("season" to "monsoon"), mapOf("seasonYear" to 2025)))
     assertEquals("Memory", rule("month_recap", numbers = mapOf("year" to 2025, "month" to 13)))
+    assertEquals("Memory", rule("random_day", numbers = mapOf("year" to 2019, "month" to 2, "day" to 30)))
     assertEquals("Memory", words().title(memory("m", facts = MemoryFacts(MemoryKind.Other))))
   }
 

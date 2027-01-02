@@ -55,6 +55,11 @@ struct MemoryWordsTests {
     ("themed", #"{"year":2023,"theme":"snow"}"#, "Snow days from 2023"),
     ("themed", #"{"year":2023,"theme":"city_night"}"#, "City lights from 2023"),
     ("person_throwback", #"{"personName":"Anna","count":23,"month":8,"year":2023}"#, "Times with Anna"),
+    ("person_over_years", #"{"personName":"Anna","firstYear":2019,"lastYear":2025,"count":30}"#, "Anna over the years"),
+    ("place_over_years", #"{"city":"Lisbon","firstYear":2019,"lastYear":2025,"count":30}"#, "Lisbon over the years"),
+    ("back_in_the_day", #"{"year":2014,"month":3,"count":14}"#, "Back in the day: March 2014"),
+    ("random_day", #"{"year":2019,"month":10,"day":3,"count":10}"#, "Remember October 3, 2019?"),
+    ("random_place", #"{"city":"Porto","year":2019,"month":9,"count":20}"#, "Remember Porto?"),
     ("some_future_rule", "{}", "Memory"),
     ("season_recap", #"{"count":20}"#, "Memory"),
   ])

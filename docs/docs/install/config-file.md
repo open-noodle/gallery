@@ -428,6 +428,11 @@ The `memories` section configures generated memory retention and which memory ty
   - `trip_anniversary`: a past trip resurfaced on the anniversary of the day it began
   - `themed`: photo themes like sunsets, food, and beach days, found automatically via smart search
   - `person_throwback`: a warm chapter with someone who has not appeared in your photos for a while
+  - `person_over_years`: one person or pet, with photos from every year they are in
+  - `place_over_years`: a place you keep going back to, with photos from every visit
+  - `back_in_the_day`: the fullest week of a month at least five years ago
+  - `random_day`: a well-photographed day from more than a year ago, picked at random
+  - `random_place`: somewhere you have not been for a year or more, picked at random
 
 For example, to disable recent trips globally and leave the rest on:
 

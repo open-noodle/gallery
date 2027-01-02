@@ -115,6 +115,33 @@ String? _buildTitle(String ruleId, Map<String, dynamic> context, Translate trans
       final name = _string(context, 'personName');
       return name == null ? null : translate('memory_person_throwback_title', args: {'name': name});
 
+    case 'person_over_years':
+      final name = _string(context, 'personName');
+      return name == null ? null : translate('memory_person_over_years_title', args: {'name': name});
+
+    case 'place_over_years':
+      final city = _string(context, 'city');
+      return city == null ? null : translate('memory_place_over_years_title', args: {'city': city});
+
+    case 'back_in_the_day':
+      final monthYear = _monthYearOf(context, locale);
+      return monthYear == null ? null : translate('memory_back_in_the_day_title', args: {'monthYear': monthYear});
+
+    case 'random_day':
+      final year = _int(context, 'year');
+      final month = _int(context, 'month');
+      final day = _int(context, 'day');
+      return year == null || month == null || day == null
+          ? null
+          : translate(
+              'memory_random_day_title',
+              args: {'date': DateFormat.yMMMMd(locale).format(DateTime(year, month, day))},
+            );
+
+    case 'random_place':
+      final city = _string(context, 'city');
+      return city == null ? null : translate('memory_random_place_title', args: {'city': city});
+
     default:
       return null;
   }
