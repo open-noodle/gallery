@@ -246,6 +246,9 @@ features:
       - server/src/gallery/services/s3-upload-retry.service*.ts
       - server/src/gallery/utils/rerun-if-moved*.ts
       - server/src/gallery/utils/locks*.ts
+      # names under library/ that two photos can have, while a storage migration moves their files
+      - server/src/gallery/services/storage-migration-names.spec.ts
+      - server/src/gallery/utils/same-contents*.ts
       - docs/docs/features/storage-migration.md
       - docs/docs/features/data-saver-video.md
       - server/src/gallery/services/video-trim.service*.ts

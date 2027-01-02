@@ -418,7 +418,12 @@ export class StorageTemplateService extends BaseService {
       let duplicateCount = 0;
 
       while (true) {
-        const isExists = await isTemplateDestinationTaken(destination, this.storageRepository, this.logger);
+        const isExists = await isTemplateDestinationTaken(
+          destination,
+          this.storageRepository,
+          this.logger,
+          this.lockRepository,
+        );
         if (!isExists) {
           break;
         }

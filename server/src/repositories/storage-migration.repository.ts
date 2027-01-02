@@ -1,7 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { Insertable, Kysely, sql } from 'kysely';
 import { InjectKysely } from 'nestjs-kysely';
+import { join } from 'node:path';
 import { AssetFileType } from 'src/enum.js';
+import { toS3Key } from 'src/gallery/utils/s3-key.js';
 import { DB } from 'src/schema/index.js';
 import { StorageMigrationLogTable } from 'src/schema/tables/storage-migration-log.table.js';
 import { anyUuid, escapeLikePattern } from 'src/utils/database.js';
@@ -415,6 +417,43 @@ export class StorageMigrationRepository {
       }
     }
     return false;
+  }
+
+  /**
+  Whether another uploaded photo or video, trashed or not, has the name `path` (on disk, or its key on S3). `exceptId`
+  is the asset or the sidecar whose own name does not count. A sidecar lies beside its original, so its name is also in
+  use when that of its original is.
+
+  It goes through the index on `(libraryId, originalPath)`, so unlike isPathInUse it can be asked for every file of a
+  migration. But it does not find a sidecar that stayed behind when its original was renamed.
+  */
+  async isNameInUse(path: string, exceptId: string, mediaLocation: string): Promise<boolean> {
+    const uploads = this.db.selectFrom('asset').select('asset.id').where('asset.libraryId', 'is', null).limit(1);
+    if (!path.endsWith('.xmp')) {
+      const asset = await uploads
+        .where('asset.originalPath', '=', path)
+        .where('asset.id', '!=', exceptId)
+        .executeTakeFirst();
+      return !!asset;
+    }
+
+    // one of the two may have moved between the disk and S3 while the other has not
+    const original = path.slice(0, -'.xmp'.length);
+    const key = toS3Key(original, mediaLocation) ?? original;
+    const asset = await uploads
+      .leftJoin('asset_file', (on) =>
+        on
+          .onRef('asset_file.assetId', '=', 'asset.id')
+          .on('asset_file.type', '=', AssetFileType.Sidecar)
+          .on('asset_file.path', '=', path),
+      )
+      .where('asset.originalPath', 'in', [key, join(mediaLocation, key)])
+      .where((eb) => eb.or([eb('asset.originalPath', '=', original), eb('asset_file.id', 'is not', null)]))
+      .where('asset.id', 'is distinct from', (eb) =>
+        eb.selectFrom('asset_file as own').select('own.assetId').where('own.id', '=', exceptId),
+      )
+      .executeTakeFirst();
+    return !!asset;
   }
 
   // --- Optimistic update methods ---

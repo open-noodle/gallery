@@ -194,3 +194,78 @@ describe('StorageMigrationRepository.isPathInUse', () => {
     await expect(new StorageMigrationRepository(database).isPathInUse(path)).resolves.toBe(expected);
   });
 });
+
+/** Whether another upload has a name that the storage template has given (StorageMigrationService). */
+describe('StorageMigrationRepository.isNameInUse', () => {
+  const key = 'library/user/2026/IMG_1.jpg';
+  const otherKey = 'library/user/2026/IMG_1+1.jpg';
+
+  type Asset = { originalPath: string; sidecarPath?: string; isLibraryPhoto?: boolean; isTrashed?: boolean };
+  it.each<{ name: string; path: string; asset: Asset; expected: boolean }>([
+    { name: 'its original', path: key, asset: { originalPath: key }, expected: true },
+    { name: 'its original on disk', path: `/data/${key}`, asset: { originalPath: `/data/${key}` }, expected: true },
+    { name: 'its original, in the trash', path: key, asset: { originalPath: key, isTrashed: true }, expected: true },
+    { name: 'not its original', path: key, asset: { originalPath: otherKey }, expected: false },
+    { name: 'its original in the other place', path: key, asset: { originalPath: `/data/${key}` }, expected: false },
+    // isLibraryFileInUse finds those
+    { name: 'a library photo', path: key, asset: { originalPath: key, isLibraryPhoto: true }, expected: false },
+    {
+      name: 'its sidecar',
+      path: `${key}.xmp`,
+      asset: { originalPath: key, sidecarPath: `${key}.xmp` },
+      expected: true,
+    },
+    {
+      name: 'its sidecar, with the original still on disk',
+      path: `${key}.xmp`,
+      asset: { originalPath: `/data/${key}`, sidecarPath: `${key}.xmp` },
+      expected: true,
+    },
+    {
+      name: 'its sidecar on disk, with the original in S3',
+      path: `/data/${key}.xmp`,
+      asset: { originalPath: key, sidecarPath: `/data/${key}.xmp` },
+      expected: true,
+    },
+    {
+      name: 'its sidecar in the other place, with the original',
+      path: `${key}.xmp`,
+      asset: { originalPath: `/data/${key}`, sidecarPath: `/data/${key}.xmp` },
+      expected: false,
+    },
+    // it would take the sidecar beside its original for its own
+    { name: 'free beside its original', path: `${key}.xmp`, asset: { originalPath: key }, expected: true },
+    // not found, because asset_file.path has no index
+    {
+      name: 'its sidecar, under a name its original no longer has',
+      path: `${key}.xmp`,
+      asset: { originalPath: otherKey, sidecarPath: `${key}.xmp` },
+      expected: false,
+    },
+  ])('a path that is $name: $expected', async ({ path, asset: { originalPath, ...row }, expected }) => {
+    const { ctx } = newMediumService(BaseService, { database, real: [], mock: [LoggingRepository] });
+    const { user } = await ctx.newUser();
+    const owned = row.isLibraryPhoto && (await ctx.newLibrary({ ownerId: user.id }));
+    const { asset } = await ctx.newAsset({
+      ownerId: user.id,
+      originalPath,
+      ...(owned && { libraryId: owned.library.id, isExternal: true }),
+      ...(row.isTrashed && { deletedAt: new Date(), status: AssetStatus.Trashed }),
+    });
+    const sidecarId = crypto.randomUUID();
+    await ctx.newAssetFile({
+      ...sidecar,
+      id: sidecarId,
+      assetId: asset.id,
+      isEdited: false,
+      path: row.sidecarPath ?? 'upload/user/elsewhere.xmp',
+    });
+    const repository = new StorageMigrationRepository(database);
+
+    await expect(repository.isNameInUse(path, crypto.randomUUID(), '/data')).resolves.toBe(expected);
+
+    // it is not in use for the photo that has it
+    const own = path.endsWith('.xmp') ? sidecarId : asset.id;
+    await expect(repository.isNameInUse(path, own, '/data')).resolves.toBe(false);
+  });
+});

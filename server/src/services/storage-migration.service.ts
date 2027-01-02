@@ -4,9 +4,10 @@ import type { Stats } from 'node:fs';
 import { join } from 'node:path';
 import { StorageCore } from 'src/cores/storage.core.js';
 import { OnJob } from 'src/decorators.js';
-import { AssetFileType, JobName, JobStatus, QueueName } from 'src/enum.js';
-import { lockStorageTemplate, lockWithin } from 'src/gallery/utils/locks.js';
-import { storageFolderOfKey, toS3Key } from 'src/gallery/utils/s3-key.js';
+import { AssetFileType, JobName, JobStatus, QueueName, StorageFolder } from 'src/enum.js';
+import { lockStorageTemplate, lockWithin, reserveName } from 'src/gallery/utils/locks.js';
+import { isInStorageFolder, storageFolderOfKey, toS3Key } from 'src/gallery/utils/s3-key.js';
+import { hasSameContents } from 'src/gallery/utils/same-contents.js';
 import { StorageBackend } from 'src/interfaces/storage-backend.interface.js';
 import { StorageMigrationDirection } from 'src/repositories/storage-migration.repository.js';
 import { BaseService } from 'src/services/base.service.js';
@@ -393,10 +394,19 @@ export class StorageMigrationService extends BaseService {
 
       // Several photos can name one library file (see isLibraryFileInUse, which keeps the source until the last one has
       // moved). Their jobs run one at a time, so that the first copies the file and the others reuse the copy.
-      await using _fileLock = library
-        ? await this.lockRepository.lock(`library-file:${direction === 'toS3' ? targetPath : sourcePath}`)
-        : undefined;
+      const s3Key = direction === 'toS3' ? targetPath : sourcePath;
+      await using _fileLock = library ? await this.lockRepository.lock(`library-file:${s3Key}`) : undefined;
       const isSidecar = entityType === 'assetFile' && fileType === AssetFileType.Sidecar;
+
+      // The names under library/ come from the storage template, which gives this one to another photo as soon as it is
+      // free. So it is reserved until this job is done. A sidecar has the name of its original, and waits here while
+      // that one is sent. It takes its own lock after that, because an edit can be waiting for it. `key` is no such
+      // name: a file that goes there first gets its name under the template's lock below.
+      const isTemplateName =
+        !library && (isOriginal || isSidecar) && storageFolderOfKey(s3Key) === StorageFolder.Library;
+      await using _nameLock = isTemplateName
+        ? await reserveName(this.lockRepository, this.databaseRepository, s3Key.replace(/\.xmp$/, ''))
+        : undefined;
       await using _sidecarLock = isSidecar
         ? await wait('The sidecar', this.backendMedia.lockSidecar(sourcePath))
         : undefined;
@@ -408,6 +418,13 @@ export class StorageMigrationService extends BaseService {
         return JobStatus.Skipped;
       }
       const before = skipIfChanged ? await this.storageRepository.stat(sourcePath).catch(failUnreadable) : undefined;
+
+      // The template can give a name twice: while S3 cannot be asked, or in a build that only looked on the disk. The
+      // file that is there, if any, is then another photo's, and one that is sent there would be taken for it.
+      if (isTemplateName && (await this.isNameOfAnother(targetPath, entityId))) {
+        this.logger.error(`Target belongs to another photo or video, not migrating: ${sourcePath} -> ${targetPath}`);
+        return JobStatus.Failed;
+      }
 
       // Idempotency: check if target already exists
       const targetExists = await targetBackend.exists(targetPath);
@@ -433,19 +450,32 @@ export class StorageMigrationService extends BaseService {
         // source was rewritten in place since (a regenerated thumbnail or encoded video, a re-trim, a sidecar write).
         // It can also be a partial or different file left by a build before atomic disk writes, by a host crash before
         // a disk write was flushed, or by a thumbnail or encoded video for S3 whose render at this disk path stopped or
-        // whose upload failed (MediaService.persistFile); or, under library/, another asset's file (a template name
-        // given out by a build that checked disk only, or while S3 could not be asked).
+        // whose upload failed (MediaService.persistFile); or, under library/, what another asset with this name left
+        // behind.
         // Adopting a different file would re-point this entity at it and, with deleteSource, delete the only current
         // copy; overwriting it could destroy another asset's file or one a job just wrote here. So a mismatch fails.
-        // An equal size is not proof: a sidecar rewritten at the same length passes on its way to disk.
-        const [{ size: sourceSize }, { size: targetSize }] = await Promise.all([
+        const [source, target] = await Promise.all([
           sourceBackend.stat(sourcePath).catch(failUnreadable),
           targetBackend.stat(targetPath),
         ]);
-        if (sourceSize !== targetSize) {
+        if (source.size !== target.size) {
           this.logger.error(
-            `Target already exists with a different size, not migrating: ${sourcePath} (${sourceSize} bytes) -> ${targetPath} (${targetSize} bytes)`,
+            `Target already exists with a different size, not migrating: ${sourcePath} (${source.size} bytes) -> ${targetPath} (${target.size} bytes)`,
           );
+          return JobStatus.Failed;
+        }
+
+        // The size is enough where the name has an id in it that no other file has. Elsewhere it is not: RAW files of
+        // one camera often have the same size, and an edit can leave a sidecar, or a file in a library's folder, at the
+        // size it had.
+        if (
+          (isTemplateName || library || isSidecar) &&
+          !(await hasSameContents(
+            { backend: sourceBackend, path: sourcePath, ...source },
+            { backend: targetBackend, path: targetPath, ...target },
+          ))
+        ) {
+          this.logger.error(`Target already exists with other contents, not migrating: ${sourcePath} -> ${targetPath}`);
           return JobStatus.Failed;
         }
       }
@@ -512,7 +542,7 @@ export class StorageMigrationService extends BaseService {
           // The storage template can give two sidecars one name, because it looks only whether the original's is free. And
           // if the server stops after it has renamed an original and before it saves that, another photo gets the name.
           const isShared = key && (await this.storageMigrationRepository.isPathInUse(sourcePath));
-          if (!isShared && !(await this.keepsSource(job, !!library))) {
+          if (!isShared && !(await this.keepsSource(job, !!library, isTemplateName))) {
             await sourceBackend.delete(sourcePath);
           }
         } catch (error: any) {
@@ -554,6 +584,18 @@ export class StorageMigrationService extends BaseService {
         if (ownFolder && (await this.getLibrary(entry.entityType, entry.entityId, entry.fileType))) {
           this.logger.error(
             `Rollback: not pointing ${entry.entityType}/${entry.entityId} back at ${entry.oldPath}: a library file must not have a key inside ${ownFolder}/, where Gallery keeps its own files`,
+          );
+          failed++;
+          continue;
+        }
+
+        // The storage template can have given the old name to another photo by now, if the file there was deleted after
+        // it had moved. Pointed back at it, this photo would show the other one's file, and deleting either photo for
+        // good would delete it.
+        const isTemplateName = isInStorageFolder(entry.oldPath, StorageFolder.Library, StorageCore.getMediaLocation());
+        if (isTemplateName && (await this.isNameOfAnother(entry.oldPath, entry.entityId))) {
+          this.logger.error(
+            `Rollback: not pointing ${entry.entityType}/${entry.entityId} back at ${entry.oldPath}: another photo or video has that name by now`,
           );
           failed++;
           continue;
@@ -627,10 +669,20 @@ export class StorageMigrationService extends BaseService {
       : undefined;
   }
 
+  /** Whether another photo or video than the one `entityId` is from has the name `path`, which is under library/. */
+  private async isNameOfAnother(path: string, entityId: string): Promise<boolean> {
+    return (
+      (await this.storageMigrationRepository.isNameInUse(path, entityId, StorageCore.getMediaLocation())) ||
+      // an earlier release could give a library file a key under library/
+      (await this.storageMigrationRepository.isLibraryFileInUse(path))
+    );
+  }
+
   /** Whether a job that was told to delete its source has to leave it, after the file has moved and its row is saved. */
   private async keepsSource(
     { entityType, entityId, fileType, sourcePath, direction }: JobOf<JobName.StorageBackendMigrationSingle>,
     isLibraryFile: boolean,
+    isTemplateName: boolean,
   ): Promise<boolean> {
     // To disk, the source is an object. At a key inside one of Gallery's own folders (a migration of an earlier release
     // could give a library file such a key) an uploaded photo can name the same object, and a library file's job cannot
@@ -650,6 +702,14 @@ export class StorageMigrationService extends BaseService {
       (await this.storageMigrationRepository.isLibraryFileInUse(sourcePath))
     ) {
       this.logger.debug(`Keeping ${sourcePath}: ${isLibraryFile ? 'another' : 'a library'} photo still uses it`);
+      return true;
+    }
+
+    // Two uploaded photos can name one file as well: an earlier release took any file of the same size that it found at
+    // the target for its own copy.
+    const mediaLocation = StorageCore.getMediaLocation();
+    if (isTemplateName && (await this.storageMigrationRepository.isNameInUse(sourcePath, entityId, mediaLocation))) {
+      this.logger.log(`Keeping ${sourcePath}: another photo or video still uses it`);
       return true;
     }
 

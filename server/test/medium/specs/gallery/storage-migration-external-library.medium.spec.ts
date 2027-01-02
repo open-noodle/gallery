@@ -7,6 +7,7 @@ import { Readable } from 'node:stream';
 import { DiskStorageBackend } from 'src/backends/disk-storage.backend.js';
 import { StorageCore } from 'src/cores/storage.core.js';
 import { AssetFileType, JobStatus } from 'src/enum.js';
+import { DatabaseRepository } from 'src/repositories/database.repository.js';
 import { LibraryRepository } from 'src/repositories/library.repository.js';
 import { LoggingRepository } from 'src/repositories/logging.repository.js';
 import { StorageMigrationRepository } from 'src/repositories/storage-migration.repository.js';
@@ -49,7 +50,7 @@ afterEach(async () => {
 const setup = () => {
   const { sut, ctx } = newMediumService(StorageMigrationService, {
     database,
-    real: [LibraryRepository],
+    real: [DatabaseRepository, LibraryRepository],
     mock: [LoggingRepository],
   });
   const repository = new StorageMigrationRepository(database);

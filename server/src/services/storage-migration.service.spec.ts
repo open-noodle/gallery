@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -507,6 +508,7 @@ describe(StorageMigrationService.name, () => {
     );
 
     it('should skip copy when target already exists with the source size (idempotency) but still update DB and log', async () => {
+      const sourcePath = '/usr/src/app/upload/upload/user/ab/cd/asset-1.jpg';
       mockDiskBackend.exists.mockResolvedValue(true);
       mockS3Backend.exists.mockResolvedValue(true); // target already exists
       mockDiskBackend.stat.mockResolvedValue({ size: 1024 });
@@ -514,11 +516,11 @@ describe(StorageMigrationService.name, () => {
       mocks.storageMigration.updateAssetOriginalPath.mockResolvedValue(true);
       mocks.storageMigration.createLogEntry.mockResolvedValue({} as any);
 
-      const result = await sut.handleMigration(baseJob);
+      const result = await sut.handleMigration({ ...baseJob, sourcePath });
 
       expect(result).toBe(JobStatus.Success);
-      expect(mockDiskBackend.stat).toHaveBeenCalledWith(baseJob.sourcePath);
-      expect(mockS3Backend.stat).toHaveBeenCalledWith('library/user/ab/cd/file.jpg');
+      expect(mockDiskBackend.stat).toHaveBeenCalledWith(sourcePath);
+      expect(mockS3Backend.stat).toHaveBeenCalledWith('upload/user/ab/cd/asset-1.jpg');
       // Should NOT copy
       expect(mockDiskBackend.get).not.toHaveBeenCalled();
       expect(mockS3Backend.put).not.toHaveBeenCalled();
@@ -1111,6 +1113,39 @@ describe(`${StorageMigrationService.name} external libraries`, () => {
     await expect(readFile(externalPath, 'utf8')).resolves.toBe('the user own photo');
   });
 
+  // a file in the folder of a library is edited in place, which can leave it at its size
+  it.each(['toS3', 'toDisk'] as const)(
+    'should not take an older version of an external original for a copy of it (%s)',
+    async (direction) => {
+      const externalPath = join(externalFolder, 'IMG_1.jpg');
+      const key = externalPath.slice(1);
+      await writeFile(externalPath, 'version 2');
+      bucket.set(key, Buffer.from('version 1'));
+      mocks.storageMigration.getExternalLibrary.mockResolvedValue({ importPaths: [externalFolder], deletedAt: null });
+      const [sourcePath, targetPath] = direction === 'toS3' ? [externalPath, key] : [key, externalPath];
+
+      await expect(
+        sut.handleMigration({
+          entityType: 'asset',
+          entityId: 'id',
+          fileType: 'original',
+          sourcePath,
+          batchId: 'b',
+          direction,
+          deleteSource: true,
+          includeExternalLibraries: true,
+        }),
+      ).resolves.toBe(JobStatus.Failed);
+
+      expect(mocks.logger.error).toHaveBeenCalledWith(expect.stringContaining(`${sourcePath} -> ${targetPath}`));
+      expect(mocks.storageMigration.updateAssetOriginalPath).not.toHaveBeenCalled();
+      await expect(readFile(externalPath, 'utf8')).resolves.toBe('version 2');
+      expect(bucket.get(key)?.toString()).toBe('version 1');
+      // two photos of a library may have one file
+      expect(mocks.storageMigration.isNameInUse).not.toHaveBeenCalled();
+    },
+  );
+
   it('should keep the source when it cannot tell whether another photo uses it', async () => {
     const externalPath = join(externalFolder, 'IMG_1.jpg');
     await writeFile(externalPath, 'the user own photo');
@@ -1326,6 +1361,44 @@ describe(`${StorageMigrationService.name} external libraries`, () => {
       }),
     ).resolves.toBe(JobStatus.Success);
     expect(row).toBe(`/${key}`);
+    expect(files.get(`/${key}`)?.toString()).toBe('the user own photo');
+  });
+
+  // two libraries on one folder: the name of a library photo is not its own, unlike that of an upload
+  it("should bring two library photos back from one key like Gallery's own to one file", async () => {
+    const key = 'library/admin/IMG_1.jpg';
+    bucket.set(key, Buffer.from('the user own photo'));
+    const { files, folders } = inMemoryDisk();
+    folders.add('/library/');
+    const rows = new Map([
+      ['first', key],
+      ['second', key],
+    ]);
+    mocks.storageMigration.updateAssetOriginalPath.mockImplementation((id, _oldPath, newPath) => {
+      rows.set(id, newPath);
+      return Promise.resolve(true);
+    });
+    mocks.storageMigration.createLogEntry.mockResolvedValue({} as any);
+    mocks.storageMigration.getExternalLibrary.mockResolvedValue({ importPaths: ['/library'], deletedAt: null });
+    mocks.storageMigration.isLibraryFileInUse.mockImplementation((path) =>
+      Promise.resolve(rows.values().toArray().includes(path)),
+    );
+
+    for (const entityId of rows.keys()) {
+      await expect(
+        sut.handleMigration({
+          entityType: 'asset',
+          entityId,
+          fileType: 'original',
+          sourcePath: key,
+          batchId: 'b',
+          direction: 'toDisk',
+          deleteSource: true,
+        }),
+      ).resolves.toBe(JobStatus.Success);
+    }
+
+    expect(rows.values().toArray()).toEqual([`/${key}`, `/${key}`]);
     expect(files.get(`/${key}`)?.toString()).toBe('the user own photo');
   });
 
@@ -1552,7 +1625,8 @@ describe(`${StorageMigrationService.name} external libraries`, () => {
       });
       mocks.storageMigration.createLogEntry.mockResolvedValue({} as any);
       mocks.storageMigration.getExternalLibrary.mockResolvedValue(undefined);
-      mocks.storageMigration.isLibraryFileInUse.mockResolvedValue(true);
+      // its row names the object, and not the file that this job makes on disk
+      mocks.storageMigration.isLibraryFileInUse.mockImplementation((path) => Promise.resolve(path === file.key));
 
       await expect(
         sut.handleMigration({
@@ -1800,6 +1874,33 @@ describe(`${StorageMigrationService.name} external libraries`, () => {
       expect(mocks.storageMigration.deleteLogEntriesByBatch).toHaveBeenCalledWith('batch-1');
     });
 
+    // two libraries on one folder: the name of a library photo is not its own, unlike that of an upload
+    it('should point two library originals back at the file that both had', async () => {
+      const oldPath = '/mnt/photos/IMG_1.jpg';
+      const newPath = 'mnt/photos/IMG_1.jpg';
+      const rows = new Map([
+        ['first', newPath],
+        ['second', newPath],
+      ]);
+      const file = { entityType: 'asset', fileType: 'original', oldPath, newPath, direction: 'toS3' } as const;
+      const entries = rows
+        .keys()
+        .map((entityId) => logEntry({ ...file, entityId }))
+        .toArray();
+      mocks.storageMigration.getLogEntriesByBatch.mockResolvedValue(entries as any);
+      mocks.storageMigration.getExternalLibrary.mockResolvedValue({ importPaths: ['/mnt/photos'], deletedAt: null });
+      mocks.storageMigration.isLibraryFileInUse.mockImplementation((path) =>
+        Promise.resolve(rows.values().toArray().includes(path)),
+      );
+      mocks.storageMigration.updateAssetOriginalPath.mockImplementation((id, _oldPath, newPath) => {
+        rows.set(id, newPath);
+        return Promise.resolve(true);
+      });
+
+      await expect(sut.rollback('batch-1')).resolves.toEqual({ rolledBack: 2, failed: 0, total: 2 });
+      expect(rows.values().toArray()).toEqual([oldPath, oldPath]);
+    });
+
     it('should point a thumbnail of a library photo back at its key', async () => {
       const key = 'thumbs/user/ab/cd/t.webp';
       const entries = [
@@ -2035,16 +2136,54 @@ describe(`${StorageMigrationService.name} upload lock`, () => {
 
   // the lock of whoever writes the sidecar, see BackendMediaServer.writeSidecar
   it.each([
-    { direction: 'toS3' as const, sourcePath: '/usr/src/app/upload/library/user-1/IMG.jpg.xmp' },
-    { direction: 'toDisk' as const, sourcePath: 'library/user-1/IMG.jpg.xmp' },
+    { direction: 'toS3' as const, sourcePath: '/usr/src/app/upload/upload/user-1/as/se/asset-1.jpg.xmp' },
+    { direction: 'toDisk' as const, sourcePath: 'upload/user-1/as/se/asset-1.jpg.xmp' },
   ])("takes the sidecar's lock for a sidecar ($direction)", async ({ direction, sourcePath }) => {
     job.direction = direction;
     const sidecar = { entityType: 'assetFile' as const, entityId: 'file-1', fileType: AssetFileType.Sidecar };
 
     await expect(sut.handleMigration({ ...job, ...sidecar, direction, sourcePath })).resolves.toBe(JobStatus.Skipped);
 
-    expect(mocks.lock.lock).toHaveBeenCalledExactlyOnceWith('sidecar:library/user-1/IMG.jpg.xmp');
+    expect(mocks.lock.lock).toHaveBeenCalledExactlyOnceWith('sidecar:upload/user-1/as/se/asset-1.jpg.xmp');
     expect(order).toEqual(['lock', 'exists', 'dispose']);
+  });
+
+  // A name under library/ is reserved, and that waits for the storage template once. A sidecar has the name of its
+  // original, and does not keep anyone from writing to it while it waits for that one to be sent.
+  it.each([
+    {
+      file: 'an original',
+      fields: { entityType: 'asset' as const, fileType: 'original' },
+      suffix: '',
+      steps: ['asset-1', 'storage-name:library/user-1/IMG.jpg', 'template', 'exists'],
+    },
+    {
+      file: 'a sidecar',
+      fields: { entityType: 'assetFile' as const, fileType: AssetFileType.Sidecar },
+      suffix: '.xmp',
+      steps: ['storage-name:library/user-1/IMG.jpg', 'template', 'sidecar:library/user-1/IMG.jpg.xmp', 'exists'],
+    },
+  ])('reserves the name of $file before its first check, and gives it back at the end', async (file) => {
+    mocks.lock.lock.mockImplementation((name) => {
+      order.push(name);
+      return Promise.resolve({ [Symbol.asyncDispose]: dispose });
+    });
+    mocks.database.withLock.mockImplementation((_, run) => {
+      order.push('template');
+      return run();
+    });
+
+    for (const direction of ['toS3', 'toDisk'] as const) {
+      order.length = 0;
+      job.direction = direction;
+      const sourcePath = `${direction === 'toS3' ? '/usr/src/app/upload/' : ''}library/user-1/IMG.jpg${file.suffix}`;
+
+      await expect(sut.handleMigration({ ...job, ...file.fields, direction, sourcePath })).resolves.toBe(
+        JobStatus.Skipped,
+      );
+
+      expect(order).toEqual([...file.steps, 'dispose', 'dispose']);
+    }
   });
 
   it.each([
@@ -2209,9 +2348,26 @@ describe(`${StorageMigrationService.name} what it finds and leaves in S3`, () =>
     sourcePath: `/data/${sidecarKey}`,
   };
 
+  const toDisk = (from: typeof job) => ({
+    ...from,
+    sourcePath: from.sourcePath.slice('/data/'.length),
+    direction: 'toDisk' as const,
+  });
+  const originals = [
+    { file: 'an original to S3', job, target: key },
+    { file: 'an original to disk', job: toDisk(job), target: job.sourcePath },
+  ];
+  const originalsAndSidecars = [
+    ...originals,
+    { file: 'a sidecar to S3', job: sidecarJob, target: sidecarKey },
+    { file: 'a sidecar to disk', job: toDisk(sidecarJob), target: sidecarJob.sourcePath },
+  ];
+
   const newBackend = (files: Map<string, string>) => ({
     exists: vi.fn((path: string) => Promise.resolve(files.has(path))),
-    stat: vi.fn((path: string) => Promise.resolve({ size: files.get(path)!.length })),
+    stat: vi.fn((path: string): Promise<{ size: number; etag?: string }> =>
+      Promise.resolve({ size: files.get(path)!.length }),
+    ),
     get: vi.fn((path: string) => Promise.resolve({ stream: Readable.from([Buffer.from(files.get(path)!)]) })),
     readAll: vi.fn((path: string) => Promise.resolve(Buffer.from(files.get(path)!))),
     put: vi.fn(async (path: string, source: Readable) => void files.set(path, await text(source))),
@@ -2238,6 +2394,27 @@ describe(`${StorageMigrationService.name} what it finds and leaves in S3`, () =>
   afterEach(() => {
     vi.restoreAllMocks();
   });
+
+  /** Puts a file where the job takes it from, and one where it sends it. */
+  const putBoth = ({ sourcePath, direction }: typeof job, target: string, contents: [string, string]) => {
+    const [from, to] = direction === 'toS3' ? [disk, bucket] : [bucket, disk];
+    from.set(sourcePath, contents[0]);
+    to.set(target, contents[1]);
+  };
+
+  /** The job fails with both paths in the log, and everything stays as it is. */
+  const expectRefused = async (job: Parameters<typeof sut.handleMigration>[0], target: string) => {
+    const files = [[...disk], [...bucket]];
+
+    await expect(sut.handleMigration(job)).resolves.toBe(JobStatus.Failed);
+
+    expect([[...disk], [...bucket]]).toEqual(files);
+    expect(mocks.storageMigration.updateAssetOriginalPath).not.toHaveBeenCalled();
+    expect(mocks.storageMigration.updateAssetFilePath).not.toHaveBeenCalled();
+    expect(mocks.logger.error).toHaveBeenCalledExactlyOnceWith(
+      expect.stringContaining(`${job.sourcePath} -> ${target}`),
+    );
+  };
 
   // an edit can leave a sidecar at its size, and the one on disk is the one in use
   describe('an earlier copy of a sidecar', () => {
@@ -2281,16 +2458,138 @@ describe(`${StorageMigrationService.name} what it finds and leaves in S3`, () =>
     });
 
     // nothing tells there which of the two is in use
-    it('should only be compared by its size on the way to disk', async () => {
-      bucket.set(sidecarKey, 'rating 4, and a description');
+    it.each([
+      { folder: 'library', other: 'rating 4' },
+      { folder: 'library', other: 'rating 4, and a description' },
+      { folder: 'upload', other: 'rating 4' },
+    ])('should stay on the way to disk, in $folder/: $other', async ({ folder, other }) => {
+      const key = `${folder}/user/IMG.jpg.xmp`;
+      disk.set(`/data/${key}`, 'rating 5');
+      bucket.set(key, other);
 
-      await expect(sut.handleMigration({ ...sidecarJob, sourcePath: sidecarKey, direction: 'toDisk' })).resolves.toBe(
-        JobStatus.Failed,
-      );
+      await expect(sut.handleMigration({ ...toDisk(sidecarJob), sourcePath: key })).resolves.toBe(JobStatus.Failed);
 
-      expect([...disk]).toEqual([[sidecarJob.sourcePath, 'rating 5']]);
+      expect(disk.get(`/data/${key}`)).toBe('rating 5');
+      expect([...bucket]).toEqual([[key, other]]);
+      expect(mocks.storageMigration.updateAssetFilePath).not.toHaveBeenCalled();
     });
   });
+
+  // The storage template can give a name under library/ twice, and RAW files of one camera often have the same size.
+  describe('a file that is already at the target', () => {
+    // two photos with one file: deleting either for good would take it from the other
+    it.each(originalsAndSidecars)(
+      'should not be used for $file when another photo has the name, not even with the same contents',
+      async ({ job, target }) => {
+        putBoth(job, target, ['content', 'content']);
+        mocks.storageMigration.isNameInUse.mockResolvedValue(true);
+
+        await expectRefused(job, target);
+
+        expect(mocks.storageMigration.isNameInUse).toHaveBeenCalledExactlyOnceWith(target, job.entityId, '/data');
+      },
+    );
+
+    // that photo may have no sidecar, and would take this one for its own, or its file may be missing
+    it.each(originalsAndSidecars)(
+      'should not be made for $file when another photo has the name',
+      async ({ job, target }) => {
+        const files = job.direction === 'toS3' ? disk : bucket;
+        files.set(job.sourcePath, 'content');
+        mocks.storageMigration.isNameInUse.mockResolvedValue(true);
+
+        await expectRefused(job, target);
+      },
+    );
+
+    // an earlier release could give one a key under library/
+    it('should not be used when a photo of an external library has it', async () => {
+      putBoth(job, key, ['content', 'content']);
+      mocks.storageMigration.isLibraryFileInUse.mockImplementation((path) => Promise.resolve(path === key));
+
+      await expectRefused(job, key);
+    });
+
+    // such as what a photo that is gone by now left there
+    it.each(originals)('should not be used for $file when only its size is the same', async ({ job, target }) => {
+      putBoth(job, target, ['photo A', 'photo B']);
+
+      await expectRefused(job, target);
+    });
+
+    it.each(originalsAndSidecars)('should be used for $file when it is a copy of it', async ({ job, target }) => {
+      putBoth(job, target, ['content', 'content']);
+
+      await expect(sut.handleMigration(job)).resolves.toBe(JobStatus.Success);
+
+      expect(diskBackend.put).not.toHaveBeenCalled();
+      expect(s3Backend.put).not.toHaveBeenCalled();
+      const update = job.entityType === 'asset' ? 'updateAssetOriginalPath' : 'updateAssetFilePath';
+      expect(mocks.storageMigration[update]).toHaveBeenCalledExactlyOnceWith(job.entityId, job.sourcePath, target);
+      expect([...disk.keys(), ...bucket.keys()]).toEqual([target]);
+    });
+
+    it.each(originals)('should be known for a copy of $file by its ETag alone', async ({ job, target }) => {
+      putBoth(job, target, ['content', 'content']);
+      const etag = `"${createHash('md5').update('content').digest('hex')}"`;
+      s3Backend.stat.mockResolvedValue({ size: 7, etag });
+
+      await expect(sut.handleMigration(job)).resolves.toBe(JobStatus.Success);
+
+      expect(s3Backend.get).not.toHaveBeenCalled();
+    });
+
+    // no other file can have its name, which has an id in it
+    it.each(['toS3', 'toDisk'] as const)('should be known by its size under upload/ (%s)', async (direction) => {
+      const upload = { ...job, sourcePath: '/data/upload/user/asset-1.jpg' };
+      disk.set(upload.sourcePath, 'photo A');
+      bucket.set('upload/user/asset-1.jpg', 'photo B');
+
+      await expect(sut.handleMigration(direction === 'toS3' ? upload : toDisk(upload))).resolves.toBe(
+        JobStatus.Success,
+      );
+
+      expect(diskBackend.get).not.toHaveBeenCalled();
+      expect(s3Backend.get).not.toHaveBeenCalled();
+      expect(mocks.storageMigration.isNameInUse).not.toHaveBeenCalled();
+    });
+  });
+
+  // an earlier release could let two photos have one file
+  it.each(originalsAndSidecars)(
+    'should not delete the source of $file when another photo has it too',
+    async ({ job, target }) => {
+      const [from, to] = job.direction === 'toS3' ? [disk, bucket] : [bucket, disk];
+      from.set(job.sourcePath, 'content');
+      mocks.storageMigration.isNameInUse.mockImplementation((path) => Promise.resolve(path === job.sourcePath));
+
+      await expect(sut.handleMigration(job)).resolves.toBe(JobStatus.Success);
+
+      expect([...from]).toEqual([[job.sourcePath, 'content']]);
+      expect([...to]).toEqual([[target, 'content']]);
+      expect(mocks.storageMigration.isNameInUse.mock.calls).toEqual([
+        [target, job.entityId, '/data'],
+        [job.sourcePath, job.entityId, '/data'],
+      ]);
+    },
+  );
+
+  // its file can have been deleted after it had moved, and the storage template can have given the name away since
+  it.each(originalsAndSidecars)(
+    'should not point $file back at a file that another photo has by now',
+    async ({ job, target }) => {
+      const entry = { id: 'log-1', ...job, oldPath: job.sourcePath, newPath: target, createdAt: new Date() };
+      mocks.storageMigration.getLogEntriesByBatch.mockResolvedValue([entry] as never);
+      mocks.storageMigration.isNameInUse.mockResolvedValue(true);
+
+      await expect(sut.rollback('batch-1')).resolves.toEqual({ rolledBack: 0, failed: 1, total: 1 });
+
+      expect(mocks.storageMigration.isNameInUse).toHaveBeenCalledExactlyOnceWith(job.sourcePath, job.entityId, '/data');
+      expect(mocks.storageMigration.updateAssetOriginalPath).not.toHaveBeenCalled();
+      expect(mocks.storageMigration.updateAssetFilePath).not.toHaveBeenCalled();
+      expect(mocks.logger.error).toHaveBeenCalledExactlyOnceWith(expect.stringContaining(job.sourcePath));
+    },
+  );
 
   // for the nightly retry, whose files other jobs may be using
   const nightly = { skipIfChanged: true, assetId: 'asset-1' };
@@ -2425,6 +2724,9 @@ describe(`${StorageMigrationService.name} what it finds and leaves in S3`, () =>
       ]);
       // not about the name in S3, because no file has it
       expect(mocks.storageMigration.isPathInUse).toHaveBeenCalledExactlyOnceWith(job.sourcePath);
+      // it is not sent to its name, so that is not reserved
+      expect(mocks.lock.lock).toHaveBeenCalledExactlyOnceWith(job.entityId);
+      expect(mocks.storageMigration.isNameInUse).not.toHaveBeenCalled();
     });
 
     it('should be held until a copy that no row names is deleted', async () => {
@@ -2436,16 +2738,26 @@ describe(`${StorageMigrationService.name} what it finds and leaves in S3`, () =>
       expect(steps).toEqual(['send', `delete in S3${withLock}`]);
     });
 
-    it.each([
-      ['a file the template does not name', thumbnailJob, nightly],
-      ['a migration that an admin started', job, undefined],
-    ])('should not be taken for %s', async (_, job, options) => {
-      disk.set(job.sourcePath, 'content');
+    it('should not be taken for a file the template does not name', async () => {
+      disk.set(thumbnailJob.sourcePath, 'content');
 
-      await expect(sut.handleMigration(job, options)).resolves.toBe(JobStatus.Success);
+      await expect(sut.handleMigration(thumbnailJob, nightly)).resolves.toBe(JobStatus.Success);
 
       expect(steps).toEqual(['send', 'save', 'delete on disk']);
       expect(mocks.database.withLock).not.toHaveBeenCalled();
+    });
+
+    // it reserves the name instead, and only waits for what the template is doing when it begins
+    it('should not be held in a migration that an admin started', async () => {
+      disk.set(job.sourcePath, 'content');
+
+      await expect(sut.handleMigration(job)).resolves.toBe(JobStatus.Success);
+
+      expect(steps).toEqual(['send', 'save', 'delete on disk']);
+      expect(mocks.database.withLock).toHaveBeenCalledTimes(1);
+      expect(mocks.database.withLock.mock.invocationCallOrder[0]).toBeLessThan(
+        diskBackend.exists.mock.invocationCallOrder[0],
+      );
     });
   });
 

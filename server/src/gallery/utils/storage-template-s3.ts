@@ -2,8 +2,10 @@ import { join } from 'node:path';
 import { isDiskPath } from 'src/backends/disk-storage.backend.js';
 import { StorageCore } from 'src/cores/storage.core.js';
 import { StorageFolder, SystemMetadataKey } from 'src/enum.js';
+import { isNameReserved } from 'src/gallery/utils/locks.js';
 import { toS3Key } from 'src/gallery/utils/s3-key.js';
 import { storageBackends } from 'src/gallery/utils/storage-backends.js';
+import { LockRepository } from 'src/repositories/lock.repository.js';
 import { LoggingRepository } from 'src/repositories/logging.repository.js';
 import { StorageRepository } from 'src/repositories/storage.repository.js';
 import { SystemMetadataRepository } from 'src/repositories/system-metadata.repository.js';
@@ -50,22 +52,28 @@ export const isManualOnlyTemplateMove = async (
 /**
 Whether a storage template destination is taken. Without S3 this is upstream's disk check. With S3 configured a
 destination is taken when either backend holds it (`<mediaLocation>/<key>` on disk, `<key>` in S3): a storage
-migration maps the one onto the other, and would fail the second asset's file as a size mismatch at that target
-or, when the sizes happen to match, point it at the first one's file.
+migration maps the one onto the other, and refuses the second asset's file when the first one's is at that target. It
+is taken too while a migration sends a file to it, which neither backend shows before that is over.
 */
 export const isTemplateDestinationTaken = async (
   destination: string,
   storageRepository: StorageRepository,
   logger: LoggingRepository,
+  lockRepository: LockRepository,
 ): Promise<boolean> => {
   const mediaLocation = StorageCore.getMediaLocation();
   const diskPath = isDiskPath(destination) ? destination : join(mediaLocation, destination);
+  const s3 = storageBackends.s3Backend;
+  const key = toS3Key(destination, mediaLocation);
+  // the name before the files, see `reserveName`
+  if (s3 && key !== null && (await isNameReserved(lockRepository, key))) {
+    return true;
+  }
+
   if (await storageRepository.checkFileExists(diskPath)) {
     return true;
   }
 
-  const s3 = storageBackends.s3Backend;
-  const key = toS3Key(destination, mediaLocation);
   if (!s3 || key === null) {
     return false;
   }
@@ -75,9 +83,9 @@ export const isTemplateDestinationTaken = async (
   }
 
   // upstream never asked S3 about a disk destination, so an S3 outage must not stop disk templating: the key counts
-  // as free, and a later storage migration's size check refuses a target that is not this file. Not so when new files
-  // go to S3: a file on disk can then be an upload the bucket refused, which a storage migration is about to send to
-  // this very key. It stays where it is (`getTemplatePath` answers an error with the source).
+  // as free, and a later storage migration refuses a target that is not this file. Not so when new files go to S3: a
+  // file on disk can then be an upload the bucket refused, which a storage migration is about to send to this very
+  // key. It stays where it is (`getTemplatePath` answers an error with the source).
   try {
     return await s3.exists(key);
   } catch (error: any) {

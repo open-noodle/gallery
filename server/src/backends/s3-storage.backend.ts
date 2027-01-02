@@ -317,10 +317,10 @@ export class S3StorageBackend implements StorageBackend {
     }
   }
 
-  async stat(key: string): Promise<{ size: number }> {
+  async stat(key: string): Promise<{ size: number; etag?: string }> {
     // a missing object rejects with NotFound rather than reading as empty
     const head = await this.client.send(new HeadObjectCommand({ Bucket: this.bucket, Key: key }));
-    return { size: head.ContentLength ?? 0 };
+    return { size: head.ContentLength ?? 0, etag: head.ETag };
   }
 
   async delete(key: string): Promise<void> {
