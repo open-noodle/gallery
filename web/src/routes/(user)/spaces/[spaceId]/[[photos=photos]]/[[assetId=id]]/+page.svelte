@@ -10,6 +10,7 @@
   import FilteredTimeline from '#lib/gallery/filtered-timeline/FilteredTimeline.svelte';
   import { createSpaceTimeline } from '#lib/gallery/filtered-timeline/space-timeline.ts';
   import { privateMode } from '#lib/gallery/private-mode/private-mode.svelte.ts';
+  import { spaceCoverCollapsed } from '#lib/gallery/spaces/space-cover.ts';
   import { assetMultiSelectManager } from '#lib/managers/asset-multi-select-manager.svelte.ts';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
   import { registerSpaceContext } from '#lib/managers/command-context-manager.svelte.ts';
@@ -249,9 +250,8 @@
   // the browse timeline and the search results grid — scroll independently, so both report here;
   // wiring only the timeline left the cover pinned open over search results, which on a phone is
   // most of the screen (#1028).
-  const COVER_COLLAPSE_SCROLL_THRESHOLD = 64;
   const handleSurfaceScroll = (scrollTop: number) =>
-    spaceUiManager.setCoverCollapsed(scrollTop > COVER_COLLAPSE_SCROLL_THRESHOLD);
+    spaceUiManager.setCoverCollapsed(spaceCoverCollapsed(space.id, filtered.showSearchResults, scrollTop));
 
   const gradientClasses: Record<string, string> = {
     [UserAvatarColor.Primary]: 'from-immich-primary/60 to-immich-primary',

@@ -123,6 +123,9 @@ apply to Immich unchanged and can be offered upstream; Immich has not been conta
 - **The memories union** (`memoryAccessibleTo`, `server/src/gallery/utils/memory-access.ts`): `GET /memories` lists
   a memory through a hand-written owner/partner/Space union rather than `ownedOrSharedWithViewer`, because that helper
   would admit archived Space assets and drop the offline-library filter.
+- **Upload clean-up on S3:** `AssetMediaService.uploadAsset` skips its clean-up once the file is on its way to the
+  bucket, because another upload may already have been answered "duplicate" with that asset. It still cleans up when the
+  server cannot read the file it received. The check sits in upstream's `catch`, because that is what removes the asset.
 - **Fork facts in upstream rows.** Rule 1 holds for the schema, not for the data. Pets are `person` and `asset_face`
   rows, and their faces carry `sourceType = 'machine-learning'`, so a stock face re-detect deletes them (the
   switch-back guide warns against it during a trial). Also in upstream rows: `memory.type = 'rule'`,

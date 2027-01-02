@@ -158,8 +158,10 @@ stale `(owner, old group)` row. The UPDATE bumps `updateId` (`updated_at` trigge
 its new id, and the moved faces are re-sent the same way.
 
 Faces in a group whose asset owner has no row in it stay with the kept row. `cluster_group`, `cluster_group_request`
-and `user.clusterGroupId` are untouched. Gallery's recognition is owner-scoped and never searches by
-`clusterGroupId`, so no new multi-row group forms while on Gallery.
+and `user.clusterGroupId` are untouched. No new multi-row group forms while on Gallery: recognition passes
+the photo's owner to `searchFaces` (`src/gallery/utils/recognition-owner.ts`), so it stays inside one account although
+the accounts still share a `clusterGroupId`. Releases up to v6.0.1 lacked that, and recognition failed on
+`person_personGroupId_key` for such accounts (#1790).
 
 ### Rejoin
 

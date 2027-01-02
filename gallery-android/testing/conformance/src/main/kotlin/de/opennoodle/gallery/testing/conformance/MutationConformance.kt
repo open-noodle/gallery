@@ -30,13 +30,16 @@ import de.opennoodle.gallery.core.model.SessionState
 import de.opennoodle.gallery.testing.conformance.SyncServerModel.Companion.data
 import de.opennoodle.gallery.testing.conformance.SyncServerModel.Companion.id
 import de.opennoodle.gallery.testing.conformance.SyncServerModel.Companion.json
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -246,6 +249,29 @@ abstract class MutationConformance {
     open(TimelineScope.Favorites).until("a", "theirs")
     perform(Mutation.SetFavorite(ids("theirs"), false))
     open(TimelineScope.Favorites).until("a")
+  }
+
+  @Test
+  fun `hearts given and taken are told as the server confirmed them`() = scene {
+    assets.asset("theirs", day = 2, owner = "peer")
+    world.capabilities = Capabilities(setOf(Capability.Trash), loaded = true)
+    photos("a", "b")
+    val told = CopyOnWriteArrayList<Mutation.SetFavorite>()
+    val listening = CompletableDeferred<Unit>()
+    coroutineScope {
+      val listener = launch(Dispatchers.Default) { core.mutations.favorites.onStart { listening.complete(Unit) }.collect { told += it } }
+      listening.await()
+      // "b" only until it is heard.
+      withTimeout(LONG) { while (told.isEmpty()) perform(Mutation.SetFavorite(ids("b"), true)).also { delay(10.milliseconds) } }
+      // Refused for somebody else's photo on such a server: only what was done is told.
+      val some = perform(Mutation.SetFavorite(ids("a", "theirs"), true))
+      assertEquals(setOf(id1("theirs")), some.failed.keys)
+      perform(Mutation.SetFavorite(ids("theirs"), true))
+      perform(Mutation.SetFavorite(ids("a"), false))
+      withTimeout(LONG) { while (told.count { it.assets != ids("b") } < 2) delay(10.milliseconds) }
+      listener.cancel()
+    }
+    assertEquals(listOf(Mutation.SetFavorite(ids("a"), true), Mutation.SetFavorite(ids("a"), false)), told.filter { it.assets != ids("b") })
   }
 
   @Test

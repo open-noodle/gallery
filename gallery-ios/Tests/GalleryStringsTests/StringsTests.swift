@@ -49,6 +49,16 @@ struct StringsTests {
     }
   }
 
+  /// The help under the navigation bar's pages names the page that always stays as its tab does (`ShellPlace.title`).
+  @Test func theNavigationBarsHelpNamesTheTabsAsTheyAre() {
+    for tag in ["en", "de", "fr", "it", "nl", "pl", "es", "pt", "pt-BR", "ru", "hu", "zh-Hans", "zh-Hant"] {
+      let s = strings(tag), help = s(S.setting_nav_bar_fixed_ios)
+      // The first sentence, not the first word: Hungarian starts with an article.
+      let first = help.prefix { $0 != "." && $0 != "。" }
+      #expect(first.contains(s(S.library)), "\(tag): \(help)")
+    }
+  }
+
   @Test func pluralsFollowTheLanguage() {
     func photos(_ tag: String, _ n: Int) -> String { strings(tag)(S.assets_count, ["count": .number(n)]) }
     #expect([1, 5].map { photos("en", $0) } == ["1 asset", "5 assets"])
@@ -56,6 +66,8 @@ struct StringsTests {
     #expect(Set([1, 3, 5].map { photos("ru", $0).split(separator: " ").last }).count == 3)
     #expect(photos("ru", 21).hasSuffix(String(photos("ru", 1).split(separator: " ").last ?? "?")))
     #expect(photos("ru", 111).hasSuffix(String(photos("ru", 5).split(separator: " ").last ?? "?")))
+    // A text only the Gallery overlay has. After a number the noun stays singular.
+    #expect([1, 5].map { strings("hu")(S.backup_say_wifi, ["count": .number($0)]) } == ["1 fotó Wi-Fi-re vár", "5 fotó Wi-Fi-re vár"])
   }
 
   @Test func categories() {

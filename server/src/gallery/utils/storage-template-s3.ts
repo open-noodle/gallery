@@ -75,10 +75,15 @@ export const isTemplateDestinationTaken = async (
   }
 
   // upstream never asked S3 about a disk destination, so an S3 outage must not stop disk templating: the key counts
-  // as free, and a later storage migration's size check refuses a target that is not this file
+  // as free, and a later storage migration's size check refuses a target that is not this file. Not so when new files
+  // go to S3: a file on disk can then be an upload the bucket refused, which a storage migration is about to send to
+  // this very key. It stays where it is (`getTemplatePath` answers an error with the source).
   try {
     return await s3.exists(key);
   } catch (error: any) {
+    if (storageBackends.writeBackendType === 's3') {
+      throw error;
+    }
     logger.warn(`Unable to check whether S3 holds ${key}, treating ${destination} as free: ${error.message}`);
     return false;
   }

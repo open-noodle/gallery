@@ -244,27 +244,3 @@ public let systemResolve: Resolve = { host in
     }
   }
 }
-
-/// Whether the user has not let this app use the local network, which is why `server` did not answer.
-public typealias LocalNetworkDenied = @Sendable (_ server: ServerURL) async -> Bool
-
-public let systemLocalNetworkDenied: LocalNetworkDenied = { server in
-  guard let port = NWEndpoint.Port(rawValue: UInt16(clamping: server.port)) else { return false }
-  let connection = NWConnection(host: .init(server.host), port: port, using: .tcp)
-  defer { connection.cancel() }
-  return await withCheckedContinuation { done in
-    let finished = Mutex(false)
-    @Sendable func finish(_ denied: Bool) {
-      if finished.withLock({ was in defer { was = true }; return !was }) { done.resume(returning: denied) }
-    }
-    connection.stateUpdateHandler = { state in
-      switch state {
-      case .waiting, .failed, .cancelled: finish(connection.currentPath?.unsatisfiedReason == .localNetworkDenied)
-      case .ready: finish(false)
-      default: break
-      }
-    }
-    connection.start(queue: .global(qos: .userInitiated))
-    DispatchQueue.global().asyncAfter(deadline: .now() + 1) { finish(connection.currentPath?.unsatisfiedReason == .localNetworkDenied) }
-  }
-}

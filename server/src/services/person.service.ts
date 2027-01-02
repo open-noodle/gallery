@@ -886,6 +886,7 @@ export class PersonService extends BaseService {
         numResults: machineLearning.facialRecognition.minFaces,
         minBirthDate: new Date(face.asset.fileCreatedAt),
         excludeOtherFacesOfVideo: face.id,
+        ownerId,
       });
 
       this.logger.debug(`Face ${id} has ${matches.length} matches`);
@@ -930,6 +931,7 @@ export class PersonService extends BaseService {
           hasPerson: true,
           minBirthDate: new Date(face.asset.fileCreatedAt),
           excludeOtherFacesOfVideo: face.id,
+          ownerId,
         });
 
         personGroupId = matchWithPerson?.personGroupId ?? undefined;

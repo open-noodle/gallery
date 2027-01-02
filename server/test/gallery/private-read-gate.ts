@@ -648,6 +648,10 @@ export const ALLOWED: Record<string, string> = {
   //   that row
   'src/gallery/utils/projected-duration.ts::projectedDuration (asset_video_trim)': REASON.fragment,
 
+  // src/gallery/utils/recognition-owner.ts
+  //   the face's person when it is the owner's (#1802), composed into the search queries, which apply the check
+  'src/gallery/utils/recognition-owner.ts::ownPerson (person)': REASON.fragment,
+
   // src/gallery/utils/shared-favorites.ts
   //   the Favorites filter's EXISTS on a member's shared heart (favoriteFilterFor), composed into reads that apply the
   //   check; it only removes rows

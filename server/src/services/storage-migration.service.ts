@@ -146,7 +146,7 @@ export class StorageMigrationService extends BaseService {
     };
 
     const enqueue = async (data: JobOf<JobName.StorageBackendMigrationSingle>) => {
-      batch.push({ name: JobName.StorageBackendMigrationSingle, data });
+      batch.push({ name: JobName.StorageBackendMigrationSingle, data: { ...data, concurrency } });
       if (batch.length >= 1000) {
         await flushBatch();
       }
@@ -428,6 +428,13 @@ export class StorageMigrationService extends BaseService {
     } catch (error: any) {
       this.logger.error(`Failed to migrate file ${sourcePath}: ${error.message}`, error.stack);
       return JobStatus.Failed;
+    } finally {
+      // Saving any setting and starting the server both set this queue back to one file at a time (QueueService), so
+      // each file sets the number the admin chose again. It does so when it ends, which is when BullMQ decides how many
+      // to take next. At its start would be too late: after a save, no file starts until all the running ones have ended.
+      if (job.concurrency) {
+        this.jobRepository.setConcurrency(QueueName.StorageBackendMigration, job.concurrency);
+      }
     }
   }
 

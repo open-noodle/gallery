@@ -41,6 +41,7 @@ fork_surface:
       - machine-learning/test_metrics.py
       - machine-learning/test_depth_estimation.py
       - machine-learning/test_letterbox.py
+      - machine-learning/test_gallery_download.py
     database:
       - server/src/schema/migrations-gallery/**
     ci:
@@ -423,6 +424,7 @@ features:
     owned_paths:
       - machine-learning/immich_ml/models/pet_detection/**
       - machine-learning/immich_ml/models/pet_recognition/**
+      - machine-learning/immich_ml/models/gallery_download.py
       - machine-learning/immich_ml/models/gallery_hosted.py
       - machine-learning/immich_ml/models/depth_estimation/**
       - machine-learning/depth-model-export/**
@@ -439,6 +441,7 @@ features:
       - machine-learning/test_metrics.py
       - machine-learning/test_depth_estimation.py
       - machine-learning/test_letterbox.py
+      - machine-learning/test_gallery_download.py
       - server/src/services/pet-detection.service.ts
       - server/src/services/classification.service.ts
       - server/src/services/duplicate.service.ts
@@ -455,6 +458,7 @@ features:
       - server/src/repositories/search.repository.ts
       - machine-learning/pyproject.toml
       - machine-learning/immich_ml/main.py
+      - machine-learning/immich_ml/models/base.py
       - machine-learning/immich_ml/models/transforms.py
     optional_paths:
       - machine-learning/**

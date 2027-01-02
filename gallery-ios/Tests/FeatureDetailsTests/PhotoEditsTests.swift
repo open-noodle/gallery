@@ -14,6 +14,7 @@ import UIDesign
     struct State {
       var refuse: AppError?
       var calls: [String] = []
+      var descriptions: [RemoteId: String] = [:]
       var details = ServerPhotoDetails()
       var albums: [AlbumMention] = []
     }
@@ -27,7 +28,10 @@ import UIDesign
     var calls: [String] { state.withLock { $0.calls } }
 
     func details(_ asset: RemoteId) async throws -> ServerPhotoDetails { try call("details"); return state.withLock { $0.details } }
-    func setDescription(_ asset: RemoteId, _ text: String) async throws { try call("description \(text)") }
+    func setDescription(_ asset: RemoteId, _ text: String) async throws {
+      try call("description \(text)")
+      state.withLock { $0.descriptions[asset] = text }
+    }
     func setRating(_ asset: RemoteId, _ stars: Int?) async throws { try call("rating \(stars.map(String.init) ?? "none")") }
     func setTakenAt(_ assets: [RemoteId], _ at: TakenAt) async throws { try call("date \(assets.count) \(at.wire)") }
     func tags() async throws -> [PhotoTag] { try call("tags"); return [] }
@@ -103,6 +107,21 @@ import UIDesign
     await edits.sending?.value
     #expect(server.calls == ["description Lake"])
     #expect(edits.description(row, nil) == "Lake")
+  }
+
+  @Test func aDescriptionIsSavedOnTheOriginalPhotoWhenTheNextOneIsRead() async throws {
+    let server = Server()
+    let (edits, _) = edits(server)
+    let original = Self.row(1), next = Self.row(2)
+    let id = try #require(original.ref.remote)
+    edits.write(original, "ab c", was: "") { _ in Issue.record("put back") }
+    await edits.readShown(next)
+    edits.endWriting()
+    await edits.sending?.value
+    let saved = server.state.withLock { $0.descriptions }
+    #expect(saved == [id: "ab c"])
+    #expect(edits.description(original, nil) == "ab c")
+    #expect(edits.description(next, nil) == "")
   }
 
   @Test func aWordCorrectedAtTheEndIsSentAfterWhatWasThere() async {

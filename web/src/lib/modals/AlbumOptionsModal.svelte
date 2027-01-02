@@ -9,6 +9,7 @@
     getAlbumActions,
     handleRemoveUserFromAlbum,
     handleUpdateUserAlbumRole,
+    isAlbumEditor,
   } from '#lib/services/album.service.ts';
   import {
     AlbumUserRole,
@@ -31,6 +32,7 @@
 
   const query = createQuery(() => getAlbumQuery(initialAlbum.id));
   const album = $derived(query.data ?? initialAlbum);
+  const canEditSettings = $derived(isAlbumEditor(album));
   const contributionsQuery = createQuery(() => ({
     ...getAlbumContributionsQuery(initialAlbum.id),
     enabled: album.shared,
@@ -76,14 +78,14 @@
   const sharedLinks = $derived(sharedLinksQuery.data ?? []);
 </script>
 
-<Modal title={readOnly ? $t('album') : $t('options')} {onClose} size="small">
+<Modal title={canEditSettings ? $t('options') : $t('album')} {onClose} size="small">
   <ModalBody>
     <Stack gap={6}>
       <div>
         <Text size="medium" fontWeight="semi-bold">{$t('settings')}</Text>
         <div class="mt-2 grid gap-y-3 ps-2">
           {#if album.order}
-            <Field label={$t('display_order')} disabled={readOnly}>
+            <Field label={$t('display_order')} disabled={!canEditSettings}>
               <Select
                 bind:value={() => pendingSettings.order ?? album.order, (order) => updateAlbum({ order })}
                 options={[
@@ -93,7 +95,7 @@
               />
             </Field>
           {/if}
-          <Field label={$t('comments_and_likes')} description={$t('let_others_respond')} disabled={readOnly}>
+          <Field label={$t('comments_and_likes')} description={$t('let_others_respond')} readOnly={!canEditSettings}>
             <Switch
               bind:checked={
                 () => pendingSettings.isActivityEnabled ?? album.isActivityEnabled,

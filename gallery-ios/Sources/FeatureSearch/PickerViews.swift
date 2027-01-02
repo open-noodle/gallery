@@ -168,18 +168,12 @@ struct WhenPicker: View {
 
   private func row(_ year: WhenSheet.Year, _ months: [SearchMonth], _ date: SearchDate?) -> some View {
     let chosen = date == .year(year.year)
-    return HStack(spacing: 12) {
+    return BesideOrUnder(spacing: 12) {
       Button {
         Haptics.shared.play(.tick)
         c.model.filters { $0.date = WhenSheet.toggled(.year(year.year), $0.date) }
       } label: {
-        HStack {
-          Text(verbatim: "\(year.year)").foregroundStyle(.primary)
-          Spacer(minLength: 8)
-          Text(SearchWords.number(year.count, tr)).foregroundStyle(.secondary).monospacedDigit()
-          Image(systemName: "checkmark").font(.body.weight(.semibold)).foregroundStyle(.tint).opacity(chosen ? 1 : 0)
-            .accessibilityHidden(true)
-        }
+        WordsLine(name: "\(year.year)") { CountAndCheck(count: year.count, chosen: chosen) }
         .contentShape(.rect)
       }
       .buttonStyle(.borderless)
@@ -317,18 +311,12 @@ struct PlacesPicker: View {
     _ name: String, _ count: Int?, chosen: Bool, depth: Int, choose: @escaping () -> Void, @ViewBuilder more: () -> some View
   ) -> some View {
     let empty = count == 0 && !chosen
-    return HStack(spacing: 12) {
+    return BesideOrUnder(spacing: 12) {
       Button {
         Haptics.shared.play(.tick)
         choose()
       } label: {
-        HStack {
-          Text(name).foregroundStyle(.primary)
-          Spacer(minLength: 8)
-          Text(SearchWords.number(count, tr)).foregroundStyle(.secondary).monospacedDigit()
-          Image(systemName: "checkmark").font(.body.weight(.semibold)).foregroundStyle(.tint).opacity(chosen ? 1 : 0)
-            .accessibilityHidden(true)
-        }
+        WordsLine(name: name) { CountAndCheck(count: count, chosen: chosen) }
         .padding(.leading, depth > 0 ? 24 : 0)
         .contentShape(.rect)
       }

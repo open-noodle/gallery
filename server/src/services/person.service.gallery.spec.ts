@@ -101,6 +101,24 @@ describe(PersonService.name, () => {
       );
     });
 
+    it('keeps both recognition searches inside the account of the photo owner (#1790)', async () => {
+      const asset = AssetFactory.create();
+      const face = AssetFaceFactory.create({ assetId: asset.id });
+      const group = PersonGroupFactory.create();
+      mocks.systemMetadata.get.mockResolvedValue({ machineLearning: { facialRecognition: { minFaces: 1 } } });
+      mocks.person.getFaceForFacialRecognitionJob.mockResolvedValue(getForFacialRecognitionJob(face, asset));
+      mocks.search.searchFaces.mockResolvedValueOnce([getForFaceSearch(face, 0)]).mockResolvedValueOnce([]);
+      mocks.person.createGroup.mockResolvedValue(group);
+      mocks.person.create.mockResolvedValue(PersonFactory.create({ personGroupId: group.id }));
+
+      await sut.handleRecognizeFaces({ id: face.id });
+
+      expect(mocks.search.searchFaces.mock.calls.map(([{ ownerId, hasPerson }]) => ({ ownerId, hasPerson }))).toEqual([
+        { ownerId: asset.ownerId, hasPerson: undefined },
+        { ownerId: asset.ownerId, hasPerson: true },
+      ]);
+    });
+
     describe('minRecognitionScore', () => {
       it('leaves a video face below the score unassigned, without searching (default 0.75)', async () => {
         await expect(recogniseScored({ score: 0.74 })).resolves.toBe(JobStatus.Skipped);

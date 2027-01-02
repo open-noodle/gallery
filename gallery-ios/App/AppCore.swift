@@ -199,8 +199,10 @@ final class AppCore: Sendable {
     }
     let identity = ClientIdentity(version: AppBase.version, deviceModel: AppBase.deviceModel)
     let wire = Wire(identity, log, certificates, base.network), other = wire.another()
+    let answered = DefaultsStore("localNetworkAnswered")
+    let localNetwork = LocalNetwork(front: base.foreground.front, answered: { answered.read() != nil }, remember: { answered.write("yes") })
     let connection = ServerConnection(
-      sessions, wire, base.network, foreground: base.foreground.isUp, log: log, cookies: cookies,
+      sessions, wire, base.network, foreground: base.foreground.isUp, log: log, cookies: cookies, localNetwork: localNetwork,
       headers: { stored.headers(for: $0) }, onServer: { try? store.link($0, $1) }
     )
     self.connection = connection
@@ -216,7 +218,7 @@ final class AppCore: Sendable {
       // What the upload extension sent goes into the journal before the server's rows come.
       beforeSync: { _ in await extending.value?.absorb() }
     )
-    signIn = ServerSignIn(sessions, store, other, stored, base.network, redactor, cookies)
+    signIn = ServerSignIn(sessions, store, other, stored, base.network, redactor, cookies, localNetwork: localNetwork)
     let appSettings = AppSettingsPort(DefaultsStore())
     self.appSettings = appSettings
     account = LiveAccount(

@@ -133,7 +133,7 @@ internal fun searchSessionOf(core: AppCore, session: Session, work: kotlinx.coro
   return SearchSession(
     work, core.pageTimelines,
     open = { scope, state, warmed, inside ->
-      SearchModel(scope, server, inside, state, core.appSettings, user, online, warmed = warmed)
+      SearchModel(scope, server, inside, state, core.appSettings, user, online, warmed = warmed, favorites = core.mutations.favorites)
     },
     warmed = { core.searchWarmUp()?.warmed(it) },
     save = save,

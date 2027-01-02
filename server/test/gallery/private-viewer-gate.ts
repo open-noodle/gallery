@@ -73,8 +73,7 @@ export const ALLOWED: Record<string, string> = {
   'src/repositories/face-repair.repository.ts::FaceRepairRepository.streamEligibleFaces -> notPrivateWhere':
     REASON.adminLikeLocked,
   'src/gallery/utils/asset-update-hooks.ts::beforeAssetUpdate -> getById': REASON.stackMembersUnread,
-  'src/gallery/utils/backend-media-server.ts::BackendMediaServer.discardUnsavedUpload -> getById':
-    REASON.stackMembersUnread,
+  'src/gallery/utils/backend-media-server.ts::BackendMediaServer.getNamedPaths -> getById': REASON.stackMembersUnread,
   'src/gallery/utils/person-private.ts::spacePersonSyncFaceId -> spacePersonFaceIdFor': REASON.phoneStreams,
   'src/gallery/utils/private-outbound.ts::isPrivateForOthers -> getDeniedIds': REASON.forOthers,
   'src/gallery/utils/private-sync.ts::privateOwnerSyncAsset -> stackFolded': REASON.phoneStacks,
