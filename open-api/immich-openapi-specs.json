@@ -25566,6 +25566,13 @@
         ],
         "responses": {
           "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageMigrationEstimateResponseDto"
+                }
+              }
+            },
             "description": ""
           }
         },
@@ -25618,6 +25625,13 @@
         ],
         "responses": {
           "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageMigrationRollbackResponseDto"
+                }
+              }
+            },
             "description": ""
           }
         },
@@ -25668,6 +25682,13 @@
         },
         "responses": {
           "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageMigrationStartResponseDto"
+                }
+              }
+            },
             "description": ""
           }
         },
@@ -25708,6 +25729,13 @@
         "parameters": [],
         "responses": {
           "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageMigrationStatusResponseDto"
+                }
+              }
+            },
             "description": ""
           }
         },
@@ -50931,6 +50959,100 @@
         ],
         "type": "string"
       },
+      "StorageMigrationEstimateResponseDto": {
+        "properties": {
+          "direction": {
+            "$ref": "#/components/schemas/StorageMigrationDirection",
+            "description": "Migration direction"
+          },
+          "estimatedSizeBytes": {
+            "description": "Size of the originals in bytes, the other file types are not measured",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "fileCounts": {
+            "$ref": "#/components/schemas/StorageMigrationFileCountsDto",
+            "description": "Files that can be moved in this direction"
+          }
+        },
+        "required": [
+          "direction",
+          "estimatedSizeBytes",
+          "fileCounts"
+        ],
+        "type": "object"
+      },
+      "StorageMigrationFileCountsDto": {
+        "properties": {
+          "encodedVideos": {
+            "description": "Number of encoded video files and of the Data Saver copies that move with them",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "fullsize": {
+            "description": "Number of full-size files",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "originals": {
+            "description": "Number of original files",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "personThumbnails": {
+            "description": "Number of person thumbnail files and of the video frames that move with them",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "previews": {
+            "description": "Number of preview files and of the depth maps that move with them",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "profileImages": {
+            "description": "Number of profile image files",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "sidecars": {
+            "description": "Number of sidecar files",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "thumbnails": {
+            "description": "Number of thumbnail files",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "total": {
+            "description": "Number of files of all types",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "encodedVideos",
+          "fullsize",
+          "originals",
+          "personThumbnails",
+          "previews",
+          "profileImages",
+          "sidecars",
+          "thumbnails",
+          "total"
+        ],
+        "type": "object"
+      },
       "StorageMigrationFileTypesDto": {
         "properties": {
           "encodedVideos": {
@@ -50976,6 +51098,34 @@
         },
         "type": "object"
       },
+      "StorageMigrationRollbackResponseDto": {
+        "properties": {
+          "failed": {
+            "description": "Number of files that were left as they are",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "rolledBack": {
+            "description": "Number of files that are used from their old location again",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "total": {
+            "description": "Number of files the batch moved, 0 for an unknown batch ID",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "failed",
+          "rolledBack",
+          "total"
+        ],
+        "type": "object"
+      },
       "StorageMigrationStartDto": {
         "properties": {
           "concurrency": {
@@ -51007,6 +51157,67 @@
         "required": [
           "direction",
           "fileTypes"
+        ],
+        "type": "object"
+      },
+      "StorageMigrationStartResponseDto": {
+        "properties": {
+          "batchId": {
+            "description": "Batch ID, which a rollback asks for",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "batchId"
+        ],
+        "type": "object"
+      },
+      "StorageMigrationStatusResponseDto": {
+        "properties": {
+          "active": {
+            "description": "Number of active jobs",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "completed": {
+            "description": "Number of completed jobs",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "delayed": {
+            "description": "Number of delayed jobs",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "failed": {
+            "description": "Number of failed jobs",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "isActive": {
+            "description": "Whether a migration is in progress",
+            "type": "boolean"
+          },
+          "waiting": {
+            "description": "Number of waiting jobs",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "active",
+          "completed",
+          "delayed",
+          "failed",
+          "isActive",
+          "waiting"
         ],
         "type": "object"
       },
