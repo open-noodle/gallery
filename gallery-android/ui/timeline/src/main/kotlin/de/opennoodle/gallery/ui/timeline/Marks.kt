@@ -58,9 +58,10 @@ object Marks {
 
   fun favorite(flags: Int, rules: MarkRules): Boolean = rules.favorites && flags and TileFlags.FAVORITE != 0
 
-  /** "0:07", "12:03", "1:02:03". */
-  fun duration(millis: Long): String {
-    val seconds = (millis / 1000).coerceAtLeast(0)
+  /** "0:07", "12:03", "1:02:03". Never "0:00": less than a second is "0:01", and a length nobody knows is null. */
+  fun duration(millis: Long): String? {
+    if (millis <= 0) return null
+    val seconds = (millis / 1000).coerceAtLeast(1)
     val minutes = seconds / 60 % 60
     val rest = (seconds % 60).toString().padStart(2, '0')
     val hours = seconds / 3600

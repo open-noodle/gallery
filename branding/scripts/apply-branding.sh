@@ -478,7 +478,7 @@ BRANDED_SPINNER_FILES=(
   'lib/components/asset-viewer/VideoNativeViewer.svelte'
   'lib/components/asset-viewer/VideoPanoramaViewer.svelte'
   'lib/components/asset-viewer/VideoRemoteViewer.svelte'
-  'lib/components/assets/thumbnail/VideoThumbnail.svelte'
+  'lib/gallery/components/PlaybackMark.svelte'
   'lib/components/faces-page/AssignFaceSidePanel.svelte'
   'lib/components/faces-page/PersonSidePanel.svelte'
   'lib/elements/SearchBar.svelte'
