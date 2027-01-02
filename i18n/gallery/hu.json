@@ -1653,7 +1653,7 @@
   "intent_upload_to_app": "Feltöltés ide: Immich",
   "intent_view_in_app": "Megtekintés itt: Immich",
   "ios_face_id_permission": "A PIN-kód beírása nélkül nyitja meg a zárolt mappádat.",
-  "ios_fixes_body": "Ha először kapcsolódsz egy otthoni szerverhez, az alkalmazás most megvárja, hogy válaszolj a helyi hálózatról szóló kérdésre, aztán magától folytatja. iPhone-on tartsd az ujjad egy fotón az „Ezen az eszközön” rész egyik albumában, jelölj ki további fotókat, majd koppints a „Feltöltés” gombra. A fénykép leírásának szerkesztésekor már használhatod a külső billentyűzet nyílbillentyűit és a szóközt.",
+  "ios_fixes_body": "Ha először kapcsolódsz egy otthoni szerverhez, az alkalmazás most megvárja, hogy válaszolj a helyi hálózatról szóló kérdésre, aztán magától folytatja. iPhone-on tartsd az ujjad egy fotón az „Ezen az eszközön” rész egyik albumában, jelölj ki további fotókat, majd koppints a „Feltöltés” gombra. A fénykép leírásának szerkesztésekor már használhatod a külső billentyűzet nyílbillentyűit és a szóközt. Ha több fotót törölsz az idővonalról, most már a frissen szinkronizált saját példányaid is a szerver kukájába kerülnek.",
   "ios_fixes_title": "Javítások az iPhone- és iPad-alkalmazásban",
   "ios_local_network_permission": "Csatlakozik a fotószerveredhez, amikor az otthoni hálózatodban van.",
   "ios_location_permission": "Megmutatja, hol vagy a fotóid térképén, és beolvassa a Wi-Fi-hálózatod nevét, hogy kiválassza a szervered címét. A helyzeted ezen az eszközön marad.",

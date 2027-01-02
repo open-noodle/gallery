@@ -1655,7 +1655,7 @@
   "intent_upload_to_app": "In Immich hochladen",
   "intent_view_in_app": "In Immich ansehen",
   "ios_face_id_permission": "Öffnet deinen gesperrten Ordner, ohne dass du die PIN eingeben musst.",
-  "ios_fixes_body": "Die erste Verbindung zu einem Server zu Hause wartet jetzt, bis du die Frage nach dem lokalen Netzwerk beantwortet hast, und geht dann von selbst weiter. Halte auf dem iPhone in einem Album unter „Auf diesem Gerät“ ein Foto gedrückt, wähle weitere aus und tippe auf „Hochladen“. Beim Bearbeiten einer Fotobeschreibung funktionieren jetzt die Pfeiltasten und die Leertaste einer externen Tastatur.",
+  "ios_fixes_body": "Die erste Verbindung zu einem Server zu Hause wartet jetzt, bis du die Frage nach dem lokalen Netzwerk beantwortet hast, und geht dann von selbst weiter. Halte auf dem iPhone in einem Album unter „Auf diesem Gerät“ ein Foto gedrückt, wähle weitere aus und tippe auf „Hochladen“. Beim Bearbeiten einer Fotobeschreibung funktionieren jetzt die Pfeiltasten und die Leertaste einer externen Tastatur. Wenn du mehrere Fotos aus der Zeitleiste löschst, landen jetzt auch deine gerade synchronisierten Kopien im Papierkorb des Servers.",
   "ios_fixes_title": "Korrekturen in der App für iPhone und iPad",
   "ios_local_network_permission": "Verbindet sich mit deinem Fotoserver, wenn er in deinem Heimnetz ist.",
   "ios_location_permission": "Zeigt auf der Karte deiner Fotos, wo du bist, und liest den Namen deines WLANs, um die Adresse deines Servers zu wählen. Dein Standort bleibt auf diesem Gerät.",

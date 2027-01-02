@@ -2,6 +2,7 @@ import CoreAPI
 import CoreModel
 import Foundation
 import Observation
+import OSLog
 
 /// What is known of the selected photos. They are read as they are selected, so an action at the tap has them; a selection of a
 /// whole library is read in the background, and an action waits for what is missing.
@@ -63,9 +64,12 @@ import Observation
 
   /// All of `keys` that are still there, read again: what is shown may be a moment old.
   public func all(_ keys: Set<RowKey>) async -> [ViewerRow] {
-    let known = keys.compactMap { rows[$0] }
-    if known.count == keys.count { return known }
-    return (try? await library.rows(of: Array(keys))) ?? known
+    do {
+      return try await library.rows(of: Array(keys))
+    } catch {
+      Logger().error("Could not read the selected photos: \(error.localizedDescription, privacy: .private)")
+      return []
+    }
   }
 
   /// At once, when everything is known.
@@ -80,12 +84,10 @@ import Observation
     if again { rows = [:] }
     let missing = keys.filter { rows[$0] == nil }
     isRead = missing.isEmpty && isRead
-    // What was read for a selection that has grown meanwhile is not read again.
     task = Task { [weak self, library] in
       let found = missing.isEmpty ? [] : (try? await library.rows(of: Array(missing))) ?? []
-      guard let self, !Task.isCancelled else { return }
-      for row in found where self.keys.contains(row.ref.row) && rows[row.ref.row] == nil { rows[row.ref.row] = row }
-      guard turn == self.turn else { return }
+      guard let self, !Task.isCancelled, turn == self.turn else { return }
+      for row in found { rows[row.ref.row] = row }
       let all = keys.compactMap { self.rows[$0] }, work = offers()
       let offer = await Task.detached { work(all) }.value
       guard turn == self.turn else { return }
