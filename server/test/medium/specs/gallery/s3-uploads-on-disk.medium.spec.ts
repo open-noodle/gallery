@@ -34,7 +34,11 @@ type Case = {
   /** the asset belongs to a library; `isExternal` is false for the video taken out of its motion photo */
   library?: { isExternal: boolean };
   isTrashed?: boolean;
+  /** those in the trash are asked for too */
+  withDeleted?: boolean;
   isHidden?: boolean;
+  /** S3 had refused it when uploads last went back to disk */
+  isListed?: boolean;
   file?: { type: AssetFileType; path: string };
 };
 
@@ -60,8 +64,30 @@ const cases: Case[] = [
     originalPath: onDisk,
     createdAt: new Date(since.getTime() - 1),
   },
+  {
+    name: 'an upload from before that, which is on the list',
+    expected: true,
+    originalPath: onDisk,
+    createdAt: new Date(since.getTime() - 1),
+    isListed: true,
+  },
+  { name: 'an upload on the list that is in S3 by now', expected: false, originalPath: inBucket, isListed: true },
   { name: 'an upload that may still be on its way', expected: false, originalPath: onDisk, createdAt: before },
+  {
+    name: 'an upload on the list that may still be on its way',
+    expected: false,
+    originalPath: onDisk,
+    createdAt: before,
+    isListed: true,
+  },
   { name: 'an upload in the trash', expected: false, originalPath: onDisk, isTrashed: true },
+  {
+    name: 'an upload in the trash, with those asked for',
+    expected: true,
+    originalPath: onDisk,
+    isTrashed: true,
+    withDeleted: true,
+  },
   {
     name: "a library's photo",
     expected: false,
@@ -94,7 +120,7 @@ const cases: Case[] = [
 describe('StorageMigrationRepository.getUploadsOnDisk', () => {
   it.each(cases)(
     '$name: $expected',
-    async ({ expected, createdAt, originalPath, library, isTrashed, isHidden, file }) => {
+    async ({ expected, createdAt, originalPath, library, isTrashed, withDeleted, isHidden, isListed, file }) => {
       const { ctx } = newMediumService(BaseService, { database, real: [], mock: [LoggingRepository] });
       const { user } = await ctx.newUser();
       const owned = library && (await ctx.newLibrary({ ownerId: user.id }));
@@ -111,9 +137,11 @@ describe('StorageMigrationRepository.getUploadsOnDisk', () => {
         await ctx.newAssetFile({ assetId: asset.id, isEdited: false, ...file });
       }
 
-      const found = await new StorageMigrationRepository(database).getUploadsOnDisk({ since, before });
+      const ids = isListed ? [asset.id] : undefined;
+      const options = { since, before, ids, withDeleted };
+      const found = await new StorageMigrationRepository(database).getUploadsOnDisk(options);
 
-      expect(found).toEqual(expected ? [asset.id] : []);
+      expect(found).toEqual(expected ? [{ id: asset.id, photoId: null }] : []);
     },
   );
 
@@ -127,6 +155,42 @@ describe('StorageMigrationRepository.getUploadsOnDisk', () => {
 
     const found = await new StorageMigrationRepository(database).getUploadsOnDisk({ since, before });
 
-    expect(found).toEqual([asset.id]);
+    expect(found).toEqual([{ id: asset.id, photoId: null }]);
+  });
+
+  it('names the photo of a live photo with its video', async () => {
+    const { ctx } = newMediumService(BaseService, { database, real: [], mock: [LoggingRepository] });
+    const { user } = await ctx.newUser();
+    const asset = { ownerId: user.id, createdAt: new Date('2026-06-15T00:00:00.000Z') };
+    const { asset: video } = await ctx.newAsset({ ...asset, originalPath: onDisk, visibility: AssetVisibility.Hidden });
+    const { asset: photo } = await ctx.newAsset({ ...asset, originalPath: inBucket, livePhotoVideoId: video.id });
+
+    const found = await new StorageMigrationRepository(database).getUploadsOnDisk({ since, before });
+
+    expect(found).toEqual([{ id: video.id, photoId: photo.id }]);
+  });
+});
+
+/** Whether the copy of a file whose row has changed meanwhile may be deleted from S3 (StorageMigrationService). */
+describe('StorageMigrationRepository.isPathInUse', () => {
+  it.each([
+    { name: 'of an original', path: inBucket, expected: true },
+    { name: 'of an original in the trash', path: 'upload/user/trashed.jpg', expected: true },
+    { name: 'of another file of an asset', path: `${inBucket}.xmp`, expected: true },
+    { name: 'that nothing has', path: 'upload/user/other.jpg', expected: false },
+    { name: 'that is only the beginning of one', path: 'upload/user/photo.jp', expected: false },
+  ])('a path $name: $expected', async ({ path, expected }) => {
+    const { ctx } = newMediumService(BaseService, { database, real: [], mock: [LoggingRepository] });
+    const { user } = await ctx.newUser();
+    const { asset } = await ctx.newAsset({ ownerId: user.id, originalPath: inBucket });
+    await ctx.newAssetFile({ assetId: asset.id, isEdited: false, ...sidecar, path: `${inBucket}.xmp` });
+    await ctx.newAsset({
+      ownerId: user.id,
+      originalPath: 'upload/user/trashed.jpg',
+      deletedAt: new Date(),
+      status: AssetStatus.Trashed,
+    });
+
+    await expect(new StorageMigrationRepository(database).isPathInUse(path)).resolves.toBe(expected);
   });
 });

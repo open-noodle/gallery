@@ -188,6 +188,8 @@ The orchestrator job streams file records from 8 sources (assets, asset files by
 
 A file already at the target (usually this file's own copy, from an earlier run or from a migration in the other direction with "delete source" off) is reused only when its size matches the source. A different size fails that file with an error naming both paths, and the asset keeps its current file rather than being pointed at the wrong one. To fix it, first open the target file named in the error. If it shows the same photo or video as the source, even cut short, it is left over: delete it and start the migration again. If it shows a different one, it belongs to another asset: leave it where it is. The asset that failed keeps working from its current location. Interrupted copies never leave a partial target: disk writes go to a temporary file that is renamed into place, and S3 uploads are atomic. A partial target is left by an older release, or by a host crash or power loss right after a disk write. Thumbnails and encoded videos made while Gallery stores files in S3 are rendered on disk at this same path and then uploaded, so a render that stopped part-way or an upload that failed also leaves a file at the target of a later migration to disk.
 
+A sidecar on its way to S3 is compared by its contents instead, because an edit can leave its size the same. An older copy in the bucket that no photo uses is replaced with the current one.
+
 ### Path Transformation
 
 The migration converts between absolute disk paths and relative S3 keys:

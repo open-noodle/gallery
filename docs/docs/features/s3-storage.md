@@ -424,17 +424,19 @@ Your server already had photos or videos in S3 and the storage template enabled 
 **What happens to an upload when Gallery cannot write to the bucket?**
 The upload still succeeds. The file stays on the server's disk, in the media location, and the server log shows a `Failed to move upload` error. So keep the media location on storage that survives a container update, even when new uploads go to S3.
 
-Gallery tries again every night, together with the other [nightly tasks](/administration/jobs-workers#jobs) (at midnight by default). It moves these files to the bucket and deletes them from the server's disk. If some are still left after that, the admin gets a notification with the number of photos and videos, and the server log shows the reason, such as an access key that is no longer valid.
+Gallery tries again every night, together with the other [nightly tasks](/administration/jobs-workers#jobs) (at midnight by default). It moves these files to the bucket and deletes them from the server's disk. It starts once an upload is a day old, which is usually the second night, because a large video can be on its way to the bucket for hours. If some are still left after that, every admin gets a notification with the number of photos and videos, and the server log shows the reason, such as an access key that is no longer valid. As long as files are left, the notification comes back about a week after you have read it.
 
 Thumbnails and converted videos are written to the bucket too. A photo or video uploaded during an outage therefore has none, and it is missing from smart search, people and text recognition. Once the bucket works again, an admin finishes these uploads:
 
 1. In **Administration > Job Queues**, press **Missing** on **Generate Thumbnails** and wait until it has finished.
 2. Press **Missing** on the other jobs you use, such as **Smart Search**, **Face detection**, **OCR** and **Transcode videos**. The first three need the thumbnails.
 
-The nightly retry leaves files alone that were on disk before your server used S3, and uploads that S3 refused before you updated to a release with this retry. They work from the server's disk, so moving them is optional. [Storage Migration](/features/storage-migration) to S3 does it, but it moves **every** file that is still on disk, which can be your whole older library. With the storage template enabled, run **Storage template migration** afterwards, which gives the moved files their template path in the bucket.
+The nightly retry leaves files alone that were uploaded while uploads went to the disk, and uploads that S3 refused before you updated to a release with this retry. They work from the server's disk, so moving them is optional. [Storage Migration](/features/storage-migration) to S3 does it, but it moves **every** file that is still on disk, which can be your whole older library. With the storage template enabled, run **Storage template migration** afterwards, which gives the moved files their template path in the bucket.
 
 **What happens if I switch back to disk storage?**
 Files already stored in S3 will continue to be served from S3. Only new uploads will go to disk. Both backends are always active.
+
+Uploads that S3 had refused before that stay on disk as well. Gallery remembers them: when you switch to S3 again, it tries them again every night.
 
 **Can I use IAM roles instead of access keys?**
 Yes. If you omit `IMMICH_S3_ACCESS_KEY_ID` and `IMMICH_S3_SECRET_ACCESS_KEY`, the AWS SDK will use the standard credential chain (environment variables, IAM roles, instance metadata, etc.).

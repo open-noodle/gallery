@@ -89,6 +89,7 @@ const setup = () => {
     exists: (key: string) => Promise.resolve(bucket.has(key)),
     stat: (key: string) => Promise.resolve({ size: bucket.get(key)!.length }),
     get: (key: string) => Promise.resolve({ stream: Readable.from([bucket.get(key)!]) }),
+    readAll: (key: string) => Promise.resolve(bucket.get(key)!),
     put: async (key: string, stream: Readable) => {
       bucket.set(key, Buffer.concat(await stream.toArray()));
     },
