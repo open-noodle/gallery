@@ -298,6 +298,8 @@ export type AdminConfigFacialRecognitionDto = {
     enabled: boolean;
     /** Maximum distance threshold for face recognition */
     maxDistance: number;
+    /** Maximum distance between a face and the average of a person's faces for the face to join that person. 0 turns the check off. */
+    maxPersonDistance: number;
     /** Minimum number of faces required for recognition */
     minFaces: number;
     /** Minimum confidence score for face detection */

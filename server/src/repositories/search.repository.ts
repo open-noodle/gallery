@@ -16,6 +16,7 @@ import { DummyValue, GenerateSql } from 'src/decorators.js';
 import { MapAsset } from 'src/dtos/asset-response.dto.js';
 import { DEFAULT_SEARCH_ORDER, SearchFilter, SearchOrder } from 'src/dtos/search.dto.js';
 import { AssetOrder, AssetStatus, AssetType, AssetVisibility, SearchOrderField, VectorIndex } from 'src/enum.js';
+import { widenHnswSearch } from 'src/gallery/utils/hnsw-search.js';
 import type { LibraryViewOptions } from 'src/gallery/utils/library-view.js';
 import { onPersonOf, onPhotoOf, personGroupOf } from 'src/gallery/utils/recognition-owner.js';
 import { buildSearchSmartQueries } from 'src/gallery/utils/smart-search.js';
@@ -515,6 +516,7 @@ export class SearchRepository {
   }: FaceEmbeddingSearch) {
     return this.db.transaction().execute(async (trx) => {
       await sql`set local vchordrq.probes = ${sql.lit(probes[VectorIndex.Face])}`.execute(trx);
+      await widenHnswSearch(trx, numResults); // Gallery: pgvector returns at most 40 rows otherwise
       return await trx
         .with('cte', (qb) =>
           qb

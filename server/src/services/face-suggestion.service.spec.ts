@@ -172,6 +172,27 @@ describe(FaceSuggestionService.name, () => {
       expect(rows).toHaveLength(2); // f-low excluded
     });
 
+    it('also suggests close faces when recognition may have turned them down (maxPersonDistance)', async () => {
+      mocks.systemMetadata.get.mockResolvedValue({
+        machineLearning: {
+          facialRecognition: {
+            maxDistance: 0.5,
+            maxPersonDistance: 0.6,
+            suggestions: { enabled: true, maxDistance: 0.8 },
+          },
+        },
+      });
+      mocks.person.getByGroupIdOnly.mockResolvedValue({ name: 'A', isHidden: false, type: 'person' } as any);
+      mocks.galleryPerson.getAssignedFaceEmbeddings.mockResolvedValue([{ embedding: 'e' }] as any);
+      mocks.faceSearch.searchFaces.mockResolvedValue([{ id: 'close', personGroupId: null, distance: 0.3 }]);
+
+      await sut.handlePersonSuggestionScan({ id: 'p' });
+
+      expect(mocks.facePersonVerdict.upsertPending).toHaveBeenCalledWith([
+        { personGroupId: 'p', assetFaceId: 'close', distance: 0.3 },
+      ]);
+    });
+
     it('caps embedding sample and candidate count (edge 14 — bounded work)', async () => {
       mocks.systemMetadata.get.mockResolvedValue(enabled);
       mocks.person.getByGroupIdOnly.mockResolvedValue({

@@ -279,6 +279,14 @@ export const GalleryFacialRecognitionExtension = {
   suggestions: GalleryFaceSuggestionSchema,
   video: GalleryVideoFacesSchema,
   covers: GalleryPersonCoverSchema,
+  maxPersonDistance: z
+    .number()
+    .meta({ format: 'double' })
+    .min(0)
+    .max(2)
+    .describe(
+      "Maximum distance between a face and the average of a person's faces for the face to join that person. 0 turns the check off.",
+    ),
 };
 
 export const GalleryClipExtension = {
@@ -362,6 +370,9 @@ export const galleryFacialRecognitionDefaults = {
   suggestions: galleryMachineLearningDefaults.faceSuggestions,
   video: galleryMachineLearningDefaults.videoFaces,
   covers: { enabled: true },
+  // Off, so recognition groups faces as upstream does until an admin opts in
+  // (specs/2026-12-22-person-fit-recognition-design.md).
+  maxPersonDistance: 0,
 };
 
 export const galleryBackupDatabaseDefaults = {
