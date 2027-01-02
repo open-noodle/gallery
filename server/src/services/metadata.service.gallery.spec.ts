@@ -5,7 +5,7 @@ read. These tests keep the sidecar row in a small stateful fake with that condit
 row while the check is probing (hooked into the mocked existence check), and assert that the newer save survives.
 */
 import type { Stats } from 'node:fs';
-import { AssetFileType } from 'src/enum.js';
+import { AssetFileType, AssetType, AssetVisibility, DatabaseLock } from 'src/enum.js';
 import { MetadataService } from 'src/services/metadata.service.js';
 import { AssetFactory } from 'test/factories/asset.factory.js';
 import { factory } from 'test/small.factory.js';
@@ -163,28 +163,123 @@ describe(`${MetadataService.name} handleSidecarCheck against a concurrent sideca
   });
 });
 
-describe(`${MetadataService.name} handleMetadataExtraction of a photo that a storage migration moves`, () => {
-  it('fails, and does not save that the photo has no camera and no dates', async () => {
-    const { sut, mocks } = newTestService(MetadataService);
-    const asset = AssetFactory.create();
-    let isOnDisk = true;
-    mocks.assetJob.getForMetadataExtraction.mockResolvedValue({ ...asset, files: [], faces: [] } as never);
-    mocks.storage.stat.mockImplementation(() =>
-      isOnDisk
-        ? Promise.resolve({ size: 1, mtime: new Date(), mtimeMs: 1, birthtimeMs: 1 } as Stats)
-        : Promise.reject(Object.assign(new Error('ENOENT: no such file or directory'), { code: 'ENOENT' })),
+/**
+The storage template, a storage migration and the nightly retry move a file whether or not a job is reading it. The fake
+exiftool gives no tags for a file that is gone when it opens it, as the real one does.
+*/
+describe(`${MetadataService.name} handleMetadataExtraction of a photo whose file moves meanwhile`, () => {
+  let sut: MetadataService;
+  let mocks: ServiceMocks;
+  /** the path that the photo's row names, and where its file is */
+  let row: string;
+  let file: string;
+
+  const photo = AssetFactory.create();
+  const motion = AssetFactory.create({ type: AssetType.Video, visibility: AssetVisibility.Hidden });
+  const oldPath = '/data/upload/user-1/IMG.jpg';
+  const newPath = '/data/library/user-1/2026/IMG.jpg';
+  const video = Buffer.from('the video of a motion photo');
+  const motionTags = { MotionPhoto: 1, MicroVideo: 1, MicroVideoOffset: video.length };
+
+  const read = <T>(path: string, content: T): Promise<T> =>
+    path === file ? Promise.resolve(content) : Promise.reject(new Error(`ENOENT: no such file or directory, ${path}`));
+
+  beforeEach(() => {
+    ({ sut, mocks } = newTestService(MetadataService));
+    row = oldPath;
+    file = oldPath;
+
+    mocks.asset.getById.mockImplementation(() => Promise.resolve({ ...photo, originalPath: row } as never));
+    mocks.assetJob.getForMetadataExtraction.mockImplementation((id) =>
+      Promise.resolve(id === photo.id ? ({ ...photo, originalPath: row, files: [], faces: [] } as never) : undefined),
     );
-    // the real one gives no tags for a file that is gone when exiftool opens it
-    mocks.metadata.readTags.mockImplementation(async () => {
-      await Promise.resolve();
-      isOnDisk = false;
-      return {};
+    mocks.storage.stat.mockImplementation((path) =>
+      read(path, { size: 1000, mtime: new Date(), mtimeMs: 1, birthtimeMs: 1 } as Stats),
+    );
+    mocks.storage.readFile.mockImplementation((path) => read(path, video));
+    mocks.metadata.readTags.mockImplementation((path) => read(path, { Make: 'Canon' }).catch(() => ({})));
+    mocks.crypto.hashSha1.mockReturnValue(Buffer.from('checksum'));
+    mocks.crypto.randomUUID.mockReturnValue(motion.id);
+    mocks.asset.create.mockResolvedValue(motion);
+    mocks.storage.checkFileExists.mockResolvedValue(false);
+  });
+
+  it('fails, and does not save that the photo has no camera and no dates', async () => {
+    mocks.metadata.readTags.mockImplementation(() => {
+      file = newPath;
+      return Promise.resolve({});
     });
 
-    await expect(sut.handleMetadataExtraction({ id: asset.id })).rejects.toThrow('ENOENT');
+    await expect(sut.handleMetadataExtraction({ id: photo.id })).rejects.toThrow('ENOENT');
 
     expect(mocks.asset.upsertExif).not.toHaveBeenCalled();
     expect(mocks.asset.update).not.toHaveBeenCalled();
     expect(mocks.asset.upsertJobStatus).not.toHaveBeenCalled();
+  });
+
+  it('reads it again from its new place', async () => {
+    mocks.metadata.readTags.mockImplementationOnce(() => {
+      file = newPath;
+      return Promise.resolve({});
+    });
+    // the storage template has renamed it, and saves its new path before it gives this lock back
+    mocks.database.withLock.mockImplementation((lock, run) => {
+      row = lock === DatabaseLock.StorageTemplateMigration ? newPath : row;
+      return run();
+    });
+
+    await sut.handleMetadataExtraction({ id: photo.id });
+
+    expect(mocks.asset.upsertExif).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ exif: expect.objectContaining({ make: 'Canon' }) }),
+    );
+    expect(mocks.asset.upsertJobStatus).toHaveBeenCalledTimes(1);
+  });
+
+  it('takes the video out of a motion photo that moves before that', async () => {
+    mocks.metadata.readTags.mockResolvedValue(motionTags);
+    // the nightly retry has saved the new path before it deletes the file at the old one
+    mocks.storage.readFile.mockImplementationOnce((path) => {
+      file = newPath;
+      row = newPath;
+      return read(path, video);
+    });
+
+    await sut.handleMetadataExtraction({ id: photo.id });
+
+    expect(mocks.storage.createFile).toHaveBeenCalledExactlyOnceWith(motion.originalPath, video);
+    expect(mocks.asset.update).toHaveBeenCalledWith({ id: photo.id, livePhotoVideoId: motion.id });
+  });
+
+  // two runs at once could both add a face that is tagged in the photo
+  it('has finished what it was saving of a motion photo before it reads it again', async () => {
+    const steps: string[] = [];
+    mocks.metadata.readTags.mockImplementation(() => {
+      steps.push('read');
+      return Promise.resolve(motionTags);
+    });
+    mocks.asset.upsertExif.mockImplementation(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      steps.push('saved');
+    });
+    mocks.storage.readFile.mockImplementationOnce((path) => {
+      file = newPath;
+      row = newPath;
+      return read(path, video);
+    });
+
+    await sut.handleMetadataExtraction({ id: photo.id });
+
+    expect(steps).toEqual(['read', 'saved', 'read', 'saved']);
+  });
+
+  it('still saves what it has read of a motion photo whose video cannot be taken out (control)', async () => {
+    mocks.metadata.readTags.mockResolvedValue(motionTags);
+    mocks.storage.readFile.mockRejectedValue(new Error('EIO: i/o error, read'));
+
+    await sut.handleMetadataExtraction({ id: photo.id });
+
+    expect(mocks.storage.readFile).toHaveBeenCalledTimes(1);
+    expect(mocks.asset.upsertJobStatus).toHaveBeenCalledTimes(1);
   });
 });

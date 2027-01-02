@@ -1,5 +1,5 @@
 import { readFile, writeFile } from 'node:fs/promises';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { AssetType, AssetVisibility, ImmichWorker, JobName, JobStatus } from 'src/enum.js';
 import { BackendMediaServer } from 'src/gallery/utils/backend-media-server.js';
 import { normalize, serializeEmbedding } from 'src/gallery/utils/video-faces.js';
@@ -85,10 +85,14 @@ const makePerson = (overrides: Record<string, unknown> = {}) =>
     ...overrides,
   }) as any;
 
+/** The frames the detector tried to extract from the video at `path`. */
+const readAt = (path: string) =>
+  vi.mocked(VideoFrameReader.prototype.extractFrame).mock.calls.filter(([input]) => input === path);
+
 describe('VideoPetDetector', () => {
   let sut: PetDetectionService;
   let mocks: ServiceMocks;
-  let backend: { put: ReturnType<typeof vi.fn>; delete: ReturnType<typeof vi.fn> };
+  let backend: Record<'put' | 'delete', Mock> & { exists: Mock<(path: string) => Promise<boolean>> };
   let ids: number;
 
   beforeEach(() => {
@@ -116,7 +120,11 @@ describe('VideoPetDetector', () => {
       audioStreams: [],
     });
 
-    backend = { put: vi.fn(), delete: vi.fn().mockResolvedValue(undefined) };
+    backend = {
+      put: vi.fn(),
+      delete: vi.fn().mockResolvedValue(undefined),
+      exists: vi.fn().mockResolvedValue(true),
+    };
     vi.spyOn(StorageService, 'getWriteBackend').mockReturnValue(backend as any);
     vi.spyOn(BackendMediaServer.prototype, 'ensureLocalFile').mockResolvedValue({
       localPath: '/data/library/video.mp4',
@@ -203,6 +211,92 @@ describe('VideoPetDetector', () => {
     // The poster path is not run as well.
     expect(mocks.petFace.refreshPetFaces).not.toHaveBeenCalled();
     expect(mocks.petFace.setPetsDetectedAt).not.toHaveBeenCalled();
+  });
+
+  // the storage template and the move to S3 do not wait for a scan
+  describe('when the video moves during the scan', () => {
+    const oldPath = '/data/library/video.mp4';
+    const newPath = '/data/library/2026/video.mp4';
+    // where the file is, where its row says it is, and the pets that are saved for it
+    let file: string;
+    let row: string;
+    let pets: unknown[];
+
+    beforeEach(() => {
+      file = row = oldPath;
+      pets = [];
+      mocks.petFace.getForVideoPetDetect.mockImplementation(() =>
+        Promise.resolve(video({ originalPath: row, faces: pets }) as any),
+      );
+      mocks.database.withLock.mockImplementation((_, run) => run());
+      backend.exists.mockImplementation((path) => Promise.resolve(path === file));
+      vi.mocked(BackendMediaServer.prototype.ensureLocalFile).mockImplementation((path) =>
+        Promise.resolve({
+          localPath: path,
+          cleanup: () => Promise.resolve(),
+          [Symbol.asyncDispose]: () => Promise.resolve(),
+        }),
+      );
+      vi.mocked(VideoFrameReader.prototype.extractFrame).mockImplementation(async (input, output, t) => {
+        if (input !== file) {
+          throw new Error('No such file or directory');
+        }
+        await writeFile(output, `frame at ${t}`);
+      });
+      // fido is only in the last frames
+      framesAt({ 1.5: [dog(100, rex)], 2.5: [dog(120, rex)], 7.5: [dog(900, fido)], 8.5: [dog(880, fido)] });
+    });
+
+    /** Takes the video away right before the frame at 3.5 s. */
+    const takeAway = (take: () => void) => {
+      const extractFrame = vi.mocked(VideoFrameReader.prototype.extractFrame).getMockImplementation()!;
+      vi.mocked(VideoFrameReader.prototype.extractFrame).mockImplementation((input, output, t, ...rest) => {
+        if (file === oldPath && t === 3.5) {
+          take();
+        }
+        return extractFrame(input, output, t, ...rest);
+      });
+    };
+
+    it('starts again where it is now, and finds every pet', async () => {
+      takeAway(() => (file = row = newPath));
+
+      await expect(sut.handlePetDetection({ id: 'asset-id' })).resolves.toBe(JobStatus.Success);
+
+      expect(mocks.petFace.applyVideoPets).toHaveBeenCalledTimes(1);
+      expect(applied().insert).toHaveLength(2);
+      expect(mocks.petFace.markVideoPetsSampled).toHaveBeenCalledTimes(1);
+      // and has not tried the other frames at the old path: the first three, 3.5, and 4.5 while it waited for 3.5
+      expect(readAt(oldPath)).toHaveLength(5);
+    });
+
+    it('does not add pets again that it saved before it failed', async () => {
+      mocks.petFace.applyVideoPets.mockImplementationOnce(({ insert, embeddings }) => {
+        pets = insert.map((pet, index) => existingPet({ ...pet, embedding: embeddings[index].embedding }));
+        return Promise.resolve();
+      });
+      mocks.petFace.markVideoPetsSampled.mockImplementationOnce(() => {
+        file = row = newPath;
+        return Promise.reject(new Error('Connection terminated unexpectedly'));
+      });
+
+      await expect(sut.handlePetDetection({ id: 'asset-id' })).resolves.toBe(JobStatus.Success);
+
+      const [[first], [second]] = mocks.petFace.applyVideoPets.mock.calls;
+      expect(first.insert).toHaveLength(2);
+      expect(second.insert).toEqual([]);
+      expect(second.update.map(({ id }) => id).sort()).toEqual(first.insert.map(({ id }) => id).sort());
+    });
+
+    it('fails, and saves nothing, when its row names no other path', async () => {
+      takeAway(() => (file = 'nowhere'));
+
+      await expect(sut.handlePetDetection({ id: 'asset-id' })).rejects.toThrow('is gone from /data/library/video.mp4');
+
+      expect(readAt(newPath)).toHaveLength(0);
+      expect(mocks.petFace.applyVideoPets).not.toHaveBeenCalled();
+      expect(mocks.petFace.markVideoPetsSampled).not.toHaveBeenCalled();
+    });
   });
 
   it('keeps two dogs seen together as two pets', async () => {

@@ -68,6 +68,13 @@ const sendsHeaderCredential = () => {
   return bearer || CREDENTIAL_HEADERS.some((header) => headers[header]);
 };
 
+/**
+The key of a sidecar, also for one on disk: the key that StorageMigrationService gives its file. A library's own file is
+outside the media location.
+*/
+const toSidecarKey = (path: string) =>
+  isDiskPath(path) ? (toS3Key(path, StorageCore.getMediaLocation()) ?? path.slice(1)) : path;
+
 /** The number of bytes read from a local file up to its end, or undefined when that fails. */
 const readSize = async (path: string): Promise<number | undefined> => {
   let size = 0;
@@ -267,12 +274,20 @@ export class BackendMediaServer {
 
   /**
   Runs `write` on the asset's sidecar: in place on disk; for an S3 key against a local temp file that is then uploaded.
-  `path` is where the caller's row says the sidecar is, or where a first one goes. Returns the path that was written.
+  `path` is where the caller's row says the sidecar is, or, with `isNew`, where the first one goes. That one's row is
+  saved here, while the sidecar stays where it is: later, another job could have moved it already.
   */
-  writeSidecar(assetId: string, path: string, write: (localPath: string) => Promise<unknown>): Promise<string> {
+  writeSidecar(
+    assetId: string,
+    path: string,
+    write: (localPath: string) => Promise<unknown>,
+    { isNew = false } = {},
+  ): Promise<void> {
     return this.withSidecar(assetId, path, async (sidecarPath) => {
       await (isDiskPath(sidecarPath) ? write(sidecarPath) : this.writeSidecarObject(sidecarPath, write));
-      return sidecarPath;
+      if (isNew) {
+        await this.deps.assetRepository.upsertFile({ assetId, type: AssetFileType.Sidecar, path: sidecarPath });
+      }
     });
   }
 
@@ -294,9 +309,16 @@ export class BackendMediaServer {
       return use(path);
     }
 
-    await using _lock = await this.lockSidecar(path);
-    const asset = await this.deps.assetRepository.getById(assetId, { files: true });
-    return await use(getAssetFiles(asset?.files ?? []).sidecarFile?.path ?? path);
+    while (true) {
+      await using _lock = await this.lockSidecar(path);
+      const asset = await this.deps.assetRepository.getById(assetId, { files: true });
+      const current = getAssetFiles(asset?.files ?? []).sidecarFile?.path ?? path;
+      if (toSidecarKey(current) === toSidecarKey(path)) {
+        return await use(current);
+      }
+      // The storage template has renamed it, which gives it another lock: another job can be at work on it there.
+      path = current;
+    }
   }
 
   /**
@@ -342,9 +364,7 @@ export class BackendMediaServer {
   copy of its that lands during a write is still overwritten.
   */
   lockSidecar(path: string): Promise<AsyncDisposable> {
-    // the key that StorageMigrationService gives a file: a library's own file is outside the media location
-    const key = isDiskPath(path) ? (toS3Key(path, StorageCore.getMediaLocation()) ?? path.slice(1)) : path;
-    return this.deps.lockRepository.lock(`sidecar:${key}`);
+    return this.deps.lockRepository.lock(`sidecar:${toSidecarKey(path)}`);
   }
 
   /** The configured write backend when it is not the disk: a locally written file then has to be uploaded to it. */

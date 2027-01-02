@@ -10,6 +10,7 @@ import type { VideoFaceRepository } from 'src/gallery/repositories/video-face.re
 import type { BackendMediaServer } from 'src/gallery/utils/backend-media-server.js';
 import { isPetRecognitionEnabled, isRecognizablePetSpecies } from 'src/gallery/utils/misc.js';
 import { coverPersonIfMissing, speciesPersonFor } from 'src/gallery/utils/pet-buckets.js';
+import { rerunIfMoved } from 'src/gallery/utils/rerun-if-moved.js';
 import { recountSpacePeopleAfter } from 'src/gallery/utils/space-person-recount.js';
 import { videoFaceFrameFolder } from 'src/gallery/utils/video-face-detector.js';
 import {
@@ -32,6 +33,7 @@ import {
   type PetTrack,
 } from 'src/gallery/utils/video-pets.js';
 import type { CryptoRepository } from 'src/repositories/crypto.repository.js';
+import type { DatabaseRepository } from 'src/repositories/database.repository.js';
 import type { FaceIdentityRepository } from 'src/repositories/face-identity.repository.js';
 import type { JobRepository } from 'src/repositories/job.repository.js';
 import type { LoggingRepository } from 'src/repositories/logging.repository.js';
@@ -42,6 +44,7 @@ import type { JobItem } from 'src/types.js';
 
 type VideoPetDetectorDependencies = {
   cryptoRepository: CryptoRepository;
+  databaseRepository: DatabaseRepository;
   faceIdentityRepository: FaceIdentityRepository;
   galleryMachineLearningRepository: GalleryMachineLearningRepository;
   jobRepository: JobRepository;
@@ -116,7 +119,18 @@ export class VideoPetDetector {
       return;
     }
 
-    const asset = await this.deps.petFaceRepository.getForVideoPetDetect(id);
+    return rerunIfMoved(
+      this.deps,
+      () => this.deps.petFaceRepository.getForVideoPetDetect(id),
+      (asset) => this.detectInVideo(asset, machineLearning, options),
+    );
+  }
+
+  private async detectInVideo(
+    asset: VideoForPets | undefined,
+    machineLearning: SystemConfig['machineLearning'],
+    options: NonNullable<SystemConfig['machineLearning']['petDetection']['video']>,
+  ): Promise<JobStatus | undefined> {
     if (!asset || asset.type !== AssetType.Video) {
       return;
     }
@@ -124,6 +138,8 @@ export class VideoPetDetector {
       return JobStatus.Skipped;
     }
 
+    const { id } = asset;
+    const { petDetection } = machineLearning;
     const { ffmpeg } = await this.deps.getConfig({ withCache: true });
     await using original = await this.deps.backendMedia.ensureLocalFile(asset.originalPath);
     const { format, videoStreams } = await this.deps.mediaRepository.probe(original.localPath);
@@ -216,6 +232,10 @@ export class VideoPetDetector {
         const path = await next;
         next = index + 1 < times.length ? extract(index + 1, times[index + 1]) : undefined;
         if (!path) {
+          // as for faces: a move took the video away, and there can be a pet in the frames that are left
+          if (!(await this.deps.backendMedia.exists(original.localPath))) {
+            throw new Error(`The file of video ${id} is gone from ${original.localPath}`);
+          }
           unreadable++;
           continue;
         }
@@ -263,9 +283,13 @@ export class VideoPetDetector {
           (unreadable > 0 ? `, ${plural(unreadable, 'frame')} unreadable` : ''),
       );
     } catch (error) {
+      await next;
+      // left to `rerunIfMoved`
+      if (!(await this.deps.backendMedia.exists(original.localPath))) {
+        throw error;
+      }
       // As on photos (PetDetectionService.handlePetDetection): an ML failure fails this video's job, logged, and leaves
       // it unstamped, so the next Missing run tries it again.
-      await next;
       const message = error instanceof Error ? error.message : String(error);
       this.deps.logger.error(`Pet detection failed for video ${id}: ${message}`);
       return JobStatus.Failed;

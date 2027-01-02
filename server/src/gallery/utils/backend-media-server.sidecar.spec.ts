@@ -214,6 +214,8 @@ describe('a sidecar that is written or read while a storage migration moves it',
   let beforeTags: () => Promise<unknown>;
   /** runs once a job of the metadata service has read the sidecar's row */
   let afterRead: () => Promise<unknown>;
+  /** runs before the row of a first sidecar is saved */
+  let beforeSave: () => Promise<unknown>;
   /** the description that the last metadata extraction saved in the database */
   let description: string | undefined;
   let lock: ServiceMocks['lock']['lock'];
@@ -265,6 +267,7 @@ describe('a sidecar that is written or read while a storage migration moves it',
     beforeWrite = () => Promise.resolve();
     beforeTags = () => Promise.resolve();
     afterRead = () => Promise.resolve();
+    beforeSave = () => Promise.resolve();
     description = undefined;
 
     const s3 = newBackend(() => bucket) as unknown as S3StorageBackend;
@@ -310,7 +313,10 @@ describe('a sidecar that is written or read while a storage migration moves it',
       } as never),
     );
     mocks.asset.getById.mockImplementation(() => Promise.resolve({ id: 'asset-1', files: files() } as never));
-    mocks.asset.upsertFile.mockImplementation(({ path }) => Promise.resolve(void (row = path)));
+    mocks.asset.upsertFile.mockImplementation(async ({ path }) => {
+      await beforeSave();
+      row = path;
+    });
     mocks.storageMigration.getExternalLibrary.mockResolvedValue(undefined);
     mocks.storageMigration.isLibraryFileInUse.mockResolvedValue(false);
     mocks.storageMigration.createLogEntry.mockResolvedValue({} as never);
@@ -402,6 +408,51 @@ describe('a sidecar that is written or read while a storage migration moves it',
     });
   });
 
+  // the storage template takes no lock for that, and the new path has another one
+  it.each(['/data/library/user-1/2025/IMG.jpg.xmp', 'library/user-1/2025/IMG.jpg.xmp'])(
+    'keeps two edits at once when the sidecar was renamed before one of them got its lock: %s',
+    async (renamed) => {
+      row = renamed;
+      at(renamed).set(renamed, USER_SIDECAR);
+      const { backendMedia } = metadata as unknown as { backendMedia: BackendMediaServer };
+      const write = (tags: string) => async (path: string) => {
+        const content = disk.get(path);
+        await sleep(10);
+        disk.set(path, `${content}${tags}`);
+      };
+
+      await Promise.all([
+        backendMedia.writeSidecar('asset-1', DISK_PATH, write(FIRST_TAGS)),
+        backendMedia.writeSidecar('asset-1', renamed, write(SECOND_TAGS)),
+      ]);
+
+      expect(at(renamed).get(renamed)).toContain(FIRST_TAGS);
+      expect(at(renamed).get(renamed)).toContain(SECOND_TAGS);
+      expect(at(renamed).get(renamed)).toContain(USER_SIDECAR);
+      expect([...disk.keys(), ...bucket.keys()]).toEqual([renamed]);
+    },
+  );
+
+  // two jobs that each hold one and wait for the other's would wait for good
+  it('holds only one lock at a time', async () => {
+    const order: string[] = [];
+    lock.mockImplementation((name) => {
+      order.push(`lock ${name}`);
+      return Promise.resolve({ [Symbol.asyncDispose]: () => Promise.resolve(void order.push(`release ${name}`)) });
+    });
+    row = '/data/library/user-1/2025/IMG.jpg.xmp';
+    disk.set(row, USER_SIDECAR);
+
+    await (metadata as any).backendMedia.writeSidecar('asset-1', DISK_PATH, () => Promise.resolve());
+
+    expect(order).toEqual([
+      `lock sidecar:${KEY}`,
+      `release sidecar:${KEY}`,
+      'lock sidecar:library/user-1/2025/IMG.jpg.xmp',
+      'release sidecar:library/user-1/2025/IMG.jpg.xmp',
+    ]);
+  });
+
   it('names the sidecar that another job created and moved after this one found none', async () => {
     row = undefined;
     afterRead = () => {
@@ -415,6 +466,38 @@ describe('a sidecar that is written or read while a storage migration moves it',
     expect(row).toBe(KEY);
     expect([...bucket]).toEqual([[KEY, EDITED_SIDECAR]]);
     expect([...disk]).toEqual([]);
+  });
+
+  // or the row of the first edit would name the place on disk that the sidecar has left
+  it('keeps two edits at once that both create the sidecar, which is then moved', async () => {
+    row = undefined;
+    const moved = Promise.withResolvers<void>();
+    beforeSave = () => {
+      beforeSave = () => Promise.resolve();
+      return Promise.race([moved.promise, sleep(50)]);
+    };
+
+    const first = edit();
+    await expect(edit()).resolves.toBe(JobStatus.Success);
+    await expect(move('toS3')).resolves.toBe(JobStatus.Success);
+    moved.resolve();
+    await expect(first).resolves.toBe(JobStatus.Success);
+
+    expect(row).toBe(KEY);
+    expect([...bucket]).toEqual([[KEY, `${EDIT}${EDIT}`]]);
+    expect([...disk]).toEqual([]);
+  });
+
+  it('saves no row for a sidecar that has one', async () => {
+    row = DISK_PATH;
+    disk.set(DISK_PATH, USER_SIDECAR);
+    const save = vi.fn(() => Promise.resolve());
+    beforeSave = save;
+
+    await expect(edit()).resolves.toBe(JobStatus.Success);
+
+    expect(save).not.toHaveBeenCalled();
+    expect([...disk]).toEqual([[DISK_PATH, EDITED_SIDECAR]]);
   });
 
   it('creates a sidecar next to its photo when there is none (control)', async () => {

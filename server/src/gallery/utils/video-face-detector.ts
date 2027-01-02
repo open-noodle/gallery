@@ -9,6 +9,7 @@ import type { SystemConfig } from 'src/dtos/config.dto.js';
 import { AssetType, JobName, JobStatus, LogLevel, SourceType, StorageFolder } from 'src/enum.js';
 import type { VideoFaceChanges, VideoFaceRepository } from 'src/gallery/repositories/video-face.repository.js';
 import type { BackendMediaServer } from 'src/gallery/utils/backend-media-server.js';
+import { rerunIfMoved } from 'src/gallery/utils/rerun-if-moved.js';
 import { recountSpacePeopleAfter } from 'src/gallery/utils/space-person-recount.js';
 import { getRelativeNestedPath } from 'src/gallery/utils/storage-keys.js';
 import {
@@ -41,6 +42,7 @@ import { VideoFrameReader } from 'src/gallery/utils/video-frames.js';
 import { StorageBackend } from 'src/interfaces/storage-backend.interface.js';
 import type { AssetRepository } from 'src/repositories/asset.repository.js';
 import type { CryptoRepository } from 'src/repositories/crypto.repository.js';
+import type { DatabaseRepository } from 'src/repositories/database.repository.js';
 import type { FaceIdentityRepository } from 'src/repositories/face-identity.repository.js';
 import type { JobRepository } from 'src/repositories/job.repository.js';
 import type { LoggingRepository } from 'src/repositories/logging.repository.js';
@@ -52,6 +54,7 @@ import type { JobItem } from 'src/types.js';
 type VideoFaceDetectorDependencies = {
   assetRepository: AssetRepository;
   cryptoRepository: CryptoRepository;
+  databaseRepository: DatabaseRepository;
   faceIdentityRepository: FaceIdentityRepository;
   jobRepository: JobRepository;
   machineLearningRepository: MachineLearningRepository;
@@ -63,6 +66,10 @@ type VideoFaceDetectorDependencies = {
   getConfig: (options: { withCache: boolean }) => Promise<SystemConfig>;
   frames?: VideoFrameReader;
 };
+
+type FacialRecognition = SystemConfig['machineLearning']['facialRecognition'];
+
+type VideoForFaces = NonNullable<Awaited<ReturnType<VideoFaceRepository['getForDetect']>>>;
 
 /** Where a video's best frames live: one folder per video beside its thumbnails, so AssetDelete can find it. */
 export const videoFaceFrameFolder = (asset: { id: string; ownerId: string }, backend: StorageBackend) => {
@@ -172,11 +179,24 @@ export class VideoFaceDetector {
       return;
     }
 
-    const asset = await this.deps.videoFaceRepository.getForDetect(id);
+    return rerunIfMoved(
+      this.deps,
+      () => this.deps.videoFaceRepository.getForDetect(id),
+      (asset) => this.detectInVideo(asset, facialRecognition, options, force),
+    );
+  }
+
+  private async detectInVideo(
+    asset: VideoForFaces | undefined,
+    facialRecognition: FacialRecognition,
+    options: NonNullable<FacialRecognition['video']>,
+    force?: boolean,
+  ): Promise<JobStatus | undefined> {
     if (!asset || asset.type !== AssetType.Video) {
       return;
     }
 
+    const { id } = asset;
     const { ffmpeg } = await this.deps.getConfig({ withCache: true });
     await using original = await this.deps.backendMedia.ensureLocalFile(asset.originalPath);
     const { format, videoStreams } = await this.deps.mediaRepository.probe(original.localPath);
@@ -233,8 +253,15 @@ export class VideoFaceDetector {
           return;
         }
       };
+      // A move to S3 or the storage template does not wait for this job. Without the frames that are left, someone who is
+      // in the video would be missing for good: stop, and start again where it is now.
+      const failIfGone = async () => {
+        if (!(await this.deps.backendMedia.exists(original.localPath))) {
+          throw new Error(`The file of video ${id} is gone from ${original.localPath}`);
+        }
+      };
       const detectionsIn = async (path: string, size: { width: number; height: number }) => {
-        const faces = await this.detectInFrame(path, size, detectOptions, !!options.tiledDetection);
+        const faces = await this.detectInFrame(path, size, detectOptions, options.tiledDetection);
         const detections: Detection[] = [];
         for (const { boundingBox, embedding, score } of faces) {
           const sharpness = await this.frames.measureSharpness(path, boundingBox, size);
@@ -271,6 +298,7 @@ export class VideoFaceDetector {
         const path = await next;
         next = index + 1 < times.length ? extract(index + 1, times[index + 1]) : undefined;
         if (!path) {
+          await failIfGone();
           unreadable++;
           continue;
         }
@@ -317,6 +345,7 @@ export class VideoFaceDetector {
         const frameIndex = times.length + offset;
         const path = await extract(frameIndex, t);
         if (!path) {
+          await failIfGone();
           continue;
         }
 
@@ -378,7 +407,7 @@ export class VideoFaceDetector {
   private async detectInFrame(
     path: string,
     frameSize: { width: number; height: number },
-    options: SystemConfig['machineLearning']['facialRecognition'],
+    options: FacialRecognition,
     tiled: boolean,
   ) {
     const { faces } = await this.deps.machineLearningRepository.detectFaces(path, options);

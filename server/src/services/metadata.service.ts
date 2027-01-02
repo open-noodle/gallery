@@ -8,7 +8,6 @@ import { join, parse } from 'node:path';
 import { Asset, AssetFile } from 'src/database.js';
 import { OnEvent, OnJob } from 'src/decorators.js';
 import {
-  AssetFileType,
   AssetType,
   AssetVisibility,
   ChecksumAlgorithm,
@@ -23,6 +22,7 @@ import {
 import { withoutClearedLocation } from 'src/gallery/utils/cleared-location.js';
 import { resolveAssumedUtcVideoZone, resolveDatelessFileDates } from 'src/gallery/utils/metadata-time-zone.js';
 import { isExtractedMotionPath } from 'src/gallery/utils/motion-path.js';
+import { RerunIfMoved } from 'src/gallery/utils/rerun-if-moved.js';
 import { recountSpacePeopleAfter } from 'src/gallery/utils/space-person-recount.js';
 import { getMotionVideoPath } from 'src/gallery/utils/storage-keys.js';
 import type { ArgOf } from 'src/repositories/event.repository.js';
@@ -257,6 +257,7 @@ export class MetadataService extends BaseService {
   }
 
   @OnJob({ name: JobName.AssetExtractMetadata, queue: QueueName.MetadataExtraction })
+  @RerunIfMoved
   async handleMetadataExtraction(data: JobOf<JobName.AssetExtractMetadata>) {
     const [{ metadata, reverseGeocoding }, asset] = await Promise.all([
       this.getConfig({ withCache: true }),
@@ -276,7 +277,7 @@ export class MetadataService extends BaseService {
       // The EXIF dimensions of RAW files are unreliable as they can hold the size of a preview or padding
       isRaw ? this.mediaRepository.getImageMetadata(localOriginal.localPath).catch(() => null) : null,
     ]);
-    // a storage migration can move the photo meanwhile, which then has no tags: fail rather than save that it has none
+    // the photo can move meanwhile, which then has no tags: fail, and read it again, rather than save that it has none
     await this.storageRepository.stat(localOriginal.localPath);
     const { tags: exifTags, audio, video, packets, format } = exifResult;
     this.logger.verbose('Exif Tags', exifTags);
@@ -443,6 +444,10 @@ export class MetadataService extends BaseService {
     }
 
     await tasks.all();
+    if (this.isMotionPhoto(asset, exifTags)) {
+      // its video has been read from the photo since, and a failure of that is only logged
+      await this.storageRepository.stat(localOriginal.localPath);
+    }
 
     if (exifData.livePhotoCID) {
       await this.linkLivePhotos(asset, exifData);
@@ -564,13 +569,9 @@ export class MetadataService extends BaseService {
       return JobStatus.Skipped;
     }
 
-    const writtenPath = await this.backendMedia.writeSidecar(id, sidecarPath, (path) =>
-      this.metadataRepository.writeTags(path, exif),
-    );
-
-    if (asset.files.length === 0) {
-      await this.assetRepository.upsertFile({ assetId: id, type: AssetFileType.Sidecar, path: writtenPath });
-    }
+    await this.backendMedia.writeSidecar(id, sidecarPath, (path) => this.metadataRepository.writeTags(path, exif), {
+      isNew: asset.files.length === 0,
+    });
 
     await this.assetRepository.unlockProperties(asset.id, lockedProperties);
 
