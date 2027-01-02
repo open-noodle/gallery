@@ -57,16 +57,16 @@ the viewer and crosses the membership tables; a description is the same for ever
 
 `getTimeBucket` selects `hasDescription` (`server/src/gallery/utils/description-badge.ts`), a yes or no
 computed by Postgres (`description ~ '\S'`). The text never leaves the database. The column is declared by
-`GalleryTimeBucketAssetResponseExtension`, next to the fork's other column.
+`GalleryTimeBucketAssetResponseExtension`, spread into the response's DTO.
 
 Who gets it:
 
-| Caller                                                       | Answer                         |
-| ------------------------------------------------------------ | ------------------------------ |
-| Owner, partner, album or space member with any role          | yes or no for each photo       |
-| Shared link that shows metadata                              | yes or no for each photo       |
-| Shared link that hides metadata                              | no column                      |
-| Anyone else, a server admin who is not a member included     | the bucket is refused as before |
+| Caller                                                   | Answer                          |
+| -------------------------------------------------------- | ------------------------------- |
+| Owner, partner, album or space member with any role      | yes or no for each photo        |
+| Shared link that shows metadata                          | yes or no for each photo        |
+| Shared link that hides metadata                          | no column                       |
+| Anyone else, a server admin who is not a member included | the bucket is refused as before |
 
 "No column" rather than a column of `false`: the response must not claim that there is no description.
 
@@ -76,7 +76,7 @@ No one learns anything new: each caller who gets the column can already read the
 
 `web/src/lib/gallery/description-badge/`:
 
-- `DescriptionBadge.svelte`, hooked into `Thumbnail.svelte`.
+- `DescriptionBadge.svelte`, the icon and its place.
 - `description-badge.ts`:
   - `descriptionMark` reads the answer from a full asset response, for the grids that load those (search,
     folders, links to chosen photos). A response without metadata says nothing.
@@ -85,6 +85,10 @@ No one learns anything new: each caller who gets the column can already read the
     their photos in different ways (timeline months, search pages, cached folders), and one map saves a hook in
     each. It is emptied at logout.
   - A photo the server says nothing about has no badge, whatever the map holds.
+
+`web/src/lib/gallery/thumbnail-badges/` holds what the two badges share, so that the upstream files keep one hook
+for both: `ThumbnailBadges.svelte` (in `Thumbnail.svelte`), `ThumbnailBadgeSettings.svelte` (in the app settings)
+and the style they are drawn with.
 
 The cost of the map: after an edit in a tab, a later change to the same description by someone else shows in
 that tab only after a reload. This concerns photos shared with you: for your own, the server announces each
@@ -109,15 +113,15 @@ read the new column.
 
 ## Upstream files
 
-Against `refs/upstream/v4.0.1`, 14 added lines in seven source files:
+Against `refs/upstream/v4.0.1`, 9 added lines in five source files:
 
 - `server/src/repositories/asset.repository.ts`: +405 before, +408 now (the import and the two selects).
 - `server/src/dtos/time-bucket.dto.ts`: +30 before, +32 now (the import and the spread).
-- `web/src/lib/components/assets/thumbnail/Thumbnail.svelte`: +6 before, +8 now.
 - `web/src/lib/managers/timeline-manager/timeline-month.svelte.ts`: +7 before, +8 now.
 - `web/src/lib/managers/timeline-manager/types.ts`: +12 before, +13 now.
 - `web/src/lib/utils/timeline-util.ts`: +1 before, +3 now.
-- `web/src/routes/(user)/user-settings/AppSettings.svelte`: +14 before, +17 now.
+- `Thumbnail.svelte` (+6) and `AppSettings.svelte` (+14) do not grow: their hook for the space badge now serves both
+  badges.
 - `server/test/medium/specs/services/timeline.service.spec.ts`: +1 line, as it lists every column of an empty
   bucket.
 - Generated: `open-api/immich-openapi-specs.json`, `packages/sdk/src/fetch-client.ts` and

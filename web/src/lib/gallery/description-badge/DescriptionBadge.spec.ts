@@ -101,8 +101,8 @@ describe('DescriptionBadge on a thumbnail', () => {
 
 describe('DescriptionBadge in a list grid (search, folders, a link to chosen photos)', () => {
   it('follows a description written and cleared in the viewer', async () => {
-    const asset = factory.asset();
-    const withDescription = (description: string) => ({ ...asset, exifInfo: { ...asset.exifInfo, description } });
+    const { id } = factory.asset();
+    const withDescription = (description: string) => factory.asset({ id, exifInfo: { description } });
     const { container } = await renderWithTooltips(GalleryViewer, {
       assets: [withDescription('')],
       assetInteraction: assetMultiSelectManager,

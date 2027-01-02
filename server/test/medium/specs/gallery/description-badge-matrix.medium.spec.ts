@@ -20,6 +20,7 @@ import { PartnerRepository } from 'src/repositories/partner.repository.js';
 import { SharedSpaceRepository } from 'src/repositories/shared-space.repository.js';
 import { DB } from 'src/schema/index.js';
 import { TimelineService } from 'src/services/timeline.service.js';
+import { attempt } from 'test/gallery/attempt.js';
 import { MediumTestContext, newMediumService } from 'test/medium.factory.js';
 import { factory } from 'test/small.factory.js';
 import { getKyselyDB } from 'test/utils.js';
@@ -30,9 +31,7 @@ const BUCKET = '2025-06-01';
 const PHOTOS = { text: 'Lunch by the lake', padded: '\n  Lunch  ', blank: ' \n\t ', empty: '' };
 type Photo = keyof typeof PHOTOS;
 
-const LINKS = { 'link, metadata shown': true, 'link, metadata hidden': false } as const;
-type Link = keyof typeof LINKS;
-const LINK_ACTORS = Object.keys(LINKS) as Link[];
+const LINK_ACTORS = new Set(['link, metadata shown', 'link, metadata hidden']);
 
 const OUTSIDERS = new Set(['non-member', 'admin-non-member']);
 const ALBUM_ACTORS = [...Object.values(AlbumUserRole), ...OUTSIDERS, ...LINK_ACTORS];
@@ -63,7 +62,7 @@ const setup = () =>
   });
 
 const newPhoto = async (ctx: MediumTestContext, ownerId: string, description: string) => {
-  const { asset } = await ctx.newAsset({ ownerId, fileCreatedAt: WHEN, localDateTime: WHEN, width: 400, height: 200 });
+  const { asset } = await ctx.newAsset({ ownerId, fileCreatedAt: WHEN, localDateTime: WHEN });
   await ctx.newExif({ assetId: asset.id, description });
   return asset.id;
 };
@@ -98,10 +97,8 @@ const marksOf = async (
   scope: Partial<TimeBucketAssetDto>,
   photos: Record<Photo, string>,
 ): Promise<Marks> => {
-  let response: string;
-  try {
-    response = await read(sut, auth, scope);
-  } catch {
+  const response = await attempt(() => read(sut, auth, scope));
+  if (response === 'denied') {
     return 'denied';
   }
   const bucket = parse(response);
@@ -126,7 +123,7 @@ describe('description badge: who learns that a photo has a description', () => {
     const { album } = await ctx.newAlbum({ ownerId: owner.id }, Object.values(photos));
 
     let auth: AuthDto;
-    if (actor in LINKS) {
+    if (LINK_ACTORS.has(actor)) {
       const { sharedLink } = await ctx.newSharedLink({
         userId: owner.id,
         type: SharedLinkType.Album,
@@ -134,7 +131,7 @@ describe('description badge: who learns that a photo has a description', () => {
       });
       auth = factory.auth({
         user: owner,
-        sharedLink: { id: sharedLink.id, albumId: album.id, showExif: LINKS[actor as Link] },
+        sharedLink: { id: sharedLink.id, albumId: album.id, showExif: actor === 'link, metadata shown' },
       });
     } else if (actor === AlbumUserRole.Owner) {
       auth = factory.auth({ user: owner });

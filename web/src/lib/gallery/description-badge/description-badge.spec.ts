@@ -4,19 +4,13 @@ import { TimelineManager } from '#lib/managers/timeline-manager/timeline-manager
 import { toTimelineAsset } from '#lib/utils/timeline-util.ts';
 import { factory } from '#test/unit/factories.ts';
 import { test } from '#test/unit/fixtures.ts';
-import type { AssetResponseDto } from '@immich/sdk';
 import { isDescribed } from './description-badge';
-
-const withDescription = (asset: AssetResponseDto, description: string | null): AssetResponseDto => ({
-  ...asset,
-  exifInfo: { ...asset.exifInfo, description },
-});
 
 describe('what a loaded asset says', () => {
   it('has a badge for a description with more than white space in it', () => {
-    expect(toTimelineAsset(withDescription(factory.asset(), 'Lunch')).hasDescription).toBe(true);
+    expect(toTimelineAsset(factory.asset({ exifInfo: { description: 'Lunch' } })).hasDescription).toBe(true);
     for (const description of ['', ' \n\t ', null]) {
-      expect(toTimelineAsset(withDescription(factory.asset(), description)).hasDescription).toBe(false);
+      expect(toTimelineAsset(factory.asset({ exifInfo: { description } })).hasDescription).toBe(false);
     }
   });
 
@@ -51,7 +45,7 @@ describe('what a timeline bucket says', () => {
 describe('a description changed since', () => {
   const loaded = (hasDescription?: boolean) => ({ id: factory.asset().id, hasDescription });
   const update = (id: string, description: string) =>
-    eventManager.emit('AssetUpdate', { ...withDescription(factory.asset(), description), id });
+    eventManager.emit('AssetUpdate', factory.asset({ id, exifInfo: { description } }));
 
   it('counts over what the grid loaded', () => {
     const asset = loaded(false);

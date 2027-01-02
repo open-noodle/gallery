@@ -10,7 +10,6 @@ snapshotted. Mutation-checked: with the `shareFavorites = true` join condition r
 `sharedFavoriteExistsFor`, the "off" rows fail; with the `spaceAssetPathBranches` condition removed, R appears and the
 grid fails.
 */
-import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import { Kysely } from 'kysely';
 import { SearchSuggestionRequestDto } from 'src/dtos/search.dto.js';
 import { AssetVisibility, SharedSpaceRole, TimeBucketSize } from 'src/enum.js';
@@ -42,6 +41,7 @@ import { BaseService } from 'src/services/base.service.js';
 import { SearchService } from 'src/services/search.service.js';
 import { SharedSpaceService } from 'src/services/shared-space.service.js';
 import { TimelineService } from 'src/services/timeline.service.js';
+import { attempt } from 'test/gallery/attempt.js';
 import { MediumTestContext, newMediumService } from 'test/medium.factory.js';
 import { factory } from 'test/small.factory.js';
 import { getKyselyDB } from 'test/utils.js';
@@ -207,21 +207,6 @@ const buildWorld = async (ctx: MediumTestContext, actor: Actor) => {
 };
 
 type World = Awaited<ReturnType<typeof buildWorld>>;
-
-const attempt = async <T>(fn: () => Promise<T>): Promise<T | 'denied'> => {
-  try {
-    return await fn();
-  } catch (error) {
-    // A non-member is refused with 403 by the space service and with 400 by requireAccess (no read access).
-    if (
-      error instanceof ForbiddenException ||
-      (error instanceof BadRequestException && error.message.startsWith('Not found or no'))
-    ) {
-      return 'denied';
-    }
-    throw error;
-  }
-};
 
 const labelsOf = (world: World, ids: Iterable<string>) => [...ids].map((id) => world.labels.get(id) ?? id).toSorted();
 
