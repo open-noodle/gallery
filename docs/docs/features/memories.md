@@ -16,6 +16,20 @@ On this day and each rule memory type can be enabled or disabled both globally b
 
 Saved memories stay available after their normal display window. Hidden or deleted assets are excluded from generated memories.
 
+## On this day memories
+
+There is one card for each past year with photos from today's date. A card shows up to 20 photos, in the order they were taken:
+
+- Your favorites come first. When there are more than 20, they are spread over the day.
+- The other places go to the best photos from different parts of the day: photos with a named person or pet first, then the sharper ones.
+- Of the photos taken within 2 minutes of each other, only the best is shown.
+- Screenshots are left out, unless you marked them as a favorite.
+- A card needs at least 3 photos. When the choice leaves fewer, similar ones and then screenshots are added back.
+
+How sharp a photo is, and whether it is a screenshot, comes from [Library Cleanup](/features/cleanup). A photo it has not analyzed yet, and a video, counts as an average one.
+
+Cards are made up to 3 days ahead and stay as they are. A photo you mark as a favorite today counts for the cards made after that.
+
 ## Birthday memories
 
 Birthday memories use the upstream memory type, so stock upstream apps show them too. They are generated for every named, visible person or pet in your own people with a birthday set, from the year after they were born.

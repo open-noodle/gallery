@@ -4,6 +4,7 @@ import { UserAdmin } from 'src/database.js';
 import { OnJob } from 'src/decorators.js';
 import type { SystemConfig } from 'src/dtos/config.dto.js';
 import { DatabaseLock, JobName, MemoryType, QueueName, SystemMetadataKey } from 'src/enum.js';
+import { pickDayHighlights } from 'src/gallery/services/memory-rules/day-highlights.util.js';
 import type { MemoryRule, MemoryRuleCandidate } from 'src/gallery/services/memory-rules/memory-rule.interface.js';
 import {
   getAdminAvailableMemoryTypeKeys,
@@ -290,12 +291,53 @@ export class RuleMemoryService extends BaseService {
 
     for (const id of removed) {
       stripped.delete(id);
-      await this.memoryRepository.delete(id);
+    }
+
+    for (const row of rows) {
+      if (!removed.has(row.id)) {
+        continue;
+      }
+      const target = DateTime.fromJSDate(row.showAt ?? from.toJSDate(), { zone: 'utc' });
+      const others = rows.filter((other) => !removed.has(other.id) && isVisibleOn(other, target));
+      const shown = others.flatMap(({ id, assets }) => assets.filter((asset) => !stripped.get(id)?.has(asset.id)));
+      if (!(await this.chooseAgain(ownerId, row, new Set(shown.map(({ id }) => id))))) {
+        await this.memoryRepository.delete(row.id);
+      }
     }
 
     for (const [memoryId, assetIds] of stripped) {
       await this.memoryRepository.removeAssetIds(memoryId, [...assetIds]);
     }
+  }
+
+  /**
+  An on-this-day card holds only the best photos of its day (`pickDayHighlights`), so a recap that claims a few of them
+  can leave it under its floor while the day has plenty more. Choose again from the photos no other card of that day
+  shows. False when too few are left, and for any other memory.
+  */
+  private async chooseAgain(ownerId: string, row: MemoryOverlapRow, shown: Set<string>): Promise<boolean> {
+    const { year } = (row.data ?? {}) as { year?: unknown };
+    if (row.type !== MemoryType.OnThisDay || typeof year !== 'number' || !row.showAt) {
+      return false;
+    }
+
+    const { month, day } = DateTime.fromJSDate(row.showAt, { zone: 'utc' });
+    const assets = await this.memoryRuleAssetRepository.getOnThisDayAssets(ownerId, { year, month, day });
+    const chosen = pickDayHighlights(assets.filter(({ id, hasHiddenPerson }) => !shown.has(id) && !hasHiddenPerson));
+    if (chosen.length < getMemoryTypeFloor('on_this_day')) {
+      return false;
+    }
+
+    const current = row.assets.map(({ id }) => id);
+    await this.memoryRepository.removeAssetIds(
+      row.id,
+      current.filter((id) => !chosen.includes(id)),
+    );
+    await this.memoryRepository.addAssetIds(
+      row.id,
+      chosen.filter((id) => !current.includes(id)),
+    );
+    return true;
   }
 
   private themeSearchPort?: ThemeSearchPort;
