@@ -101,14 +101,18 @@ Size estimate covers originals only (DB-sourced). Generated file sizes are not t
 
 ## API Endpoints
 
-| Method | Path                                   | Description                             |
-| ------ | -------------------------------------- | --------------------------------------- |
-| GET    | `/storage-migration/estimate`          | File counts and estimated size per type |
-| POST   | `/storage-migration/start`             | Start migration with options            |
-| GET    | `/storage-migration/status`            | Running/idle, progress, batch ID        |
-| POST   | `/storage-migration/rollback/:batchId` | Roll back a completed migration batch   |
+| Method | Path                                   | Description                             | Answer                                                         |
+| ------ | -------------------------------------- | --------------------------------------- | -------------------------------------------------------------- |
+| GET    | `/storage-migration/estimate`          | File counts per type and estimated size | see above                                                      |
+| POST   | `/storage-migration/start`             | Start migration with options            | `{ batchId }`                                                  |
+| GET    | `/storage-migration/status`            | Running/idle and the queue's job counts | `{ isActive, active, completed, failed, delayed, waiting }`    |
+| POST   | `/storage-migration/rollback/:batchId` | Roll back a completed migration batch   | `{ rolledBack, failed, total }`, all 0 for an unknown batch ID |
 
 All endpoints require admin authentication.
+
+Every answer has a response DTO (`server/src/dtos/storage-migration.dto.ts`), so the OpenAPI document describes it and the
+generated clients return an object. Until 2026-12 the document said nothing about the answers: the TypeScript client
+returned text, and the admin page parsed it and kept its own copy of the types.
 
 ## Admin UI
 
