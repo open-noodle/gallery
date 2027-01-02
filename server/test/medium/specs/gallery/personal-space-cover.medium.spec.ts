@@ -191,6 +191,7 @@ describe('a chosen space cover on the personal People page (#918)', () => {
       saveAdjusted: vi.fn(),
       pixels: vi.fn(),
       pixelsAdjusted: vi.fn(),
+      close: vi.fn(),
       [Symbol.dispose]: vi.fn(),
     };
     media.decodeImage.mockResolvedValue(bitmap);
@@ -198,7 +199,7 @@ describe('a chosen space cover on the personal People page (#918)', () => {
 
     const response = await people.getThumbnail(factory.auth({ user: { id: reader.id } }), mine.personGroupId);
     if (!(response instanceof ImmichStreamResponse)) {
-      throw new Error('Expected the inherited face crop');
+      throw new TypeError('Expected the inherited face crop');
     }
     expect(await text(response.stream)).toBe('shared crop');
     expect(response.cacheControl).toBe(CacheControl.PrivateWithoutCache);
