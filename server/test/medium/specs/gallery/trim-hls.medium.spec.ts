@@ -35,6 +35,7 @@ beforeAll(async () => {
 });
 
 afterEach(() => {
+  StorageCore.reset();
   vi.restoreAllMocks();
 });
 
@@ -63,7 +64,6 @@ function useBucket(directory: string, originalPath: string): string {
 describe('Realtime HLS after trimming', () => {
   it.each(['disk', 'S3'])('seeks to the last second of the edited video on %s', async (backend) => {
     using directory = mkdtempDisposableSync(join(tmpdir(), 'gallery-trim-hls-'));
-    StorageCore.setMediaLocation(directory.path);
     const originalPath = join(directory.path, 'original.mp4');
     execFileSync('ffmpeg', [
       '-loglevel', 'error', '-f', 'lavfi', '-i', 'color=black:s=640x480:r=10:d=9',
@@ -91,6 +91,9 @@ describe('Realtime HLS after trimming', () => {
       videoStream: new VideoStreamRepository(database),
     };
     const trim = newTestService(VideoTrimService, repositories);
+    const realtime = { enabled: true, videoCodecs: [VideoCodec.H264], resolutions: [HlsVideoResolution.p480] };
+    trim.mocks.systemMetadata.get.mockResolvedValue({ ffmpeg: { realtime } });
+    StorageCore.setMediaLocation(directory.path);
     trim.mocks.person.getFaces.mockResolvedValue([]);
     trim.mocks.ocr.getByAssetId.mockResolvedValue([]);
     await repositories.videoTrim.upsert(asset.id, 2, 7);
@@ -100,9 +103,9 @@ describe('Realtime HLS after trimming', () => {
     const process = new ProcessRepository();
     const spawn = vi.spyOn(process, 'spawn');
     const worker = newTestService(TranscodingService, { ...repositories, process });
+    StorageCore.setMediaLocation(directory.path);
     const auth = factory.auth({ user: { id: user.id } });
     const sessionId = newUuid();
-    const realtime = { enabled: true, videoCodecs: [VideoCodec.H264], resolutions: [HlsVideoResolution.p480] };
     worker.mocks.systemMetadata.get.mockResolvedValue({ ffmpeg: { realtime } });
     hls.mocks.systemMetadata.get.mockResolvedValue({ ffmpeg: { realtime } });
     hls.mocks.access.asset.checkOwnerAccess.mockResolvedValue(new Set([asset.id]));
