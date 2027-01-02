@@ -1,8 +1,9 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { AuthDto } from 'src/dtos/auth.dto.js';
 import type { AssetFaceResponseDto, PersonResponseDto } from 'src/dtos/person.dto.js';
-import { Permission } from 'src/enum.js';
+import { CacheControl, Permission } from 'src/enum.js';
 import type { GalleryPersonRepository } from 'src/gallery/repositories/gallery-person.repository.js';
+import type { PersonCoverRepository } from 'src/gallery/repositories/person-cover.repository.js';
 import type { BackendMediaServer } from 'src/gallery/utils/backend-media-server.js';
 import {
   fillFromUploader,
@@ -35,17 +36,20 @@ type FaceRow = { person?: { personGroupId: string; ownerId: string } | null };
 export class PersonViewerReads {
   private access: AccessRepository;
   private galleryPerson: GalleryPersonRepository;
+  private covers: PersonCoverRepository;
   private media: BackendMediaServer;
   private sharedSpace: SharedSpaceRepository;
 
   constructor(deps: {
     accessRepository: AccessRepository;
     galleryPersonRepository: GalleryPersonRepository;
+    personCoverRepository: PersonCoverRepository;
     backendMedia: BackendMediaServer;
     sharedSpaceRepository: SharedSpaceRepository;
   }) {
     this.access = deps.accessRepository;
     this.galleryPerson = deps.galleryPersonRepository;
+    this.covers = deps.personCoverRepository;
     this.media = deps.backendMedia;
     this.sharedSpace = deps.sharedSpaceRepository;
   }
@@ -185,16 +189,18 @@ export class PersonViewerReads {
     return visible;
   }
 
-  /**
-  `GET /people/:id/thumbnail`. A person's stored thumbnail is one crop for every reader. When another member cannot
-  open the photo it was cut from, this returns a crop of a face they can open. Undefined means the stored thumbnail is
-  fine to serve.
-  */
   async thumbnail(
     auth: AuthDto,
-    person: ViewedPerson & { faceAssetId: string | null },
+    person: ViewedPerson & { identityId: string | null; faceAssetId: string | null; thumbnailPath: string },
   ): Promise<ImmichMediaResponse | undefined> {
-    if (!(await this.requireShown(auth, person)) || !person.faceAssetId) {
+    if (person.ownerId === auth.user.id) {
+      return person.identityId ? this.spaceCover(auth, person.personGroupId) : undefined;
+    }
+    if (!person.thumbnailPath) {
+      return;
+    }
+    await this.requireShown(auth, person);
+    if (!person.faceAssetId) {
       return;
     }
 
@@ -225,6 +231,29 @@ export class PersonViewerReads {
       throw new NotFoundException();
     }
     return this.media.generateFaceThumbnailResponse(face, sourcePath);
+  }
+
+  private async spaceCover(auth: AuthDto, personGroupId: string): Promise<ImmichMediaResponse | undefined> {
+    const faces = await this.covers.getSpaceCoversForOwner(personGroupId, auth.user.id);
+    if (faces.length === 0) {
+      return;
+    }
+    const allowed = await checkAccess(this.access, {
+      auth,
+      permission: Permission.AssetRead,
+      ids: faces.map((face) => face.assetId),
+    });
+    for (const face of faces) {
+      if (!allowed.has(face.assetId)) {
+        continue;
+      }
+      const source = await this.media.getFaceThumbnailSource(face);
+      if (source) {
+        return this.media.generateFaceThumbnailResponse(face, source, {
+          cacheControl: CacheControl.PrivateWithoutCache,
+        });
+      }
+    }
   }
 
   private async ownsAsset(auth: AuthDto, assetId: string) {

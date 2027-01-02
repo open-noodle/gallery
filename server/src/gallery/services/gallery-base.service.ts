@@ -167,6 +167,7 @@ export abstract class GalleryBaseService {
     this.personViewerReads = new PersonViewerReads({
       accessRepository: this.accessRepository,
       galleryPersonRepository: this.galleryPersonRepository,
+      personCoverRepository: this.personCoverRepository,
       backendMedia: this.backendMedia,
       sharedSpaceRepository: this.sharedSpaceRepository,
     });

@@ -434,6 +434,92 @@ where
   and "shared_space_person"."representativeFaceSource" = $2
   and "asset_face"."deletedAt" is null
 
+-- PersonCoverRepository.getSpaceCoversForOwner
+select
+  "asset_face".*
+from
+  "person_identity"
+  inner join "person" on "person"."personGroupId" = "person_identity"."personGroupId"
+  inner join "shared_space_person" on "shared_space_person"."identityId" = "person_identity"."identityId"
+  inner join "shared_space_member" on "shared_space_member"."spaceId" = "shared_space_person"."spaceId"
+  inner join "shared_space_person_face" on "shared_space_person_face"."personId" = "shared_space_person"."id"
+  and "shared_space_person_face"."assetFaceId" = "shared_space_person"."representativeFaceId"
+  inner join "asset_face" on "asset_face"."id" = "shared_space_person_face"."assetFaceId"
+  inner join "asset" on "asset"."id" = "asset_face"."assetId"
+  left join "shared_space_person_cover" on "shared_space_person_cover"."spacePersonId" = "shared_space_person"."id"
+  and "shared_space_person_cover"."faceId" = "asset_face"."id"
+where
+  "person"."personGroupId" = $1
+  and "person"."ownerId" = $2
+  and not exists (
+    select
+    from
+      "person_cover"
+    where
+      "person_cover"."personGroupId" = "person"."personGroupId"
+      and "person_cover"."faceId" = "person"."faceAssetId"
+      and "person_cover"."source" = $3
+  )
+  and "shared_space_member"."userId" = $4
+  and "shared_space_member"."showInTimeline" = $5
+  and "shared_space_person"."isHidden" = $6
+  and "shared_space_person"."representativeFaceSource" = $7
+  and "asset_face"."deletedAt" is null
+  and "asset_face"."isVisible" = $8
+  and "asset"."deletedAt" is null
+  and "asset"."isOffline" = $9
+  and "asset"."visibility" in ($10, $11)
+  and (
+    exists (
+      select
+        1 as "exists"
+      from
+        "shared_space_asset"
+      where
+        "shared_space_asset"."assetId" = "asset_face"."assetId"
+        and "shared_space_asset"."spaceId" = "shared_space_person"."spaceId"
+    )
+    or exists (
+      select
+        1 as "exists"
+      from
+        "shared_space_library"
+      where
+        "shared_space_library"."libraryId" = "asset"."libraryId"
+        and "shared_space_library"."spaceId" = "shared_space_person"."spaceId"
+    )
+    or (
+      exists (
+        select
+          1 as "exists"
+        from
+          "shared_space_album"
+          inner join "album_asset" on "album_asset"."albumId" = "shared_space_album"."albumId"
+          inner join "album" as "linked_album" on "linked_album"."id" = "shared_space_album"."albumId"
+          and "linked_album"."deletedAt" is null
+        where
+          "album_asset"."assetId" = "asset_face"."assetId"
+          and "shared_space_album"."spaceId" = "shared_space_person"."spaceId"
+      )
+      or exists (
+        select
+          1 as "exists"
+        from
+          "shared_space_album"
+          inner join "album_space_asset" on "album_space_asset"."albumId" = "shared_space_album"."albumId"
+          and "album_space_asset"."spaceId" = "shared_space_album"."spaceId"
+          inner join "album" as "linked_album" on "linked_album"."id" = "shared_space_album"."albumId"
+          and "linked_album"."deletedAt" is null
+        where
+          "album_space_asset"."assetId" = "asset_face"."assetId"
+          and "shared_space_album"."spaceId" = "shared_space_person"."spaceId"
+      )
+    )
+  )
+order by
+  "shared_space_person_cover"."pickedAt" desc nulls last,
+  "shared_space_person"."id"
+
 -- PersonCoverRepository.recordHandPick
 insert into
   "person_cover" (

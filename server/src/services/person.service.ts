@@ -370,13 +370,12 @@ export class PersonService extends BaseService {
   async getThumbnail(auth: AuthDto, personGroupId: string): Promise<ImmichMediaResponse> {
     await requireThumbnailAccess(this.accessRepository, auth, personGroupId);
     const person = await this.personRepository.getByGroupIdOnly(personGroupId);
-    if (!person || !person.thumbnailPath) {
-      throw new NotFoundException();
-    }
-
-    const crop = await this.personViewerReads.thumbnail(auth, person);
+    const crop = person && (await this.personViewerReads.thumbnail(auth, person));
     if (crop) {
       return crop;
+    }
+    if (!person?.thumbnailPath) {
+      throw new NotFoundException();
     }
 
     return this.backendMedia.serveFromBackend(

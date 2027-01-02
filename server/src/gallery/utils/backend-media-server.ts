@@ -630,7 +630,7 @@ export class BackendMediaServer {
   async generateFaceThumbnailResponse(
     face: AssetFace,
     sourcePath: string,
-    { widen }: { widen?: boolean } = {},
+    { widen, cacheControl = CacheControl.PrivateWithCache }: { widen?: boolean; cacheControl?: CacheControl } = {},
   ): Promise<ImmichMediaResponse> {
     const { image } = await this.deps.getConfig({ withCache: true });
     const faceBox = { x1: face.boundingBoxX1, y1: face.boundingBoxY1, x2: face.boundingBoxX2, y2: face.boundingBoxY2 };
@@ -688,10 +688,7 @@ export class BackendMediaServer {
     return new ImmichStreamResponse({
       stream,
       contentType: 'image/jpeg',
-      // A face crop is immutable for a given faceId (the bounding box and source preview don't change), so let
-      // the browser cache it (B5). Without this the review grid re-fetched — and the server re-decoded, cropped
-      // and re-encoded — every visible tile on every visit.
-      cacheControl: CacheControl.PrivateWithCache,
+      cacheControl,
     });
   }
 
