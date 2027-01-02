@@ -36,6 +36,7 @@ const video = (overrides: Record<string, unknown> = {}) => ({
   trimStart: null,
   trimEnd: null,
   faces: [],
+  hiddenFaces: [],
   ...overrides,
 });
 
