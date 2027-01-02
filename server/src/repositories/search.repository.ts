@@ -17,6 +17,7 @@ import { MapAsset } from 'src/dtos/asset-response.dto.js';
 import { DEFAULT_SEARCH_ORDER, SearchFilter, SearchOrder } from 'src/dtos/search.dto.js';
 import { AssetOrder, AssetStatus, AssetType, AssetVisibility, SearchOrderField, VectorIndex } from 'src/enum.js';
 import type { LibraryViewOptions } from 'src/gallery/utils/library-view.js';
+import { onPersonOf, onPhotoOf, personGroupOf } from 'src/gallery/utils/recognition-owner.js';
 import { buildSearchSmartQueries } from 'src/gallery/utils/smart-search.js';
 import { notOtherFaceOfSameVideo } from 'src/gallery/utils/video-face-search.js';
 import { probes } from 'src/repositories/database.repository.js';
@@ -271,6 +272,8 @@ export interface FaceEmbeddingSearch extends Omit<SearchEmbeddingOptions, 'userI
   minBirthDate?: Date | null;
   /** Gallery: a video face's recognition rules (src/gallery/utils/video-face-search.ts). */
   excludeOtherFacesOfVideo?: string;
+  /** Gallery: only this owner's faces and people, not the cluster group's (src/gallery/utils/recognition-owner.ts). */
+  ownerId?: string;
 }
 
 export interface FaceSearchResult {
@@ -508,6 +511,7 @@ export class SearchRepository {
     hasPerson,
     minBirthDate,
     excludeOtherFacesOfVideo,
+    ownerId,
   }: FaceEmbeddingSearch) {
     return this.db.transaction().execute(async (trx) => {
       await sql`set local vchordrq.probes = ${sql.lit(probes[VectorIndex.Face])}`.execute(trx);
@@ -517,17 +521,19 @@ export class SearchRepository {
             .selectFrom('asset_face')
             .innerJoin('asset', 'asset.id', 'asset_face.assetId')
             .innerJoin('face_search', 'face_search.faceId', 'asset_face.id')
-            .select([
+            .select((eb) => [
               'asset_face.id',
-              'asset_face.personGroupId',
+              personGroupOf(eb, ownerId),
               sql<number>`face_search.embedding <=> ${embedding}`.as('distance'),
             ])
+            .$if(!!ownerId, (qb) => qb.where((eb) => onPhotoOf(eb, ownerId!)))
             .where('asset.ownerId', 'in', (eb) =>
               eb.selectFrom('user').select('user.id').where('user.clusterGroupId', '=', clusterGroupId),
             )
             .where('asset.deletedAt', 'is', null)
             .where('asset_face.deletedAt', 'is', null) // Gallery: a soft-deleted face keeps its face_search row
             .$if(!!hasPerson, (qb) => qb.where('asset_face.personGroupId', 'is not', null))
+            .$if(!!hasPerson && !!ownerId, (qb) => qb.where((eb) => onPersonOf(eb, ownerId!)))
             .$if(!!excludeOtherFacesOfVideo, (qb) =>
               qb.where((eb) => notOtherFaceOfSameVideo(eb, excludeOtherFacesOfVideo!)),
             )
