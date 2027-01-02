@@ -45,19 +45,44 @@ with
   "trim" as (
     update "asset_video_trim"
     set
-      "duration" = $1
+      "duration" = $1,
+      "stream" = $2
     where
-      "assetId" = $2::uuid
+      "assetId" = $3::uuid
     returning
       "assetId"
   )
 update "asset"
 set
-  "isEdited" = $3
+  "isEdited" = $4
 where
   "id" in (
     select
       "trim"."assetId"
     from
       "trim"
+  )
+
+-- VideoTrimRepository.getForHls
+select
+  "asset_video_trim"."duration",
+  "asset_video_trim"."stream",
+  "asset_file"."path",
+  "asset_file"."updateId"
+from
+  "asset_video_trim"
+  left join "asset_file" on "asset_file"."assetId" = "asset_video_trim"."assetId"
+  and "asset_file"."type" = $1
+  and "asset_file"."isEdited" = $2
+where
+  "asset_video_trim"."assetId" = $3::uuid
+  and exists (
+    select
+      "id"
+    from
+      "video_stream_session"
+    where
+      "video_stream_session"."assetId" = "asset_video_trim"."assetId"
+      and "video_stream_session"."id" = $4
+      and "video_stream_session"."expiresAt" > $5
   )

@@ -8,6 +8,7 @@ import type { AssetUpdateRepositories } from 'src/gallery/utils/asset-update-hoo
 import { BackendMediaServer } from 'src/gallery/utils/backend-media-server.js';
 import { PersonViewerReads } from 'src/gallery/utils/person-viewer-reads.js';
 import { computePhysicalUsage } from 'src/gallery/utils/storage-usage.js';
+import { getTrimmedHls } from 'src/gallery/utils/trimmed-hls.js';
 import { VideoFaceDetector } from 'src/gallery/utils/video-face-detector.js';
 import { findWorkFilesInUse } from 'src/gallery/utils/work-files.js';
 import type { AccessRepository } from 'src/repositories/access.repository.js';
@@ -51,6 +52,15 @@ export abstract class GalleryBaseService {
   protected abstract websocketRepository: WebsocketRepository;
   protected abstract galleryRepositories: GalleryRepositories;
   abstract getConfig(options: { withCache: boolean }): Promise<SystemConfig>;
+
+  protected getHlsSource<T>(assetId: string, original: () => Promise<T>, sessionId?: string) {
+    return getTrimmedHls(
+      { trims: this.videoTrimRepository, media: this.mediaRepository, backend: this.backendMedia, logger: this.logger },
+      assetId,
+      original,
+      sessionId,
+    );
+  }
 
   protected assetEditJobData(auth: AuthDto, id: string): Promise<IAssetEditJob> {
     return assetEditJobData(this.accessRepository, auth, id);

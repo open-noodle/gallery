@@ -1320,6 +1320,7 @@ DELETE FROM "kysely_migrations"
   '1802000000000-RaiseAspectClassPanoramaThreshold',
   '1802300000000-AddSharedSpaceWithheldNames',
   '1802800000000-AddShareFavoritesToSharedSpaceMember',
+  '1803000000000-AddVideoTrimStream',
   -- Pre-rename name, recorded by builds from before the ledger split: this migration was
   -- renumbered off 1793000000000 when fork PR #1060 took that timestamp, but rolling RC instances
   -- had already recorded the pre-rename name. Drop that row too, or upstream's migrator aborts

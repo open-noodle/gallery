@@ -98,7 +98,7 @@ describe(VideoTrimService.name, () => {
 
     await sut.handleVideoTrimGenerate({ id: asset.id });
 
-    expect(mocks.videoTrim.setDuration).toHaveBeenCalledWith(asset.id, 19_500);
+    expect(mocks.videoTrim.setDuration).toHaveBeenCalledExactlyOnceWith(asset.id, 19_500, null);
   });
 
   it('should generate thumbnails from extracted frame after trim', async () => {

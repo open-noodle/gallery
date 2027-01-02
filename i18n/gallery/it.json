@@ -1653,7 +1653,7 @@
   "intent_upload_to_app": "Carica su Immich",
   "intent_view_in_app": "Visualizza in Immich",
   "ios_face_id_permission": "Apre la tua cartella privata senza digitare il PIN.",
-  "ios_fixes_body": "La prima connessione a un server di casa ora aspetta che tu abbia risposto alla domanda sulla rete locale, poi prosegue da sola. Su iPhone, tieni premuta una foto in un album in «Su questo dispositivo», seleziona altre foto e tocca «Carica».",
+  "ios_fixes_body": "La prima connessione a un server di casa ora aspetta che tu abbia risposto alla domanda sulla rete locale, poi prosegue da sola. Su iPhone, tieni premuta una foto in un album in «Su questo dispositivo», seleziona altre foto e tocca «Carica». Quando modifichi la descrizione di una foto, ora puoi usare i tasti freccia e la barra spaziatrice di una tastiera fisica. Quando elimini più foto dalla cronologia, anche le tue copie appena sincronizzate finiscono nel cestino del server.",
   "ios_fixes_title": "Correzioni nell'app per iPhone e iPad",
   "ios_local_network_permission": "Si connette al tuo server di foto quando si trova nella rete di casa.",
   "ios_location_permission": "Mostra dove ti trovi sulla mappa delle tue foto e legge il nome della tua rete Wi-Fi per scegliere l'indirizzo del tuo server. La tua posizione resta su questo dispositivo.",
