@@ -3,11 +3,13 @@
   import { handleError } from '#lib/utils/handle-error.ts';
   import {
     StorageMigrationDirection,
-    getEstimate as getEstimateRaw,
-    getStatus as getStatusRaw,
-    rollback as rollbackRaw,
-    start as startMigrationRaw,
+    getEstimate,
+    getStatus,
+    rollback,
+    start,
+    type StorageMigrationEstimateResponseDto,
     type StorageMigrationStartDto,
+    type StorageMigrationStatusResponseDto,
   } from '@immich/sdk';
   import { Button, Container } from '@immich/ui';
   import { onMount } from 'svelte';
@@ -19,34 +21,6 @@
   };
 
   const { data }: Props = $props();
-
-  interface FileCounts {
-    originals: number;
-    thumbnails: number;
-    previews: number;
-    fullsize: number;
-    encodedVideos: number;
-    sidecars: number;
-    personThumbnails: number;
-    profileImages: number;
-    total: number;
-  }
-
-  interface EstimateResponse {
-    direction: string;
-    fileCounts: FileCounts;
-    estimatedSizeBytes: number;
-  }
-
-  interface StatusResponse {
-    isActive: boolean;
-    active: number;
-    waiting: number;
-    completed: number;
-    failed: number;
-    delayed: number;
-    paused: number;
-  }
 
   // StorageMigrationDirection
   let direction: StorageMigrationDirection = $state(StorageMigrationDirection.ToS3);
@@ -67,8 +41,8 @@
   let includeExternalLibraries = $state(false);
 
   // Estimate & Status
-  let estimate: EstimateResponse | undefined = $state(undefined);
-  let status: StatusResponse | undefined = $state(undefined);
+  let estimate: StorageMigrationEstimateResponseDto | undefined = $state(undefined);
+  let status: StorageMigrationStatusResponseDto | undefined = $state(undefined);
   let loadingEstimate = $state(false);
   let loadingStatus = $state(false);
   let starting = $state(false);
@@ -101,8 +75,7 @@
   async function fetchEstimate() {
     loadingEstimate = true;
     try {
-      const text = await getEstimateRaw({ direction, includeExternalLibraries });
-      estimate = JSON.parse(text) as EstimateResponse;
+      estimate = await getEstimate({ direction, includeExternalLibraries });
     } catch (error) {
       handleError(error, $t('admin.storage_migration_fetch_estimate_failed'));
     } finally {
@@ -113,8 +86,7 @@
   async function fetchStatus() {
     loadingStatus = true;
     try {
-      const text = await getStatusRaw();
-      status = JSON.parse(text) as StatusResponse;
+      status = await getStatus();
     } catch (error) {
       handleError(error, $t('admin.storage_migration_fetch_status_failed'));
     } finally {
@@ -141,7 +113,7 @@
           profileImages,
         },
       };
-      await startMigrationRaw({ storageMigrationStartDto: dto });
+      await start({ storageMigrationStartDto: dto });
       await fetchStatus();
     } catch (error) {
       handleError(error, $t('admin.storage_migration_start_failed'));
@@ -156,7 +128,7 @@
     }
     rollingBack = true;
     try {
-      await rollbackRaw({ batchId: rollbackBatchId.trim() });
+      await rollback({ batchId: rollbackBatchId.trim() });
       rollbackBatchId = '';
       await fetchStatus();
     } catch (error) {
