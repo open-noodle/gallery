@@ -1654,7 +1654,7 @@
   "intent_upload_to_app": "Carregar para o Immich",
   "intent_view_in_app": "Ver no Immich",
   "ios_face_id_permission": "Abre a sua pasta trancada sem ter de introduzir o PIN.",
-  "ios_fixes_body": "A primeira ligação a um servidor em casa espera agora pela sua resposta à pergunta sobre a rede local e depois continua sozinha. No iPhone, mantenha premida uma foto num álbum em «Neste dispositivo», selecione mais fotos e toque em «Carregar».",
+  "ios_fixes_body": "A primeira ligação a um servidor em casa espera agora pela sua resposta à pergunta sobre a rede local e depois continua sozinha. No iPhone, mantenha premida uma foto num álbum em «Neste dispositivo», selecione mais fotos e toque em «Carregar». Ao editar a descrição de uma fotografia, já pode usar as setas e a barra de espaços de um teclado físico.",
   "ios_fixes_title": "Correções na aplicação para iPhone e iPad",
   "ios_local_network_permission": "Liga-se ao seu servidor de fotos quando está na sua rede doméstica.",
   "ios_location_permission": "Mostra onde está no mapa das suas fotos e lê o nome da sua rede Wi-Fi para escolher o endereço do servidor. A sua localização fica neste dispositivo.",

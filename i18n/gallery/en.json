@@ -1655,7 +1655,7 @@
   "intent_upload_to_app": "Upload to Immich",
   "intent_view_in_app": "View in Immich",
   "ios_face_id_permission": "Opens your locked folder without typing its PIN.",
-  "ios_fixes_body": "The first connection to a server at home now waits until you have answered the question about the local network, and then goes on by itself. On iPhone, touch and hold a photo in an album under “On this device”, select more photos and tap Upload.",
+  "ios_fixes_body": "The first connection to a server at home now waits until you have answered the question about the local network, and then goes on by itself. On iPhone, touch and hold a photo in an album under “On this device”, select more photos and tap Upload. When editing a photo description, you can now use the arrow keys and space bar on a hardware keyboard.",
   "ios_fixes_title": "Fixes in the iPhone and iPad app",
   "ios_local_network_permission": "Connects to your photo server when it is in your home network.",
   "ios_location_permission": "Shows where you are on the map of your photos, and reads the name of your Wi-Fi network to choose your server's address. Your location stays on this device.",

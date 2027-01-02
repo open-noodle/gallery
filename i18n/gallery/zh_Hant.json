@@ -1666,7 +1666,7 @@
   "intent_upload_to_app": "上傳到 Immich",
   "intent_view_in_app": "在 Immich 中檢視",
   "ios_face_id_permission": "無需輸入 PIN 碼即可開啟您已上鎖的資料夾。",
-  "ios_fixes_body": "首次連線至家中的伺服器時，現在會等您回答關於區域網路的詢問，然後自動繼續。在 iPhone 上，打開「在此裝置」中的相簿，長按一張相片，選取更多相片，然後點一下「上傳」。",
+  "ios_fixes_body": "首次連線至家中的伺服器時，現在會等您回答關於區域網路的詢問，然後自動繼續。在 iPhone 上，打開「在此裝置」中的相簿，長按一張相片，選取更多相片，然後點一下「上傳」。編輯照片描述時，現在可以使用外接鍵盤上的方向鍵和空白鍵。",
   "ios_fixes_title": "iPhone 和 iPad 應用程式的修正",
   "ios_local_network_permission": "當您的相片伺服器位於家用網路中時，連線至該伺服器。",
   "ios_location_permission": "在您的相片地圖上顯示您所在的位置，並讀取您的 Wi-Fi 網路名稱以選擇伺服器位址。您的位置資訊只會保留在此裝置上。",
