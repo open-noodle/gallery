@@ -724,4 +724,32 @@ describe(GalleryPeopleService.name, () => {
       expect(mocks.faceIdentity.detachScopedProfile).not.toHaveBeenCalled();
     });
   });
+
+  describe('getScatteredPeople', () => {
+    it('measures face sizes against the configured preview and returns the limits it used', async () => {
+      const person = {
+        id: newUuid(),
+        ownerId: newUuid(),
+        name: '',
+        thumbnailFaceId: null,
+        faceCount: 1244,
+        averageDistance: 0.6,
+        medianFaceSize: 56,
+      };
+      mocks.galleryPerson.getScatteredPeople.mockResolvedValue([person]);
+
+      await expect(sut.getScatteredPeople()).resolves.toEqual({
+        people: [person],
+        minFaces: 50,
+        minAverageDistance: 0.5,
+      });
+      expect(mocks.galleryPerson.getScatteredPeople).toHaveBeenCalledWith({
+        minFaces: 50,
+        minAverageDistance: 0.5,
+        sampleSize: 200,
+        previewSize: 1440,
+        limit: 100,
+      });
+    });
+  });
 });

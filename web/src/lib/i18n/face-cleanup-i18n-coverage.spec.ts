@@ -40,6 +40,12 @@ const NEW_KEYS = [
   'face_cleanup_intro_scan_title',
   'face_cleanup_review_bulk_hint_default',
   'face_cleanup_review_bulk_hint_effect',
+  'face_cleanup_scattered',
+  'face_cleanup_scattered_distance',
+  'face_cleanup_scattered_empty',
+  'face_cleanup_scattered_explainer',
+  'face_cleanup_scattered_face_size',
+  'face_cleanup_scattered_sub',
 ];
 
 const REMOVED_KEYS = [

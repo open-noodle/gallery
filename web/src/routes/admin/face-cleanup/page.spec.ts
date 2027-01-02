@@ -327,4 +327,14 @@ describe('+page.svelte (face cleanup chooser)', () => {
     expect(trail.getByText('admin.face_cleanup', { exact: true }).element()).toBeInTheDocument();
     expect(trail.getByRole('link').elements()).toHaveLength(0);
   });
+
+  // ---- 9. scattered people ----
+  it.each([
+    ['before the first scan', undefined],
+    ['while a scan runs', 'running'],
+  ])('links to the scattered people %s, because that list needs no scan', async (_, status) => {
+    await render(Page, { props: { data: makePageData(status ? { scan: makeScan({ status }) } : {}) } });
+
+    expect(page.getByTestId('chooser-scattered-link').element()).toHaveAttribute('href', Route.faceCleanupScattered());
+  });
 });

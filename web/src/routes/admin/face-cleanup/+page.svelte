@@ -3,7 +3,7 @@
   import { Route } from '#lib/route.ts';
   import { triggerScan } from '@immich/sdk';
   import { Button, Icon, toastManager } from '@immich/ui';
-  import { mdiAccountSearch, mdiArrowRight, mdiRadar, mdiRefresh, mdiSwapHorizontal } from '@mdi/js';
+  import { mdiAccountSearch, mdiArrowRight, mdiRadar, mdiRefresh, mdiScatterPlot, mdiSwapHorizontal } from '@mdi/js';
   import { t } from 'svelte-i18n';
   import { goto } from '$app/navigation';
   import type { PageData } from './$types';
@@ -379,5 +379,20 @@
         </div>
       </div>
     </div>
+
+    <!-- Read-only list, so it stays reachable while a scan runs. A quiet row, not a third door: it is where to look
+         first, and the work itself happens in manual review. -->
+    <a
+      href={Route.faceCleanupScattered()}
+      class="mt-5 flex items-center gap-3.5 rounded-2xl border border-gray-200 bg-white p-4 shadow-sm transition hover:border-primary-200 dark:border-gray-700 dark:bg-gray-800 dark:hover:border-primary-500/40"
+      data-testid="chooser-scattered-link"
+    >
+      <Icon icon={mdiScatterPlot} size="24" class="flex-none text-gray-500 dark:text-gray-400" />
+      <div class="min-w-0 flex-1">
+        <h2 class="text-sm font-semibold text-gray-900 dark:text-white">{$t('admin.face_cleanup_scattered')}</h2>
+        <p class="mt-0.5 text-sm/snug text-gray-500 dark:text-gray-400">{$t('admin.face_cleanup_scattered_sub')}</p>
+      </div>
+      <Icon icon={mdiArrowRight} size="20" class="flex-none text-gray-400" />
+    </a>
   </div>
 </AdminPageLayout>

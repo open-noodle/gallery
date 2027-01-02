@@ -27,6 +27,11 @@ export const manualCrumb = (t: Translate): BreadcrumbItem => ({
   href: Route.faceCleanupPeople(),
 });
 
+export const scatteredCrumb = (t: Translate): BreadcrumbItem => ({
+  title: t('admin.face_cleanup_scattered'),
+  href: Route.faceCleanupScattered(),
+});
+
 /**
 The root crumb followed by `tail`, with the LAST crumb's href removed — you never link to the page you are
 standing on.

@@ -177,6 +177,27 @@ The page loads faces in pages, so **Select all** covers the faces currently load
 To act on an entire cluster without paging through it, use **Move entire cluster**, which is resolved on the
 server and requires you to pick a destination.
 
+## Scattered people
+
+A scan compares single faces, so it is not made for a "person" that was never one person at all: hundreds of small,
+blurry or non-face detections that recognition linked one after another. **Scattered people**, on the Face cleanup page,
+lists those.
+
+It checks every person of every user with at least 50 detected faces, and measures how far their faces are from the
+person's own average (up to 200 faces per person). People above 0.5 are listed, the most scattered first, up to 100 of
+them. Each row also shows the typical face width in the preview image: a large person with a high distance and small
+faces is the usual sign of such a collection.
+
+A mixed-up person can also stay below 0.5, mostly when it formed around one real person, and is then not listed. A lower
+limit would list many real people as well.
+
+The list changes nothing. Select a row to open that person in [Manual review](#manual-review).
+
+:::note
+A real person can be on the list too, for example someone photographed from childhood on, or two people merged into one.
+Look at the faces before you act.
+:::
+
 ## Unattributable faces
 
 Some contaminating faces have no confident external owner: their embedding does not resemble any other person's
