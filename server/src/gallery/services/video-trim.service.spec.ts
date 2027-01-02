@@ -1,4 +1,5 @@
 import { Reflector } from '@nestjs/core';
+import AsyncLock from 'async-lock';
 import { AssetFileType, AssetType, JobName, JobStatus, MetadataKey, QueueName } from 'src/enum.js';
 import { VideoTrimService } from 'src/gallery/services/video-trim.service.js';
 import {
@@ -10,6 +11,7 @@ import type { Bitmap } from 'src/types.js';
 import { AssetFactory } from 'test/factories/asset.factory.js';
 import { videoInfoStub } from 'test/fixtures/media.stub.js';
 import { getForGenerateThumbnail } from 'test/mappers.js';
+import { newUuid } from 'test/small.factory.js';
 import { ServiceMocks, makeStream, newTestService } from 'test/utils.js';
 
 const stubBitmap = (properties: Partial<Bitmap>) =>
@@ -17,12 +19,26 @@ const stubBitmap = (properties: Partial<Bitmap>) =>
 const rawBitmap = stubBitmap({});
 const embeddedBitmap = stubBitmap({});
 
+/** LockRepository.lock without Redis: one holder per name, the others wait in line. */
+const newLock = () => {
+  const locks = new AsyncLock();
+  return (name: string) =>
+    new Promise<AsyncDisposable>((resolve) => {
+      void locks.acquire(name, () => {
+        const held = Promise.withResolvers<void>();
+        resolve({ [Symbol.asyncDispose]: () => Promise.resolve(held.resolve()) });
+        return held.promise;
+      });
+    });
+};
+
 describe(VideoTrimService.name, () => {
   let sut: VideoTrimService;
   let mocks: ServiceMocks;
 
   beforeEach(() => {
     ({ sut, mocks } = newTestService(VideoTrimService));
+    mocks.lock.lock.mockImplementation(newLock());
     mocks.person.getFaces.mockResolvedValue([]);
     mocks.ocr.getByAssetId.mockResolvedValue([]);
     mocks.media.decodeImage.mockImplementation((input) =>
@@ -172,10 +188,27 @@ describe(VideoTrimService.name, () => {
     expect(order).toEqual(['trim1:start', 'trim1:end', 'trim2:start']);
   });
 
+  it('should trim two different videos at the same time', async () => {
+    const assets = [1, 2].map(() => AssetFactory.from({ type: AssetType.Video }).exif().build());
+    mocks.assetJob.getForGenerateThumbnailJob.mockImplementation((id) =>
+      Promise.resolve(getForGenerateThumbnail(assets.find((asset) => asset.id === id)!)),
+    );
+    mocks.videoTrim.get.mockResolvedValue({ startTime: 1, endTime: 3 });
+    mocks.media.probe.mockResolvedValue(videoInfoStub.noAudioStreams);
+    const ffmpeg = Promise.withResolvers<void>();
+    mocks.videoTrim.trim.mockReturnValue(ffmpeg.promise);
+
+    const trims = assets.map(({ id }) => sut.handleVideoTrimGenerate({ id }));
+    await vi.waitFor(() => expect(mocks.videoTrim.trim).toHaveBeenCalledTimes(2));
+
+    ffmpeg.resolve();
+    await expect(Promise.all(trims)).resolves.toEqual([JobStatus.Success, JobStatus.Success]);
+  });
+
   it('should use a distinct temp frame path per trim invocation', async () => {
-    // The in-process lock does not cover overlapping trims in different worker
-    // processes — with a fixed frame name, one job's temp-frame cleanup unlinks
-    // the frame another job is still reading (issue #743 item 2).
+    // Two trims can still overlap when a worker cannot renew its lock in time. With
+    // a fixed frame name, one job's temp-frame cleanup would then unlink the frame
+    // another job is still reading (issue #743 item 2).
     const asset = AssetFactory.from({ type: AssetType.Video }).exif().build();
     mocks.assetJob.getForGenerateThumbnailJob.mockResolvedValue(getForGenerateThumbnail(asset));
     mocks.videoTrim.get.mockResolvedValue({ startTime: 1, endTime: 3 });
@@ -209,26 +242,119 @@ describe(VideoTrimService.name, () => {
     await sut.handleVideoTrimGenerate({ id: asset.id });
 
     const [, trimOutputPath] = mocks.videoTrim.trim.mock.calls[0];
-    expect(trimOutputPath).not.toMatch(/_edited\.mp4$/);
-    expect(mocks.storage.rename).toHaveBeenCalledWith(trimOutputPath, expect.stringMatching(/_edited\.mp4$/));
+    const editedPath = getEditedEncodedVideoPath(asset as any);
+    expect(trimOutputPath).not.toBe(editedPath);
+    expect(mocks.storage.rename).toHaveBeenCalledExactlyOnceWith(trimOutputPath, editedPath);
+    // until the rename, the trim before is at the final path
+    expect(mocks.media.probe).toHaveBeenCalledExactlyOnceWith(trimOutputPath);
+    expect(mocks.videoTrim.extractFrame).toHaveBeenCalledWith(trimOutputPath, expect.any(String), expect.any(Number));
+    expect(mocks.asset.upsertFiles).toHaveBeenCalledWith(
+      expect.arrayContaining([
+        expect.objectContaining({ type: AssetFileType.EncodedVideo, isEdited: true, path: editedPath }),
+      ]),
+    );
   });
 
-  it('cleans up the trimmed video when a post-trim step fails', async () => {
+  it('keeps the new trim when it took the path of the one before', async () => {
     const asset = AssetFactory.from({ type: AssetType.Video }).exif().build();
+    const editedPath = getEditedEncodedVideoPath(asset as any);
+    mocks.galleryAsset.getEditedEncodedVideo.mockResolvedValue({ id: 'file-id-1', path: editedPath });
+    mocks.storage.checkFileExists.mockResolvedValue(true);
+    mocks.assetJob.getForGenerateThumbnailJob.mockResolvedValue(getForGenerateThumbnail(asset));
+    mocks.videoTrim.get.mockResolvedValue({ startTime: 1, endTime: 3 });
+    mocks.media.probe.mockResolvedValue(videoInfoStub.noAudioStreams);
+
+    await sut.handleVideoTrimGenerate({ id: asset.id });
+
+    expect(mocks.storage.rename).toHaveBeenCalledWith(expect.any(String), editedPath);
+    expect(mocks.storage.unlink).not.toHaveBeenCalledWith(editedPath);
+  });
+
+  // On disk every trim of a video is stored at the same path, so `currentTrim` is where the trim that plays now is.
+  const failTrim = async ({ isFirstTrim = false } = {}) => {
+    const asset = AssetFactory.from({ type: AssetType.Video }).exif().build();
+    const currentTrim = getEditedEncodedVideoPath(asset as any);
+    if (!isFirstTrim) {
+      mocks.galleryAsset.getEditedEncodedVideo.mockResolvedValue({ id: 'file-id-1', path: currentTrim });
+    }
     mocks.assetJob.getForGenerateThumbnailJob.mockResolvedValue(getForGenerateThumbnail(asset));
     mocks.videoTrim.get.mockResolvedValue({ startTime: 5, endTime: 25 });
-    mocks.media.probe.mockResolvedValue({
-      ...videoInfoStub.noAudioStreams,
-      format: { ...videoInfoStub.noAudioStreams.format, duration: 20 },
+
+    await expect(sut.handleVideoTrimGenerate({ id: asset.id })).rejects.toThrow('broken');
+
+    const [[, trimTempPath]] = mocks.videoTrim.trim.mock.calls;
+    const framePaths = mocks.videoTrim.extractFrame.mock.calls.map(([, framePath]) => framePath);
+    return { currentTrim, workFiles: [trimTempPath, ...framePaths] };
+  };
+
+  describe('a trim that fails after ffmpeg', () => {
+    beforeEach(() => {
+      mocks.media.probe.mockResolvedValue(videoInfoStub.noAudioStreams);
     });
-    // trim() succeeds, but a later step (frame extraction) throws. The locally-written
-    // trimmed video must not be left behind — on S3 outputPath is a pod-local temp.
-    mocks.videoTrim.extractFrame.mockRejectedValue(new Error('bad frame'));
 
-    await expect(sut.handleVideoTrimGenerate({ id: asset.id })).rejects.toThrow('bad frame');
+    it.each([
+      ['its length cannot be read', () => mocks.media.probe.mockRejectedValue(new Error('broken'))],
+      ['no frame can be read', () => mocks.videoTrim.extractFrame.mockRejectedValue(new Error('broken'))],
+      ['a picture cannot be made', () => mocks.media.generateThumbnail.mockRejectedValue(new Error('broken'))],
+    ])('leaves the trim before in place when %s', async (_reason, breakStep) => {
+      breakStep();
 
-    const outputPath = getEditedEncodedVideoPath(asset as any);
-    expect(mocks.storage.unlink).toHaveBeenCalledWith(outputPath);
+      const { currentTrim, workFiles } = await failTrim();
+
+      expect(mocks.storage.rename).not.toHaveBeenCalled();
+      expect(mocks.storage.unlink).not.toHaveBeenCalledWith(currentTrim);
+      for (const workFile of workFiles) {
+        expect(mocks.storage.unlink).toHaveBeenCalledWith(workFile);
+      }
+    });
+
+    it.each([
+      ['its files cannot be saved', () => mocks.asset.upsertFiles.mockRejectedValue(new Error('broken'))],
+      ['its length cannot be saved', () => mocks.videoTrim.setDuration.mockRejectedValue(new Error('broken'))],
+    ])('leaves a playable video in place when %s', async (_reason, breakStep) => {
+      breakStep();
+
+      const { currentTrim } = await failTrim();
+
+      // the new trim has taken the place of the one before, and the row names it
+      expect(mocks.storage.rename).toHaveBeenCalledWith(expect.any(String), currentTrim);
+      expect(mocks.storage.unlink).not.toHaveBeenCalledWith(currentTrim);
+    });
+
+    it('deletes the video of a first trim whose files cannot be saved', async () => {
+      // No row names it. After an undo, or when the video was deleted for good meanwhile, nothing would lead to it.
+      mocks.asset.upsertFiles.mockRejectedValue(new Error('broken'));
+
+      const { currentTrim } = await failTrim({ isFirstTrim: true });
+
+      expect(mocks.storage.rename).toHaveBeenCalledWith(expect.any(String), currentTrim);
+      expect(mocks.storage.unlink).toHaveBeenCalledWith(currentTrim);
+    });
+
+    it('keeps the video of a first trim once its row is saved', async () => {
+      mocks.asset.upsertFiles.mockImplementation((files) => {
+        const { path } = files.find(({ type }) => type === AssetFileType.EncodedVideo)!;
+        mocks.galleryAsset.getEditedEncodedVideo.mockResolvedValue({ id: 'file-id-1', path });
+        return Promise.resolve();
+      });
+      mocks.videoTrim.setDuration.mockRejectedValue(new Error('broken'));
+
+      const { currentTrim } = await failTrim({ isFirstTrim: true });
+
+      expect(mocks.storage.unlink).not.toHaveBeenCalledWith(currentTrim);
+    });
+
+    it('keeps the video while the database does not say whether a row names it', async () => {
+      mocks.asset.upsertFiles.mockRejectedValue(new Error('broken'));
+      mocks.galleryAsset.getEditedEncodedVideo
+        .mockResolvedValueOnce(void 0)
+        .mockRejectedValue(new Error('no connection'));
+
+      // failTrim expects the first error, not the one of this question
+      const { currentTrim } = await failTrim({ isFirstTrim: true });
+
+      expect(mocks.storage.unlink).not.toHaveBeenCalledWith(currentTrim);
+    });
   });
 
   it('should handle video undo by cleaning up edited files', async () => {
@@ -262,17 +388,150 @@ describe(VideoTrimService.name, () => {
     } as any);
     mocks.galleryAsset.getEditedEncodedVideo.mockResolvedValue({
       id: 'file-id-1',
-      path: 'encoded-video/owner/ab/cd/video_edited.mp4',
+      path: '/data/encoded-video/video_edited.mp4',
     });
 
     await sut.handleVideoTrimGenerate({ id: asset.id });
 
     // Without this, getForVideo (isEdited DESC) keeps serving the TRIMMED video after an undo.
-    expect(mocks.asset.deleteFiles).toHaveBeenCalledWith([expect.objectContaining({ id: 'file-id-1' })]);
-    expect(mocks.job.queue).toHaveBeenCalledWith({
-      name: JobName.FileDelete,
-      data: { files: ['encoded-video/owner/ab/cd/video_edited.mp4'] },
+    expect(mocks.asset.deleteFiles).toHaveBeenCalledWith(
+      expect.arrayContaining([expect.objectContaining({ id: 'file-id-1' })]),
+    );
+    expect(mocks.storage.unlink).toHaveBeenCalledWith('/data/encoded-video/video_edited.mp4');
+  });
+
+  it('deletes the edited thumbnails when the trim is undone', async () => {
+    const asset = AssetFactory.from({ type: AssetType.Video })
+      .exif()
+      .files([
+        { type: AssetFileType.Preview, isEdited: false, path: '/data/preview.jpeg' },
+        { type: AssetFileType.FullSize, isEdited: true, path: '/data/fullsize_edited.jpeg' },
+        { type: AssetFileType.Preview, isEdited: true, path: '/data/preview_edited.jpeg' },
+        { type: AssetFileType.Thumbnail, isEdited: true, path: '/data/thumbnail_edited.webp' },
+      ])
+      .build();
+    mocks.assetJob.getForGenerateThumbnailJob.mockResolvedValue(getForGenerateThumbnail(asset));
+
+    await sut.handleVideoTrimGenerate({ id: asset.id });
+
+    const edited = asset.files.filter((file) => file.isEdited);
+    expect(mocks.asset.deleteFiles).toHaveBeenCalledExactlyOnceWith(
+      edited.map(({ id }) => expect.objectContaining({ id })),
+    );
+    expect(mocks.storage.unlink.mock.calls).toEqual(edited.map(({ path }) => [path]));
+  });
+
+  it('deletes the files of an undone trim itself, and leaves none of them to a job', async () => {
+    // The next trim writes to the same paths. A FileDelete job could still be waiting then, and would delete its files.
+    const asset = AssetFactory.from({ type: AssetType.Video })
+      .exif()
+      .files([{ type: AssetFileType.Preview, isEdited: true, path: '/data/preview_edited.jpeg' }])
+      .build();
+    mocks.assetJob.getForGenerateThumbnailJob.mockResolvedValue(getForGenerateThumbnail(asset));
+
+    await sut.handleVideoTrimGenerate({ id: asset.id });
+
+    expect(mocks.job.queue).toHaveBeenCalledExactlyOnceWith({
+      name: JobName.AssetGenerateThumbnails,
+      data: { id: asset.id },
     });
+  });
+
+  it('holds back the next trim until the files of the undone one are deleted', async () => {
+    // Both are stored at the same paths, so a deletion that is late would hit the next trim's files.
+    const asset = AssetFactory.from({ type: AssetType.Video })
+      .exif()
+      .files([{ type: AssetFileType.Preview, isEdited: true, path: '/data/preview_edited.jpeg' }])
+      .build();
+    mocks.assetJob.getForGenerateThumbnailJob.mockResolvedValue(getForGenerateThumbnail(asset));
+    mocks.media.probe.mockResolvedValue(videoInfoStub.noAudioStreams);
+    const deletion = Promise.withResolvers<void>();
+    mocks.storage.unlink.mockReturnValueOnce(deletion.promise);
+
+    const undo = sut.handleVideoTrimGenerate({ id: asset.id });
+    await vi.waitFor(() => expect(mocks.storage.unlink).toHaveBeenCalledWith('/data/preview_edited.jpeg'));
+
+    // the user trims the video again, and a second job starts
+    mocks.videoTrim.get.mockResolvedValue({ startTime: 5, endTime: 25 });
+    const trim = sut.handleVideoTrimGenerate({ id: asset.id });
+    // Give the trim time to (incorrectly) start while the file is still being deleted.
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(mocks.videoTrim.trim).not.toHaveBeenCalled();
+
+    deletion.resolve();
+    await expect(Promise.all([undo, trim])).resolves.toEqual([JobStatus.Success, JobStatus.Success]);
+    expect(mocks.videoTrim.trim).toHaveBeenCalledOnce();
+  });
+
+  it('deletes a trimmed video that no row names when the trim is undone', async () => {
+    // from a trim that failed after its video was stored and before its rows were saved
+    const asset = AssetFactory.from({ type: AssetType.Video }).exif().build();
+    const leftover = getEditedEncodedVideoPath(asset as any);
+    mocks.assetJob.getForGenerateThumbnailJob.mockResolvedValue(getForGenerateThumbnail(asset));
+    mocks.storage.checkFileExists.mockImplementation((path) => Promise.resolve(path === leftover));
+
+    await expect(sut.handleVideoTrimGenerate({ id: asset.id })).resolves.toBe(JobStatus.Success);
+
+    expect(mocks.storage.unlink.mock.calls).toEqual([[leftover]]);
+  });
+
+  it('finishes the undo when a file cannot be deleted', async () => {
+    const asset = AssetFactory.from({ type: AssetType.Video })
+      .exif()
+      .files([
+        { type: AssetFileType.Preview, isEdited: true, path: '/data/preview_edited.jpeg' },
+        { type: AssetFileType.Thumbnail, isEdited: true, path: '/data/thumbnail_edited.webp' },
+      ])
+      .build();
+    mocks.assetJob.getForGenerateThumbnailJob.mockResolvedValue(getForGenerateThumbnail(asset));
+    mocks.storage.unlink.mockRejectedValueOnce(new Error('EACCES'));
+
+    await expect(sut.handleVideoTrimGenerate({ id: asset.id })).resolves.toBe(JobStatus.Success);
+
+    expect(mocks.storage.unlink).toHaveBeenCalledWith('/data/thumbnail_edited.webp');
+    expect(mocks.job.queue).toHaveBeenCalledWith({ name: JobName.AssetGenerateThumbnails, data: { id: asset.id } });
+  });
+
+  it('undoes a trim that is still being made', async () => {
+    const asset = AssetFactory.from({ type: AssetType.Video }).exif().build();
+    // the edited files the database has for the video
+    let rows: { id: string; type: AssetFileType; path: string }[] = [];
+    mocks.assetJob.getForGenerateThumbnailJob.mockImplementation(() =>
+      // the query leaves out the trimmed video
+      Promise.resolve({
+        ...getForGenerateThumbnail(asset),
+        files: rows.filter(({ type }) => type !== AssetFileType.EncodedVideo),
+      } as any),
+    );
+    mocks.galleryAsset.getEditedEncodedVideo.mockImplementation(() =>
+      Promise.resolve(rows.find(({ type }) => type === AssetFileType.EncodedVideo)),
+    );
+    mocks.asset.upsertFiles.mockImplementation((files) => {
+      rows = files.map((file) => ({ ...file, id: newUuid() }));
+      return Promise.resolve();
+    });
+    mocks.asset.deleteFiles.mockImplementation((files) => {
+      rows = rows.filter(({ id }) => files.every((file) => file.id !== id));
+      return Promise.resolve();
+    });
+    mocks.media.probe.mockResolvedValue(videoInfoStub.noAudioStreams);
+    const ffmpeg = Promise.withResolvers<void>();
+    mocks.videoTrim.trim.mockReturnValue(ffmpeg.promise);
+
+    mocks.videoTrim.get.mockResolvedValue({ startTime: 5, endTime: 25 });
+    const trim = sut.handleVideoTrimGenerate({ id: asset.id });
+    await vi.waitFor(() => expect(mocks.videoTrim.trim).toHaveBeenCalled());
+
+    // the user undoes it: the trim is gone from the database, and a second job starts
+    mocks.videoTrim.get.mockResolvedValue(void 0);
+    const undo = sut.handleVideoTrimGenerate({ id: asset.id });
+    // Give the undo time to (incorrectly) run before there is anything to remove.
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    ffmpeg.resolve();
+    await Promise.all([trim, undo]);
+
+    expect(mocks.asset.upsertFiles).toHaveBeenCalled();
+    expect(rows).toEqual([]);
   });
 
   it('undoes cleanly when there is no edited encoded video', async () => {
@@ -351,6 +610,159 @@ describe(VideoTrimService.name, () => {
       expect(mocks.asset.update).not.toHaveBeenCalledWith(expect.objectContaining({ duration: expect.anything() }));
     });
 
+    it('leaves the trim before as it was when the bucket refuses the new one (S3)', async () => {
+      const put = vi.fn().mockRejectedValue(new Error('503'));
+      const { StorageService } = await import('src/services/storage.service.js');
+      vi.spyOn(StorageService, 'getWriteBackend').mockReturnValue({ put } as any);
+      mocks.storage.createPlainReadStream.mockReturnValue(makeStream([Buffer.from('mp4')]) as any);
+
+      const asset = AssetFactory.from({ type: AssetType.Video }).exif().build();
+      // the server was switched to S3 after the trim before, so that one is still on its disk
+      const currentTrim = getEditedEncodedVideoPath(asset as any);
+      mocks.galleryAsset.getEditedEncodedVideo.mockResolvedValue({ id: 'file-id-1', path: currentTrim });
+      mocks.assetJob.getForGenerateThumbnailJob.mockResolvedValue(getForGenerateThumbnail(asset));
+      mocks.videoTrim.get.mockResolvedValue({ startTime: 5, endTime: 25 });
+      mocks.media.probe.mockResolvedValue(videoInfoStub.noAudioStreams);
+
+      await expect(sut.handleVideoTrimGenerate({ id: asset.id })).rejects.toThrow('503');
+
+      expect(mocks.storage.rename).not.toHaveBeenCalled();
+      expect(mocks.storage.unlink).not.toHaveBeenCalledWith(currentTrim);
+      // the video goes first, so the pictures in the bucket are still those of the trim before
+      expect(put).toHaveBeenCalledExactlyOnceWith(getRelativeEditedEncodedVideoPath(asset as any), expect.anything(), {
+        contentType: 'video/mp4',
+      });
+    });
+
+    it('deletes a trim that was still on the disk once the new one is saved (S3)', async () => {
+      const put = vi.fn().mockResolvedValue(void 0);
+      const { StorageService } = await import('src/services/storage.service.js');
+      vi.spyOn(StorageService, 'getWriteBackend').mockReturnValue({ put } as any);
+      mocks.storage.createPlainReadStream.mockReturnValue(makeStream([Buffer.from('mp4')]) as any);
+
+      const asset = AssetFactory.from({ type: AssetType.Video }).exif().build();
+      const trimBefore = getEditedEncodedVideoPath(asset as any);
+      mocks.galleryAsset.getEditedEncodedVideo.mockResolvedValue({ id: 'file-id-1', path: trimBefore });
+      mocks.assetJob.getForGenerateThumbnailJob.mockResolvedValue(getForGenerateThumbnail(asset));
+      mocks.videoTrim.get.mockResolvedValue({ startTime: 5, endTime: 25 });
+      mocks.media.probe.mockResolvedValue(videoInfoStub.noAudioStreams);
+
+      await sut.handleVideoTrimGenerate({ id: asset.id });
+
+      const deleted = mocks.storage.unlink.mock.calls.findIndex(([path]) => path === trimBefore);
+      expect(deleted).not.toBe(-1);
+      expect(mocks.storage.unlink.mock.invocationCallOrder[deleted]).toBeGreaterThan(
+        mocks.asset.upsertFiles.mock.invocationCallOrder[0],
+      );
+    });
+
+    it('deletes the trim before that a migration to S3 left on the disk (S3)', async () => {
+      const put = vi.fn().mockResolvedValue(void 0);
+      const { StorageService } = await import('src/services/storage.service.js');
+      vi.spyOn(StorageService, 'getWriteBackend').mockReturnValue({ put } as any);
+      mocks.storage.createPlainReadStream.mockReturnValue(makeStream([Buffer.from('mp4')]) as any);
+
+      const asset = AssetFactory.from({ type: AssetType.Video }).exif().build();
+      // the migration kept its source, as it does by default, and the row names the copy in the bucket
+      const source = getEditedEncodedVideoPath(asset as any);
+      const path = getRelativeEditedEncodedVideoPath(asset as any);
+      mocks.galleryAsset.getEditedEncodedVideo.mockResolvedValue({ id: 'file-id-1', path });
+      mocks.storage.checkFileExists.mockImplementation((path) => Promise.resolve(path === source));
+      mocks.assetJob.getForGenerateThumbnailJob.mockResolvedValue(getForGenerateThumbnail(asset));
+      mocks.videoTrim.get.mockResolvedValue({ startTime: 5, endTime: 25 });
+      mocks.media.probe.mockResolvedValue(videoInfoStub.noAudioStreams);
+
+      await sut.handleVideoTrimGenerate({ id: asset.id });
+
+      // A migration back to disk fails on a file of another size at this path.
+      expect(mocks.storage.unlink).toHaveBeenCalledWith(source);
+    });
+
+    it('does not try to delete a trim from the disk when there is none (S3)', async () => {
+      const put = vi.fn().mockResolvedValue(void 0);
+      const { StorageService } = await import('src/services/storage.service.js');
+      vi.spyOn(StorageService, 'getWriteBackend').mockReturnValue({ put } as any);
+      mocks.storage.createPlainReadStream.mockReturnValue(makeStream([Buffer.from('mp4')]) as any);
+
+      const asset = AssetFactory.from({ type: AssetType.Video }).exif().build();
+      mocks.storage.checkFileExists.mockResolvedValue(false);
+      mocks.assetJob.getForGenerateThumbnailJob.mockResolvedValue(getForGenerateThumbnail(asset));
+      mocks.videoTrim.get.mockResolvedValue({ startTime: 5, endTime: 25 });
+      mocks.media.probe.mockResolvedValue(videoInfoStub.noAudioStreams);
+
+      await sut.handleVideoTrimGenerate({ id: asset.id });
+
+      // the storage repository would log a warning for every trim
+      expect(mocks.storage.unlink).not.toHaveBeenCalledWith(getEditedEncodedVideoPath(asset as any));
+    });
+
+    it('deletes the video of a first trim when the bucket refuses its pictures (S3)', async () => {
+      const put = vi
+        .fn()
+        .mockResolvedValueOnce(void 0)
+        .mockRejectedValue(new Error('503'));
+      const remove = vi.fn().mockResolvedValue(void 0);
+      const downloadToTemp = vi.fn().mockResolvedValue({ tempPath: '/tmp/original.mp4', cleanup: vi.fn() });
+      const { StorageService } = await import('src/services/storage.service.js');
+      vi.spyOn(StorageService, 'getWriteBackend').mockReturnValue({ put } as any);
+      vi.spyOn(StorageService, 'backendFor').mockReturnValue({ delete: remove, downloadToTemp } as any);
+      mocks.storage.createPlainReadStream.mockReturnValue(makeStream([Buffer.from('mp4')]) as any);
+
+      const asset = AssetFactory.from({ type: AssetType.Video }).exif().build();
+      mocks.assetJob.getForGenerateThumbnailJob.mockResolvedValue(getForGenerateThumbnail(asset));
+      mocks.videoTrim.get.mockResolvedValue({ startTime: 5, endTime: 25 });
+      mocks.media.probe.mockResolvedValue(videoInfoStub.noAudioStreams);
+
+      await expect(sut.handleVideoTrimGenerate({ id: asset.id })).rejects.toThrow('503');
+
+      expect(remove.mock.calls).toEqual([[getRelativeEditedEncodedVideoPath(asset as any)]]);
+    });
+
+    it('deletes a trimmed video from the bucket that no row names when the trim is undone (S3)', async () => {
+      // the bucket was out of reach when the trim failed, so the trim could not delete the video itself
+      const asset = AssetFactory.from({ type: AssetType.Video }).exif().build();
+      const leftover = getRelativeEditedEncodedVideoPath(asset as any);
+      const remove = vi.fn().mockResolvedValue(void 0);
+      const exists = vi.fn().mockImplementation((path) => Promise.resolve(path === leftover));
+      const { StorageService } = await import('src/services/storage.service.js');
+      vi.spyOn(StorageService, 'backendFor').mockReturnValue({ delete: remove, exists } as any);
+      mocks.assetJob.getForGenerateThumbnailJob.mockResolvedValue(getForGenerateThumbnail(asset));
+
+      await sut.handleVideoTrimGenerate({ id: asset.id });
+
+      expect(remove.mock.calls).toEqual([[leftover]]);
+    });
+
+    it('finishes the undo when the bucket does not answer (S3)', async () => {
+      const exists = vi.fn().mockRejectedValue(new Error('503'));
+      const { StorageService } = await import('src/services/storage.service.js');
+      vi.spyOn(StorageService, 'backendFor').mockReturnValue({ exists } as any);
+      const asset = AssetFactory.from({ type: AssetType.Video }).exif().build();
+      mocks.assetJob.getForGenerateThumbnailJob.mockResolvedValue(getForGenerateThumbnail(asset));
+
+      await expect(sut.handleVideoTrimGenerate({ id: asset.id })).resolves.toBe(JobStatus.Success);
+
+      expect(mocks.job.queue).toHaveBeenCalledWith({ name: JobName.AssetGenerateThumbnails, data: { id: asset.id } });
+    });
+
+    it('deletes the objects of an undone trim from the bucket (S3)', async () => {
+      const remove = vi.fn().mockResolvedValue(void 0);
+      const { StorageService } = await import('src/services/storage.service.js');
+      vi.spyOn(StorageService, 'backendFor').mockReturnValue({ delete: remove } as any);
+
+      const asset = AssetFactory.from({ type: AssetType.Video })
+        .exif()
+        .files([{ type: AssetFileType.Preview, isEdited: true, path: 'thumbs/owner/ab/cd/preview_edited.jpeg' }])
+        .build();
+      const editedKey = getRelativeEditedEncodedVideoPath(asset as any);
+      mocks.assetJob.getForGenerateThumbnailJob.mockResolvedValue(getForGenerateThumbnail(asset));
+      mocks.galleryAsset.getEditedEncodedVideo.mockResolvedValue({ id: 'file-id-1', path: editedKey });
+
+      await sut.handleVideoTrimGenerate({ id: asset.id });
+
+      expect(remove.mock.calls).toEqual([['thumbs/owner/ab/cd/preview_edited.jpeg'], [editedKey]]);
+    });
+
     it('never uploads the trimmed video over the transcoded original (S3)', async () => {
       const put = vi.fn().mockResolvedValue(void 0);
       const { StorageService } = await import('src/services/storage.service.js');
@@ -404,8 +816,13 @@ describe(VideoTrimService.name, () => {
       vi.spyOn(StorageService, 'getWriteBackend').mockReturnValue({ put } as any);
       mocks.storage.createPlainReadStream.mockReturnValue(makeStream([Buffer.from('mp4')]) as any);
 
+      const remove = vi.fn().mockResolvedValue(void 0);
+      const downloadToTemp = vi.fn().mockResolvedValue({ tempPath: '/tmp/original.mp4', cleanup: vi.fn() });
+      vi.spyOn(StorageService, 'backendFor').mockReturnValue({ delete: remove, downloadToTemp } as any);
+
       const asset = AssetFactory.from({ type: AssetType.Video }).exif().build();
       const editedKey = getRelativeEditedEncodedVideoPath(asset as any);
+      mocks.galleryAsset.getEditedEncodedVideo.mockResolvedValue({ id: 'file-id-1', path: editedKey });
       const withExistingEdit = {
         ...getForGenerateThumbnail(asset),
         files: [
@@ -435,6 +852,7 @@ describe(VideoTrimService.name, () => {
         .filter(([job]) => job.name === JobName.FileDelete)
         .flatMap(([job]) => (job as any).data.files as string[]);
       expect(deletedFiles).not.toContain(editedKey);
+      expect(remove).not.toHaveBeenCalled();
     });
 
     it('uploads the trim thumbnails under _edited keys and stores those keys (S3)', async () => {
