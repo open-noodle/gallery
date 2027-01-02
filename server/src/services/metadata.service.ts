@@ -21,6 +21,7 @@ import {
   SourceType,
 } from 'src/enum.js';
 import { withoutClearedLocation } from 'src/gallery/utils/cleared-location.js';
+import { mergeKeywordPaths } from 'src/gallery/utils/keyword-paths.js';
 import { resolveAssumedUtcVideoZone, resolveDatelessFileDates } from 'src/gallery/utils/metadata-time-zone.js';
 import { isExtractedMotionPath } from 'src/gallery/utils/motion-path.js';
 import { recountSpacePeopleAfter } from 'src/gallery/utils/space-person-recount.js';
@@ -681,7 +682,7 @@ export class MetadataService extends BaseService {
     }
     const flat = keywords.map(String);
 
-    return [...new Set([...hierarchical, ...flat])];
+    return mergeKeywordPaths(hierarchical, flat, exifTags.CreatorTool);
   }
 
   private async applyTagList({ id, ownerId }: { id: string; ownerId: string }) {
