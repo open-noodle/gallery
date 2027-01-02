@@ -88,7 +88,7 @@ class FormatsTest {
   fun avifFromAndroid12() = if (Build.VERSION.SDK_INT >= 31) check("quad.avif") else undecodable("quad.avif", "image/avif")
 
   @Test
-  fun jpegXlOnNoVersion() = undecodable("quad.jxl", "image/jxl")
+  fun jpegXl() = check("quad.jxl")
 
   @Test
   fun aRawFilesPreviewIsTurnedByTheRawFile() = check("turned.dng", width = 960)

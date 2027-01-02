@@ -6,7 +6,7 @@ plugins {
 
 android {
   namespace = "de.opennoodle.gallery.bench"
-  compileSdk = 36
+  compileSdk = 37
   defaultConfig {
     minSdk = 30
     targetSdk = 36

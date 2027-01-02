@@ -4,6 +4,7 @@ import android.content.ContentUris
 import android.content.ContentValues
 import android.graphics.Bitmap
 import android.net.Uri
+import android.os.Build
 import android.provider.MediaStore
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -19,6 +20,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.OutputStream
@@ -141,9 +143,25 @@ class DeviceImagesTest {
   }
 
   @Test
+  fun aJxlPhotoFromItsThumbnailAndFromItsFile() {
+    val key = try {
+      add("quad.jxl", "image/jxl")
+    } catch (e: IllegalArgumentException) {
+      if (e.message?.contains("Unsupported MIME type") == true && e.message?.contains("image/jxl") == true) {
+        assumeTrue("MediaStore does not support image/jxl on API ${Build.VERSION.SDK_INT}", false)
+      }
+      throw e
+    }
+    assertQuad(soft(load(key)), "thumbnail")
+    val whole = load(key, side = 2_000)
+    assertEquals(120 to 80, whole.width to whole.height)
+    assertQuad(soft(whole), "file")
+  }
+
+  @Test
   fun bytesNobodyCanDecode() {
-    val error = fails(add("quad.jxl", "image/jpeg"), side = 2_000)
-    assertTrue("$error", error is ImageError.Undecodable)
+    val key = add("garbage.bin", "image/jpeg") { it.write(ByteArray(100) { 3 }) }
+    for (side in listOf(40, 2_000)) fails(key, side).let { assertTrue("$side $it", it is ImageError.Undecodable) }
   }
 
   @Test

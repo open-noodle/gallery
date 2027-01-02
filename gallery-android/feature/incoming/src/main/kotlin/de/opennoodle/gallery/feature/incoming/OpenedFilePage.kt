@@ -1,7 +1,13 @@
 package de.opennoodle.gallery.feature.incoming
 
+import android.app.Activity
+import android.content.pm.ActivityInfo
+import android.content.Context
+import android.content.ContextWrapper
+import android.graphics.Bitmap
 import android.graphics.ImageDecoder
 import android.net.Uri
+import android.os.Build
 import android.view.TextureView
 import androidx.annotation.OptIn
 import androidx.compose.foundation.Image
@@ -26,6 +32,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -65,6 +72,9 @@ import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
+import de.opennoodle.gallery.core.image.AndroidDecode
+import de.opennoodle.gallery.core.image.ImageError
+import de.opennoodle.gallery.core.image.formatOf
 import de.opennoodle.gallery.ui.design.components.Icons
 import de.opennoodle.gallery.ui.design.components.MainButton
 import de.opennoodle.gallery.ui.design.components.Notice
@@ -76,6 +86,7 @@ import de.opennoodle.gallery.ui.design.strings.tr
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.FileInputStream
 import java.io.IOException
 import kotlin.math.max
 
@@ -141,10 +152,12 @@ private fun Unreadable(problem: Problem?) {
 private fun Picture(copy: File) {
   BoxWithConstraints(Modifier.fillMaxSize(), Alignment.Center) {
     val most = with(LocalDensity.current) { (max(maxWidth.toPx(), maxHeight.toPx()) * 2).toInt() }
-    val picture by produceState<Result<ImageBitmap>?>(null, copy) { value = withContext(Dispatchers.IO) { decode(copy, most) } }
+    val picture by produceState<Result<Bitmap>?>(null, copy) { value = withContext(Dispatchers.IO) { decode(copy, most) } }
+    val bitmap = picture?.getOrNull()
+    WindowHdr(bitmap != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && !bitmap.isRecycled && bitmap.hasGainmap())
     var scale by remember { mutableFloatStateOf(1f) }
     var offset by remember { mutableStateOf(Offset.Zero) }
-    val shown = picture?.getOrNull()
+    val shown = remember(bitmap) { bitmap?.asImageBitmap() }
     when {
       picture?.isFailure == true -> Unreadable(null)
       shown != null -> Image(
@@ -163,17 +176,40 @@ private fun Picture(copy: File) {
   }
 }
 
-private fun decode(file: File, most: Int): Result<ImageBitmap> = try {
+private fun decode(file: File, most: Int): Result<Bitmap> = try {
   Result.success(
-    ImageDecoder.decodeBitmap(ImageDecoder.createSource(file)) { decoder, info, _ ->
+    if (isJxl(file)) AndroidDecode.decode(file.readBytes(), most)
+    else ImageDecoder.decodeBitmap(ImageDecoder.createSource(file)) { decoder, info, _ ->
       val larger = max(info.size.width, info.size.height)
       if (larger > most) decoder.setTargetSize(maxOf(1, info.size.width * most / larger), maxOf(1, info.size.height * most / larger))
-    }.asImageBitmap(),
+    },
   )
 } catch (e: IOException) {
   Result.failure(e)
+} catch (e: ImageError) {
+  Result.failure(e)
 } catch (e: RuntimeException) {
   Result.failure(e)
+}
+
+internal fun isJxl(file: File): Boolean = try {
+  FileInputStream(file).use { formatOf(it) == "image/jxl" }
+} catch (_: IOException) {
+  false
+}
+
+@Composable
+private fun WindowHdr(isHdr: Boolean) {
+  val activity = LocalContext.current.findActivity() ?: return
+  val window = activity.window
+  LaunchedEffect(window, isHdr) { window.colorMode = if (isHdr) ActivityInfo.COLOR_MODE_HDR else ActivityInfo.COLOR_MODE_DEFAULT }
+  DisposableEffect(window) { onDispose { if (!activity.isChangingConfigurations) window.colorMode = ActivityInfo.COLOR_MODE_DEFAULT } }
+}
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+  is Activity -> this
+  is ContextWrapper -> baseContext.findActivity()
+  else -> null
 }
 
 /** Plays from its copy; pauses when the app is left, and a tap plays or pauses it. */
