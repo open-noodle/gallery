@@ -1657,7 +1657,7 @@
   "intent_upload_to_app": "Subir a Immich",
   "intent_view_in_app": "Ver en Immich",
   "ios_face_id_permission": "Abre tu carpeta protegida sin escribir su PIN.",
-  "ios_fixes_body": "La primera conexión con un servidor en casa espera ahora a que respondas a la pregunta sobre la red local y luego continúa sola. En el iPhone, mantén pulsada una foto en un álbum de «En este dispositivo», selecciona más fotos y toca «Subir». Al editar la descripción de una foto, ya puedes usar las flechas y la barra espaciadora de un teclado físico.",
+  "ios_fixes_body": "La primera conexión con un servidor en casa espera ahora a que respondas a la pregunta sobre la red local y luego continúa sola. En el iPhone, mantén pulsada una foto en un álbum de «En este dispositivo», selecciona más fotos y toca «Subir». Al editar la descripción de una foto, ya puedes usar las flechas y la barra espaciadora de un teclado físico. Al eliminar varias fotos de la cronología, tus copias recién sincronizadas también van a la papelera del servidor.",
   "ios_fixes_title": "Correcciones en la aplicación para iPhone y iPad",
   "ios_local_network_permission": "Se conecta a tu servidor de fotos cuando está en tu red doméstica.",
   "ios_location_permission": "Muestra dónde estás en el mapa de tus fotos y lee el nombre de tu red Wi-Fi para elegir la dirección de tu servidor. Tu ubicación se queda en este dispositivo.",

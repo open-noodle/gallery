@@ -569,8 +569,15 @@ export const ALLOWED: Record<string, string> = {
   // src/gallery/repositories/video-trim.repository.ts
   //   GalleryAssetService.removeTrim after requireAccess(AssetEditDelete, [id]) (gallery-asset.service.ts:174-177)
   'src/gallery/repositories/video-trim.repository.ts::VideoTrimRepository.delete (asset_video_trim)': REASON.write,
+  //   getTrimmedHls (#1800), after the stream's trimmed file was read, keyed to that file's updateId
+  'src/gallery/repositories/video-trim.repository.ts::VideoTrimRepository.cacheStream (asset_file, asset_video_trim)':
+    REASON.write,
   //   VideoTrimService thumbnail/trim job (video-trim.service.ts:38)
   'src/gallery/repositories/video-trim.repository.ts::VideoTrimRepository.get (asset_video_trim)': REASON.processing,
+  //   getTrimmedHls (#1800): HlsService (main playlist, media playlist) after requireAccess(AssetView, [assetId]) on
+  //   every request, and the TranscodingService session start, a job; nothing returned to a user
+  'src/gallery/repositories/video-trim.repository.ts::VideoTrimRepository.getForHls (asset_file, asset_video_trim, video_stream_session)':
+    REASON.checkedIds,
   //   GalleryAssetService.getTrim / setTrim after requireAccess(AssetRead / AssetEditCreate, [id]) (gallery-
   //   asset.service.ts:96-109)
   'src/gallery/repositories/video-trim.repository.ts::VideoTrimRepository.getForTrim (asset, asset_video_trim)':

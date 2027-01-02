@@ -1652,7 +1652,7 @@
   "intent_upload_to_app": "Enviar para o Immich",
   "intent_view_in_app": "Ver no Immich",
   "ios_face_id_permission": "Abre sua pasta com senha sem precisar digitar o PIN.",
-  "ios_fixes_body": "A primeira conexão com um servidor em casa agora espera você responder à pergunta sobre a rede local e depois continua automaticamente. No iPhone, mantenha pressionada uma foto de um álbum em “Neste dispositivo”, selecione mais fotos e toque em “Enviar”. Ao editar a descrição de uma foto, agora você pode usar as setas e a barra de espaço de um teclado físico.",
+  "ios_fixes_body": "A primeira conexão com um servidor em casa agora espera você responder à pergunta sobre a rede local e depois continua automaticamente. No iPhone, mantenha pressionada uma foto de um álbum em “Neste dispositivo”, selecione mais fotos e toque em “Enviar”. Ao editar a descrição de uma foto, agora você pode usar as setas e a barra de espaço de um teclado físico. Quando você exclui várias fotos da linha do tempo, suas cópias recém-sincronizadas também vão para a lixeira do servidor.",
   "ios_fixes_title": "Correções no aplicativo para iPhone e iPad",
   "ios_local_network_permission": "Faz a conexão com seu servidor de fotos quando ele está na sua rede doméstica.",
   "ios_location_permission": "Mostra onde você está no mapa das suas fotos e lê o nome da sua rede Wi-Fi para escolher o endereço do seu servidor. Sua localização permanece neste dispositivo.",

@@ -56,7 +56,7 @@ export class HlsService extends BaseService {
       throw new BadRequestException('Real-time transcoding is not enabled');
     }
 
-    const asset = await this.videoStreamRepository.getForMainPlaylist(assetId);
+    const asset = await this.getHlsSource(assetId, () => this.videoStreamRepository.getForMainPlaylist(assetId));
     if (!asset) {
       throw new NotFoundException('Asset metadata is not yet ready for streaming');
     }
@@ -74,7 +74,11 @@ export class HlsService extends BaseService {
   async getMediaPlaylist(auth: AuthDto, assetId: string, sessionId: string, variantIndex: number, position?: number) {
     await this.requireAccess({ auth, permission: Permission.AssetView, ids: [assetId] });
 
-    const asset = await this.videoStreamRepository.getForMediaPlaylist(assetId, sessionId);
+    const asset = await this.getHlsSource(
+      assetId,
+      () => this.videoStreamRepository.getForMediaPlaylist(assetId, sessionId),
+      sessionId,
+    );
     if (!asset) {
       throw new NotFoundException('Asset not found or metadata not yet ready for streaming');
     }

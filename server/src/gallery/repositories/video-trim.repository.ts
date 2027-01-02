@@ -4,6 +4,8 @@ import { Kysely } from 'kysely';
 import { InjectKysely } from 'nestjs-kysely';
 import path from 'node:path';
 import { DummyValue, GenerateSql } from 'src/decorators.js';
+import { AssetFileType } from 'src/enum.js';
+import type { TrimmedStream } from 'src/gallery/utils/trimmed-hls.js';
 import { LoggingRepository } from 'src/repositories/logging.repository.js';
 import { DB } from 'src/schema/index.js';
 import { asUuid } from 'src/utils/database.js';
@@ -65,12 +67,12 @@ export class VideoTrimRepository {
 
   /** Records the trimmed file's length and bumps asset.updateId, so clients re-sync the projected duration. */
   @GenerateSql({ params: [DummyValue.UUID, 2000] })
-  async setDuration(assetId: string, duration: number) {
+  async setDuration(assetId: string, duration: number, stream: TrimmedStream | null = null) {
     await this.db
       .with('trim', (qb) =>
         qb
           .updateTable('asset_video_trim')
-          .set({ duration })
+          .set({ duration, stream })
           .where('assetId', '=', asUuid(assetId))
           .returning('assetId'),
       )
@@ -78,6 +80,51 @@ export class VideoTrimRepository {
       .set({ isEdited: true })
       .where('id', 'in', (eb) => eb.selectFrom('trim').select('trim.assetId'))
       .execute();
+  }
+
+  @GenerateSql({ params: [DummyValue.UUID, DummyValue.UUID] })
+  getForHls(assetId: string, sessionId?: string) {
+    let query = this.db
+      .selectFrom('asset_video_trim')
+      .leftJoin('asset_file', (join) =>
+        join
+          .onRef('asset_file.assetId', '=', 'asset_video_trim.assetId')
+          .on('asset_file.type', '=', AssetFileType.EncodedVideo)
+          .on('asset_file.isEdited', '=', true),
+      )
+      .select(['asset_video_trim.duration', 'asset_video_trim.stream', 'asset_file.path', 'asset_file.updateId'])
+      .where('asset_video_trim.assetId', '=', asUuid(assetId));
+    if (sessionId !== undefined) {
+      query = query.where((eb) =>
+        eb.exists(
+          eb
+            .selectFrom('video_stream_session')
+            .select('id')
+            .whereRef('video_stream_session.assetId', '=', 'asset_video_trim.assetId')
+            .where('video_stream_session.id', '=', sessionId)
+            .where('video_stream_session.expiresAt', '>', new Date()),
+        ),
+      );
+    }
+    return query.executeTakeFirst();
+  }
+
+  async cacheStream(assetId: string, updateId: string, stream: TrimmedStream): Promise<boolean> {
+    const result = await this.db
+      .updateTable('asset_video_trim')
+      .set({ stream })
+      .where('assetId', '=', asUuid(assetId))
+      .where((eb) =>
+        eb.exists(
+          eb
+            .selectFrom('asset_file')
+            .select('id')
+            .whereRef('asset_file.assetId', '=', 'asset_video_trim.assetId')
+            .where('asset_file.updateId', '=', updateId),
+        ),
+      )
+      .executeTakeFirst();
+    return result.numUpdatedRows > 0n;
   }
 
   async extractVideoFrames(input: string, timestamps: number[], outputDir: string): Promise<string[]> {
