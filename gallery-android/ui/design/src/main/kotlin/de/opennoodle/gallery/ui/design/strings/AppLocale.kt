@@ -7,6 +7,8 @@ import java.util.Locale
 value class AppLocale(val tag: String) {
   val locale: Locale get() = Locale.forLanguageTag(tag)
 
+  val isHungarian: Boolean get() = tag == "hu"
+
   /** By script, or by the languages we ship that are written right to left without naming one. */
   val isRightToLeft: Boolean
     get() = tag.split('-').let { parts ->

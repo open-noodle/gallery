@@ -18,6 +18,7 @@ gallery-android/fixtures/
   search_fuzzy/search_fuzzy.json         fuzzy matching and list search, from the iOS build's tests (below)
   search_typing/search_typing.json       the typing panel's list, Return and the widgets' suggestions, from the iOS build's tests
   search_scope/search_scope.json         the people translation and the scope stack (move, back, Library), from the iOS build's tests
+  hungarian_article/hungarian_article.json  "a" or "az" before a number or a name (below)
 mobile/test/gallery/native_fixtures/     the Dart exporters (they are tests)
 ```
 
@@ -259,6 +260,14 @@ way back. `set` edits the filters (`addPerson`, `minRating`, `date`, `favorites`
 `scope`, `anchor`, `backStop` (the scope Back returns to, or null), `trail` (the scopes of the way back, oldest first), `filters`.
 `stop` answers the last stop of the way back (`place`, `depth`, `scope`, `anchor`, `dropped`). `roundTrip` saves the session and reads
 it back: `{same, trail}`.
+
+## The Hungarian article (`hungarian_article`, shared with iOS and the web)
+
+No exporter: the Flutter app has no such code. The rule is in `specs/2026-12-31-hungarian-article-design.md`.
+
+| `fn` | input | expected |
+| --- | --- | --- |
+| `article` | `next`: the text after the article | `"a"`, `"az"`, or null where it cannot be told and the text keeps "a(z)" |
 
 ## Kotlin runner
 

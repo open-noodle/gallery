@@ -1,8 +1,9 @@
 import { createRawSnippet } from 'svelte';
-import { init, register, waitLocale } from 'svelte-i18n';
+import { addMessages, init, locale, register, waitLocale } from 'svelte-i18n';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import GlobalSearchSection from '../global-search-section.svelte';
+import SectionWrapper from './test-harness/section-wrapper.svelte';
 
 beforeAll(async () => {
   register('en-US', () => import('#i18n/en.json'));
@@ -81,5 +82,29 @@ describe('global-search-section empty-state', () => {
         },
       }),
     ).resolves.toBeDefined();
+  });
+});
+
+describe('global-search-section "See all"', () => {
+  it('has the Hungarian article of its number', async () => {
+    addMessages('hu', { cmdk_see_all: 'Mind a(z) {count} megtekintése' });
+    await locale.set('hu');
+    const props = {
+      heading: 'Emberek',
+      idPrefix: 'person' as const,
+      onActivate: () => {},
+      onSeeAll: () => {},
+      renderRow: createRawSnippet(() => ({ render: () => '<span></span>' })),
+    };
+    const items = [{ id: 'anna' }];
+
+    const { container, rerender } = await render(SectionWrapper, {
+      props: { ...props, status: { status: 'ok', items, total: 5 } },
+    });
+    const button = container.querySelector('[data-testid="see-all-button"]')!;
+    expect(button.textContent).toContain('Mind az 5 megtekintése');
+    await rerender({ status: { status: 'ok', items, total: 12 } });
+    expect(button.textContent).toContain('Mind a 12 megtekintése');
+    await locale.set('en-US');
   });
 });

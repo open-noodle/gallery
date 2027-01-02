@@ -39,7 +39,8 @@ class Strings(
     val entry = cache.getOrPut(key.index) { entry(key) }
     entry.plain?.let { return it }
     val safe = arguments.associate { (name, value) -> name to if (value is String) unmark(value) else value }
-    return parse(entry.message!!.format(safe), entry.tags)
+    val text = entry.message!!.format(safe)
+    return parse(if (locale.isHungarian) HungarianArticle.fill(text) else text, entry.tags)
   }
 
   /** [plain] for a string with neither arguments nor tags, the great majority. */
@@ -54,7 +55,8 @@ class Strings(
     if (pattern.none { it == '{' || it == '<' || it == '\'' }) return Entry(text(pattern), null, emptyList())
     val tags = mutableListOf<String>()
     // Tags become private-use characters before formatting, so text in an argument can never be read as one.
-    val marked = tag.replace(unmark(pattern)) { match ->
+    val own = unmark(pattern).let { if (locale.isHungarian) HungarianArticle.mark(it) else it }
+    val marked = tag.replace(own) { match ->
       val (slash, name) = match.destructured
       val index = tags.indexOf(name).let { if (it < 0) { tags += name; tags.lastIndex } else it }
       "${(if (slash.isEmpty()) OPEN else CLOSE) + index}"
@@ -93,7 +95,7 @@ class Strings(
   private companion object {
     const val OPEN = '\uE100'
     const val CLOSE = '\uE200'
-    const val END = '\uE2FF'
+    const val END = HungarianArticle.LARGE
     val tag = Regex("<(/?)([A-Za-z][A-Za-z0-9_-]*)>")
   }
 }

@@ -42,6 +42,10 @@ tasks.withType<Test>().configureEach {
   systemProperty("gallery.strings", strings)
   systemProperty("gallery.branded", brandedPath)
   systemProperty("gallery.overlay", overlay)
+  // HungarianArticleFixtureTest replays the shared cases.
+  val fixtures = layout.settingsDirectory.dir("fixtures")
+  systemProperty("gallery.fixtures.dir", fixtures.asFile.path)
+  inputs.dir(fixtures.dir("hungarian_article")).withPropertyName("articleFixtures")
   // DesignGuardTest reads every screen's source.
   val root = layout.settingsDirectory.asFile
   inputs.files(fileTree(root) { include("feature/*/src/main/**/*.kt", "ui/*/src/main/**/*.kt") }).withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("screens")
@@ -55,6 +59,7 @@ dependencies {
   implementation(libs.androidx.core)
   testImplementation(libs.coroutines.test)
   testImplementation(libs.icu4j)
+  testImplementation(project(":testing:fixtures"))
   androidTestImplementation(libs.androidx.junit)
   androidTestImplementation(libs.test.runner)
 }

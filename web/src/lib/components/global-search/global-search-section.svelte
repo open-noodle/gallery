@@ -1,8 +1,9 @@
 <script lang="ts" generics="T extends { id?: string; latitude?: number; longitude?: number }">
+  import { withArticle } from '#lib/gallery/utils/hungarian-article.ts';
   import type { ProviderStatus } from '#lib/managers/global-search-manager.svelte.ts';
   import { Command } from 'bits-ui';
   import type { Snippet } from 'svelte';
-  import { t } from 'svelte-i18n';
+  import { locale, t } from 'svelte-i18n';
   import { fade } from 'svelte/transition';
 
   interface Props {
@@ -54,7 +55,9 @@
               data-testid="see-all-button"
             >
               <span>
-                {seeAllAlways && seeAllLabel ? seeAllLabel : $t('cmdk_see_all', { values: { count: status.total } })}
+                {seeAllAlways && seeAllLabel
+                  ? seeAllLabel
+                  : withArticle($t('cmdk_see_all', { values: { count: status.total } }), $locale)}
               </span>
               <span aria-hidden="true">→</span>
             </button>

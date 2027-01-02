@@ -49,7 +49,7 @@ public final class Strings: Sendable {
     }
     let own = entry.isEnglish
     let text = message.format(safe, own ? englishRules : rules, own ? AppLocale.english.locale : locale.locale)
-    return Self.parse(text, entry.tags)
+    return Self.parse(own || !locale.isHungarian ? text : HungarianArticle.fill(text), entry.tags)
   }
 
   private struct Entry: Sendable {
@@ -62,7 +62,7 @@ public final class Strings: Sendable {
   private func entry(_ key: StringKey) -> Entry {
     if let known = cache.withLock({ $0[key.index] }) { return known }
     func text(_ list: [String?]) -> String? { list.indices.contains(key.index) ? list[key.index] : nil }
-    var made = text(translated).flatMap { Self.compile($0) }
+    var made = text(translated).flatMap { Self.compile($0, isHungarian: locale.isHungarian) }
     if made == nil {
       made = text(english).flatMap { Self.compile($0) } ?? Entry(plain: "?")
       made?.isEnglish = true
@@ -72,11 +72,12 @@ public final class Strings: Sendable {
     return entry
   }
 
-  private static func compile(_ pattern: String) -> Entry? {
+  private static func compile(_ pattern: String, isHungarian: Bool = false) -> Entry? {
     guard pattern.contains(where: { $0 == "{" || $0 == "<" || $0 == "'" }) else { return Entry(plain: pattern) }
     var tags: [String] = []
     // Tags become private-use characters before formatting, so text in an argument can never be read as one.
-    let marked = unmark(pattern).replacing(/<(\/?)([A-Za-z][A-Za-z0-9_-]*)>/) { match in
+    let own = isHungarian ? HungarianArticle.mark(unmark(pattern)) : unmark(pattern)
+    let marked = own.replacing(/<(\/?)([A-Za-z][A-Za-z0-9_-]*)>/) { match in
       let name = String(match.2)
       let index = tags.firstIndex(of: name) ?? { tags.append(name); return tags.count - 1 }()
       let base = match.1.isEmpty ? open : close
@@ -116,7 +117,7 @@ public final class Strings: Sendable {
 
   private static let open: UInt32 = 0xE100
   private static let close: UInt32 = 0xE200
-  private static let end: UInt32 = 0xE2FF
+  private static let end = HungarianArticle.large
 }
 
 /// The locales the app ships and their strings.
@@ -160,6 +161,7 @@ public struct AppLocale: Hashable, Sendable {
 
   public var locale: Locale { Locale(identifier: tag) }
   public static let english = AppLocale("en")
+  var isHungarian: Bool { tag == "hu" }
 
   /// By script, or by the languages that are written right to left without naming one.
   public var isRightToLeft: Bool {

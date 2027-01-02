@@ -1,0 +1,684 @@
+{
+  "cases": [
+    {
+      "id": "[fixture-only] numbers read as egy, öt, ötven, ezer, millió take az",
+      "steps": [
+        {
+          "expected": "az",
+          "fn": "article",
+          "input": {
+            "next": "1 fotó"
+          }
+        },
+        {
+          "expected": "az",
+          "fn": "article",
+          "input": {
+            "next": "5 fotó"
+          }
+        },
+        {
+          "expected": "az",
+          "fn": "article",
+          "input": {
+            "next": "50 fotó"
+          }
+        },
+        {
+          "expected": "az",
+          "fn": "article",
+          "input": {
+            "next": "59"
+          }
+        },
+        {
+          "expected": "az",
+          "fn": "article",
+          "input": {
+            "next": "500"
+          }
+        },
+        {
+          "expected": "az",
+          "fn": "article",
+          "input": {
+            "next": "1000"
+          }
+        },
+        {
+          "expected": "az",
+          "fn": "article",
+          "input": {
+            "next": "1001 fotó"
+          }
+        },
+        {
+          "expected": "az",
+          "fn": "article",
+          "input": {
+            "next": "1999"
+          }
+        },
+        {
+          "expected": "az",
+          "fn": "article",
+          "input": {
+            "next": "5847"
+          }
+        },
+        {
+          "expected": "az",
+          "fn": "article",
+          "input": {
+            "next": "50\u00a0000"
+          }
+        },
+        {
+          "expected": "az",
+          "fn": "article",
+          "input": {
+            "next": "500\u00a0000"
+          }
+        },
+        {
+          "expected": "az",
+          "fn": "article",
+          "input": {
+            "next": "1\u00a0000\u00a0000"
+          }
+        },
+        {
+          "expected": "az",
+          "fn": "article",
+          "input": {
+            "next": "5\u00a0000\u00a0000"
+          }
+        },
+        {
+          "expected": "az",
+          "fn": "article",
+          "input": {
+            "next": "1\u00a0000\u00a0000\u00a0000"
+          }
+        }
+      ],
+      "tags": []
+    },
+    {
+      "id": "[fixture-only] other numbers take a",
+      "steps": [
+        {
+          "expected": "a",
+          "fn": "article",
+          "input": {
+            "next": "0 fotó"
+          }
+        },
+        {
+          "expected": "a",
+          "fn": "article",
+          "input": {
+            "next": "2 fotó"
+          }
+        },
+        {
+          "expected": "a",
+          "fn": "article",
+          "input": {
+            "next": "3"
+          }
+        },
+        {
+          "expected": "a",
+          "fn": "article",
+          "input": {
+            "next": "4"
+          }
+        },
+        {
+          "expected": "a",
+          "fn": "article",
+          "input": {
+            "next": "6"
+          }
+        },
+        {
+          "expected": "a",
+          "fn": "article",
+          "input": {
+            "next": "10"
+          }
+        },
+        {
+          "expected": "a",
+          "fn": "article",
+          "input": {
+            "next": "11"
+          }
+        },
+        {
+          "expected": "a",
+          "fn": "article",
+          "input": {
+            "next": "15 fotó"
+          }
+        },
+        {
+          "expected": "a",
+          "fn": "article",
+          "input": {
+            "next": "19"
+          }
+        },
+        {
+          "expected": "a",
+          "fn": "article",
+          "input": {
+            "next": "100"
+          }
+        },
+        {
+          "expected": "a",
+          "fn": "article",
+          "input": {
+            "next": "132 fotó"
+          }
+        },
+        {
+          "expected": "a",
+          "fn": "article",
+          "input": {
+            "next": "199"
+          }
+        },
+        {
+          "expected": "a",
+          "fn": "article",
+          "input": {
+            "next": "999"
+          }
+        },
+        {
+          "expected": "a",
+          "fn": "article",
+          "input": {
+            "next": "2026"
+          }
+        },
+        {
+          "expected": "a",
+          "fn": "article",
+          "input": {
+            "next": "10\u00a0000"
+          }
+        },
+        {
+          "expected": "a",
+          "fn": "article",
+          "input": {
+            "next": "12\u00a0480 fotó"
+          }
+        },
+        {
+          "expected": "a",
+          "fn": "article",
+          "input": {
+            "next": "100\u00a0000"
+          }
+        },
+        {
+          "expected": "a",
+          "fn": "article",
+          "input": {
+            "next": "10\u00a0000\u00a0000"
+          }
+        },
+        {
+          "expected": "a",
+          "fn": "article",
+          "input": {
+            "next": "150\u00a0000\u00a0000"
+          }
+        }
+      ],
+      "tags": []
+    },
+    {
+      "id": "[fixture-only] the marks between groups of digits",
+      "steps": [
+        {
+          "expected": "az",
+          "fn": "article",
+          "input": {
+            "next": "1\u202f200 fotó"
+          }
+        },
+        {
+          "expected": "az",
+          "fn": "article",
+          "input": {
+            "next": "1 200 fotó"
+          }
+        },
+        {
+          "expected": "a",
+          "fn": "article",
+          "input": {
+            "next": "10\u202f000"
+          }
+        },
+        {
+          "expected": "a",
+          "fn": "article",
+          "input": {
+            "next": "10 000"
+          }
+        },
+        {
+          "expected": "az",
+          "fn": "article",
+          "input": {
+            "next": "1 20"
+          }
+        },
+        {
+          "expected": "a",
+          "fn": "article",
+          "input": {
+            "next": "10 5"
+          }
+        },
+        {
+          "expected": "a",
+          "fn": "article",
+          "input": {
+            "next": "10 5000"
+          }
+        }
+      ],
+      "tags": []
+    },
+    {
+      "id": "[fixture-only] only the whole part counts, and a sign is read first",
+      "steps": [
+        {
+          "expected": "az",
+          "fn": "article",
+          "input": {
+            "next": "1,5 GB"
+          }
+        },
+        {
+          "expected": "a",
+          "fn": "article",
+          "input": {
+            "next": "0,5 GB"
+          }
+        },
+        {
+          "expected": "a",
+          "fn": "article",
+          "input": {
+            "next": "12,5 GB"
+          }
+        },
+        {
+          "expected": "az",
+          "fn": "article",
+          "input": {
+            "next": "5,1 GB"
+          }
+        },
+        {
+          "expected": "a",
+          "fn": "article",
+          "input": {
+            "next": "2026.12.31."
+          }
+        },
+        {
+          "expected": "az",
+          "fn": "article",
+          "input": {
+            "next": "1. oldal"
+          }
+        },
+        {
+          "expected": "a",
+          "fn": "article",
+          "input": {
+            "next": "-5 fok"
+          }
+        },
+        {
+          "expected": "a",
+          "fn": "article",
+          "input": {
+            "next": "\u22121 fok"
+          }
+        },
+        {
+          "expected": "a",
+          "fn": "article",
+          "input": {
+            "next": "+5 fok"
+          }
+        }
+      ],
+      "tags": []
+    },
+    {
+      "id": "[fixture-only] a word goes by its first letter",
+      "steps": [
+        {
+          "expected": "az",
+          "fn": "article",
+          "input": {
+            "next": "Anna"
+          }
+        },
+        {
+          "expected": "a",
+          "fn": "article",
+          "input": {
+            "next": "Béla"
+          }
+        },
+        {
+          "expected": "az",
+          "fn": "article",
+          "input": {
+            "next": "Élményeink"
+          }
+        },
+        {
+          "expected": "az",
+          "fn": "article",
+          "input": {
+            "next": "Ödön"
+          }
+        },
+        {
+          "expected": "az",
+          "fn": "article",
+          "input": {
+            "next": "ősz"
+          }
+        },
+        {
+          "expected": "az",
+          "fn": "article",
+          "input": {
+            "next": "Úti képek"
+          }
+        },
+        {
+          "expected": "az",
+          "fn": "article",
+          "input": {
+            "next": "űr"
+          }
+        },
+        {
+          "expected": "az",
+          "fn": "article",
+          "input": {
+            "next": "ismerősök"
+          }
+        },
+        {
+          "expected": "az",
+          "fn": "article",
+          "input": {
+            "next": "Olaszország"
+          }
+        },
+        {
+          "expected": "a",
+          "fn": "article",
+          "input": {
+            "next": "Zoli"
+          }
+        },
+        {
+          "expected": "a",
+          "fn": "article",
+          "input": {
+            "next": "Yvonne"
+          }
+        },
+        {
+          "expected": "a",
+          "fn": "article",
+          "input": {
+            "next": "nyaralás"
+          }
+        }
+      ],
+      "tags": []
+    },
+    {
+      "id": "[fixture-only] letters of other languages written in the Latin script",
+      "steps": [
+        {
+          "expected": "az",
+          "fn": "article",
+          "input": {
+            "next": "Åland"
+          }
+        },
+        {
+          "expected": "az",
+          "fn": "article",
+          "input": {
+            "next": "Øresund"
+          }
+        },
+        {
+          "expected": "az",
+          "fn": "article",
+          "input": {
+            "next": "Ærø"
+          }
+        },
+        {
+          "expected": "a",
+          "fn": "article",
+          "input": {
+            "next": "Łódź"
+          }
+        },
+        {
+          "expected": "a",
+          "fn": "article",
+          "input": {
+            "next": "Şirince"
+          }
+        },
+        {
+          "expected": "a",
+          "fn": "article",
+          "input": {
+            "next": "Çeşme"
+          }
+        },
+        {
+          "expected": "az",
+          "fn": "article",
+          "input": {
+            "next": "Ẽ"
+          }
+        }
+      ],
+      "tags": []
+    },
+    {
+      "id": "[fixture-only] a letter and its accent as two characters",
+      "steps": [
+        {
+          "expected": "az",
+          "fn": "article",
+          "input": {
+            "next": "E\u0301lmények"
+          }
+        },
+        {
+          "expected": "a",
+          "fn": "article",
+          "input": {
+            "next": "S\u0327irince"
+          }
+        }
+      ],
+      "tags": []
+    },
+    {
+      "id": "[fixture-only] quotes, brackets, symbols and pictures before it are passed over",
+      "steps": [
+        {
+          "expected": "az",
+          "fn": "article",
+          "input": {
+            "next": "„Erdély”"
+          }
+        },
+        {
+          "expected": "a",
+          "fn": "article",
+          "input": {
+            "next": "„Balaton”"
+          }
+        },
+        {
+          "expected": "az",
+          "fn": "article",
+          "input": {
+            "next": "\"Anna\""
+          }
+        },
+        {
+          "expected": "a",
+          "fn": "article",
+          "input": {
+            "next": "»Zürich«"
+          }
+        },
+        {
+          "expected": "az",
+          "fn": "article",
+          "input": {
+            "next": "(egyéb)"
+          }
+        },
+        {
+          "expected": "az",
+          "fn": "article",
+          "input": {
+            "next": " Anna"
+          }
+        },
+        {
+          "expected": "a",
+          "fn": "article",
+          "input": {
+            "next": "🏖 Nyaralás"
+          }
+        },
+        {
+          "expected": "az",
+          "fn": "article",
+          "input": {
+            "next": "🌋 Etna"
+          }
+        },
+        {
+          "expected": "az",
+          "fn": "article",
+          "input": {
+            "next": "#1"
+          }
+        },
+        {
+          "expected": "az",
+          "fn": "article",
+          "input": {
+            "next": "„5 nap”"
+          }
+        }
+      ],
+      "tags": []
+    },
+    {
+      "id": "[fixture-only] an empty name leaves it to the word after it",
+      "steps": [
+        {
+          "expected": "az",
+          "fn": "article",
+          "input": {
+            "next": "„” albumhoz"
+          }
+        },
+        {
+          "expected": "a",
+          "fn": "article",
+          "input": {
+            "next": " térhez"
+          }
+        }
+      ],
+      "tags": []
+    },
+    {
+      "id": "[fixture-only] nothing to go by",
+      "steps": [
+        {
+          "expected": null,
+          "fn": "article",
+          "input": {
+            "next": ""
+          }
+        },
+        {
+          "expected": null,
+          "fn": "article",
+          "input": {
+            "next": "🏖"
+          }
+        },
+        {
+          "expected": null,
+          "fn": "article",
+          "input": {
+            "next": "„”"
+          }
+        },
+        {
+          "expected": null,
+          "fn": "article",
+          "input": {
+            "next": "Москва"
+          }
+        },
+        {
+          "expected": null,
+          "fn": "article",
+          "input": {
+            "next": "東京"
+          }
+        },
+        {
+          "expected": null,
+          "fn": "article",
+          "input": {
+            "next": "Αθήνα"
+          }
+        }
+      ],
+      "tags": []
+    }
+  ],
+  "format": 1,
+  "notes": "The Hungarian article before what stands in `next`: a or az, as it is said; null when it cannot be told, and the text keeps a(z). The groups of a number are divided by U+00A0 or U+202F.",
+  "source": "specs/2026-12-31-hungarian-article-design.md",
+  "suite": "hungarian_article"
+}

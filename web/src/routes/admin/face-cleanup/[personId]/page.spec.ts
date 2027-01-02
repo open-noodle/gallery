@@ -10,6 +10,7 @@ import {
   type FaceRepairPersonFacesDto,
 } from '@immich/sdk';
 import { ConfirmModal, modalManager, toastManager } from '@immich/ui';
+import { addMessages, locale } from 'svelte-i18n';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import { page, userEvent } from 'vitest/browser';
@@ -1382,6 +1383,31 @@ describe('+page.svelte (face-cleanup review — Model B)', () => {
           ),
         ).toBe(true),
       );
+    });
+
+    it('says the Hungarian article of its number', async () => {
+      vi.mocked(getFaceRepairClusterFaces).mockResolvedValue({
+        faces: [{ assetFaceId: 'rest-1' }, { assetFaceId: 'rest-2' }],
+        total: 2,
+        hasMore: false,
+      } as unknown as FaceRepairClusterFacesResponseDto);
+      showModal.mockResolvedValueOnce(false);
+      addMessages('hu', {
+        admin: { face_cleanup_review_move_entire_confirm_body: 'Mind a(z) {count} arc átkerül ide: {owner}' },
+      });
+      await locale.set('hu');
+
+      await render(Page, { props: { data: makePageData() } });
+      await vi.waitFor(() => expect(page.getByTestId('move-entire-btn').element()).toBeEnabled());
+      await userEvent.click(page.getByTestId('move-entire-btn').element());
+
+      await vi.waitFor(() =>
+        expect(showModal).toHaveBeenCalledWith(
+          ConfirmModal,
+          expect.objectContaining({ prompt: expect.stringMatching(/^Mind az 5 arc átkerül ide: /) }),
+        ),
+      );
+      await locale.set('dev');
     });
   });
 
