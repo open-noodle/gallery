@@ -24,13 +24,19 @@
   const rootClass = $derived(
     twMerge(
       'inline-flex items-center gap-1 rounded-full bg-white/95 p-1 ring-1 ring-black/10 dark:bg-immich-dark-gray dark:ring-white/10',
-      variant === 'floating' && 'shadow-xl',
+      variant === 'floating' && 'h-11 min-w-0 shadow-xl',
       className,
     ),
   );
 
-  const buttonClass =
-    'rounded-full px-3 py-1 text-sm font-medium text-gray-600 transition hover:bg-gray-100 hover:text-gray-900 aria-pressed:bg-immich-primary aria-pressed:text-white disabled:cursor-not-allowed disabled:opacity-60 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-white';
+  const buttonClass = $derived(
+    twMerge(
+      'rounded-full px-3 py-1 text-sm font-medium text-gray-600 transition hover:bg-gray-100 hover:text-gray-900 disabled:cursor-not-allowed disabled:opacity-60 aria-pressed:bg-immich-primary aria-pressed:text-white dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-white',
+      // The size of the round buttons beside it; a very narrow phone keeps the small text. Labels too long for
+      // the window are cut rather than pushing those buttons off the screen.
+      variant === 'floating' && 'h-full min-w-0 truncate min-[360px]:text-base',
+    ),
+  );
 
   const getModeIndex = (mode: TimelineGrouping) => modes.findIndex((item) => item.grouping === mode);
 

@@ -303,6 +303,7 @@
   controller={filtered}
   chrome={viewMode === 'view'}
   testId="discovery-timeline"
+  reserveFilters
   searchResults={{ space: { id: space.id, canWrite: isEditor }, isShared: true, onScroll: handleSurfaceScroll }}
 >
   <Timeline

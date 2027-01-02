@@ -195,6 +195,11 @@ beforeAll(() => {
   });
 });
 
+// These pages expect the filter panel beside the photos, as on a computer: the test browser is phone-wide (414 px).
+beforeEach(async () => {
+  await page.viewport(1280, 900);
+});
+
 describe('Spaces person detail page', () => {
   beforeEach(() => {
     vi.resetAllMocks();

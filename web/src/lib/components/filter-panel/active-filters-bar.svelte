@@ -259,6 +259,16 @@
     return result;
   });
 
+  // A mouse wheel turns one way only: over a row that is cut off, it scrolls the row.
+  function scrollSideways(event: WheelEvent & { currentTarget: HTMLElement }) {
+    const row = event.currentTarget;
+    if (row.scrollWidth <= row.clientWidth || Math.abs(event.deltaY) <= Math.abs(event.deltaX)) {
+      return;
+    }
+    event.preventDefault();
+    row.scrollLeft += getComputedStyle(row).direction === 'rtl' ? -event.deltaY : event.deltaY;
+  }
+
   let hasActiveFilters = $derived(chips.length > 0 || searchQuery.trim().length > 0);
   let showAddAll = $derived(!!onAddAllToCollection && hasActiveFilters && resultCount !== undefined && resultCount > 0);
   let countShown = $derived(showCount && resultCount !== undefined);
@@ -286,29 +296,39 @@
 {/snippet}
 
 <div
-  class="flex flex-col gap-1.5 sm:flex-row sm:flex-wrap sm:items-center sm:gap-2 {embedded
-    ? ''
-    : 'border-b border-gray-200/60 px-4 py-2.5 dark:border-white/10'}"
+  class="@container/filters flex scrollbar-hidden items-center gap-2 max-sm:overflow-x-auto {embedded
+    ? 'max-sm:ps-2'
+    : 'border-b border-gray-200/60 px-4 py-2.5 max-sm:ps-2 max-sm:pe-0 dark:border-white/10'} max-sm:after:w-2 max-sm:after:shrink-0 max-sm:after:content-['']"
   data-testid="active-filters-bar"
 >
   <!--
-    Below `sm` the chips are one horizontally-scrollable row with the actions underneath, so the bar
-    is a fixed two rows however many filters are on. It used to wrap to roughly a row per chip, and
-    on a phone that ate the screen the search results were supposed to be using (#1028): four rows
-    for a single search chip, six once a few filters were added.
+    One row at every width. Below `sm` it scrolls sideways as a whole: the count, the chips, then the actions
+    (`contents` dissolves the chip wrapper). It used to be a scrolling row of chips with the actions under it,
+    and before that one row per chip (#1028).
 
-    `sm:contents` dissolves this wrapper from `sm` up, leaving every desktop viewport with exactly
-    the single wrapping row it has always had.
+    From `sm` up only the chips scroll and the actions stand at the end: a second row was out of line with the
+    Years / Months / All pill and moved the photos down.
   -->
-  <div class="flex scrollbar-hidden items-center gap-2 overflow-x-auto pe-1 sm:contents">
+  <div
+    class="min-w-0 scrollbar-hidden items-center gap-2 overflow-x-auto pe-1 max-sm:contents sm:-my-1 sm:flex sm:flex-1 sm:py-1"
+    data-testid="active-filters-chips"
+    onwheel={scrollSideways}
+  >
     {#if countShown}
-      <span class="shrink-0 text-xs font-medium text-gray-500 dark:text-gray-400" data-testid="result-count">
+      <!-- Where there is no room for the count and a chip, the chip wins. -->
+      <span
+        class="shrink-0 text-xs font-medium text-gray-500 sm:@max-xs/filters:sr-only dark:text-gray-400"
+        data-testid="result-count"
+      >
         {$t('filter_result_count', { values: { count: resultCount ?? 0 } })}
       </span>
     {/if}
 
     {#if showCountSeparator}
-      <span class="size-1 shrink-0 rounded-full bg-gray-400/60 dark:bg-gray-500/60" aria-hidden="true"></span>
+      <span
+        class="size-1 shrink-0 rounded-full bg-gray-400/60 sm:@max-xs/filters:hidden dark:bg-gray-500/60"
+        aria-hidden="true"
+      ></span>
     {/if}
 
     {#if searchQuery.trim()}
@@ -357,22 +377,24 @@
   </div>
 
   {#if showAddAll || hasActiveFilters}
-    <!-- `sm:ms-auto` reproduces the `ml-auto` these two buttons used to carry individually: from
-         `sm` up the chips are siblings again, so pushing the group right right-aligns the actions
-         exactly as before. -->
-    <div class="flex items-center gap-2 sm:ms-auto">
+    <!-- From `sm` up always in view: the chips scroll beside them. -->
+    <div class="flex shrink-0 items-center gap-2">
       {#if showAddAll}
         <button
           type="button"
-          class="inline-flex min-w-0 items-center gap-1.5 rounded-full bg-immich-primary/10 py-1 ps-2.5 pe-3.5 text-xs font-semibold text-immich-primary transition-colors hover:bg-immich-primary/16 dark:bg-immich-dark-primary/10 dark:text-immich-dark-primary dark:hover:bg-immich-dark-primary/20"
+          class="inline-flex min-w-0 items-center gap-1.5 rounded-full bg-immich-primary/10 py-1 ps-2.5 pe-3.5 text-xs font-semibold text-immich-primary transition-colors hover:bg-immich-primary/16 sm:@max-3xl/filters:pe-2.5 dark:bg-immich-dark-primary/10 dark:text-immich-dark-primary dark:hover:bg-immich-dark-primary/20"
           onclick={() => onAddAllToCollection?.()}
+          title={$t('add_all_search_results', { values: { count: resultCount ?? 0 } })}
           data-testid="add-all-to-collection"
         >
           <Icon icon={mdiPlus} size="15" class="shrink-0" />
           <!-- Truncated rather than swapped for a shorter string: the accessible name then stays
                the full label at every width, so what a screen reader announces still matches what
-               is on screen (WCAG 2.5.3). -->
-          <span class="truncate">{$t('add_all_search_results', { values: { count: resultCount ?? 0 } })}</span>
+               is on screen (WCAG 2.5.3). Beside the chips in a narrow bar only the plus shows, and
+               the label stays for screen readers. -->
+          <span class="truncate sm:@max-3xl/filters:sr-only">
+            {$t('add_all_search_results', { values: { count: resultCount ?? 0 } })}
+          </span>
         </button>
       {/if}
 

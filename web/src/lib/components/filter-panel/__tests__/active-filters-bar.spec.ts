@@ -1010,4 +1010,43 @@ describe('ActiveFiltersBar', () => {
     expect(standaloneResult.getByTestId('active-filters-bar').element().className).toContain('border-b');
     expect(standaloneResult.getByTestId('active-filters-bar').element().className).toContain('px-4');
   });
+
+  it('turns the mouse wheel into a sideways scroll only when the chips are cut off', async () => {
+    const filters = createFilterState();
+    filters.country = 'Germany';
+    const screen = await render(ActiveFiltersBar, {
+      props: { filters, onRemoveFilter: () => {}, onClearAll: () => {} },
+    });
+    const row = screen.getByTestId('active-filters-chips').element() as HTMLElement;
+    row.style.cssText = 'display: flex; overflow-x: auto; width: 400px';
+    const wheel = () => {
+      const event = new WheelEvent('wheel', { deltaY: 10, bubbles: true, cancelable: true });
+      row.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    expect(wheel()).toBe(false);
+    expect(row.scrollLeft).toBe(0);
+
+    row.style.width = '40px';
+    expect(wheel()).toBe(true);
+    expect(row.scrollLeft).toBe(10);
+  });
+});
+
+describe('ActiveFiltersBar on a phone', () => {
+  it('keeps the count, the chips and Clear all in one scrolling row', async () => {
+    const filters = createFilterState();
+    filters.country = 'France';
+    filters.make = 'Canon';
+    const screen = await render(ActiveFiltersBar, {
+      props: { filters, resultCount: 12, onRemoveFilter: () => {}, onClearAll: () => {} },
+    });
+    const bar = screen.getByTestId('active-filters-bar').element();
+    // One nowrap row that scrolls sideways as a whole below `sm`.
+    expect(bar.classList).toContain('max-sm:overflow-x-auto');
+    expect(bar.classList).not.toContain('flex-col');
+    // The actions are in that same row, not under it.
+    expect(bar.contains(screen.getByTestId('clear-all-btn').element())).toBe(true);
+    expect(bar.contains(screen.getByTestId('result-count').element())).toBe(true);
+  });
 });

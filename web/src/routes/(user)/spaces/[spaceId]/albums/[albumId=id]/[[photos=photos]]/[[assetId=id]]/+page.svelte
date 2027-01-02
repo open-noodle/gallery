@@ -4,8 +4,12 @@
   import AlbumSummary from '#lib/components/album-page/AlbumSummary.svelte';
   import AlbumTitle from '#lib/components/album-page/AlbumTitle.svelte';
   import ActiveFiltersBar from '#lib/components/filter-panel/active-filters-bar.svelte';
+  import FilterDrawer from '#lib/components/filter-panel/filter-drawer.svelte';
   import FilterPanel from '#lib/components/filter-panel/filter-panel.svelte';
   import FilterToggleButton from '#lib/components/filter-panel/filter-toggle-button.svelte';
+  import { PhoneBar, setPhoneBar } from '#lib/components/filter-panel/phone-bar.svelte.ts';
+  import PhoneFloatingBar from '#lib/components/filter-panel/phone-floating-bar.svelte';
+  import { usePhoneViewport } from '#lib/components/filter-panel/phone-viewport.svelte.ts';
   import UserPageLayout from '#lib/components/layouts/UserPageLayout.svelte';
   import ScopedSearchButton from '#lib/components/search/scoped-search-button.svelte';
   import SmartSearchResults from '#lib/components/search/smart-search-results.svelte';
@@ -135,6 +139,41 @@
 
   const pickerTotal = $derived(pickerTimelineManager?.assetCount ?? 0);
   const pickerHasMonths = $derived((pickerTimelineManager?.months?.length ?? 0) > 0);
+  // On a phone the filter panel opens over the page (the same drawer as everywhere), from its button; whether it
+  // is open is kept here, not in the desktop's saved "collapsed" preference, which cannot open it by itself.
+  const phone = usePhoneViewport();
+  let phoneOpen = $state(false);
+  let pickerCollapsed = $state<boolean>();
+  $effect(() => {
+    if (!phone.current) {
+      phoneOpen = false;
+    }
+  });
+  $effect(() => {
+    void mode;
+    phoneOpen = false;
+  });
+  // The phone's floating bar takes the filter button (the row above keeps it from 640 px up).
+  const phoneBar = new PhoneBar(() => ({
+    filters:
+      mode === 'browse' && !browseEmpty && !assetMultiSelectManager.selectionActive
+        ? { active: filtered.activeFilterCount > 0, onOpen: () => (phoneOpen = true) }
+        : undefined,
+  }));
+  setPhoneBar(phoneBar);
+  // The count of text results comes with the panel's facets. On a phone the closed panel is not there to ask.
+  $effect(() => {
+    void $lang;
+    if (phone.current && filtered.showSearchResults) {
+      void filtered.loadSmartFacets(filtered.filters);
+    }
+  });
+  const closeOnCollapse = (collapsed: boolean | undefined) => {
+    if (collapsed) {
+      phoneOpen = false;
+    }
+  };
+
   const isPickerEmpty = $derived(
     pickerTimelineManager?.isInitialized && !pickerHasMonths && pickerTotal === 0 && picker.activeCount === 0,
   );
@@ -306,34 +345,48 @@
 
   {#if mode === 'browse'}
     <div class="flex h-full">
-      {#if !assetMultiSelectManager.selectionActive}
-        <!-- Keyed on the search too: switching between browse and query mode swaps the whole
-             suggestions provider, so the panel has to re-run it rather than keep browse facets. -->
-        {#key filtered.showSearchResults ? `${filtered.panelKey}:${$lang}` : filtered.panelKey}
-          <FilterPanel
-            config={filtered.panelConfig}
-            bind:filters={filtered.filters}
-            bind:collapsed={filtered.filterCollapsed}
-            externalToggle
-            timeBuckets={filtered.panelTimeBuckets}
-            storageKey={filtered.storageKey}
-            hidden={filtered.isTimelineEmpty}
-            personNames={filtered.personNames}
-            tagNames={filtered.tagNames}
-            onFiltersChange={filtered.onFiltersChange}
-          />
-        {/key}
+      {#if !assetMultiSelectManager.selectionActive && (!phone.current || phoneOpen)}
+        {#snippet browsePanel(drawer: boolean)}
+          <!-- Keyed on the search too: switching between browse and query mode swaps the whole
+               suggestions provider, so the panel has to re-run it rather than keep browse facets. -->
+          {#key filtered.showSearchResults ? `${filtered.panelKey}:${$lang}` : filtered.panelKey}
+            <FilterPanel
+              config={filtered.panelConfig}
+              bind:filters={filtered.filters}
+              bind:collapsed={
+                () => !drawer && filtered.filterCollapsed,
+                (v) => (drawer ? closeOnCollapse(v) : (filtered.filterCollapsed = v))
+              }
+              persistCollapsed={!drawer}
+              externalToggle
+              timeBuckets={filtered.panelTimeBuckets}
+              storageKey={filtered.storageKey}
+              hidden={filtered.isTimelineEmpty}
+              personNames={filtered.personNames}
+              tagNames={filtered.tagNames}
+              onFiltersChange={filtered.onFiltersChange}
+            />
+          {/key}
+        {/snippet}
+        {#if phone.current}
+          <FilterDrawer onClose={() => (phoneOpen = false)}>
+            {@render browsePanel(true)}
+          </FilterDrawer>
+        {:else}
+          {@render browsePanel(false)}
+        {/if}
       {/if}
 
       <div class="flex flex-1 flex-col overflow-hidden pl-2">
         {#if !assetMultiSelectManager.selectionActive}
           <div
-            class="mb-2 shrink-0 items-center gap-2 bg-transparent py-2 pe-4 dark:bg-transparent {filtered.filterCollapsed &&
+            class="mb-2 shrink-0 items-center gap-2 bg-transparent py-2 pe-4 dark:bg-transparent {!phone.current &&
+            filtered.filterCollapsed &&
             !browseEmpty
               ? 'flex ps-2'
               : 'hidden ps-4 md:flex'}"
           >
-            {#if filtered.filterCollapsed && !browseEmpty}
+            {#if !phone.current && filtered.filterCollapsed && !browseEmpty}
               <!-- Visible at EVERY viewport: the panel's own collapse control has no breakpoint gate,
                    so the reopen affordance can't be desktop-only either (#752 launch review F3). -->
               <FilterToggleButton
@@ -353,8 +406,9 @@
         {/if}
 
         {#if filtered.hasActiveFilters}
-          <div class="mb-4 shrink-0">
+          <div class="mb-4 shrink-0 max-sm:-ms-2">
             <ActiveFiltersBar
+              embedded={phone.current}
               filters={filtered.filters}
               resultCount={filtered.resultCount}
               showCount={!filtered.showSearchResults}
@@ -367,9 +421,16 @@
               onAddAllToCollection={filtered.onAddAllToCollection}
             />
           </div>
+        {:else if phone.current}
+          <!-- The place of the row of chips, so that the title does not move when a filter is chosen. -->
+          <div class="mb-4 h-7 shrink-0" aria-hidden="true"></div>
         {/if}
 
         {#if filtered.showSearchResults}
+          <!-- Text results replace the timeline, and with it its floating bar: the bar stays, without the pill. -->
+          {#if !assetMultiSelectManager.selectionActive}
+            <PhoneFloatingBar />
+          {/if}
           <SmartSearchResults
             searchQuery={filtered.query}
             bind:isLoading={filtered.isLoading}
@@ -499,15 +560,29 @@
     -->
     <main class="relative h-dvh overflow-hidden pt-(--control-bar-height)" data-testid="add-photos-timeline-main">
       <div class="flex h-full">
-        {#key `space-album-picker-${album.id}`}
-          <FilterPanel
-            config={picker.config}
-            bind:filters={picker.filters}
-            timeBuckets={pickerTimeBuckets}
-            storageKey="gallery-filter-visible-sections-space-album-picker"
-            hidden={isPickerEmpty}
-          />
-        {/key}
+        {#snippet pickerPanel(drawer: boolean)}
+          {#key `space-album-picker-${album.id}`}
+            <FilterPanel
+              config={picker.config}
+              bind:filters={picker.filters}
+              bind:collapsed={
+                () => (drawer ? false : pickerCollapsed), (v) => (drawer ? closeOnCollapse(v) : (pickerCollapsed = v))
+              }
+              persistCollapsed={!drawer}
+              timeBuckets={pickerTimeBuckets}
+              storageKey="gallery-filter-visible-sections-space-album-picker"
+              hidden={isPickerEmpty}
+            />
+          {/key}
+        {/snippet}
+        {#if !phone.current}
+          {@render pickerPanel(false)}
+        {:else if phoneOpen}
+          <!-- Above the picker, which is itself a fixed overlay (z-40). -->
+          <FilterDrawer onClose={() => (phoneOpen = false)}>
+            {@render pickerPanel(true)}
+          </FilterDrawer>
+        {/if}
         <div class="flex flex-1 flex-col overflow-hidden px-2 md:px-6">
           {#if pickerCanUseSpace}
             <!-- Source switch: the picker has always browsed the caller's own photos, which meant
@@ -549,18 +624,23 @@
             </div>
           {/if}
 
-          {#if picker.activeCount > 0}
-            <div class="mb-4 shrink-0">
-              <ActiveFiltersBar
-                filters={picker.filters}
-                resultCount={pickerTotal}
-                personNames={picker.personNames}
-                tagNames={picker.tagNames}
-                onRemoveFilter={picker.onRemoveFilter}
-                onClearAll={picker.onClearAll}
-              />
-            </div>
-          {/if}
+          <div class={phone.current ? 'mb-4 flex shrink-0 items-center gap-1' : 'contents'}>
+            {#if phone.current && !isPickerEmpty}
+              <FilterToggleButton active={picker.activeCount > 0} onExpand={() => (phoneOpen = true)} />
+            {/if}
+            {#if picker.activeCount > 0}
+              <div class={phone.current ? 'min-w-0 flex-1' : 'mb-4 shrink-0'}>
+                <ActiveFiltersBar
+                  filters={picker.filters}
+                  resultCount={pickerTotal}
+                  personNames={picker.personNames}
+                  tagNames={picker.tagNames}
+                  onRemoveFilter={picker.onRemoveFilter}
+                  onClearAll={picker.onClearAll}
+                />
+              </div>
+            {/if}
+          </div>
 
           {#if showPickerFilteredEmpty}
             <FilteredEmptyState

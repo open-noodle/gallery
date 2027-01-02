@@ -200,6 +200,11 @@ async function renderPage({
   });
 }
 
+// These pages expect the filter panel beside the photos, as on a computer: the test browser is phone-wide (414 px).
+beforeEach(async () => {
+  await page.viewport(1280, 900);
+});
+
 describe('Person detail page', () => {
   beforeAll(() => {
     // The `dev` locale renders keys; give it the two plural strings the header counts use.

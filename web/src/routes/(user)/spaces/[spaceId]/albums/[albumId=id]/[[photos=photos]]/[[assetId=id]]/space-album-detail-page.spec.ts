@@ -30,6 +30,11 @@ import {
   setMockTimelineEmpty,
 } from './mock-timeline-state';
 
+// These pages expect the filter panel beside the photos, as on a computer: the test browser is phone-wide (414 px).
+beforeEach(async () => {
+  await page.viewport(1280, 900);
+});
+
 vi.mock('#lib/components/layouts/UserPageLayout.svelte', async () => {
   const { default: MockComponent } = await import('#lib/components/spaces/mock-user-page-layout.test-wrapper.svelte');
   return { default: MockComponent };

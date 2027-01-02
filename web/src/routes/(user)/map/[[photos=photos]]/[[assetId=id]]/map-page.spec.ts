@@ -346,17 +346,14 @@ describe('Map page query intersection', () => {
     await expect.element(toggle).toHaveAccessibleName();
   });
 
-  it('keeps the mobile filter overlay clear of the app chrome (#964)', async () => {
-    // `fixed inset-0` starts the drawer at the top of the viewport, which buries the filter
-    // panel's own header — the close button and the section menu — under the navigation bar.
+  it('covers the app chrome with the mobile filter overlay (#964)', async () => {
+    // Over the navigation bar, not under it: there it hid the panel's own header, the close button and the section menu.
     Object.defineProperty(globalThis, 'innerWidth', { configurable: true, value: 390 });
 
     await renderPage();
     await click(page.getByTestId('map-mobile-filter-toggle'));
 
-    const overlay = page.getByTestId('map-mobile-filter-overlay').element();
-    expect(overlay.className.split(/\s+/)).not.toContain('inset-0');
-    expect(overlay.className).toContain('top-(--navbar-height)');
+    expect(page.getByTestId('map-mobile-filter-overlay').element()).toHaveClass('fixed', 'inset-0', 'z-50');
   });
 
   it('renders the mobile filter overlay outside the page stacking context (#964)', async () => {
