@@ -389,11 +389,11 @@ describe(StorageMigrationService.name, () => {
       await sut.handleQueueAll({ ...baseJob, fileTypes });
 
       expect(mocks.storageMigration.streamOriginals).not.toHaveBeenCalled();
-      expect(mocks.storageMigration.streamAssetFiles).toHaveBeenCalledWith(
-        'toS3',
-        [AssetFileType.Thumbnail, AssetFileType.Preview],
-        undefined,
-      );
+      // one type after the other, so that the files of one photo, which wait for each other, are far apart in the queue
+      expect(mocks.storageMigration.streamAssetFiles.mock.calls).toEqual([
+        ['toS3', [AssetFileType.Thumbnail], undefined],
+        ['toS3', [AssetFileType.Preview], undefined],
+      ]);
       expect(mocks.storageMigration.streamDepthMaps).toHaveBeenCalledWith('toS3');
     });
   });
@@ -2028,6 +2028,50 @@ describe(`${StorageMigrationService.name} upload lock`, () => {
 
     expect(mocks.lock.lock).not.toHaveBeenCalled();
     expect(order).toEqual(['exists']);
+  });
+
+  // the lock of the jobs that make these files, see BackendMediaServer.lockImageFiles
+  describe('of the image files, where uploads go to S3', () => {
+    const imageJob = { ...job, entityType: 'assetFile' as const, entityId: 'file-1' };
+
+    beforeEach(() => {
+      vi.spyOn(StorageService, 'getWriteBackend').mockReturnValue(target as never);
+      mocks.assetFile.get.mockResolvedValue({ id: 'file-1', assetId: 'asset-1' } as never);
+    });
+
+    it.each([AssetFileType.Thumbnail, AssetFileType.Preview, AssetFileType.FullSize])(
+      'is taken for a %s before its first check and released at the end',
+      async (fileType) => {
+        await expect(sut.handleMigration({ ...imageJob, fileType })).resolves.toBe(JobStatus.Skipped);
+
+        expect(mocks.assetFile.get).toHaveBeenCalledWith('file-1');
+        expect(mocks.lock.lock).toHaveBeenCalledExactlyOnceWith('image-files:asset-1');
+        expect(order).toEqual(['lock', 'exists', 'dispose']);
+      },
+    );
+
+    it('is not taken for a file whose row is gone', async () => {
+      mocks.assetFile.get.mockResolvedValue(undefined);
+
+      await expect(sut.handleMigration({ ...imageJob, fileType: AssetFileType.Preview })).resolves.toBe(
+        JobStatus.Skipped,
+      );
+
+      expect(mocks.lock.lock).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      { entityType: 'asset' as const, fileType: 'original' },
+      { entityType: 'asset' as const, fileType: 'encodedVideo' },
+      { entityType: 'asset' as const, fileType: 'depthMap' },
+      { entityType: 'assetFile' as const, fileType: AssetFileType.Sidecar },
+      { entityType: 'person' as const, fileType: null },
+    ])('is not taken for any other file ($entityType $fileType)', async ({ entityType, fileType }) => {
+      await expect(sut.handleMigration({ ...imageJob, entityType, fileType })).resolves.toBe(JobStatus.Skipped);
+
+      expect(mocks.assetFile.get).not.toHaveBeenCalled();
+      expect(mocks.lock.lock).not.toHaveBeenCalledWith(expect.stringMatching(/^image-files:/));
+    });
   });
 });
 

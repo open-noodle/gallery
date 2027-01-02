@@ -24,7 +24,6 @@ import {
   VideoContainer,
 } from 'src/enum.js';
 import type { ImageAdjust } from 'src/gallery/dtos/image-adjust.dto.js';
-import { getRelativeEncodedVideoPath, getRelativePersonThumbnailPath } from 'src/gallery/utils/storage-keys.js';
 import { AssetJobRepository } from 'src/repositories/asset-job.repository.js';
 import { BoundingBox } from 'src/repositories/machine-learning.repository.js';
 import { EmbeddedImage } from 'src/repositories/media.repository.js';
@@ -172,6 +171,7 @@ export class MediaService extends BaseService {
     id,
     ...editJob
   }: JobOf<JobName.AssetEditThumbnailGeneration>): Promise<JobStatus> {
+    await using _lock = await this.backendMedia.lockImageFiles(id);
     const asset = await this.assetJobRepository.getForGenerateThumbnailJob(id);
     const config = await this.getConfig({ withCache: true });
 
@@ -221,6 +221,7 @@ export class MediaService extends BaseService {
 
   @OnJob({ name: JobName.AssetGenerateThumbnails, queue: QueueName.ThumbnailGeneration })
   async handleGenerateThumbnails({ id }: JobOf<JobName.AssetGenerateThumbnails>): Promise<JobStatus> {
+    await using _lock = await this.backendMedia.lockImageFiles(id);
     const asset = await this.assetJobRepository.getForGenerateThumbnailJob(id);
     const config = await this.getConfig({ withCache: true });
 
@@ -507,15 +508,10 @@ export class MediaService extends BaseService {
     };
 
     await this.mediaRepository.generateThumbnail(decoded, thumbnailOptions, thumbnailPath);
-
-    // Persist person thumbnail to S3 if needed
-    const { format } = image.thumbnail;
-    const relativeKey = getRelativePersonThumbnailPath({ ownerId, personGroupId }, format);
-    const finalPath = await this.backendMedia.persistFile(thumbnailPath, relativeKey, `image/${format}`);
-
-    await this.personRepository.update({ ownerId, personGroupId, thumbnailPath: finalPath });
+    const person = { ownerId, personGroupId };
+    const finalPath = await this.backendMedia.savePersonThumbnail(person, thumbnailPath, data.thumbnailPath);
     if (data.thumbnailPath && data.thumbnailPath !== thumbnailPath && data.thumbnailPath !== finalPath) {
-      await this.jobRepository.queue({ name: JobName.FileDelete, data: { files: [data.thumbnailPath] } });
+      await this.backendMedia.deleteFiles([data.thumbnailPath]);
     }
 
     return JobStatus.Success;
@@ -657,8 +653,8 @@ export class MediaService extends BaseService {
       const encodedVideo = getAssetFile(asset.files, AssetFileType.EncodedVideo, { isEdited: false });
       if (encodedVideo) {
         this.logger.log(`Transcoded video exists for asset ${asset.id}, but is no longer required. Deleting...`);
-        await this.jobRepository.queue({ name: JobName.FileDelete, data: { files: [encodedVideo.path] } });
         await this.assetRepository.deleteFiles([encodedVideo]);
+        await this.backendMedia.deleteFiles([encodedVideo.path]);
       } else {
         this.logger.verbose(`Asset ${asset.id} does not require transcoding based on current policy, skipping`);
       }
@@ -706,16 +702,7 @@ export class MediaService extends BaseService {
 
     this.logger.log(`Successfully encoded ${asset.id}`);
 
-    // Persist encoded video to S3 if needed
-    const relativeKey = getRelativeEncodedVideoPath(asset);
-    const finalPath = await this.backendMedia.persistFile(output, relativeKey, 'video/mp4');
-
-    await this.assetRepository.upsertFile({
-      assetId: asset.id,
-      type: AssetFileType.EncodedVideo,
-      path: finalPath,
-      isEdited: false,
-    });
+    await this.backendMedia.saveEncodedVideo(asset, output);
 
     return JobStatus.Success;
   }
@@ -889,7 +876,7 @@ export class MediaService extends BaseService {
     }
 
     if (pathsToDelete.length > 0) {
-      await this.jobRepository.queue({ name: JobName.FileDelete, data: { files: pathsToDelete } });
+      await this.backendMedia.deleteFiles(pathsToDelete);
     }
   }
 

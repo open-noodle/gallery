@@ -143,7 +143,7 @@ describe('Person thumbnail regenerated after a switch to S3, then migrated back 
 
     expect(row.thumbnailPath).toBe(key());
     expect(bucket.get(key())?.toString()).toBe('new thumbnail');
-    // persistFile has already unlinked the local file, and a migration to disk names the same path again
+    // the job has already deleted the local file itself, and a migration to disk names the same path again
     expect(disk.has(localPath())).toBe(false);
     expect(deleted).not.toContain(StorageCore.getPersonThumbnailPath({ ownerId, personGroupId }, ImageFormat.Webp));
   });

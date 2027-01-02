@@ -6,19 +6,22 @@ import { createReadStream } from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
+import type { Readable } from 'node:stream';
 import { DiskStorageBackend, isDiskPath } from 'src/backends/disk-storage.backend.js';
 import { FACE_THUMBNAIL_SIZE, THUMBNAIL_DECODING_TIER } from 'src/constants.js';
 import { StorageCore, ThumbnailPathEntity } from 'src/cores/storage.core.js';
-import { AssetFace } from 'src/database.js';
+import { AssetFace, AssetFile } from 'src/database.js';
 import { SystemConfig } from 'src/dtos/config.dto.js';
 import { AssetEditAction, type CropParameters } from 'src/dtos/editing.dto.js';
-import { AssetFileType, AssetType, CacheControl, ImageFormat, ImmichHeader, StorageFolder } from 'src/enum.js';
+import { AssetFileType, AssetType, CacheControl, ImageFormat, ImmichHeader, JobName, StorageFolder } from 'src/enum.js';
 import type { GalleryAssetRepository } from 'src/gallery/repositories/gallery-asset.repository.js';
 import type { VideoFaceRepository } from 'src/gallery/repositories/video-face.repository.js';
 import { toS3Key } from 'src/gallery/utils/s3-key.js';
 import {
+  getRelativeEncodedVideoPath,
   getRelativeImagePath,
   getRelativeNestedPath,
+  getRelativePersonThumbnailPath,
   getRelativeProfileImagePath,
 } from 'src/gallery/utils/storage-keys.js';
 import { widenSmallFace } from 'src/gallery/utils/video-faces.js';
@@ -29,9 +32,11 @@ import type { LockRepository } from 'src/repositories/lock.repository.js';
 import { LoggingRepository } from 'src/repositories/logging.repository.js';
 import type { BoundingBox } from 'src/repositories/machine-learning.repository.js';
 import { MediaRepository } from 'src/repositories/media.repository.js';
+import type { PersonId, PersonRepository } from 'src/repositories/person.repository.js';
+import type { StorageMigrationRepository } from 'src/repositories/storage-migration.repository.js';
 import { StorageRepository } from 'src/repositories/storage.repository.js';
 import type { GenerateThumbnailOptions, ImageDimensions, UploadFile } from 'src/types.js';
-import { getAssetFiles } from 'src/utils/asset.util.js';
+import { getAssetFile, getAssetFiles } from 'src/utils/asset.util.js';
 import {
   ContentDisposition,
   ImmichFileResponse,
@@ -68,10 +73,10 @@ const sendsHeaderCredential = () => {
 };
 
 /** The number of bytes read from a local file up to its end, or undefined when that fails. */
-const readSize = async (path: string): Promise<number | undefined> => {
+const readSize = async (file: Readable): Promise<number | undefined> => {
   let size = 0;
   try {
-    for await (const chunk of createReadStream(path)) {
+    for await (const chunk of file) {
       size += chunk.length;
     }
   } catch {
@@ -94,6 +99,8 @@ type BackendMediaServerDependencies = {
   lockRepository: LockRepository;
   logger: LoggingRepository;
   mediaRepository: MediaRepository;
+  personRepository: PersonRepository;
+  storageMigrationRepository: StorageMigrationRepository;
   storageRepository: StorageRepository;
   videoFaceRepository: VideoFaceRepository;
   getConfig: (options: { withCache: boolean }) => Promise<SystemConfig>;
@@ -310,7 +317,7 @@ export class BackendMediaServer {
   }
 
   /** The configured write backend when it is not the disk: a locally written file then has to be uploaded to it. */
-  private async getRemoteWriteBackend(): Promise<StorageBackend | undefined> {
+  async getRemoteWriteBackend(): Promise<StorageBackend | undefined> {
     // lazy import to avoid circular dependency (StorageService extends BaseService)
     const { StorageService } = await import('../../services/storage.service.js');
     const writeBackend = StorageService.getWriteBackend();
@@ -319,9 +326,14 @@ export class BackendMediaServer {
 
   /**
   After generating a file locally, uploads it to S3 if the write backend is S3.
-  Returns the key to store in the DB.
+  Returns the key to store in the DB. With `unlink: false` the uploaded file is left for the caller to delete.
   */
-  async persistFile(localPath: string, relativeKey: string, contentType?: string): Promise<string> {
+  async persistFile(
+    localPath: string,
+    relativeKey: string,
+    contentType?: string,
+    { unlink = true }: { unlink?: boolean } = {},
+  ): Promise<string> {
     const writeBackend = await this.getRemoteWriteBackend();
     if (!writeBackend) {
       // Disk mode: the file was already written to the final path
@@ -331,20 +343,145 @@ export class BackendMediaServer {
     const stream = this.deps.storageRepository.createPlainReadStream(localPath);
     await writeBackend.put(relativeKey, stream, { contentType });
     // Clean up local temp file
-    await this.deps.storageRepository.unlink(localPath).catch(() => {
-      /* ignore */
-    });
+    if (unlink) {
+      await this.deps.storageRepository.unlink(localPath).catch(() => {
+        /* ignore */
+      });
+    }
     return relativeKey;
+  }
+
+  /**
+  Leaves a file the bucket refused (`error`) on disk, as an upload is left there (see `moveUploadToBackend`), until an
+  admin runs a storage migration to S3. Failing the job would be final, because jobs are not retried, and an uploaded
+  photo's smart search, face and text recognition are only queued after a thumbnail job that succeeded.
+
+  `readPath` is the path the job read from the file's row, if it has one. When that is an S3 key, the refusal fails the
+  job as before: the object is still good, and a row moved to the disk would leave it in the way of a later migration.
+  It also fails the job when `save`, for a caller that saves the path here, returns that it did not, and when the file
+  cannot be read to its end. That can be what `error` is about, and "Missing" skips a file that has a row.
+  */
+  private async keepOnDisk(
+    error: unknown,
+    localPath: string,
+    readPath: string | null | undefined,
+    save: () => Promise<boolean> = () => Promise.resolve(true),
+  ): Promise<void> {
+    const isInBucket = !!readPath && !isDiskPath(readPath);
+    // Read in full, because a path on a bad disk can still answer a stat. Another job that makes the same file may also
+    // have uploaded and unlinked it already: then there is nothing to keep.
+    const isReadable = async () =>
+      (await readSize(this.deps.storageRepository.createPlainReadStream(localPath))) !== undefined;
+    if (isInBucket || !(await isReadable()) || !(await save())) {
+      throw error;
+    }
+    this.deps.logger.error(`Failed to move ${localPath} to the storage backend, so it stays on disk: ${error}`);
+  }
+
+  /**
+  Deletes files that no row names any more. Where uploads go to S3, those on disk go at once: a queued deletion could
+  run after the next job has kept a file at the same path (see `keepOnDisk`), and delete that one.
+  */
+  async deleteFiles(paths: string[]): Promise<void> {
+    const { jobRepository, logger, storageRepository } = this.deps;
+    const isKeptOnDisk = !!(await this.getRemoteWriteBackend());
+    const queued: string[] = [];
+    for (const path of paths) {
+      if (!isKeptOnDisk || !isDiskPath(path)) {
+        queued.push(path);
+        continue;
+      }
+      try {
+        await storageRepository.unlink(path);
+      } catch (error: any) {
+        logger.warn('Unable to remove file', error);
+      }
+    }
+    if (queued.length > 0) {
+      await jobRepository.queue({ name: JobName.FileDelete, data: { files: queued } });
+    }
+  }
+
+  /**
+  `persistFile` for a single file, whose path it also saves. The local file goes only after that, because saving can
+  fail while the row names this very file, as it does after an outage. It goes at once: a queued deletion could hit the
+  file the next job makes at the same path.
+
+  `row.saveKept` saves the path of a file that stays on disk, but only while the row names `from`. Since the job read
+  the row, a storage migration can have moved the old file to the bucket, or another job can have stored the same file
+  there, and both delete the file on disk.
+  */
+  private async persistAndSave(
+    localPath: string,
+    relativeKey: string,
+    readPath: string | null,
+    row: { save: (path: string) => Promise<unknown>; saveKept: (from: string | null) => Promise<boolean> },
+  ): Promise<string> {
+    let path: string;
+    try {
+      path = await this.persistFile(localPath, relativeKey, mimeTypes.lookup(localPath), { unlink: false });
+    } catch (error) {
+      await this.keepOnDisk(
+        error,
+        localPath,
+        readPath,
+        // the row can also name this very file by now, because another job that makes it was refused as well
+        async () => (await row.saveKept(readPath)) || row.saveKept(localPath),
+      );
+      return localPath;
+    }
+    await row.save(path);
+    if (path !== localPath) {
+      await this.deps.storageRepository.unlink(localPath).catch(() => {
+        /* ignore */
+      });
+    }
+    return path;
+  }
+
+  /** Stores the converted video written at `localPath`, on S3 if that is the write backend, and saves its path. */
+  async saveEncodedVideo(asset: ThumbnailPathEntity & { files: AssetFile[] }, localPath: string): Promise<void> {
+    const file = { assetId: asset.id, type: AssetFileType.EncodedVideo };
+    const readPath = getAssetFile(asset.files, file.type, { isEdited: false })?.path ?? null;
+    await this.persistAndSave(localPath, getRelativeEncodedVideoPath(asset), readPath, {
+      save: (path) => this.deps.assetRepository.upsertFile({ ...file, path, isEdited: false }),
+      saveKept: (from) =>
+        this.deps.galleryAssetRepository.saveFileIfUnchanged({ ...file, readPath: from, path: localPath }),
+    });
+  }
+
+  /** The same for the thumbnail of a person whose row named `readPath`. Returns the path it saved. */
+  savePersonThumbnail(person: PersonId, localPath: string, readPath: string): Promise<string> {
+    const format = localPath.split('.').pop() as ImageFormat;
+    return this.persistAndSave(localPath, getRelativePersonThumbnailPath(person, format), readPath, {
+      save: (thumbnailPath) => this.deps.personRepository.update({ ...person, thumbnailPath }),
+      // an unchanged path is saved too: that moves `updatedAt`, which tells clients to fetch the picture again
+      saveKept: (from) =>
+        this.deps.storageMigrationRepository.updatePersonThumbnailPath(person.personGroupId, from ?? '', localPath),
+    });
+  }
+
+  /**
+  Lets one job at a time make the image files of an asset or move them, where they go to S3. Two would write them at the
+  same local paths: one keeps a file the bucket refused, and the other deletes it after its own upload, as a storage
+  migration does after its copy. Take it before reading the asset's files. It is not the lock of the asset itself, which
+  an upload or a move of the original can hold for long.
+  */
+  async lockImageFiles(assetId: string): Promise<AsyncDisposable | undefined> {
+    return (await this.getRemoteWriteBackend()) ? this.deps.lockRepository.lock(`image-files:${assetId}`) : undefined;
   }
 
   /**
   Persists every generated image file and rewrites its path to the stored location.
   Every ffmpeg/sharp output path must go through this — forgetting it is how the
   trim thumbnails ended up unpersisted on S3 (gh#671).
+
+  A file the bucket refuses stays on disk, which needs `lockImageFiles`. With `keepRefused: false` the refusal throws.
   */
   async persistImageFiles(
-    asset: ThumbnailPathEntity,
+    asset: ThumbnailPathEntity & { files: { path: string; type: AssetFileType; isEdited: boolean }[] },
     files: { path: string; type: AssetFileType; isEdited: boolean }[],
+    { keepRefused = true }: { keepRefused?: boolean } = {},
   ): Promise<void> {
     for (const file of files) {
       const relativeKey = getRelativeImagePath(asset, {
@@ -352,7 +489,18 @@ export class BackendMediaServer {
         format: file.path.split('.').pop() as ImageFormat,
         isEdited: file.isEdited,
       });
-      file.path = await this.persistFile(file.path, relativeKey, mimeTypes.lookup(file.path));
+      const current = asset.files.find(({ type, isEdited }) => type === file.type && isEdited === file.isEdited);
+      // A local file its row still names stays until the row is saved, because the job can fail before that. `syncFiles`
+      // then deletes it, as every file it replaces.
+      const unlink = current?.path !== file.path;
+      try {
+        file.path = await this.persistFile(file.path, relativeKey, mimeTypes.lookup(file.path), { unlink });
+      } catch (error) {
+        if (!keepRefused) {
+          throw error;
+        }
+        await this.keepOnDisk(error, file.path, current?.path);
+      }
     }
   }
 
@@ -376,7 +524,8 @@ export class BackendMediaServer {
 
   /**
   Moves a just-created upload (and its sidecar) to an S3 write backend. Returns whether there is one: the caller must
-  then keep the asset and its files from here on, whatever fails later.
+  then keep the asset and its files from here on, whatever fails later. When that is queuing the upload's first job, the
+  nightly run does it (see `GalleryBaseService.queueUnprocessedUploads`).
 
   The asset exists before its file is sent, which can take minutes. Meanwhile any other upload of the same file by the
   same user is answered as a duplicate of it, and a client may delete its own copy on that answer (the CLI's
@@ -420,10 +569,10 @@ export class BackendMediaServer {
     sidecarFile?: Pick<UploadFile, 'originalPath'>,
   ) {
     const unreadable: string[] = [];
-    if ((await readSize(file.originalPath)) !== file.size) {
+    if ((await readSize(createReadStream(file.originalPath))) !== file.size) {
       unreadable.push(file.originalPath);
     }
-    if (sidecarFile && (await readSize(sidecarFile.originalPath)) === undefined) {
+    if (sidecarFile && (await readSize(createReadStream(sidecarFile.originalPath))) === undefined) {
       unreadable.push(sidecarFile.originalPath);
     }
     if (unreadable.length === 0) {

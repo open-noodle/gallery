@@ -364,6 +364,7 @@ export class QueueService extends BaseService {
 
     if (config.nightlyTasks.missingThumbnails) {
       jobs.push({ name: JobName.AssetGenerateThumbnailsQueueAll, data: { force: false } });
+      await this.queueUnprocessedUploads();
     }
 
     if (config.nightlyTasks.clusterNewFaces) {

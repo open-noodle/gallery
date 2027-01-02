@@ -422,14 +422,18 @@ No. Gallery uses presigned URLs (in `redirect` mode) or proxies the files throug
 Your server already had photos or videos in S3 and the storage template enabled when it was upgraded, so Gallery waits for an admin to run **Storage template migration** once from **Administration > Job Queues** before it moves files in the bucket. The server log says so each time the server starts. See [After Upgrading With Files Already in S3](#after-upgrading-with-files-already-in-s3).
 
 **What happens to an upload when Gallery cannot write to the bucket?**
-The upload still succeeds. The file stays on the server's disk, in the media location, and the server log shows a `Failed to move upload` error. So keep the media location on storage that survives a container update, even when new uploads go to S3.
-
-Thumbnails and converted videos are written to the bucket too. A photo or video uploaded during an outage therefore has none, and it is missing from smart search, people and text recognition. Once the bucket works again, an admin finishes these uploads:
-
-1. In **Administration > Job Queues**, press **Missing** on **Generate Thumbnails** and wait until it has finished.
-2. Press **Missing** on the other jobs you use, such as **Smart Search**, **Face detection**, **OCR** and **Transcode videos**. The first three need the thumbnails.
+The upload still succeeds, and the photo or video is processed as usual, so it also shows up in smart search, people and text recognition. The original, the thumbnails and the converted video stay on the server's disk, in the media location, and the server log shows a `Failed to move` error for each of them. So keep the media location on storage that survives a container update, even when new uploads go to S3.
 
 These photos and videos work from the server's disk, so moving them to the bucket is optional. [Storage Migration](/features/storage-migration) to S3 does it, but it moves **every** file that is still on disk, not only the ones from the outage. If your server stored uploads on disk before it used S3, that includes your whole older library. With the storage template enabled, run **Storage template migration** afterwards, which gives the moved files their template path in the bucket.
+
+Other work can fail while the bucket is down:
+
+- Trimming a video fails with an error, and so can editing a photo that was edited before. The earlier version stays. Make the trim or edit again once the bucket works.
+- [Spatial Scene](/features/spatial-scene), [Data Saver video](/features/data-saver-video), [Faces in Videos](/features/video-faces) and [Pets in videos](/features/pet-detection#pets-in-videos) cannot save their results. All four are off by default.
+- If Gallery cannot read from the bucket either, jobs fail for photos and videos that are already in it.
+- Older Gallery releases do not finish photos and videos uploaded during an outage.
+
+To finish the last three once the bucket works again, an admin opens **Administration > Job Queues** and presses **Missing** on **Extract metadata**. When that has finished, press **Missing** on **Generate Thumbnails**, and after that on the other jobs you use, such as **Smart Search**, **Face detection**, **OCR** and **Transcode videos**.
 
 **What happens if I switch back to disk storage?**
 Files already stored in S3 will continue to be served from S3. Only new uploads will go to disk. Both backends are always active.

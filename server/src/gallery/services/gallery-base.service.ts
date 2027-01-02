@@ -1,12 +1,15 @@
+import { DateTime } from 'luxon';
 import { UserAdmin } from 'src/database.js';
 import type { AuthDto } from 'src/dtos/auth.dto.js';
 import { SystemConfig } from 'src/dtos/config.dto.js';
+import { JobName, QueueName } from 'src/enum.js';
 import type { GalleryRepositories } from 'src/gallery/repositories/index.js';
 import type { IAssetEditJob } from 'src/gallery/types.js';
 import { assetEditJobData, sendAssetEditReady } from 'src/gallery/utils/asset-edit-ready.js';
 import type { AssetUpdateRepositories } from 'src/gallery/utils/asset-update-hooks.js';
 import { BackendMediaServer } from 'src/gallery/utils/backend-media-server.js';
 import { PersonViewerReads } from 'src/gallery/utils/person-viewer-reads.js';
+import { storageBackends } from 'src/gallery/utils/storage-backends.js';
 import { computePhysicalUsage } from 'src/gallery/utils/storage-usage.js';
 import { VideoFaceDetector } from 'src/gallery/utils/video-face-detector.js';
 import { findWorkFilesInUse } from 'src/gallery/utils/work-files.js';
@@ -26,6 +29,7 @@ import type { UserRepository } from 'src/repositories/user.repository.js';
 import type { ClientEventMap, WebsocketRepository } from 'src/repositories/websocket.repository.js';
 import { FaceAssignmentService } from 'src/services/face-assignment.service.js';
 import { IdentityMergePropagationService } from 'src/services/identity-merge-propagation.service.js';
+import { batched } from 'src/utils/misc.js';
 import { ViewerScopeArgs, ViewerSurface, resolveViewerScope } from 'src/utils/viewer-scope.js';
 
 /**
@@ -137,6 +141,8 @@ export abstract class GalleryBaseService {
       lockRepository: this.lockRepository,
       logger: this.logger,
       mediaRepository: this.mediaRepository,
+      personRepository: this.personRepository,
+      storageMigrationRepository: this.storageMigrationRepository,
       storageRepository: this.storageRepository,
       videoFaceRepository: this.videoFaceRepository,
       getConfig: (options) => this.getConfig(options),
@@ -228,6 +234,44 @@ export abstract class GalleryBaseService {
         s3,
       });
       await this.storageUsageRepository.setUsage(user.id, usage);
+    }
+  }
+
+  /**
+  Has the nightly run queue the first job of uploads for which it never finished. Where uploads go to S3, an upload is
+  kept when that job cannot be queued (see `BackendMediaServer.moveUploadToBackend`), and the client's next try only
+  finds a duplicate.
+
+  While metadata jobs wait, this upload's own may be one of them. An upload of the last day may still be on its way to
+  S3: its asset exists before its file is sent, and sending a large video over a slow line takes hours. This job would
+  have the storage template move the file meanwhile, and the original would stay on the server's disk. After a week an
+  upload is left alone, so that a file whose metadata cannot be read is not tried forever.
+  */
+  protected async queueUnprocessedUploads(): Promise<void> {
+    if (storageBackends.writeBackendType !== 's3') {
+      return;
+    }
+
+    try {
+      const { delayed, waiting } = await this.jobRepository.getJobCounts(QueueName.MetadataExtraction);
+      if (delayed + waiting > 0) {
+        return;
+      }
+
+      const now = DateTime.now();
+      const uploads = this.galleryAssetRepository.streamUnprocessedUploads({
+        after: now.minus({ days: 7 }).toJSDate(),
+        before: now.minus({ days: 1 }).toJSDate(),
+      });
+      for await (const batch of batched(uploads)) {
+        this.logger.log(`Processing ${batch.length} uploads whose metadata was never extracted`);
+        await this.jobRepository.queueAll(
+          batch.map(({ id }) => ({ name: JobName.AssetExtractMetadata, data: { id, source: 'upload' } })),
+        );
+      }
+    } catch (error) {
+      // the other nightly jobs do not depend on this
+      this.logger.error(`Failed to queue the uploads whose metadata was never extracted: ${error}`);
     }
   }
 }
