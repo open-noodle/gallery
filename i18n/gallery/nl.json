@@ -1655,7 +1655,7 @@
   "intent_upload_to_app": "Uploaden naar Immich",
   "intent_view_in_app": "Bekijken in Immich",
   "ios_face_id_permission": "Opent je vergrendelde map zonder de pincode in te typen.",
-  "ios_fixes_body": "De eerste verbinding met een server thuis wacht nu tot je de vraag over het lokale netwerk hebt beantwoord, en gaat dan vanzelf verder. Houd op de iPhone een foto in een album onder ‘Op dit apparaat’ ingedrukt, selecteer meer foto's en tik op ‘Uploaden’. Bij het bewerken van een fotobeschrijving kun je nu de pijltjestoetsen en de spatiebalk van een fysiek toetsenbord gebruiken.",
+  "ios_fixes_body": "De eerste verbinding met een server thuis wacht nu tot je de vraag over het lokale netwerk hebt beantwoord, en gaat dan vanzelf verder. Houd op de iPhone een foto in een album onder ‘Op dit apparaat’ ingedrukt, selecteer meer foto's en tik op ‘Uploaden’. Bij het bewerken van een fotobeschrijving kun je nu de pijltjestoetsen en de spatiebalk van een fysiek toetsenbord gebruiken. Als je meerdere foto's uit de tijdlijn verwijdert, gaan ook je net gesynchroniseerde kopieën naar de prullenbak op de server.",
   "ios_fixes_title": "Verbeteringen in de app voor iPhone en iPad",
   "ios_local_network_permission": "Maakt verbinding met je fotoserver als die in je thuisnetwerk staat.",
   "ios_location_permission": "Toont waar je bent op de kaart van je foto's en leest de naam van je wifinetwerk om het adres van je server te kiezen. Je locatie blijft op dit apparaat.",

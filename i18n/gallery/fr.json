@@ -1653,7 +1653,7 @@
   "intent_upload_to_app": "Envoyer vers Immich",
   "intent_view_in_app": "Voir dans Immich",
   "ios_face_id_permission": "Ouvre votre dossier verrouillé sans saisir son code PIN.",
-  "ios_fixes_body": "La première connexion à un serveur chez vous attend maintenant votre réponse à la question sur le réseau local, puis continue d'elle-même. Sur iPhone, dans un album sous « Sur cet appareil », appuyez longuement sur une photo, sélectionnez-en d’autres et touchez « Envoyer ». Quand vous modifiez la description d’une photo, les flèches et la barre d’espace d’un clavier physique fonctionnent désormais.",
+  "ios_fixes_body": "La première connexion à un serveur chez vous attend maintenant votre réponse à la question sur le réseau local, puis continue d'elle-même. Sur iPhone, dans un album sous « Sur cet appareil », appuyez longuement sur une photo, sélectionnez-en d’autres et touchez « Envoyer ». Quand vous modifiez la description d’une photo, les flèches et la barre d’espace d’un clavier physique fonctionnent désormais. Quand vous supprimez plusieurs photos de la chronologie, vos copies tout juste synchronisées vont aussi dans la corbeille du serveur.",
   "ios_fixes_title": "Corrections dans l'application iPhone et iPad",
   "ios_local_network_permission": "Se connecte à votre serveur de photos lorsqu’il se trouve sur votre réseau domestique.",
   "ios_location_permission": "Affiche votre position sur la carte de vos photos et lit le nom de votre réseau Wi-Fi pour choisir l'adresse de votre serveur. Votre position reste sur cet appareil.",
