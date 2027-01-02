@@ -1,4 +1,5 @@
 import { Column, ForeignKeyColumn, Table } from '@immich/sql-tools';
+import type { TrimmedStream } from 'src/gallery/utils/trimmed-hls.js';
 import { AssetTable } from 'src/schema/tables/asset.table.js';
 
 // A video's trim, kept beside the asset so asset.duration and asset_edit stay upstream-shaped: asset.duration is
@@ -18,4 +19,7 @@ export class AssetVideoTrimTable {
   // Milliseconds, like asset.duration. Null until the trim job has probed the trimmed file.
   @Column({ type: 'integer', nullable: true })
   duration!: number | null;
+
+  @Column({ type: 'jsonb', nullable: true })
+  stream!: TrimmedStream | null;
 }
