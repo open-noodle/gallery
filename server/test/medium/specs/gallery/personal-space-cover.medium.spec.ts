@@ -5,6 +5,7 @@ import { text } from 'node:stream/consumers';
 import { AssetFileType, AssetVisibility, CacheControl, SharedSpaceRole } from 'src/enum.js';
 import { GalleryPersonRepository } from 'src/gallery/repositories/gallery-person.repository.js';
 import { PersonCoverRepository } from 'src/gallery/repositories/person-cover.repository.js';
+import { VideoFaceRepository } from 'src/gallery/repositories/video-face.repository.js';
 import { GalleryPeopleService } from 'src/gallery/services/gallery-people.service.js';
 import { AccessRepository } from 'src/repositories/access.repository.js';
 import { AlbumRepository } from 'src/repositories/album.repository.js';
@@ -84,6 +85,7 @@ const seed = async (actor: Actor = SharedSpaceRole.Viewer) => {
       PersonRepository,
       SharedSpaceRepository,
       SystemMetadataRepository,
+      VideoFaceRepository,
     ],
     mock: [JobRepository, LoggingRepository, MediaRepository, ResourceRepository, StorageRepository],
   });
@@ -181,7 +183,17 @@ describe('a chosen space cover on the personal People page (#918)', () => {
       [Symbol.asyncDispose]: cleanup,
     });
     const media = ctx.getMock(MediaRepository);
-    media.decodeImage.mockResolvedValue({ width: 100, height: 100, [Symbol.dispose]: vi.fn() } as Bitmap);
+    const bitmap: Bitmap = {
+      width: 100,
+      height: 100,
+      isTransparent: false,
+      save: vi.fn(),
+      saveAdjusted: vi.fn(),
+      pixels: vi.fn(),
+      pixelsAdjusted: vi.fn(),
+      [Symbol.dispose]: vi.fn(),
+    };
+    media.decodeImage.mockResolvedValue(bitmap);
     media.generateThumbnail.mockImplementation((_input, _options, output) => writeFile(output, 'shared crop'));
 
     const response = await people.getThumbnail(factory.auth({ user: { id: reader.id } }), mine.personGroupId);
