@@ -300,11 +300,11 @@ export class BackendMediaServer {
   }
 
   /**
-  Runs `use` with the path of the asset's sidecar, which stays there meanwhile. While this waits for the lock, a storage
-  migration can move the sidecar between the disk and S3, so the row that said `path` is asked again.
+  Runs `use` with the path of the asset's sidecar, which no storage migration moves meanwhile. While this waits for the
+  lock, one can move it between the disk and S3, so the row that said `path` is asked again.
   */
   private async withSidecar<T>(assetId: string, path: string, use: (path: string) => Promise<T>): Promise<T> {
-    // without S3 nothing moves it
+    // without S3 there is no storage migration
     if (isDiskPath(path) && !storageBackends.s3Backend) {
       return use(path);
     }
@@ -360,8 +360,8 @@ export class BackendMediaServer {
 
   Two jobs writing an S3 sidecar at once would both start from the same object (or from none), and the later upload
   would drop what the earlier one wrote. A write during a move would go to the file that the move deletes, and a read
-  would find no tags, which empties them in the database. A storage-template move inside S3 does not take the lock: a
-  copy of its that lands during a write is still overwritten.
+  would find no tags, which empties them in the database. The storage template does not take the lock: an edit that is
+  written while it renames the sidecar goes to the old name and is lost.
   */
   lockSidecar(path: string): Promise<AsyncDisposable> {
     return this.deps.lockRepository.lock(`sidecar:${toSidecarKey(path)}`);
