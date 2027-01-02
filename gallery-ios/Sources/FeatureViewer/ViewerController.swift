@@ -1361,6 +1361,8 @@ public final class ViewerController: UIViewController, UIGestureRecognizerDelega
   }
 
   public override var keyCommands: [UIKeyCommand]? {
+    if let pager, pager.pages.values.contains(where: { $0.details?.isWriting == true }) { return nil }
+
     func key(_ input: String, _ action: Selector) -> UIKeyCommand {
       let c = UIKeyCommand(input: input, modifierFlags: [], action: action)
       c.wantsPriorityOverSystemBehavior = true

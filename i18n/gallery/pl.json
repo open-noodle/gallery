@@ -1656,7 +1656,7 @@
   "intent_upload_to_app": "Prześlij do Immich",
   "intent_view_in_app": "Wyświetl w Immich",
   "ios_face_id_permission": "Otwiera Twój zablokowany folder bez wpisywania kodu PIN.",
-  "ios_fixes_body": "Pierwsze połączenie z serwerem w domu czeka teraz, aż odpowiesz na pytanie o sieć lokalną, a potem jest kontynuowane samo. Na iPhonie przytrzymaj zdjęcie w albumie w sekcji „Na tym urządzeniu”, zaznacz kolejne zdjęcia i stuknij „Prześlij”.",
+  "ios_fixes_body": "Pierwsze połączenie z serwerem w domu czeka teraz, aż odpowiesz na pytanie o sieć lokalną, a potem jest kontynuowane samo. Na iPhonie przytrzymaj zdjęcie w albumie w sekcji „Na tym urządzeniu”, zaznacz kolejne zdjęcia i stuknij „Prześlij”. Podczas edycji opisu zdjęcia możesz teraz używać strzałek i spacji na klawiaturze fizycznej.",
   "ios_fixes_title": "Poprawki w aplikacji na iPhone'a i iPada",
   "ios_local_network_permission": "Łączy się z Twoim serwerem zdjęć, gdy znajduje się on w sieci domowej.",
   "ios_location_permission": "Pokazuje, gdzie jesteś, na mapie Twoich zdjęć i odczytuje nazwę Twojej sieci Wi-Fi, aby wybrać adres Twojego serwera. Twoja lokalizacja pozostaje na tym urządzeniu.",
