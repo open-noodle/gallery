@@ -23,6 +23,9 @@ owner's favorite, color or file path. Shared albums and partner sharing have no 
 keeps #796's behaviour for them, and the person itself stays closed to them. A member who also has the photo through one
 of those keeps the owner's name and birthday on `GET /faces` where the space has none (#917), unless the owner turned off
 sharing person names there.
+
+A viewer's own photo can carry another account's person too: a space editor may put theirs on it (#992). The viewer reads
+that person only while a space shows it to them, so without one the face has no person (#1790).
 */
 const denied = () => new BadRequestException('Not found or no person.read access');
 
@@ -87,7 +90,7 @@ export class PersonViewerReads {
   `GET /faces`: replaces another member's person on each face with what the asset's space shows them, and leaves a
   face whose person the space does not show without a person. A viewer who also reads the photo through a shared album
   or partner sharing keeps what that shows where the space has nothing, except for a person hidden in the space or an
-  uploader who does not share person names there.
+  uploader who does not share person names there. On the viewer's own photo there is no uploader to fall back to.
   */
   async faces(auth: AuthDto, assetId: string, rows: FaceRow[], faces: AssetFaceResponseDto[]): Promise<void> {
     const ownerByPersonId = new Map(
@@ -97,8 +100,16 @@ export class PersonViewerReads {
     if (others.length === 0) {
       return;
     }
-    const space = await this.sharedSpace.findSpaceForAssetAndUser(assetId, auth.user.id);
+    const [space, ownsPhoto] = await Promise.all([
+      this.sharedSpace.findSpaceForAssetAndUser(assetId, auth.user.id),
+      this.ownsAsset(auth, assetId),
+    ]);
     if (!space) {
+      if (ownsPhoto) {
+        for (const face of others) {
+          face.person = null;
+        }
+      }
       return;
     }
     const metadata = await this.galleryPerson.getSpaceMetadataForViewer({
@@ -111,6 +122,7 @@ export class PersonViewerReads {
       return !shown || lacksDetails(shown);
     });
     const canFill =
+      !ownsPhoto &&
       lacking.length > 0 &&
       (await mayFillFromUploader({ access: this.access, sharedSpace: this.sharedSpace }, auth.user.id, assetId));
     // `metadata` leaves out people hidden in the space, so ask which of the rest have a profile there at all.
@@ -132,6 +144,45 @@ export class PersonViewerReads {
         face.person = null;
       }
     }
+  }
+
+  /**
+  `GET /assets/:id` for the photo's owner: the same answer as `faces` for the people on it. Another account's person
+  stays only as the space shows them.
+  */
+  async peopleOnOwnPhoto(
+    auth: AuthDto,
+    assetId: string,
+    rows: FaceRow[],
+    people: PersonResponseDto[],
+  ): Promise<PersonResponseDto[]> {
+    const otherIds = new Set<string>();
+    for (const { person } of rows) {
+      if (person && person.ownerId !== auth.user.id) {
+        otherIds.add(person.personGroupId);
+      }
+    }
+    if (otherIds.size === 0) {
+      return people;
+    }
+    const space = await this.sharedSpace.findSpaceForAssetAndUser(assetId, auth.user.id);
+    const metadata = space
+      ? await this.galleryPerson.getSpaceMetadataForViewer({
+          viewerId: auth.user.id,
+          spaceId: space.spaceId,
+          personIds: [...otherIds],
+        })
+      : undefined;
+    const visible: PersonResponseDto[] = [];
+    for (const person of people) {
+      const shown = person.isHidden ? undefined : metadata?.get(person.id);
+      if (!otherIds.has(person.id)) {
+        visible.push(person);
+      } else if (shown) {
+        visible.push(forOtherMember(person, shown));
+      }
+    }
+    return visible;
   }
 
   /**
@@ -174,6 +225,15 @@ export class PersonViewerReads {
       throw new NotFoundException();
     }
     return this.media.generateFaceThumbnailResponse(face, sourcePath);
+  }
+
+  private async ownsAsset(auth: AuthDto, assetId: string) {
+    const owned = await this.access.asset.checkOwnerAccess(
+      auth.user.id,
+      new Set([assetId]),
+      auth.session?.hasElevatedPermission,
+    );
+    return owned.has(assetId);
   }
 
   private async canReadAsset(auth: AuthDto, assetId: string) {

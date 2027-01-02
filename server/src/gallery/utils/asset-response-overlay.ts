@@ -6,6 +6,7 @@ import type { AuthDto } from 'src/dtos/auth.dto.js';
 import type { SystemConfig } from 'src/dtos/config.dto.js';
 import type { SpatialSceneRepository } from 'src/gallery/repositories/spatial-scene.repository.js';
 import { checkAssetEditAccess } from 'src/gallery/utils/access-grants.js';
+import type { PersonViewerReads } from 'src/gallery/utils/person-viewer-reads.js';
 import { isSpatialSceneEnabled, isSpatialSceneOffered } from 'src/gallery/utils/spatial-scene.js';
 import {
   fillFromUploader,
@@ -22,6 +23,7 @@ import { applyResolvedIdentityMetadata } from 'src/utils/person-identity.js';
 type AssetResponseOverlayDependencies = {
   access: AccessRepository;
   faceIdentity: FaceIdentityRepository;
+  personViewerReads: PersonViewerReads;
   sharedSpace: SharedSpaceRepository;
   spatialScene: SpatialSceneRepository;
   getConfig: () => Promise<SystemConfig>;
@@ -83,6 +85,8 @@ export const applyAssetResponseOverlay = async (
     // shared space is resolved at read time against the face identity and is never written back
     // to `person` (see PersonService.getById). Without overlaying that resolution here, the raw
     // person row carries a null birthDate and the asset detail view shows no age.
+    // Another account's person on the photo is shown as the space shows it, or not at all (#1790).
+    data.people &&= await deps.personViewerReads.peopleOnOwnPhoto(auth, id, faces, data.people);
     await applyResolvedPersonMetadata(deps, auth, data, faces);
   } else {
     // No spaceId — try to find a space containing this asset for this user
@@ -138,7 +142,7 @@ const applyResolvedPersonMetadata = async (
 
   const identityByPersonId = new Map<string, string>();
   for (const face of faces) {
-    if (face.person?.personGroupId && face.person.identityId) {
+    if (face.person?.ownerId === auth.user.id && face.person.identityId) {
       identityByPersonId.set(face.person.personGroupId, face.person.identityId);
     }
   }

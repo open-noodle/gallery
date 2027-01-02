@@ -1444,7 +1444,7 @@ describe(PersonService.name, () => {
         .build();
       const asset = AssetFactory.from({ id: face.assetId }).exif().build();
 
-      mocks.access.asset.checkOwnerAccess.mockResolvedValue(new Set([asset.id]));
+      mocks.access.asset.checkAlbumAccess.mockResolvedValue(new Set([asset.id]));
       mocks.person.getFaces.mockResolvedValue([getForAssetFace(face)]);
       mocks.asset.getForFaces.mockResolvedValue({ edits: [], ...asset.exifInfo });
       mocks.sharedSpace.findSpaceForAssetAndUser.mockResolvedValue(void 0);
