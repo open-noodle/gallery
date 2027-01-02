@@ -39796,6 +39796,7 @@
           "IntegrityDeleteReports",
           "StorageBackendMigrationQueueAll",
           "StorageBackendMigrationSingle",
+          "S3UploadRetry",
           "SharedSpaceFaceMatch",
           "SharedSpaceFaceMatchAll",
           "SharedSpaceFaceMatchPage",

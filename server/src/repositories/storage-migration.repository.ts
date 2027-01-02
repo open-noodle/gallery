@@ -4,7 +4,7 @@ import { InjectKysely } from 'nestjs-kysely';
 import { AssetFileType } from 'src/enum.js';
 import { DB } from 'src/schema/index.js';
 import { StorageMigrationLogTable } from 'src/schema/tables/storage-migration-log.table.js';
-import { escapeLikePattern } from 'src/utils/database.js';
+import { anyUuid, escapeLikePattern } from 'src/utils/database.js';
 
 export type StorageMigrationDirection = 'toS3' | 'toDisk';
 
@@ -121,6 +121,78 @@ export class StorageMigrationRepository {
       .$if(direction === 'toS3', (qb) => qb.where('profileImagePath', 'like', '/%'))
       .$if(direction === 'toDisk', (qb) => qb.where('profileImagePath', 'not like', '/%'))
       .stream();
+  }
+
+  /**
+  Assets created in this period, or since before it if `ids` names them, that have a file on disk which belongs in S3: any
+  file of an upload, or a file Gallery made from a library's photo. A library's own files stay with it: its originals,
+  their sidecars, and the videos taken out of its motion photos, which have its `libraryId` without being external.
+  `photoId` is set for the video of a live photo.
+
+  Without those in the trash, unless `withDeleted` is set. In random order, because the caller stops after some errors in
+  a row: files that fail every night must not always come first.
+  */
+  getUploadsOnDisk({
+    since,
+    before,
+    ids = [],
+    withDeleted = false,
+  }: {
+    since: Date;
+    before: Date;
+    ids?: string[];
+    withDeleted?: boolean;
+  }): Promise<{ id: string; photoId: string | null }[]> {
+    return this.db
+      .selectFrom('asset')
+      .select((eb) => [
+        'asset.id',
+        eb
+          .selectFrom('asset as photo')
+          .select('photo.id')
+          .whereRef('photo.livePhotoVideoId', '=', 'asset.id')
+          .limit(1)
+          .as('photoId'),
+      ])
+      .where((eb) => eb.or([eb('asset.createdAt', '>=', since), eb('asset.id', '=', anyUuid(ids))]))
+      .where('asset.createdAt', '<', before)
+      .$if(!withDeleted, (qb) => qb.where('asset.deletedAt', 'is', null))
+      .where((eb) =>
+        eb.or([
+          eb.and([eb('asset.libraryId', 'is', null), eb('asset.originalPath', 'like', '/%')]),
+          eb.exists(
+            eb
+              .selectFrom('asset_file')
+              .select('asset_file.id')
+              .whereRef('asset_file.assetId', '=', 'asset.id')
+              .where('asset_file.path', 'like', '/%')
+              .where((eb) =>
+                eb.or([eb('asset.libraryId', 'is', null), eb('asset_file.type', '!=', AssetFileType.Sidecar)]),
+              ),
+          ),
+        ]),
+      )
+      .orderBy(sql`random()`)
+      .execute();
+  }
+
+  /**
+  Whether any asset, trashed or not, has its original or another file at `path`, on disk or as a key. Neither column has
+  an index that helps here, so this is not for every file of a migration.
+  */
+  async isPathInUse(path: string): Promise<boolean> {
+    const { found } = await this.db
+      .selectNoFrom((eb) =>
+        eb
+          .or([
+            eb.exists(eb.selectFrom('asset').select('asset.id').where('asset.originalPath', '=', path)),
+            eb.exists(eb.selectFrom('asset_file').select('asset_file.id').where('asset_file.path', '=', path)),
+          ])
+          .as('found'),
+      )
+      .executeTakeFirstOrThrow();
+
+    return !!found;
   }
 
   /** whether any asset, trashed or not, has its original stored as an S3 key */

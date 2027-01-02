@@ -17,6 +17,10 @@ describe('queue service', () => {
     expect(getQueueJobTypeLabel(JobName.SpacePersonSuggestionScan)).toBe('Shared-space face suggestion scan');
   });
 
+  it('keeps S3 apart in the name of the nightly retry', () => {
+    expect(getQueueJobTypeLabel(JobName.S3UploadRetry)).toBe('S3 upload retry');
+  });
+
   it('formats sampled job type counts as capped values above the sampling limit', () => {
     const formatNumber = (count: number) => count.toLocaleString('de-DE');
 

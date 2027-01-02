@@ -137,7 +137,7 @@ Reverts all path changes from the specified batch.
 - Back up your database before you start. The migration is built to be safe, but a backup is a cheap extra net.
 - Start with a low concurrency (3 to 5) and raise it if your system handles it well.
 - Leave "delete source" off for the first migration, so you can check that everything works before removing source files.
-- Only one migration runs at a time. Starting a second one while the first is in progress returns an error.
+- Only one migration runs at a time. Starting a second one while the first is in progress returns an error. The [nightly retry](/features/s3-storage#faq) of uploads that S3 refused counts as one while it runs.
 
 ## Technical Implementation
 
@@ -187,6 +187,8 @@ Admin clicks "Start"
 The orchestrator job streams file records from 8 sources (assets, asset files by type, person thumbnails and user profile images), batches them and queues one migration job per file. Worker concurrency follows the value you set, from 1 to 20, default 5.
 
 A file already at the target (usually this file's own copy, from an earlier run or from a migration in the other direction with "delete source" off) is reused only when its size matches the source. A different size fails that file with an error naming both paths, and the asset keeps its current file rather than being pointed at the wrong one. To fix it, first open the target file named in the error. If it shows the same photo or video as the source, even cut short, it is left over: delete it and start the migration again. If it shows a different one, it belongs to another asset: leave it where it is. The asset that failed keeps working from its current location. Interrupted copies never leave a partial target: disk writes go to a temporary file that is renamed into place, and S3 uploads are atomic. A partial target is left by an older release, or by a host crash or power loss right after a disk write. Thumbnails and encoded videos made while Gallery stores files in S3 are rendered on disk at this same path and then uploaded, so a render that stopped part-way or an upload that failed also leaves a file at the target of a later migration to disk.
+
+A sidecar on its way to S3 is compared by its contents instead, because an edit can leave its size the same. An older copy in the bucket that no photo uses is replaced with the current one.
 
 ### Path Transformation
 

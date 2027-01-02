@@ -1,5 +1,5 @@
 import { readFile, writeFile } from 'node:fs/promises';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { AssetType, AssetVisibility, JobName, JobStatus, SourceType } from 'src/enum.js';
 import { BackendMediaServer } from 'src/gallery/utils/backend-media-server.js';
 import { normalize, serializeEmbedding } from 'src/gallery/utils/video-faces.js';
@@ -61,10 +61,14 @@ const loggedMessages = (mocks: ServiceMocks): string[] => mocks.logger.log.mock.
 /** The times the detector extracted frames at, in order. */
 const sampledTimes = () => vi.mocked(VideoFrameReader.prototype.extractFrame).mock.calls.map((call) => call[2]);
 
+/** The frames the detector tried to extract from the video at `path`. */
+const readAt = (path: string) =>
+  vi.mocked(VideoFrameReader.prototype.extractFrame).mock.calls.filter(([input]) => input === path);
+
 describe('VideoFaceDetector', () => {
   let sut: PersonService;
   let mocks: ServiceMocks;
-  let backend: { put: ReturnType<typeof vi.fn>; delete: ReturnType<typeof vi.fn> };
+  let backend: Record<'put' | 'delete', Mock> & { exists: Mock<(path: string) => Promise<boolean>> };
   let ids: number;
 
   beforeEach(() => {
@@ -91,7 +95,11 @@ describe('VideoFaceDetector', () => {
       audioStreams: [],
     });
 
-    backend = { put: vi.fn(), delete: vi.fn().mockResolvedValue(undefined) };
+    backend = {
+      put: vi.fn(),
+      delete: vi.fn().mockResolvedValue(undefined),
+      exists: vi.fn().mockResolvedValue(true),
+    };
     vi.spyOn(StorageService, 'getWriteBackend').mockReturnValue(backend as any);
     vi.spyOn(BackendMediaServer.prototype, 'ensureLocalFile').mockResolvedValue({
       localPath: '/data/library/video.mp4',
@@ -206,6 +214,105 @@ describe('VideoFaceDetector', () => {
     expect(mocks.machineLearning.detectFaces).toHaveBeenCalledWith('/data/thumbs/preview.jpeg', expect.anything());
     expect(mocks.videoFace.apply).not.toHaveBeenCalled();
     expect(mocks.videoFace.markSampled).toHaveBeenCalledWith('asset-id');
+  });
+
+  // the storage template and the move to S3 do not wait for a scan
+  describe('when the video moves during the scan', () => {
+    const oldPath = '/data/library/video.mp4';
+    const newPath = '/data/library/2026/video.mp4';
+    // where the file is, where its row says it is, and the faces that are saved for it
+    let file: string;
+    let row: string;
+    let faces: unknown[];
+
+    const move = () => (file = row = newPath);
+    /** Lets the video move right before the first frame that `isNow` says. */
+    const moveBefore = (isNow: (t: number) => boolean) =>
+      vi.mocked(VideoFrameReader.prototype.extractFrame).mockImplementation(async (input, output, t) => {
+        if (file === oldPath && isNow(t)) {
+          move();
+        }
+        if (input !== file) {
+          throw new Error('No such file or directory');
+        }
+        await writeFile(output, `frame at ${t}`);
+      });
+
+    beforeEach(() => {
+      file = row = oldPath;
+      faces = [];
+      mocks.videoFace.getForDetect.mockImplementation(() =>
+        Promise.resolve(video({ originalPath: row, faces }) as any),
+      );
+      mocks.database.withLock.mockImplementation((_, run) => run());
+      backend.exists.mockImplementation((path) => Promise.resolve(path === file));
+      vi.mocked(BackendMediaServer.prototype.ensureLocalFile).mockImplementation((path) =>
+        Promise.resolve({
+          localPath: path,
+          cleanup: () => Promise.resolve(),
+          [Symbol.asyncDispose]: () => Promise.resolve(),
+        }),
+      );
+      // bob is only in the last frames
+      framesAt({ 1: [face(alice, 100)], 3: [face(alice, 120)], 51: [face(bob, 900)], 53: [face(bob, 880)] });
+    });
+
+    it('starts again where it is now, and finds everyone', async () => {
+      moveBefore((t) => t === 5);
+
+      await expect(sut.handleDetectFaces({ id: 'asset-id' })).resolves.toBe(JobStatus.Success);
+
+      expect(mocks.videoFace.apply).toHaveBeenCalledTimes(1);
+      expect(mocks.videoFace.apply.mock.calls[0][0].insert).toHaveLength(2);
+      expect(mocks.videoFace.markSampled).toHaveBeenCalledTimes(1);
+      // and has not tried the other frames at the old path: 1, 3, 5, and 7 while it waited for 5
+      expect(readAt(oldPath)).toHaveLength(4);
+    });
+
+    // two faces can turn out to be one person in such a frame, so it must not be left out
+    it('starts again too when only the frames for a sharper view are left', async () => {
+      framesAt({ 1: [face(alice, 100, 60)], 3: [face(alice, 100, 50)], 1.25: [face(alice, 104, 110)] });
+      moveBefore((t) => t === 0.5);
+
+      await expect(sut.handleDetectFaces({ id: 'asset-id' })).resolves.toBe(JobStatus.Success);
+
+      expect(mocks.videoFace.apply).toHaveBeenCalledTimes(1);
+      expect(mocks.videoFace.apply.mock.calls[0][0].frames[0].timeSeconds).toBe(1.25);
+    });
+
+    it('does not add faces again that it saved before it failed', async () => {
+      mocks.videoFace.apply.mockImplementationOnce(({ insert, embeddings }) => {
+        faces = insert.map((face, index) => existingFace({ ...face, embedding: embeddings[index].embedding }));
+        return Promise.resolve();
+      });
+      mocks.videoFace.markSampled.mockImplementationOnce(() => {
+        move();
+        return Promise.reject(new Error('Connection terminated unexpectedly'));
+      });
+
+      await expect(sut.handleDetectFaces({ id: 'asset-id' })).resolves.toBe(JobStatus.Success);
+
+      const [[first], [second]] = mocks.videoFace.apply.mock.calls;
+      expect(first.insert).toHaveLength(2);
+      expect(second.insert).toEqual([]);
+      expect(second.update.map(({ id }) => id).sort()).toEqual(first.insert.map(({ id }) => id).sort());
+    });
+
+    it('fails, and saves nothing, when its row names no other path', async () => {
+      moveBefore((t) => {
+        if (t === 5) {
+          file = 'nowhere';
+        }
+        return false;
+      });
+
+      await expect(sut.handleDetectFaces({ id: 'asset-id' })).rejects.toThrow('is gone from /data/library/video.mp4');
+
+      expect(readAt(newPath)).toHaveLength(0);
+      expect(mocks.videoFace.apply).not.toHaveBeenCalled();
+      expect(mocks.videoFace.markSampled).not.toHaveBeenCalled();
+      expect(mocks.asset.upsertJobStatus).not.toHaveBeenCalled();
+    });
   });
 
   it('finds everyone across the video, one face per person, boxed in their best frame', async () => {

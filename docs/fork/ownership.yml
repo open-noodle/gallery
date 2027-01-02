@@ -242,6 +242,10 @@ features:
       - server/src/gallery/utils/storage-backends.ts
       - server/src/gallery/utils/storage-template-s3*.ts
       - server/src/gallery/services/storage-template-s3.service*.ts
+      # uploads S3 refused, moved to the bucket every night, and jobs that read a file while it moves
+      - server/src/gallery/services/s3-upload-retry.service*.ts
+      - server/src/gallery/utils/rerun-if-moved*.ts
+      - server/src/gallery/utils/locks*.ts
       - docs/docs/features/storage-migration.md
       - docs/docs/features/data-saver-video.md
       - server/src/gallery/services/video-trim.service*.ts

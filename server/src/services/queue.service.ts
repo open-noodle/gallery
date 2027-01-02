@@ -26,6 +26,7 @@ import {
   QueueCommand,
   QueueName,
 } from 'src/enum.js';
+import { storageBackends } from 'src/gallery/utils/storage-backends.js';
 import type { ArgOf } from 'src/repositories/event.repository.js';
 import { Resource } from 'src/resource-paths.js';
 import { BaseService } from 'src/services/base.service.js';
@@ -378,6 +379,10 @@ export class QueueService extends BaseService {
 
     if (config.nightlyTasks.clusterNewPets) {
       jobs.push({ name: JobName.PetRecognitionQueueAll, data: { force: false, nightly: true } });
+    }
+
+    if (storageBackends.writeBackendType === 's3') {
+      jobs.push({ name: JobName.S3UploadRetry });
     }
 
     await this.jobRepository.queueAll(jobs);

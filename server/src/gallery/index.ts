@@ -54,6 +54,7 @@ import { GalleryStackService } from 'src/gallery/services/gallery-stack.service.
 import { PersonCoverService } from 'src/gallery/services/person-cover.service.js';
 import { GalleryRawUploadService } from 'src/gallery/services/raw-upload.service.js';
 import { RuleMemoryService } from 'src/gallery/services/rule-memory.service.js';
+import { S3UploadRetryService } from 'src/gallery/services/s3-upload-retry.service.js';
 import { SpatialSceneService } from 'src/gallery/services/spatial-scene.service.js';
 import { StorageTemplateS3Service } from 'src/gallery/services/storage-template-s3.service.js';
 import { StorageUsageService } from 'src/gallery/services/storage-usage.service.js';
@@ -175,6 +176,7 @@ export const galleryServices = [
   PetRecognitionService,
   SharedSpaceService,
   StorageMigrationService,
+  S3UploadRetryService,
   StorageTemplateS3Service,
   StorageUsageService,
   SwitchToImmichService,

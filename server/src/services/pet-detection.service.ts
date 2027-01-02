@@ -24,6 +24,7 @@ export class PetDetectionService extends BaseService {
   private get videoPets(): VideoPetDetector {
     this.videoPetDetector ??= new VideoPetDetector({
       cryptoRepository: this.cryptoRepository,
+      databaseRepository: this.databaseRepository,
       faceIdentityRepository: this.faceIdentityRepository,
       galleryMachineLearningRepository: this.galleryMachineLearningRepository,
       jobRepository: this.jobRepository,

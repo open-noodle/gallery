@@ -144,6 +144,7 @@ export abstract class GalleryBaseService {
     this.videoFaces = new VideoFaceDetector({
       assetRepository: this.assetRepository,
       cryptoRepository: this.cryptoRepository,
+      databaseRepository: this.databaseRepository,
       faceIdentityRepository: this.faceIdentityRepository,
       jobRepository: this.jobRepository,
       machineLearningRepository: this.machineLearningRepository,
