@@ -8,7 +8,8 @@
   ],
   "server": {
     "version": "5.12.0",
-    "syncRequestTypes": null
+    "syncRequestTypes": null,
+    "peopleStatistics": false
   },
   "currentUserId": "user-1",
   "syncs": [

@@ -20,8 +20,8 @@ import { addMessages } from 'svelte-i18n';
 import { expect } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import { page, userEvent } from 'vitest/browser';
-import { timelineStub } from '../../../../spaces/[spaceId]/people/[personId]/[[photos=photos]]/[[assetId=id]]/timeline-stub.test-helpers';
-import PersonDetailPage from './+page.svelte';
+import { timelineStub } from '../../../routes/(user)/spaces/[spaceId]/people/[personId]/[[photos=photos]]/[[assetId=id]]/timeline-stub.test-helpers';
+import PersonPage from './PersonPage.svelte';
 
 const { afterNavigateMock, featureFlagsMock, gotoMock, invalidateAllMock, mockAssetMultiSelectManager, mockPage } =
   vi.hoisted(() => {
@@ -96,7 +96,7 @@ vi.mock('#lib/components/OnEvents.svelte', async () => {
 
 vi.mock('#lib/components/timeline/Timeline.svelte', async () => {
   const { default: MockComponent } =
-    await import('./../../../../spaces/[spaceId]/people/[personId]/[[photos=photos]]/[[assetId=id]]/mock-space-person-timeline.test-wrapper.svelte');
+    await import('../../../routes/(user)/spaces/[spaceId]/people/[personId]/[[photos=photos]]/[[assetId=id]]/mock-space-person-timeline.test-wrapper.svelte');
   return { default: MockComponent };
 });
 
@@ -194,8 +194,8 @@ async function renderPage({
     },
   };
 
-  return await render(TestWrapper as Component<{ component: typeof PersonDetailPage; componentProps: typeof props }>, {
-    component: PersonDetailPage,
+  return await render(TestWrapper as Component<{ component: typeof PersonPage; componentProps: typeof props }>, {
+    component: PersonPage,
     componentProps: props,
   });
 }
@@ -1141,7 +1141,7 @@ describe('face suggestions', () => {
     };
 
     await view.rerender({
-      component: PersonDetailPage,
+      component: PersonPage,
       componentProps: {
         data: {
           person: secondPerson,

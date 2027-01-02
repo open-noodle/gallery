@@ -1,5 +1,8 @@
 # Rolling Upstream Rebase Design
 
+> Replaced by `2026-12-31-upstream-merge-design.md`: updates land as a merge commit. The commands described here stay
+> for one more update.
+
 ## Problem
 
 PR #516 added a safer upstream rebase process: fork ownership is captured in

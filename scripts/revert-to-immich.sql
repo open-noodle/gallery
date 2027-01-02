@@ -562,7 +562,8 @@ DELETE FROM "system_metadata"
    'face-suggestion-default-on-state',
    'person-suggestion-scan-job-cleanup-state',
    'space-person-metadata-restore-state',
-   'storage-template-s3-state'
+   'storage-template-s3-state',
+   'gallery-settings-copy'
  );
 
 -- Gallery-only API key permissions (Gallery's Permission enum minus Immich's).

@@ -528,6 +528,83 @@
       "note": "Exactness counts the typed words matched whole, plus one when the typed words are the name's words (B7). Equal exactness falls to the count."
     },
     {
+      "id": "[fixture-only] fuzzy matching > a syllable typed halfway is a start",
+      "tags": [],
+      "note": "Letters are compared by code point. In these scripts a vowel sign joins the letter before it, so a name being typed is no start of the name by what is seen as one character.",
+      "steps": [
+        {
+          "fn": "matches",
+          "input": {
+            "name": "सुनील",
+            "typed": "सुन"
+          },
+          "expected": {
+            "matches": true
+          }
+        },
+        {
+          "fn": "matches",
+          "input": {
+            "name": "सुनील",
+            "typed": "सुनी"
+          },
+          "expected": {
+            "matches": true
+          }
+        },
+        {
+          "fn": "matches",
+          "input": {
+            "name": "சுனில்",
+            "typed": "சுன"
+          },
+          "expected": {
+            "matches": true
+          }
+        },
+        {
+          "fn": "matches",
+          "input": {
+            "name": "సునీల్",
+            "typed": "సున"
+          },
+          "expected": {
+            "matches": true
+          }
+        },
+        {
+          "fn": "matches",
+          "input": {
+            "name": "সুনীল",
+            "typed": "সুন"
+          },
+          "expected": {
+            "matches": true
+          }
+        },
+        {
+          "fn": "matches",
+          "input": {
+            "name": "สุนีย์",
+            "typed": "สุน"
+          },
+          "expected": {
+            "matches": true
+          }
+        },
+        {
+          "fn": "matches",
+          "input": {
+            "name": "सुनील",
+            "typed": "राज"
+          },
+          "expected": {
+            "matches": false
+          }
+        }
+      ]
+    },
+    {
       "id": "gallery-ios/Tests/CoreModelTests/FuzzyMatchTests.swift > theSameName",
       "tags": [],
       "steps": [

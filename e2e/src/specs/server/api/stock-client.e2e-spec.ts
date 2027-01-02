@@ -11,7 +11,7 @@ const brandingConfig = resolve(import.meta.dirname, '../../../../../branding/con
 const { version: base } = JSON.parse(readFileSync(brandingConfig, 'utf8')).upstream as { version: string };
 
 /**
-A stock Immich client (no `x-gallery-app`, no Gallery app User-Agent) gets only what upstream at the base
+A stock Immich client (one that sends no `x-gallery-app`) gets only what upstream at the base
 version can decode. Everything else in the e2e suite is a Gallery client (src/gallery-client.ts).
 */
 describe('stock Immich clients', () => {

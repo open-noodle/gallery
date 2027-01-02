@@ -63,9 +63,9 @@ struct TypingActsTests {
   let session = SearchSession(place: "photos", depth: 0, scope: .photos())
 
   /// The results actions App lists: with App's hooks wired, "Add all N to an album…" opens the album picker on the
-  /// results and "New album from these N" the new album's name, never greyed; Slideshow is listed only where App runs it, and
-  /// Go to only where App opens pages. Nothing is greyed for want of a run.
-  @Test func theResultsActionsRunOrAreLeftOut() throws {
+  /// results and "New album from these N" the new album's name, never greyed; Select all and Slideshow are greyed until App
+  /// runs them.
+  @Test func theResultsActionsRunOrAreGreyed() throws {
     let app = App(), typing = typing(app)
     typing.actions = TypingAction.standard
     typing.open = { _ in }
@@ -74,13 +74,14 @@ struct TypingActsTests {
       typing.sections(typing.context(session, options: SearchOptions(), server: nil, selected: 0, total: 400)).flatMap(\.items)
     }
     #expect(rows().map(\.id) == [
-      "action-addAllToAlbum", "action-newAlbumFromResults", "action-go:settings", "action-go:trash", "action-go:backup",
-      "action-go:map", "action-go:people", "action-go:places", "action-go:favorites", "action-go:archive",
+      "action-selectAll", "action-addAllToAlbum", "action-newAlbumFromResults", "action-slideshowResults",
+      "action-go:settings", "action-go:trash", "action-go:backup", "action-go:map", "action-go:people", "action-go:places",
+      "action-go:favorites", "action-go:archive",
     ])
-    #expect(rows().allSatisfy { !$0.isGreyed && $0.primary != nil })
+    #expect(rows().filter { $0.isGreyed && $0.primary == nil }.map(\.id) == ["action-selectAll", "action-slideshowResults"])
     typing.runs["selectAll"] = {}
     typing.runs["slideshowResults"] = {}
-    #expect(rows().prefix(4).map(\.id) == ["action-selectAll", "action-addAllToAlbum", "action-newAlbumFromResults", "action-slideshowResults"])
+    #expect(rows().allSatisfy { !$0.isGreyed && $0.primary != nil })
     let context = typing.context(session, options: SearchOptions(), server: nil, selected: 0, total: 400)
     typing.perform(try #require(rows().first { $0.id == "action-addAllToAlbum" }?.primary), context: context)
     #expect(typing.panel == TypingSubpanel(TypingSubpanel.pickAlbum, target: .results(400)))
@@ -96,10 +97,11 @@ struct TypingActsTests {
     typing.actions = TypingAction.standard
     typing.open = { _ in }
     typing.runs["selectAll"] = {}
+    typing.runs["slideshowResults"] = {}
     typing.text = ">"
     let rows = typing.sections(typing.context(session, options: SearchOptions(), server: nil, selected: 0, total: 400, isOffline: true))
       .flatMap(\.items)
-    #expect(rows.filter(\.isGreyed).map(\.id) == ["action-addAllToAlbum", "action-newAlbumFromResults"])
+    #expect(rows.filter(\.isGreyed).map(\.id) == ["action-addAllToAlbum", "action-newAlbumFromResults", "action-slideshowResults"])
     #expect(rows.filter(\.isGreyed).allSatisfy { $0.subtitle == .plain(.key("search_action_offline")) && $0.primary == nil })
     #expect(rows.filter { !$0.isGreyed }.allSatisfy { $0.subtitle == nil })
   }

@@ -9,6 +9,7 @@ import de.opennoodle.gallery.core.http.ServerUnavailable
 import de.opennoodle.gallery.core.http.refusal
 import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.core.model.AppException
+import de.opennoodle.gallery.core.model.ServerKind
 import de.opennoodle.gallery.core.model.ServerText
 import de.opennoodle.gallery.core.model.Session
 import kotlinx.coroutines.CoroutineStart
@@ -27,6 +28,7 @@ import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
@@ -234,9 +236,10 @@ internal class SyncServer(
 
     fun facts(version: JsonObject, features: JsonObject?): SyncServerFacts? {
       fun number(name: String) = (version[name] as? JsonPrimitive)?.intOrNull
+      val declared = (features?.get("syncRequestTypes") as? JsonArray)?.mapNotNullTo(HashSet()) { (it as? JsonPrimitive)?.contentOrNull }
       return SyncServerFacts(
-        number("major") ?: return null, number("minor") ?: return null, number("patch") ?: return null, number("featureLevel") ?: 0,
-        (features?.get("syncRequestTypes") as? JsonArray)?.mapNotNullTo(HashSet()) { (it as? JsonPrimitive)?.contentOrNull },
+        number("major") ?: return null, number("minor") ?: return null, number("patch") ?: return null, number("featureLevel") ?: 0, declared,
+        ServerKind.of(features != null, declared, (features?.get("peopleStatistics") as? JsonPrimitive)?.booleanOrNull),
       )
     }
   }

@@ -100,7 +100,7 @@ final class AssetServerModel: Sendable {
     switch (method, path) {
     case ("PUT", ["assets", "favorites"]):
       return forAll(names(body, "ids"), { _ in true }) { self.favorite($0, body["isFavorite"] == true) }
-    case ("PUT", ["assets"]):
+    case ("PATCH", ["assets"]):
       return forAll(names(body, "ids"), isMine) { self.change($0, .object(body.fields.filter { $0.key != "ids" })) }
     case ("DELETE", ["assets"]): return forAll(names(body, "ids"), isMine) { self.delete($0, body["force"] == true) }
     case ("POST", ["trash", "restore", "assets"]):

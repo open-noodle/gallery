@@ -67,17 +67,13 @@ interface SearchServer {
 
 /**
  * Over the session's transport, with the requests exactly as the Flutter app sends them (`search.repository.dart`), which the
- * recorded contracts hold. Answers are read by hand: older servers leave out what the generated models require.
+ * recorded contracts hold. Answers are read by hand: older servers leave out what the server's description requires.
  */
 class LiveSearchServer(private val transport: HttpTransport) : SearchServer {
   override suspend fun capabilities(): SearchCapabilities {
     val version = read(listOf("server", "version"), ServerVersion.serializer()) ?: return SearchCapabilities.Stock
-    // A stock server's features lack keys others have; what cannot be read is unknown, and the version decides.
-    val answer = try {
-      read(listOf("server", "features"), JsonObject.serializer())
-    } catch (_: AppException) {
-      null
-    }
+    // A failed call is a failure and asked again. What came and cannot be read is unknown: then nothing of Gallery's is asked.
+    val answer = read(listOf("server", "features"), JsonObject.serializer())
     val features = answer?.let {
       try {
         ApiCaller.json.decodeFromJsonElement(ServerFeatures.serializer(), it)
@@ -85,7 +81,7 @@ class LiveSearchServer(private val transport: HttpTransport) : SearchServer {
         null
       }
     }
-    val known = ServerFacts(version, features ?: ServerFeatures()).capabilities()
+    val known = ServerFacts(version, features).capabilities()
     val isGallery = Capability.SharedSpaces in known
     return SearchCapabilities(
       isGallery = isGallery,

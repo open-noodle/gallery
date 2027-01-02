@@ -173,7 +173,7 @@ export class MemoryService extends BaseService {
       dto,
       hiddenScope,
       visibleSpaceIds,
-      GallerySyncStreams.syncedMemoryTypes(!auth.stockClient, !auth.legacyGalleryApp),
+      GallerySyncStreams.syncedMemoryTypes(!auth.stockClient, true),
     );
     const assetIds = memories.flatMap((memory) => memory.assets.map((asset) => asset.id));
     const allowedAssetIds = await this.checkAccess({ auth, permission: Permission.AssetView, ids: assetIds });
@@ -196,7 +196,7 @@ export class MemoryService extends BaseService {
     return this.memoryRepository.statisticsAccessible(
       auth.user.id,
       dto,
-      GallerySyncStreams.syncedMemoryTypes(!auth.stockClient, !auth.legacyGalleryApp),
+      GallerySyncStreams.syncedMemoryTypes(!auth.stockClient, true),
     );
   }
 

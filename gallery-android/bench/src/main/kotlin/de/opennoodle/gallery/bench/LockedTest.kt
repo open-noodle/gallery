@@ -168,7 +168,7 @@ class LockedTest(private val variant: String, private val server: Int) {
     photo = upload()
     // The picture has to be made.
     Thread.sleep(6_000)
-    http("PUT", "/assets", """{"ids":["$photo"],"visibility":"locked"}""")
+    http("PATCH", "/assets", """{"ids":["$photo"],"visibility":"locked"}""")
     device.wakeUp()
     shell("wm dismiss-keyguard")
     shell("pm clear $APP")

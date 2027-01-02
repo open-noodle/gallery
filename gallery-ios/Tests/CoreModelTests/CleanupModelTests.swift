@@ -200,18 +200,6 @@ struct CleanupModelTests {
       !CleanupSupport.unsupported.asksAgain && !CleanupSupport.unknown.asksAgain && !CleanupSupport.supported(calendar).asksAgain)
   }
 
-  @Test func whatAServerIs() {
-    #expect(CleanupServerKind(version: (3, 4, 2), declaredSyncTypes: ["SharedSpacesV1", "AssetsV1"]) == .gallery)
-    #expect(
-      CleanupServerKind(version: (5, 11, 0), declaredSyncTypes: ["AssetsV1"]) == .stock
-        && CleanupServerKind(version: (0, 0, 0), declaredSyncTypes: []) == .stock)
-    #expect(CleanupServerKind(version: (0, 0, 0), declaredSyncTypes: nil) == .unknown)
-    #expect(
-      CleanupServerKind(version: (5, 0, 0), declaredSyncTypes: nil) == .stock
-        && CleanupServerKind(version: (5, 0, 1), declaredSyncTypes: nil) == .gallery)
-    #expect(CleanupServerKind(version: (4, 9, 9), declaredSyncTypes: nil) == .stock)
-  }
-
   // MARK: Calendar
 
   private func day(_ monthDay: Int, _ count: Int = 1, reviewed: Bool = false) -> CleanupDay {

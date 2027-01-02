@@ -12,10 +12,6 @@ import { factory, newUuid, newUuids } from 'test/small.factory.js';
 import { ServiceMocks, expectResourceEvents, newTestService } from 'test/utils.js';
 
 const stockAuth = (userId: string) => ({ ...factory.auth({ user: { id: userId } }), stockClient: true as const });
-const legacyAppAuth = (userId: string) => ({
-  ...factory.auth({ user: { id: userId } }),
-  legacyGalleryApp: true as const,
-});
 
 describe(MemoryService.name, () => {
   let sut: MemoryService;
@@ -389,18 +385,6 @@ describe(MemoryService.name, () => {
         MemoryType.Birthday,
       ]);
     });
-
-    it('should not count birthday memories for a Gallery app older than 5.8.0', async () => {
-      const auth = legacyAppAuth(newUuid());
-      mocks.memory.statisticsAccessible.mockResolvedValue({ total: 1 });
-
-      await sut.statistics(auth, {});
-
-      expect(mocks.memory.statisticsAccessible).toHaveBeenCalledWith(auth.user.id, {}, [
-        MemoryType.OnThisDay,
-        MemoryType.Rule,
-      ]);
-    });
   });
 
   describe('stock clients', () => {
@@ -433,9 +417,9 @@ describe(MemoryService.name, () => {
       await expect(sut.get(stockAuth(userId), rule.id)).rejects.toBeInstanceOf(BadRequestException);
       await expect(sut.get(factory.auth({ user: { id: userId } }), rule.id)).resolves.toMatchObject({ id: rule.id });
     });
-    // OD-3: upstream lists birthday memories to every client; only a Gallery app older than 5.8.0 cannot decode one.
+    // OD-3: upstream lists birthday memories to every client.
     // The types are filtered in SQL, before the page limit (MemoryRepository.searchAccessible).
-    it('should list a birthday memory to stock clients and current Gallery clients, not to an older Gallery app', async () => {
+    it('should list a birthday memory to stock clients and Gallery clients', async () => {
       const userId = newUuid();
       mocks.memory.searchAccessible.mockResolvedValue([]);
       const types = async (auth: ReturnType<typeof factory.auth>) => {
@@ -450,7 +434,6 @@ describe(MemoryService.name, () => {
         MemoryType.Rule,
         MemoryType.Birthday,
       ]);
-      await expect(types(legacyAppAuth(userId))).resolves.toEqual([MemoryType.OnThisDay, MemoryType.Rule]);
     });
 
     it('should return a birthday memory by id to a stock client', async () => {

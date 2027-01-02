@@ -52,15 +52,11 @@ class EditorSupportTest {
     assertEquals(EditorServer(transforms = true), EditorServer.of(stock))
     assertEquals(EditorServer.None, EditorServer.of(oldStock))
     assertEquals(EditorServer(transforms = true), EditorServer.of(oldGallery))
-    assertEquals(EditorServer(transforms = true, adjust = true, trim = true), EditorServer.of(gallery))
+    assertEquals(EditorServer(transforms = true, adjust = true, trim = true, othersPhotos = true), EditorServer.of(gallery))
     assertEquals(EditorServer.None, EditorServer.of(ServerFacts()))
     assertEquals(EditorServer.None, EditorServer.of(ServerFacts(ServerVersion(5, 11, 1))))
-    // The release candidates of 5.11.1 come before it, and may still have trims in asset_edit.
-    assertEquals(EditorServer(transforms = true), EditorServer.of(server("5.11.1-rc.2")))
-    // A declaration decides over the version.
-    assertEquals(EditorServer(trim = true), EditorServer.of(server("5.12.0", declared = setOf("AssetsV1"))))
-    // A stock Immich numbered like a Gallery is still stock: Gallery's endpoints are not there.
-    assertEquals(EditorServer(transforms = true), EditorServer.of(ServerFacts(ServerVersion(6, 0, 0), ServerFeatures(realtimeTranscoding = true))))
+    // A declaration decides over the version. The rest is `fixtures/server_facts`'.
+    assertEquals(EditorServer(trim = true, othersPhotos = true), EditorServer.of(server("5.12.0", declared = setOf("AssetsV1"))))
   }
 
   @Test

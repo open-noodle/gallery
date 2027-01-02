@@ -38,10 +38,10 @@ import UITimeline
 
   @Test func hiddenWhenTheServerPredatesEdits() {
     let flags = F.Flags()
-    flags.support = EditorSupport(version: (2, 5, 9, nil), declaredSyncTypes: nil)
+    flags.support = EditorSupport(.stock, version: (2, 5, 9, nil), declaredSyncTypes: nil)
     let entry = EditorEntry(F.services(EditorServerFake(F.asset()), flags).0)
     #expect(!entry.offers(Self.row(1)))
-    flags.support = EditorSupport(version: (3, 4, 2, nil), declaredSyncTypes: nil)
+    flags.support = EditorSupport(.stock, version: (3, 4, 2, nil), declaredSyncTypes: nil)
     #expect(!entry.offers(Self.row(2, video: true, ms: 9000)), "stock Immich trims nothing")
     #expect(entry.offers(Self.row(3)))
   }

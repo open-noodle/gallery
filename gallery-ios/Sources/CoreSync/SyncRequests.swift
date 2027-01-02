@@ -1,3 +1,5 @@
+import CoreModel
+
 /// Every request type this app may send, with the entity types it brings. Named as on the wire.
 enum SyncRequest: String, CaseIterable, Sendable {
   case AuthUsersV1, AuthUsersV2, UsersV1, AssetsV1, AssetsV2, AssetExifsV1, AssetEditsV1, AssetMetadataV1, PartnersV1,
@@ -89,18 +91,17 @@ struct SyncServerFacts: Sendable {
   let patch: Int
   var featureLevel = 0
   var declared: Set<String>?
+  var kind = ServerKind.unknown
 
-  func atLeast(_ major: Int, _ minor: Int) -> Bool { self.major > major || (self.major == major && self.minor >= minor) }
-
-  /// Gallery's versions begin after 5.0.0; stock Immich is below.
-  var isGallery: Bool { major > 5 || (major == 5 && (minor > 0 || patch > 0)) }
+  func atLeast(_ major: Int, _ minor: Int, _ patch: Int = 0) -> Bool { (self.major, self.minor, self.patch) >= (major, minor, patch) }
 
   /// From the server's version and features. Nil when it says no version.
   static func of(version: JSONObject, features: JSONObject?) -> SyncServerFacts? {
     guard let major = version.int("major"), let minor = version.int("minor"), let patch = version.int("patch") else { return nil }
+    let declared = features?.list("syncRequestTypes").map { Set($0.compactMap { $0 as? String }) }
     return SyncServerFacts(
-      major: major, minor: minor, patch: patch, featureLevel: version.int("featureLevel") ?? 0,
-      declared: features?.list("syncRequestTypes").map { Set($0.compactMap { $0 as? String }) }
+      major: major, minor: minor, patch: patch, featureLevel: version.int("featureLevel") ?? 0, declared: declared,
+      kind: ServerKind(featuresRead: features != nil, declaredSyncTypes: declared, peopleStatistics: features?["peopleStatistics"].map { $0 as? Bool ?? false })
     )
   }
 }
@@ -136,12 +137,14 @@ private let pendingReset = 3
 private let albumPinning = 4
 
 /// The types to ask `server` for. One it does not know fails the whole stream on every server before 5.8, so a declaration
-/// decides alone where there is one, and the version otherwise: space albums came with 5.2.0, hidden ones with 5.6.0, and
-/// declarations with 5.2.3. (The Flutter app asks for both from 5.0.1 on, which 5.1.0 to 5.2.2 answer with 400.)
+/// decides alone where there is one, and the version of a Gallery otherwise: space albums came with 5.2.0, hidden ones with
+/// 5.6.0, and declarations with 5.2.3. Any other server is asked for Immich's alone. (The Flutter app asks for both from 5.0.1 on, which 5.1.0 to 5.2.2 answer with 400.)
 func requestTypes(_ server: SyncServerFacts) -> [SyncRequest] {
   func declares(_ type: SyncRequest) -> Bool { server.declared?.contains(type.rawValue) ?? false }
+  // Immich declares nothing and has had these since 3.3.0, as its own app asks. Its version 5 is to drop the older faces.
+  let immich33 = server.kind == .stock && server.atLeast(3, 3)
   func newest(_ newer: SyncRequest, _ older: SyncRequest, if known: Bool? = nil) -> SyncRequest {
-    known ?? declares(newer) ? newer : older
+    known ?? (declares(newer) || immich33) ? newer : older
   }
   let v2 = server.atLeast(3, 0)
   var types: [SyncRequest] = [
@@ -159,8 +162,8 @@ func requestTypes(_ server: SyncServerFacts) -> [SyncRequest] {
   if server.featureLevel >= pendingReset { types.append(.PendingResetV1) }
   if server.declared != nil {
     types += (spaces + spaceAlbums + hiddenSpaceAlbums + declaredOnly).filter(declares)
-  } else if server.isGallery {
-    types += spaces
+  } else if server.kind == .gallery {
+    if server.atLeast(5, 0, 1) { types += spaces }
     if server.atLeast(5, 2) { types += spaceAlbums }
     if server.atLeast(5, 6) { types += hiddenSpaceAlbums }
   }

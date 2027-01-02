@@ -2,7 +2,8 @@
 // each typed word must match some word of the name, in any order, in one of three ways: by its start, as the end of a number
 // ("24" matches 2024), or with one typo (a letter missing, extra, wrong or swapped) in a typed word of three letters or more,
 // never in a number.
-// Case and diacritics are ignored.
+// Case and diacritics are ignored. Letters are compared by code point, as on Android: in Hindi or Thai a vowel sign joins the letter
+// before it into one character, which a name typed halfway does not have yet.
 
 /// How well a name matches. Higher is better: more typed words matched by the start of a word, then more matched whole.
 public struct FuzzyScore: Comparable, Hashable, Sendable {
@@ -24,10 +25,10 @@ public enum Fuzzy {
   public static func score(_ name: String, _ typed: String) -> FuzzyScore? {
     let wanted = words(typed)
     guard !wanted.isEmpty else { return FuzzyScore(prefixes: 0, exact: 0) }
-    let have = words(name).map(Array.init)
+    let have = words(name).map { Array($0.unicodeScalars) }
     var prefixes = 0, exact = 0
     for typedWord in wanted {
-      let q = Array(typedWord)
+      let q = Array(typedWord.unicodeScalars)
       var best = Hit.none
       for w in have {
         best = max(best, hit(q, w))
@@ -72,7 +73,7 @@ public enum Fuzzy {
     static func < (a: Hit, b: Hit) -> Bool { a.rawValue < b.rawValue }
   }
 
-  private static func hit(_ q: [Character], _ w: [Character]) -> Hit {
+  private static func hit(_ q: [Unicode.Scalar], _ w: [Unicode.Scalar]) -> Hit {
     if q == w { return .whole }
     if w.starts(with: q) { return .prefix }
     if q.count >= 2, q.allSatisfy(\.isASCIIDigit), w.count > q.count, w.suffix(q.count).elementsEqual(q) { return .ending }
@@ -91,7 +92,7 @@ public enum Fuzzy {
   }
 
   /// Equal, or one letter missing, extra, wrong, or two neighbours swapped.
-  static func oneEdit(_ a: [Character], _ b: [Character]) -> Bool {
+  static func oneEdit(_ a: [Unicode.Scalar], _ b: [Unicode.Scalar]) -> Bool {
     if a == b { return true }
     guard abs(a.count - b.count) <= 1 else { return false }
     var i = 0
@@ -104,6 +105,6 @@ public enum Fuzzy {
   }
 }
 
-extension Character {
-  fileprivate var isASCIIDigit: Bool { isASCII && isNumber }
+extension Unicode.Scalar {
+  fileprivate var isASCIIDigit: Bool { ("0"..."9").contains(self) }
 }

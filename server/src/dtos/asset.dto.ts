@@ -20,8 +20,8 @@ const UpdateAssetBaseSchema = z
     isFavorite: z.boolean().optional().describe('Mark as favorite'),
     visibility: AssetVisibilitySchema.optional(),
     dateTimeOriginal: z.string().optional().describe('Original date and time'),
-    latitude: latitudeSchema.nullish().describe('Latitude coordinate, or null to clear the location'),
-    longitude: longitudeSchema.nullish().describe('Longitude coordinate, or null to clear the location'),
+    latitude: latitudeSchema.optional().describe('Latitude coordinate'),
+    longitude: longitudeSchema.optional().describe('Longitude coordinate'),
     rating: z
       .int()
       .min(-1)

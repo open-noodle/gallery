@@ -61,7 +61,9 @@ enum class SpaceOperation {
 
 /**
  * [role] of the viewer, see [spaceRole]. [management] is null where the server has none, or it has not been read: then owners
- * alone manage members. [hasPeople]: the space recognizes faces.
+ * alone manage members. [hasPeople]: the space recognizes faces. [album] is the viewer's own role in the album that it is about: its
+ * owner takes it back out of a space, and its owner and editors change its photos, whatever they are in the space
+ * (`shared-space.service.ts` `unlinkAlbum`, `access.ts` `AlbumAssetCreate` and `AlbumAssetDelete`; `fixtures/collection_access`).
  */
 fun spaceAccess(
   operation: SpaceOperation,
@@ -69,6 +71,7 @@ fun spaceAccess(
   context: CollectionContext,
   management: MemberManagement? = null,
   hasPeople: Boolean = true,
+  album: AlbumRole? = null,
 ): CollectionAccess {
   if (role == null || Capability.SharedSpaces !in context.capabilities) return CollectionAccess.Hidden
   val isOwner = role == SpaceRole.Owner
@@ -89,9 +92,9 @@ fun spaceAccess(
     SpaceOperation.Edit, SpaceOperation.AddPhotos, SpaceOperation.RemovePhotos, SpaceOperation.ShareLink, SpaceOperation.SetCover -> context.access(isEditor)
     SpaceOperation.EditPeople -> context.access(isEditor && hasPeople)
 
-    SpaceOperation.CreateAlbum, SpaceOperation.LinkAlbum, SpaceOperation.UnlinkAlbum, SpaceOperation.ShowAlbumInSpace,
-    SpaceOperation.AddToAlbum, SpaceOperation.RemoveFromAlbum,
-    -> context.access(isEditor && hasAlbums)
+    SpaceOperation.CreateAlbum, SpaceOperation.LinkAlbum, SpaceOperation.ShowAlbumInSpace -> context.access(isEditor && hasAlbums)
+    SpaceOperation.UnlinkAlbum -> context.access((isEditor || album == AlbumRole.Owner) && hasAlbums)
+    SpaceOperation.AddToAlbum, SpaceOperation.RemoveFromAlbum -> context.access((isEditor || album.mayWrite) && hasAlbums)
     SpaceOperation.CreateFolder, SpaceOperation.EditFolder, SpaceOperation.MoveAlbum -> context.access(isEditor && hasFolders)
 
     SpaceOperation.AddMembers -> context.managing(management?.canAddMembers ?: isOwner)
@@ -101,6 +104,9 @@ fun spaceAccess(
     SpaceOperation.Delete -> context.access(isOwner)
   }
 }
+
+/** Adds and removes its photos. */
+internal val AlbumRole?.mayWrite: Boolean get() = this == AlbumRole.Owner || this == AlbumRole.Editor
 
 private fun CollectionContext.looking(offered: Boolean) =
   if (offered && !policy.readOnly) CollectionAccess.Allowed else CollectionAccess.Hidden

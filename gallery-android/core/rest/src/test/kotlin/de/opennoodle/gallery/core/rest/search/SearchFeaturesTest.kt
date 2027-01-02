@@ -1,6 +1,7 @@
 package de.opennoodle.gallery.core.rest.search
 
 import de.opennoodle.gallery.core.http.HttpTransport
+import de.opennoodle.gallery.core.model.AppException
 import de.opennoodle.gallery.testing.ContractServer
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
@@ -47,6 +48,21 @@ class SearchFeaturesTest {
     val stock = capabilities { it.startsWith("stock-server-") }
     assertEquals(recorded("stock-server-features"), stock.features)
     assertTrue("searchOptions" !in stock.features && !stock.isGallery)
+  }
+
+  /** Taken for stock Immich, a Space's search would show the viewer's own library. As a failure it is shown and asked again. */
+  @Test
+  fun `a failed call for the features is a failure, not stock Immich`(): Unit = runBlocking {
+    MockWebServer().use { web ->
+      web.dispatcher = object : Dispatcher() {
+        override fun dispatch(request: RecordedRequest): MockResponse =
+          if (request.url.encodedPath.endsWith("features")) MockResponse.Builder().code(503).build()
+          else MockResponse.Builder().code(200).addHeader("Content-Type", "application/json").body("""{"major":6,"minor":0,"patch":1}""").build()
+      }
+      web.start()
+      val server = LiveSearchServer(HttpTransport(OkHttpClient(), { web.url("/api") }))
+      assertTrue(runCatching { server.capabilities() }.exceptionOrNull() is AppException)
+    }
   }
 
   /** It came later than the rest (specs/2026-12-05-shared-favorites-design.md): a server that leaves it out has none to offer, in either answer. */

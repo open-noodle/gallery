@@ -1,5 +1,8 @@
 # Upstream Rebase Process Design
 
+> Replaced by `2026-12-31-upstream-merge-design.md`: updates land as a merge commit. The commands described here stay
+> for one more update.
+
 Status: approved for implementation planning
 Date: 2026-05-04
 Worktree: `/home/pierre/dev/gallery`

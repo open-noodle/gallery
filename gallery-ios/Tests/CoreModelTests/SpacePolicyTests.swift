@@ -2,101 +2,25 @@ import CoreModel
 import Foundation
 import Testing
 
-/// Who is offered what in a space, every role and somebody who is not in it against every control. The expectations are written
-/// here from the server (`shared-space.service.ts`: `requireMembership`, `requireRole`, `update`'s owner-only fields, `addMember`,
-/// `updateMember`, `removeMember`, `space-member-management.ts`) and from `space_permissions.dart`, `space_member_permissions.dart`,
-/// `space_detail_kebab.widget.dart`, `space_members.page.dart`; never from the code under test. A server admin who is not a member is
-/// not a member: the server gives admins no way round it.
+/// Members and their roles, the cards and what may be shared. Who is offered what in a space is the cases of
+/// `gallery-android/fixtures/collection_access` (`CollectionAccessFixtureTests`).
 struct SpacePolicyTests {
-  private enum Kind {
-    /// Looked at: there without the server, hidden while only looking (read-only mode).
-    case look
-    /// Done: disabled without the server.
-    case act
-    /// Members: hidden without the server, because what is known of them may be old.
-    case manage
-  }
-
-  /// Owner, editor, viewer, not a member: `a` allowed, `-` not. Online, every capability, the server's member settings unknown.
-  private static let table: [SpaceOperation: (String, Kind)] = [
-    .viewMembers: ("aaa-", .look),
-    .viewPeople: ("aaa-", .look),
-    .viewAlbums: ("aaa-", .look),
-    .showInTimeline: ("aaa-", .act),
-    .setPreferences: ("aaa-", .act),
-    .leave: ("-aa-", .act),
-    .edit: ("aa--", .act),
-    .setCover: ("aa--", .act),
-    .addPhotos: ("aa--", .act),
-    .removePhotos: ("aa--", .act),
-    .linkAlbum: ("aa--", .act),
-    .addMembers: ("a---", .manage),
-    .changeRoles: ("a---", .manage),
-    .setMemberPermissions: ("----", .manage),
-    .removeMembers: ("a---", .manage),
-    .delete: ("a---", .act),
-  ]
-
   private static let roles: [SpaceRole?] = [.owner, .editor, .viewer, nil]
   private static let all = Capabilities([.sharedSpaces, .spaceAlbums], loaded: true)
 
-  private func expected(_ operation: SpaceOperation, _ column: Int, online: Bool, readOnly: Bool) -> AlbumAccess {
-    let (row, kind) = Self.table[operation]!
-    let offered = Array(row)[column] == "a"
-    if !offered || readOnly { return .hidden }
-    switch kind {
-    case .look: return .allowed
-    case .act: return online ? .allowed : .offline
-    case .manage: return online ? .allowed : .hidden
-    }
-  }
-
-  @Test func everyRoleAndSomebodyOutsideAgainstEveryControl() {
-    #expect(Set(Self.table.keys) == Set(SpaceOperation.allCases), "a new control is a new row")
-    #expect(Set(Self.roles.compactMap { $0 }) == Set(SpaceRole.allCases), "a new role is a new column")
-    for (operation, _) in Self.table {
-      for (column, role) in Self.roles.enumerated() {
-        for online in [true, false] {
-          for readOnly in [true, false] {
-            let context = SpaceContext(Self.all, readOnly: readOnly, isOnline: online)
-            #expect(
-              spaceAccess(operation, role, context) == expected(operation, column, online: online, readOnly: readOnly),
-              "\(operation) \(String(describing: role)) online \(online) read-only \(readOnly)"
-            )
-          }
-        }
-      }
-    }
-  }
-
-  @Test func whatTheServerLacksIsNeverOffered() {
-    for operation in SpaceOperation.allCases {
-      for role in Self.roles {
-        #expect(spaceAccess(operation, role, SpaceContext(.unknown)) == .hidden, "not known yet: \(operation)")
-        #expect(spaceAccess(operation, role, SpaceContext(Capabilities([.spaceAlbums], loaded: true))) == .hidden, "stock Immich: \(operation)")
-        let noAlbums = SpaceContext(Capabilities([.sharedSpaces], loaded: true))
-        let column = Self.roles.firstIndex { $0 == role }!
-        let want = operation == .viewAlbums || operation == .linkAlbum ? .hidden : expected(operation, column, online: true, readOnly: false)
-        #expect(spaceAccess(operation, role, noAlbums) == want, "before space albums: \(operation)")
-      }
-    }
-  }
-
-  @Test func peopleAreHiddenOnlyWhereFaceRecognitionIsOff() {
+  /// The page's own way in to linking an album, which the shared cases do not name: as `SpaceAlbumOperation.link`.
+  @Test func anAlbumIsLinkedByWhoeverMayWriteWhereTheServerHasThem() {
     let context = SpaceContext(Self.all)
-    for (column, role) in Self.roles.enumerated() {
-      for operation in SpaceOperation.allCases {
-        let want = operation == .viewPeople ? .hidden : expected(operation, column, online: true, readOnly: false)
-        #expect(spaceAccess(operation, role, context, hasPeople: false) == want, "\(operation)")
-      }
-    }
+    #expect(Self.roles.map { spaceAccess(.linkAlbum, $0, context) } == [.allowed, .allowed, .hidden, .hidden])
+    #expect(spaceAccess(.linkAlbum, .owner, SpaceContext(Self.all, isOnline: false)) == .offline)
+    #expect(spaceAccess(.linkAlbum, .owner, SpaceContext(Capabilities([.sharedSpaces], loaded: true))) == .hidden)
   }
 
   /// `2026-10-24-space-editor-member-management-design.md`: an editor gets the space's setting, or the server's where the space has
   /// none; owners always; viewers and outsiders never. Every combination, each role.
   @Test func editorsManageMembersOnlyAsTheOwnerAndTheServerLet() {
     let bools = [true, false], tri: [Bool?] = [nil, true, false]
-    for (column, role) in Self.roles.enumerated() {
+    for role in Self.roles {
       for add in tri {
         for change in tri {
           for serverAdd in bools {
@@ -121,7 +45,7 @@ struct SpacePolicyTests {
                 #expect(!allowed(operation, online: false), "\(at) offline")
               }
               for operation in SpaceOperation.allCases where ![.addMembers, .changeRoles, .setMemberPermissions].contains(operation) {
-                #expect(allowed(operation) == (expected(operation, column, online: true, readOnly: false) == .allowed), "\(at) \(operation)")
+                #expect(allowed(operation) == (spaceAccess(operation, role, SpaceContext(Self.all)) == .allowed), "\(at) \(operation)")
               }
               #expect(management.setting(.editorsAddMembers) == add && management.setting(.editorsChangeRoles) == change)
               #expect(management.serverDefault(.editorsAddMembers) == serverAdd && management.serverDefault(.editorsChangeRoles) == serverChange)

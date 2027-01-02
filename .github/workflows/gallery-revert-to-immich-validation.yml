@@ -63,6 +63,10 @@ on:
       - 'server/src/gallery/utils/backend-media-server.ts'
       - 'server/src/cores/storage.core.ts'
       - 'server/src/services/workflow-execution.service.ts'
+      # The round trip saves a setting in stock Immich; Gallery puts its own settings back at its next start.
+      - 'server/src/utils/config.ts'
+      - 'server/src/gallery/utils/gallery-settings-copy*'
+      - 'server/src/gallery/services/gallery-settings-copy*'
       - 'packages/plugin-gallery/**'
       - '.github/workflows/gallery-revert-to-immich-validation.yml'
       - '.github/scripts/revert-to-immich-data.sh'

@@ -1,10 +1,8 @@
-import { Writable } from 'node:stream';
 import { TransactionHandle } from 'src/database.js';
 import { SyncEntityType, SyncRequestType } from 'src/enum.js';
 import { GallerySyncRepository } from 'src/gallery/repositories/gallery-sync.repository.js';
 import { GallerySyncStreams } from 'src/gallery/utils/gallery-sync.streams.js';
 import { SYNC_TYPES_ORDER } from 'src/services/sync.service.js';
-import { fromAck } from 'src/utils/sync.js';
 import { makeStream } from 'test/utils.js';
 
 // Upstream Immich v3.3.1's sync enums. Everything else in SyncRequestType / SyncEntityType is Gallery's.
@@ -131,28 +129,25 @@ const repository = new Proxy({}, { get: () => subRepository }) as GallerySyncRep
 
 // The ack types one handler writes: each row's own type, and the type a SyncAckV1 row acknowledges.
 const streamHandler = async (type: SyncRequestType) => {
-  const lines: string[] = [];
-  const response = new Writable({
-    write(chunk, _encoding, callback) {
-      lines.push(...chunk.toString().split('\n').filter(Boolean));
-      callback();
-    },
-  });
+  const ackTypes = new Set<SyncEntityType>();
   const checkpointMap = Object.fromEntries(
     Object.values(SyncEntityType).map((entityType) => [entityType, { type: entityType, updateId: 'checkpoint-id' }]),
   );
   const handlers = GallerySyncStreams.handlers({
     repository,
     upsertBackfillCheckpoint: () => Promise.resolve(),
+    send: ({ type, ackType = type }) => Promise.resolve(void ackTypes.add(ackType)),
+    sendEntityBackfillCompleteAck: (ackType) => Promise.resolve(void ackTypes.add(ackType)),
+    isEntityBackfillComplete: () => false,
+    getStartId: () => 'start-id',
     options: { trx: {} as TransactionHandle, nowId: 'now-id', userId: 'user-id' },
-    response,
     checkpointMap,
     sessionId: 'session-id',
   });
 
   await handlers[type as keyof typeof handlers]();
 
-  return new Set(lines.map((line) => fromAck(JSON.parse(line).ack).type));
+  return ackTypes;
 };
 
 describe('GallerySyncStreams', () => {

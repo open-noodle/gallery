@@ -97,44 +97,8 @@ struct AlbumListsTests {
   }
 }
 
-/// `album_permissions_test.dart`, `album_option_widget_test.dart` and who sees what on the pages.
+/// `album_permissions_test.dart`. Who is offered what is the cases of `gallery-android/fixtures/collection_access`.
 struct AlbumPolicyTests {
-  private let all = AlbumContext(Capabilities([.albumEditors, .spaceAlbums, .albumPinning], loaded: true))
-
-  private func offered(_ role: AlbumRole?, _ context: AlbumContext) -> Set<AlbumOperation> {
-    Set(AlbumOperation.allCases.filter { albumAccess($0, role, context) == .allowed })
-  }
-
-  @Test func whoMayWhat() {
-    #expect(offered(.owner, all) == Set(AlbumOperation.allCases).subtracting([.leave]))
-    #expect(offered(.editor, all) == [.edit, .addPhotos, .leave])
-    #expect(offered(.viewer, all) == [.leave])
-    #expect(offered(nil, all).isEmpty, "a role that is not known grants nothing")
-  }
-
-  @Test func whatTheServerLacksIsNotOffered() {
-    let old = AlbumContext(Capabilities([], loaded: true))
-    #expect(offered(.editor, old) == [.addPhotos, .leave])
-    #expect(offered(.owner, old).isDisjoint(with: [.linkToSpace, .unlinkFromSpace, .pin]) && offered(.owner, old).contains(.edit))
-  }
-
-  @Test func withoutTheServerAllOfItIsThereAndDisabled() {
-    var offline = all
-    offline.isOnline = false
-    for operation in AlbumOperation.allCases {
-      for role in [AlbumRole.owner, .editor, .viewer] {
-        let online = albumAccess(operation, role, all)
-        #expect(albumAccess(operation, role, offline) == (online == .allowed ? .offline : online))
-      }
-    }
-  }
-
-  @Test func toLookAtNothingIsOffered() {
-    var looking = all
-    looking.readOnly = true
-    for role in [AlbumRole.owner, .editor, .viewer] { #expect(offered(role, looking).isEmpty) }
-  }
-
   @Test func aPickerLeavesOutOnlyWhatIsKnownToBeAViewersAlbum() {
     #expect(!mayReceivePhotos(.viewer))
     #expect(mayReceivePhotos(.editor) && mayReceivePhotos(.owner))

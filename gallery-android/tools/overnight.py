@@ -111,7 +111,7 @@ def server_user(state):
         server.login("alice@test.local", "password")
         for user in server.call("GET", "/admin/users"):
             if user["email"] != "alice@test.local":
-                server.call("PUT", f"/admin/users/{user['id']}", {"password": secrets.token_urlsafe(24)})
+                server.call("PATCH", f"/admin/users/{user['id']}", {"password": secrets.token_urlsafe(24)})
         admin = secrets.token_urlsafe(24)
         server.call("POST", "/auth/change-password", {"password": "password", "newPassword": admin})
         state["admin"] = admin

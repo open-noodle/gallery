@@ -1,5 +1,6 @@
 package de.opennoodle.gallery.core.api
 
+import de.opennoodle.gallery.core.model.AlbumRole
 import de.opennoodle.gallery.core.model.Capabilities
 import de.opennoodle.gallery.core.model.Capability
 import de.opennoodle.gallery.core.model.SpaceRole
@@ -184,6 +185,8 @@ class EligibilityTest {
     says("hidden", AssetAction.RemoveFromAlbum, mine, on = Surface.SpaceAlbum(null))
     says("hidden", AssetAction.RemoveFromAlbum, mine, on = Surface.SpaceAlbum(SpaceRole.Viewer))
     says("RemoveFromAlbum 0", AssetAction.RemoveFromAlbum, theirs, on = Surface.SpaceAlbum(SpaceRole.Editor))
+    says("RemoveFromAlbum 0", AssetAction.RemoveFromAlbum, theirs, on = Surface.SpaceAlbum(SpaceRole.Viewer, AlbumRole.Editor))
+    says("hidden", AssetAction.RemoveFromAlbum, mine, on = Surface.SpaceAlbum(SpaceRole.Viewer, AlbumRole.Viewer))
     says("NothingOnServer RemoveFromAlbum", AssetAction.RemoveFromAlbum, local, on = Surface.SpaceAlbum(SpaceRole.Editor))
   }
 
@@ -310,9 +313,10 @@ class EligibilityTest {
       viewerBar(ViewerContext(asset, ME, origin, deviceDeletion = deletion, readOnly = readOnly), edit).joinToString(" ")
     assertEquals("Share Edit Add Delete", bar(mine))
     assertEquals("Share Add Delete", bar(mine, edit = false))
-    assertEquals("Share Add", bar(theirs))
-    assertEquals("Share Upload Delete", bar(local))
-    assertEquals("Share Upload", bar(local, deletion = false))
+    assertEquals("Share Add", bar(theirs, edit = false))
+    assertEquals("a space's owners and editors edit its members' photos", "Share Edit Add", bar(theirs))
+    assertEquals("Share Upload Delete", bar(local, edit = false))
+    assertEquals("Share Upload", bar(local, deletion = false, edit = false))
     assertEquals("Restore Share Delete", bar(trashed, ViewerOrigin.Trash))
     assertEquals("Share", bar(locked, ViewerOrigin.Locked))
     assertEquals("", bar(mine, readOnly = true))

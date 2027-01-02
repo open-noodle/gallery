@@ -376,7 +376,8 @@ class DatabaseCollections internal constructor(private val db: CoreDatabase, pri
       val updated = row.long(10)
       val created = row.long(11)
       val order = albumOrder(row.text(13))
-      albums += { covers -> SpaceAlbum(id, space, name, description, cover?.let(covers::get), shown, hidden, folder, photos, linked, updated, created, first, last, order) }
+      val role = AlbumRole.of(row.textOrNull(14))
+      albums += { covers -> SpaceAlbum(id, space, name, description, cover?.let(covers::get), shown, hidden, folder, photos, linked, updated, created, first, last, order, role) }
     }
     val covers = covers(account, wanted)
     return SpaceAlbums(albums.map { it(covers) }, query(FOLDERS, space) { SpaceFolder(it.id(0), it.idOrNull(1), it.text(2)) })
@@ -474,7 +475,8 @@ private val SPACE_ALBUMS = """
 SELECT a.id, a.name, a.description, l.show_in_timeline,
   EXISTS (SELECT 1 FROM shared_space_album_hidden h WHERE h.space_id = l.space_id AND h.album_id = l.album_id AND h.user_id = ?1),
   l.folder_id, count(r.row_key), min(r.local_date_time), max(r.local_date_time), l.created_at, a.updated_at, a.created_at,
-  ${cover("a.thumbnail_asset_id", "shared_space_album_asset", "a.id")}, a.asset_order
+  ${cover("a.thumbnail_asset_id", "shared_space_album_asset", "a.id")}, a.asset_order,
+  (SELECT me.role FROM remote_album_user me WHERE me.album_id = a.id AND me.user_id = ?1)
 FROM shared_space_album_link l
 JOIN shared_space_album a ON a.id = l.album_id
 LEFT JOIN shared_space_album_asset m ON m.album_id = l.album_id

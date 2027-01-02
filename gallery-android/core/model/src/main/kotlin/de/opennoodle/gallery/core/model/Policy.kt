@@ -1,5 +1,26 @@
 package de.opennoodle.gallery.core.model
 
+/** What kind of server it is. The number does not say: Immich counts towards the numbers Gallery began with. */
+enum class ServerKind {
+  /** What it says about itself has not been read. Not the same as [Stock]. */
+  Unknown,
+  Stock,
+  Gallery,
+  ;
+
+  companion object {
+    /**
+     * By what only a Gallery sends in `/server/features`: the sync types it knows (from 5.2.3), or whether it counts people (from
+     * 4.56.0; an older one is taken for a stock Immich). Whatever the value, an empty list and false too. [wasRead]: the features are here (`fixtures/server_facts`).
+     */
+    fun of(wasRead: Boolean, syncRequestTypes: Set<String>?, peopleStatistics: Boolean?): ServerKind = when {
+      !wasRead -> Unknown
+      syncRequestTypes != null || peopleStatistics != null -> Gallery
+      else -> Stock
+    }
+  }
+}
+
 /** What a server can do. Later slices add theirs; a name the server does not declare is simply not here. */
 enum class Capability {
   SharedSpaces, SpaceAlbums, Trash, SmartSearch, Map, Memories, DeclaredSyncTypes,

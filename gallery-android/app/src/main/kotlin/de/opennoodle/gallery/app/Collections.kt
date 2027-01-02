@@ -129,7 +129,7 @@ fun CollectionsDestination(route: Route, id: Int, core: AppCore, model: MainView
       val shown = space(route.space)
       val state by shown.state.collectAsStateWithLifecycle()
       SearchedSelection(
-        core, hooks.open, photos, Surface.SpaceAlbum(state.space?.role),
+        core, hooks.open, photos, Surface.SpaceAlbum(state.space?.role, state.albums.albums.firstOrNull { it.id == route.album }?.role),
         { strings, say, changed -> spaceAlbumPageActions(route.album, core.mutations, scope, strings, say, changed) },
       ) {
         SpaceAlbumPage(shown, route.album, photos, core.collections, core.mutations, core.photoGrid, pictures, hooks, leave)

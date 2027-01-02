@@ -179,7 +179,7 @@ public final class TypingModel {
   public func perform(_ effect: TypingEffect, fixed: SearchPerson? = nil, context: TypingContext? = nil) -> Task<Void, Never>? {
     let target = panel?.target ?? context?.target ?? .selection(0)
     switch effect {
-    case .addFilter, .lookLike:
+    case .addFilter, .lookLike, .fileName:
       change { $0.state.apply(effect, fixed: fixed) }
       text = ""
     case .recall:

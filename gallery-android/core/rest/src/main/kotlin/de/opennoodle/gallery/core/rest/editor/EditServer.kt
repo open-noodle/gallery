@@ -55,6 +55,13 @@ class EditServer(transport: HttpTransport) : EditCalls {
     return EditedPhoto(size, isVideo, durationOf(answer["duration"]))
   }
 
+  /** Whether the viewer may edit the photo, whoever's it is. A server before 5.8.0 has no answer ([EditorServer.othersPhotos]). */
+  suspend fun mayEdit(id: RemoteId): Boolean {
+    val body = buildJsonObject { put("assetIds", JsonArray(listOf(JsonPrimitive("$id")))) }
+    val answer = api.fetch<JsonObject>("POST", listOf("assets", "editable"), body = "$body")
+    return (answer["editableAssetIds"] as? JsonArray).orEmpty().any { (it as? JsonPrimitive)?.contentOrNull == "$id" }
+  }
+
   override suspend fun edits(id: RemoteId): List<EditAction> {
     val answer = api.fetch<JsonObject>("GET", listOf("assets", "$id", "edits"))
     return (answer["edits"] as? JsonArray).orEmpty().mapNotNull { item ->

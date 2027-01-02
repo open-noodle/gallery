@@ -40,7 +40,7 @@ const enKeys = flattenKeys(en);
 // this check for as long as the file stays in the list.
 const TOUCHED_FILES = [
   'routes/(user)/spaces/[spaceId]/people/[personId]/[[photos=photos]]/[[assetId=id]]/+page.svelte',
-  'routes/(user)/people/[personId]/[[photos=photos]]/[[assetId=id]]/+page.svelte',
+  'lib/gallery/people/PersonPage.svelte',
   'routes/admin/face-cleanup/[personId]/+page.svelte',
   'routes/admin/face-cleanup/people/[personId]/+page.svelte',
   'routes/admin/face-cleanup/resolutions/+page.svelte',

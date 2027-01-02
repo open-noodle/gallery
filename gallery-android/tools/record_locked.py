@@ -36,12 +36,12 @@ def scenario(server):
     r.record("status-pin", me, "GET", status, expect=200)
 
     # Locked photos without the PIN
-    r.record("lock-photo", me, "PUT", "/assets", {"ids": [a, b], "visibility": "locked"})
+    r.record("lock-photo", me, "PATCH", "/assets", {"ids": [a, b], "visibility": "locked"})
     r.record("closed-asset", me, "GET", f"/assets/{a}")
     r.record("closed-thumbnail", me, "GET", f"/assets/{a}/thumbnail", query={"size": "thumbnail", "edited": True})
     r.record("closed-original", me, "GET", f"/assets/{a}/original", query={"edited": True})
     r.record("closed-timeline", me, "GET", "/timeline/buckets", query={"visibility": "locked"})
-    r.record("closed-unlock-photo", me, "PUT", "/assets", {"ids": [a], "visibility": "timeline"})
+    r.record("closed-unlock-photo", me, "PATCH", "/assets", {"ids": [a], "visibility": "timeline"})
     r.record("closed-delete", me, "DELETE", "/assets", {"ids": [a], "force": True})
     r.record("closed-search", me, "POST", "/search/metadata", {"size": 10})
 
@@ -58,7 +58,7 @@ def scenario(server):
     r.record("open-asset", me, "GET", f"/assets/{a}")
     r.record("open-timeline", me, "GET", "/timeline/buckets", query={"visibility": "locked"})
     r.record("open-search", me, "POST", "/search/metadata", {"size": 10})
-    r.record("open-unlock-photo", me, "PUT", "/assets", {"ids": [b], "visibility": "timeline"})
+    r.record("open-unlock-photo", me, "PATCH", "/assets", {"ids": [b], "visibility": "timeline"})
     r.record("open-delete", me, "DELETE", "/assets", {"ids": [a], "force": True})
     r.record("change-wrong", me, "PUT", pin, {"pinCode": WRONG, "newPinCode": OTHER})
     r.record("change", me, "PUT", pin, {"pinCode": PIN, "newPinCode": OTHER})

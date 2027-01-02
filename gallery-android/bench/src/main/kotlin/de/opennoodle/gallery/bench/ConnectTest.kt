@@ -292,7 +292,7 @@ class ConnectTest(private val variant: String, private val version: String, priv
     val admin = token("alice@test.local")
     val users = JSONArray(http("GET", "/admin/users", admin))
     val carol = (0 until users.length()).map(users::getJSONObject).first { it.getString("email") == "carol@test.local" }.getString("id")
-    http("PUT", "/admin/users/$carol", admin, """{"password":"password","shouldChangePassword":true}""")
+    http("PATCH", "/admin/users/$carol", admin, """{"password":"password","shouldChangePassword":true}""")
     launch()
     toLogin()
     password("carol@test.local", "password", warned = false)

@@ -1,8 +1,8 @@
 import Foundation
 import Testing
 
-/// The language-neutral fixtures Dart exports and checks, shared with the Android app. They are only read here: a new tag
-/// or suite in them fails Android's coverage test. iOS-only ones live in gallery-ios/fixtures.
+/// The language-neutral fixtures shared with the Android app: a changed case fails whichever app does not follow. What only this
+/// app replays is in gallery-ios/fixtures.
 enum Fixtures {
   static let repo = URL(fileURLWithPath: #filePath)
     .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
@@ -39,6 +39,14 @@ enum Fixtures {
       }
     }
 
+    /// The same at any depth.
+    func filled(_ value: Any) -> Any {
+      if let list = value as? [Any] { return list.map(filled) }
+      guard let object = value as? [String: Any] else { return value }
+      if object.count == 1, let name = object["dataset"] as? String { return datasets[name].map(filled) ?? NSNull() }
+      return object.mapValues(filled)
+    }
+
     /// `{"dataset": "name"}` stands for that dataset.
     func resolve(_ value: Any?) -> Any? {
       guard let name = (value as? [String: Any])?["dataset"] as? String else { return value }
@@ -58,6 +66,12 @@ enum Fixtures {
     let input: [String: Any]
     let expected: Any?
   }
+}
+
+/// JSON as text, to compare and to show: the same value is the same text. Nil is null.
+func jsonText(_ value: Any?) -> String {
+  let data = try? JSONSerialization.data(withJSONObject: value ?? NSNull(), options: [.sortedKeys, .fragmentsAllowed, .withoutEscapingSlashes])
+  return String(decoding: data ?? Data(), as: UTF8.self)
 }
 
 /// JSON equality, where a missing value and null are the same.

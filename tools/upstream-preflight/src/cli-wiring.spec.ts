@@ -9,6 +9,7 @@ describe('rolling rebase CLI wiring', () => {
     };
 
     expect(packageJson.scripts).toMatchObject({
+      'upstream-merge': 'tsx src/index.ts upstream-merge',
       'rolling-start': 'tsx src/index.ts rolling-start',
       'rolling-status': 'tsx src/index.ts rolling-status',
       'sync-fork-main': 'tsx src/index.ts sync-fork-main',
@@ -23,6 +24,10 @@ describe('rolling rebase CLI wiring', () => {
       'utf8',
     );
 
+    expect(makefile).toContain('.PHONY: upstream-merge');
+    expect(makefile).toContain(
+      '$(UPSTREAM_PREFLIGHT) run upstream-merge $(if $(CONTINUE),--continue,$(if $(TARGET),--target $(TARGET),))',
+    );
     expect(makefile).toContain('.PHONY: upstream-rolling-start');
     expect(makefile).toContain('$(UPSTREAM_PREFLIGHT) run rolling-start');
     expect(makefile).toContain('.PHONY: upstream-rolling-status');

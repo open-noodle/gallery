@@ -12,6 +12,7 @@ import de.opennoodle.gallery.core.model.Capability.SpaceAlbumHiding
 import de.opennoodle.gallery.core.model.Capability.SpaceAlbums
 import de.opennoodle.gallery.core.model.Capability.Trash
 import de.opennoodle.gallery.core.model.Capability.ViewerFavorites
+import de.opennoodle.gallery.core.model.ServerKind
 import de.opennoodle.gallery.core.rest.ApiCaller
 import de.opennoodle.gallery.core.rest.LONG
 import kotlinx.coroutines.flow.first
@@ -65,7 +66,7 @@ class ServerFactsTest {
 
   @Test
   fun `a declaration beats the version, both ways, and an empty one is one`() {
-    val features = ServerFeatures()
+    val features = ServerFeatures(peopleStatistics = false)
     fun spaces(version: ServerVersion, types: Set<String>?) =
       SharedSpaces in ServerFacts(version, features.copy(syncRequestTypes = types)).capabilities()
     assertTrue("an unbranded server", spaces(ServerVersion(3, 4, 2), setOf("SharedSpacesV1")))
@@ -77,7 +78,7 @@ class ServerFactsTest {
   @Test
   fun `what albums can do is by the release that brought it, where nothing is declared`() {
     fun has(capability: Capability, major: Int, minor: Int, patch: Int, types: Set<String>? = null) =
-      capability in ServerFacts(ServerVersion(major, minor, patch), ServerFeatures(syncRequestTypes = types)).capabilities()
+      capability in ServerFacts(ServerVersion(major, minor, patch), ServerFeatures(syncRequestTypes = types, peopleStatistics = false)).capabilities()
     assertFalse("5.1 answers 400 for the whole stream", has(SpaceAlbums, 5, 1, 9))
     assertFalse("edits came with Immich 2.6.0", has(Capability.AssetEdits, 2, 5, 9))
     assertTrue(has(Capability.AssetEdits, 2, 6, 0))
@@ -125,7 +126,7 @@ class ServerFactsTest {
   @Test
   fun `links of a space are by the release that brought them, and only where there are spaces`() {
     fun has(major: Int, minor: Int, patch: Int, types: Set<String>? = null) =
-      Capability.SpaceLinks in ServerFacts(ServerVersion(major, minor, patch), ServerFeatures(syncRequestTypes = types)).capabilities()
+      Capability.SpaceLinks in ServerFacts(ServerVersion(major, minor, patch), ServerFeatures(syncRequestTypes = types, peopleStatistics = false)).capabilities()
     assertFalse(has(5, 4, 9))
     assertTrue(has(5, 5, 0))
     assertTrue(has(5, 11, 1, setOf("SharedSpacesV1")))
@@ -159,7 +160,7 @@ class ServerFactsTest {
   fun `each server is compared with its own kind`() {
     val app = AppVersions(ServerVersion(5, 11, 1), ServerVersion(3, 4, 2))
     for (server in listOf("gallery-5.11.1", "gallery-5.2.0", "immich-3.4.2")) {
-      assertEquals(server, server.startsWith("immich"), facts(server).isStockImmich)
+      assertEquals(server, if (server.startsWith("immich")) ServerKind.Stock else ServerKind.Gallery, facts(server).kind)
       assertNull(server, VersionMismatch.of(facts(server), app))
     }
     val stock = facts("immich-3.4.2")
@@ -170,8 +171,6 @@ class ServerFactsTest {
     assertEquals(VersionMismatch.AppTooOld, warning(stock, ServerVersion(4, 0, 0)))
     assertNull(warning(gallery, ServerVersion(5, 0, 0)))
     assertEquals(VersionMismatch.AppTooOld, warning(gallery, ServerVersion(6, 0, 0)))
-    // Gallery 4 has neither its marks nor what Immich has had since 3.0.
-    assertNull(warning(ServerFacts(features = ServerFeatures(passwordLogin = true)), ServerVersion(4, 53, 0)))
     assertNull("what kind it is, is not known", VersionMismatch.of(ServerFacts(ServerVersion(3, 4, 2)), app))
     // Not branded, as from a source tree.
     assertEquals(VersionMismatch.ServerTooOld, warning(gallery, ServerVersion(3, 4, 2)))

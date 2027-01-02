@@ -1635,6 +1635,62 @@
               }
             ]
           }
+        },
+        {
+          "fn": "session",
+          "input": {
+            "start": {
+              "place": "photos",
+              "depth": 0,
+              "scope": "album:trip",
+              "filters": {}
+            },
+            "spaces": {
+              "dataset": "familyShown"
+            },
+            "ops": [
+              {
+                "move": "space:family",
+                "place": "photos",
+                "depth": 1
+              },
+              {
+                "set": {
+                  "favorites": "shared"
+                }
+              },
+              {
+                "back": true
+              },
+              {
+                "check": true
+              }
+            ]
+          },
+          "expected": {
+            "results": [
+              {
+                "dropped": {}
+              },
+              null,
+              {
+                "dropped": {
+                  "favorites": "shared"
+                }
+              },
+              {
+                "place": "photos",
+                "depth": 0,
+                "scope": "album:trip",
+                "anchor": null,
+                "backStop": null,
+                "trail": [],
+                "filters": {
+                  "favorites": "mine"
+                }
+              }
+            ]
+          }
         }
       ]
     }

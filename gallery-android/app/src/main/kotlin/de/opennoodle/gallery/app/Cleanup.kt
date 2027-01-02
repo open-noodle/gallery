@@ -32,7 +32,6 @@ import de.opennoodle.gallery.core.rest.cleanup.CleanupActions
 import de.opennoodle.gallery.core.rest.cleanup.CleanupHub
 import de.opennoodle.gallery.core.rest.cleanup.CleanupPhoto
 import de.opennoodle.gallery.core.rest.cleanup.CleanupQueue
-import de.opennoodle.gallery.core.rest.cleanup.ServerKind
 import de.opennoodle.gallery.core.rest.cleanup.SessionKey
 import de.opennoodle.gallery.core.rest.cleanup.monthDayOf
 import de.opennoodle.gallery.core.rest.connect.ServerFacts
@@ -50,10 +49,6 @@ import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import java.time.ZoneId
 import java.util.Base64
-
-/** As cleanup's probe decides: declared sync types first, else a fork version above 5.0.0, and wait while there is none. */
-internal fun cleanupKind(facts: ServerFacts): ServerKind =
-  ServerKind.of(facts.version?.let { Triple(it.major, it.minor, it.patch) }, facts.features?.syncRequestTypes)
 
 /** Today in the phone's zone, as the server keys a date. Read when asked, so that a new day or a trip is picked up. */
 internal fun cleanupToday(zone: ZoneId): Int = monthDayOf(LocalDate.now(zone))

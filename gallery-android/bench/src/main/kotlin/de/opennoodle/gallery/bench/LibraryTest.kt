@@ -167,7 +167,7 @@ class LibraryTest(private val variant: String, private val server: Int) {
     // What an earlier run left in the trash is gone, so that the counts are this run's.
     json("POST", "/trash/empty", alice)
     for (hue in listOf(10f, 120f, 240f)) upload(alice, hue)
-    json("PUT", "/assets", alice, """{"ids":["${photos[0]}"],"isFavorite":true}""")
+    json("PATCH", "/assets", alice, """{"ids":["${photos[0]}"],"isFavorite":true}""")
     json("DELETE", "/assets", alice, """{"ids":["${photos[1]}","${photos[2]}"]}""")
     device.wakeUp()
     shell("wm dismiss-keyguard")

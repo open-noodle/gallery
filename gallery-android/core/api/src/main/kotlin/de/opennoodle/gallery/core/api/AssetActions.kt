@@ -1,5 +1,6 @@
 package de.opennoodle.gallery.core.api
 
+import de.opennoodle.gallery.core.model.AlbumRole
 import de.opennoodle.gallery.core.model.AssetRef
 import de.opennoodle.gallery.core.model.Capabilities
 import de.opennoodle.gallery.core.model.Capability
@@ -16,7 +17,9 @@ sealed interface Surface {
   data object Archive : Surface
   data class Album(val isOwner: Boolean) : Surface
   data class Space(val role: SpaceRole?) : Surface
-  data class SpaceAlbum(val role: SpaceRole?) : Surface
+
+  /** [album]: the viewer's role in the album itself. */
+  data class SpaceAlbum(val role: SpaceRole?, val album: AlbumRole? = null) : Surface
   data object Partner : Surface
   data object DeviceAlbum : Surface
   data object Trash : Surface
@@ -247,7 +250,7 @@ private class Rule(private val selection: List<AssetFacts>, private val surface:
 
   private fun removeFromAlbum(): Eligibility = when (surface) {
     is Surface.SpaceAlbum -> when {
-      !surface.role.mayEdit -> Eligibility.Hidden
+      !surface.role.mayEdit && !surface.album.mayWrite -> Eligibility.Hidden
       onServer.isEmpty() -> Eligibility.Disabled(ActionVerb.RemoveFromAlbum, DisabledReason.NothingOnServer)
       else -> offer(ActionVerb.RemoveFromAlbum, onServer)
     }

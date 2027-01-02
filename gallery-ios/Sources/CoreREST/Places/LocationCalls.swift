@@ -15,6 +15,6 @@ public struct LocationCalls: LocationServer {
     let body = try caller.encode(JSONValue.object([
       "ids": .array(assets.map { .string($0.description) }), "latitude": .double(at.latitude), "longitude": .double(at.longitude),
     ]))
-    try await caller.send(ApiRequest(method: "PUT", path: ["assets"], body: body))
+    try await caller.send(ApiRequest(method: "PATCH", path: ["assets"], body: body))
   }
 }

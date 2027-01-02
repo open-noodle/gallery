@@ -1,10 +1,4 @@
-import { existsSync, readdirSync } from 'node:fs';
-import { join } from 'node:path';
-
-export type ImportKind = 'import' | 'export';
-
 export interface ParsedStatement {
-  kind: ImportKind;
   module: string;
   typeOnly: boolean;
   defaultName?: string;
@@ -13,106 +7,16 @@ export interface ParsedStatement {
   sideEffectOnly: boolean;
 }
 
-const ALIAS_OR_RELATIVE = /^(src\/|test\/|\.\.?\/)/;
-const HAS_EXTENSION = /\.(js|json|css|svg|html)$/;
-const STATEMENT_START = /^(import|export)\b/;
 const FROM_FORM =
-  /^(?<kind>import|export)\s+(?<body>[\s\S]*?)\s*from\s*['"](?<module>[^'"]+)['"]\s*;?$/;
+  /^import\s+(?<body>[\s\S]*?)\s*from\s*['"](?<module>[^'"]+)['"]\s*;?$/;
 const BARE_FORM = /^import\s*['"](?<module>[^'"]+)['"]\s*;?$/;
 /** A legal `{ … }` binding: optional `type`, an identifier or `default`, optional `as <ident>`. */
 const NAMED_SPECIFIER =
   /^(?:type\s+)?(?:[A-Za-z_$][\w$]*|default)(?:\s+as\s+[A-Za-z_$][\w$]*)?$/;
-
-/**
- * Alias/relative specifiers (bare, no extension — e.g. "src/schema", "test/foo") that resolve to a
- * directory via an `index.ts` rather than a same-named `.ts` file. Exact-string keyed because the
- * directory set is small and known ahead of time; callers with filesystem access build one with
- * `collectDirectoryImportSpecifiers` below. Relative specifiers ("./foo") are never included here —
- * their meaning depends on the importing file's own directory, which this exact-string set cannot
- * express, and no relative directory import exists in the tree today (grepped for
- * `from '../…/index.js'` — zero hits), so the gap is real but currently empty.
- */
-export type KnownDirectoryImports = ReadonlySet<string>;
-
-/**
- * Pure by design: no filesystem access, so a caller with no tree to scan (a unit test, a fixture, a
- * one-off string) gets a deterministic answer. Without `knownDirectories` this appends `.js`
- * unconditionally, which is WRONG for a bare directory import (`src/schema` needs
- * `src/schema/index.js`, since `src/schema.ts` does not exist) — that is the documented, deliberate
- * default, not a bug to "simplify" away. A caller that can enumerate the tree's directories should
- * build a set with `collectDirectoryImportSpecifiers` and pass it in.
- */
-export function normalizeModule(
-  module: string,
-  knownDirectories?: KnownDirectoryImports,
-): string {
-  if (!ALIAS_OR_RELATIVE.test(module)) return module;
-  if (HAS_EXTENSION.test(module)) return module;
-  if (knownDirectories?.has(module)) return `${module}/index.js`;
-  return `${module}.js`;
-}
-
-/**
- * Builds a `KnownDirectoryImports` set for one package root (e.g. `server/`, `e2e/`) by walking its
- * `src/` and `test/` trees for directories containing an `index.ts`. The alias `src/foo` means a
- * different filesystem directory in each package, so build one set per package root and never share
- * one across `server` and `e2e` — a caller resolving a conflicted file must pick the set matching
- * that file's own package root (see rebase-resolve-loop.sh, which dispatches on the `server/`
- * vs `e2e/` path prefix before calling the resolver).
- */
-export function collectDirectoryImportSpecifiers(
-  packageRoot: string,
-): Set<string> {
-  const specifiers = new Set<string>();
-
-  const walk = (dir: string, aliasPath: string): void => {
-    if (existsSync(join(dir, 'index.ts'))) {
-      specifiers.add(aliasPath);
-    }
-    for (const entry of readdirSync(dir, { withFileTypes: true })) {
-      if (entry.isDirectory()) {
-        walk(join(dir, entry.name), `${aliasPath}/${entry.name}`);
-      }
-    }
-  };
-
-  for (const prefix of ['src', 'test']) {
-    const base = join(packageRoot, prefix);
-    if (existsSync(base)) walk(base, prefix);
-  }
-
-  return specifiers;
-}
-
-/** Splits a block into whole statements. Returns null if the block holds anything else. */
-export function splitStatements(lines: string[]): string[] | null {
-  const statements: string[] = [];
-  let current: string[] = [];
-  let depth = 0;
-
-  for (const raw of lines) {
-    const line = raw.trim();
-    if (current.length === 0) {
-      if (
-        line === '' ||
-        line.startsWith('//') ||
-        line.startsWith('/*') ||
-        line.startsWith('*')
-      ) {
-        continue;
-      }
-      if (!STATEMENT_START.test(line)) return null;
-    }
-    current.push(raw);
-    depth += (raw.match(/\{/g) ?? []).length - (raw.match(/\}/g) ?? []).length;
-    if (depth === 0 && line.endsWith(';')) {
-      statements.push(current.join('\n'));
-      current = [];
-    }
-  }
-
-  return current.length === 0 ? statements : null;
-}
+/** A static import statement, not `import(…)`, `import.meta` or a property called `import`. */
+const IMPORT_START = /^\s*import(?:\s+[\w$]|\s*[*{'"])/;
+/** The last line of a statement, with an optional comment behind it. */
+const STATEMENT_END = /(?<=['"]\s*;?)\s*(?<comment>\/\/.*)?$/;
 
 export function parseStatement(text: string): ParsedStatement | null {
   const flat = text.trim();
@@ -120,7 +24,6 @@ export function parseStatement(text: string): ParsedStatement | null {
   const bare = BARE_FORM.exec(flat);
   if (bare?.groups) {
     return {
-      kind: 'import',
       module: bare.groups.module,
       typeOnly: false,
       named: [],
@@ -131,7 +34,6 @@ export function parseStatement(text: string): ParsedStatement | null {
   const match = FROM_FORM.exec(flat);
   if (!match?.groups) return null;
 
-  const kind = match.groups.kind as ImportKind;
   const module = match.groups.module;
   let body = match.groups.body.trim();
   // A single import's body can never contain a statement terminator. If it does, the lazy
@@ -140,7 +42,7 @@ export function parseStatement(text: string): ParsedStatement | null {
   // silently absorb the extra statement's tail into this one's specifier list.
   if (body.includes(';')) return null;
   let typeOnly = false;
-  if (/^type\b/.test(body)) {
+  if (/^type\s+(?!,)/.test(body)) {
     typeOnly = true;
     body = body.slice(4).trim();
   }
@@ -176,7 +78,6 @@ export function parseStatement(text: string): ParsedStatement | null {
   }
 
   return {
-    kind,
     module,
     typeOnly,
     defaultName,
@@ -184,50 +85,6 @@ export function parseStatement(text: string): ParsedStatement | null {
     named,
     sideEffectOnly: false,
   };
-}
-
-export function mergeStatements(
-  sides: ParsedStatement[][],
-  knownDirectories?: KnownDirectoryImports,
-): ParsedStatement[] | null {
-  const byKey = new Map<string, ParsedStatement>();
-  const order: string[] = [];
-
-  for (const side of sides) {
-    for (const statement of side) {
-      const module = normalizeModule(statement.module, knownDirectories);
-      const key = `${statement.kind}|${module}|${statement.typeOnly}|${statement.sideEffectOnly}`;
-      const existing = byKey.get(key);
-
-      if (!existing) {
-        byKey.set(key, { ...statement, module, named: [...statement.named] });
-        order.push(key);
-        continue;
-      }
-
-      if (
-        statement.defaultName &&
-        existing.defaultName &&
-        statement.defaultName !== existing.defaultName
-      ) {
-        return null;
-      }
-      if (
-        statement.namespaceName &&
-        existing.namespaceName &&
-        statement.namespaceName !== existing.namespaceName
-      ) {
-        return null;
-      }
-      existing.defaultName ??= statement.defaultName;
-      existing.namespaceName ??= statement.namespaceName;
-      for (const specifier of statement.named) {
-        if (!existing.named.includes(specifier)) existing.named.push(specifier);
-      }
-    }
-  }
-
-  return order.map((key) => byKey.get(key)!);
 }
 
 export function renderStatement(statement: ParsedStatement): string {
@@ -239,201 +96,335 @@ export function renderStatement(statement: ParsedStatement): string {
   if (statement.named.length > 0)
     clauses.push(`{ ${statement.named.join(', ')} }`);
 
-  const prefix = statement.typeOnly ? `${statement.kind} type` : statement.kind;
+  const prefix = statement.typeOnly ? 'import type' : 'import';
   return `${prefix} ${clauses.join(', ')} from '${statement.module}';`;
 }
 
-/** Every (module, binding) pair a statement list contributes. The loss detector. */
-export function specifierKeys(
-  statements: ParsedStatement[],
-  knownDirectories?: KnownDirectoryImports,
-): Set<string> {
-  const keys = new Set<string>();
-  for (const statement of statements) {
-    const module = normalizeModule(statement.module, knownDirectories);
-    if (statement.sideEffectOnly) {
-      keys.add(`${module}::<side-effect>`);
-      continue;
-    }
-    if (statement.defaultName)
-      keys.add(`${module}::default ${statement.defaultName}`);
-    if (statement.namespaceName)
-      keys.add(`${module}::* ${statement.namespaceName}`);
-    for (const specifier of statement.named)
-      keys.add(`${module}::${specifier}`);
-  }
-  return keys;
+/** One name a file imports. `form` says how: `import X`, `import * as X`, `import { X }` or `import 'm'`. */
+interface Binding {
+  module: string;
+  form: 'default' | 'namespace' | 'named' | 'side-effect';
+  /** As written, without `type`: `A` or `A as B`. */
+  name: string;
+  type: boolean;
 }
 
-interface Region {
-  start: number;
-  end: number;
-  ours: string[];
-  theirs: string[];
-}
-
-function findRegions(lines: string[]): Region[] {
-  const regions: Region[] = [];
-  let index = 0;
-
-  while (index < lines.length) {
-    if (!lines[index].startsWith('<<<<<<<')) {
-      index += 1;
-      continue;
-    }
-    const start = index;
-    const ours: string[] = [];
-    const theirs: string[] = [];
-    let target = ours;
-    let inBase = false;
-    index += 1;
-
-    while (index < lines.length && !lines[index].startsWith('>>>>>>>')) {
-      const line = lines[index];
-      if (line.startsWith('|||||||')) {
-        inBase = true;
-      } else if (line.startsWith('=======')) {
-        inBase = false;
-        target = theirs;
-      } else if (!inBase) {
-        target.push(line);
-      }
-      index += 1;
-    }
-
-    if (index < lines.length) regions.push({ start, end: index, ours, theirs });
-    index += 1;
-  }
-
-  return regions;
-}
-
-/** Tries the structured statement-level merge. Returns rendered lines, or null to refuse. */
-function resolveRegionStructured(
-  ours: string[],
-  theirs: string[],
-  knownDirectories?: KnownDirectoryImports,
-): string[] | null {
-  const ourStatements = splitStatements(ours);
-  const theirStatements = splitStatements(theirs);
-  if (!ourStatements || !theirStatements) {
-    return null;
-  }
-
-  const ourParsed = ourStatements.map((s) => parseStatement(s));
-  const theirParsed = theirStatements.map((s) => parseStatement(s));
-  if (ourParsed.includes(null) || theirParsed.includes(null)) {
-    return null;
-  }
-
-  const ourSide = ourParsed as ParsedStatement[];
-  const theirSide = theirParsed as ParsedStatement[];
-  const merged = mergeStatements([ourSide, theirSide], knownDirectories);
-  if (!merged) {
-    return null;
-  }
-
-  // Post-condition: nothing either side contributed may be missing.
-  const expected = new Set([
-    ...specifierKeys(ourSide, knownDirectories),
-    ...specifierKeys(theirSide, knownDirectories),
-  ]);
-  const actual = specifierKeys(merged, knownDirectories);
-  if ([...expected].some((key) => !actual.has(key))) {
-    return null;
-  }
-
-  return merged.map((s) => renderStatement(s));
-}
-
-/**
- * Per-line specifier normalizer for the fallback path below. Rewrites only the quoted module
- * string following `import '...'` or `... from '...'` — never touches bindings, so it cannot
- * paper over a real difference in what a line imports.
- */
-const SPECIFIER = /(\bfrom\s*|^\s*import\s*)(['"])([^'"]+)\2/g;
-
-export function normalizeLineSpecifiers(
-  line: string,
-  knownDirectories?: KnownDirectoryImports,
-): string {
-  return line.replace(
-    SPECIFIER,
-    (_m, head: string, q: string, mod: string) =>
-      `${head}${q}${normalizeModule(mod, knownDirectories)}${q}`,
-  );
-}
-
-/**
- * Fallback for regions the structured path refuses because they don't start on a statement
- * boundary (zdiff3 hoisted a shared multi-line import's opening lines out of the region, leaving
- * only a trailing fragment like `} from '...';`). Safe because it never reads outside the region:
- * if both sides become byte-identical after normalizing only the quoted module specifiers on each
- * line, they differed *only* in specifier form, so nothing can be lost — the same guarantee the
- * structured path's post-condition checks explicitly.
- */
-function resolveSpecifierOnlyRegion(
-  ours: string[],
-  theirs: string[],
-  knownDirectories?: KnownDirectoryImports,
-): string[] | null {
-  if (ours.length !== theirs.length) return null;
-  const normalizedOurs = ours.map((line) =>
-    normalizeLineSpecifiers(line, knownDirectories),
-  );
-  const normalizedTheirs = theirs.map((line) =>
-    normalizeLineSpecifiers(line, knownDirectories),
-  );
-  return normalizedOurs.every((line, i) => line === normalizedTheirs[i])
-    ? normalizedOurs
-    : null;
-}
-
-export function resolveConflictedSource(
-  text: string,
-  knownDirectories?: KnownDirectoryImports,
-): {
+interface Statement {
+  parsed: ParsedStatement;
+  bindings: Binding[];
+  /** The statement's own lines. */
   text: string;
-  resolved: number;
-  refused: number;
-} {
-  const lines = text.split('\n');
-  const regions = findRegions(lines);
-  const replacements = new Map<number, { end: number; lines: string[] }>();
-  let resolved = 0;
-  let refused = 0;
+  /** Blank lines and comments between the previous statement and this one. */
+  lead: string[];
+  /** The comments in `lead`, and the one behind the statement. */
+  comments: string[];
+}
 
-  for (const region of regions) {
-    const structured = resolveRegionStructured(
-      region.ours,
-      region.theirs,
-      knownDirectories,
+interface ImportBlock {
+  before: string[];
+  statements: Statement[];
+  after: string[];
+}
+
+const keyOf = (binding: Binding) =>
+  [binding.module, binding.form, binding.name].join('\0');
+
+const localName = (binding: Binding) =>
+  binding.form === 'side-effect' ? '' : binding.name.split(' as ').at(-1)!;
+
+function bindingsOf(statement: ParsedStatement): Binding[] {
+  const { module, typeOnly } = statement;
+  if (statement.sideEffectOnly) {
+    return [{ module, form: 'side-effect', name: '', type: false }];
+  }
+  const bindings: Binding[] = [];
+  if (statement.defaultName) {
+    bindings.push({
+      module,
+      form: 'default',
+      name: statement.defaultName,
+      type: typeOnly,
+    });
+  }
+  if (statement.namespaceName) {
+    bindings.push({
+      module,
+      form: 'namespace',
+      name: statement.namespaceName,
+      type: typeOnly,
+    });
+  }
+  for (const specifier of statement.named) {
+    const name = specifier.replace(/^type (?!as\b)/, '');
+    bindings.push({
+      module,
+      form: 'named',
+      name,
+      type: typeOnly || name !== specifier,
+    });
+  }
+  return bindings;
+}
+
+/** Finds the file's import block. Null if there is none, or if anything but comments sits between imports. */
+function findImportBlock(source: string): ImportBlock | null {
+  const lines = source.split('\n');
+  const start = lines.findIndex((line) => IMPORT_START.test(line));
+  if (start === -1) return null;
+
+  const statements: Statement[] = [];
+  let end = start;
+  let lead: string[] = [];
+  let index = start;
+  while (index < lines.length) {
+    const line = lines[index].trim();
+    if (line === '' || line.startsWith('//')) {
+      lead.push(lines[index]);
+      index += 1;
+      continue;
+    }
+    if (line.startsWith('/*')) {
+      while (index < lines.length && !lines[index].includes('*/')) {
+        lead.push(lines[index]);
+        index += 1;
+      }
+      if (index === lines.length || !lines[index].trim().endsWith('*/')) {
+        return null;
+      }
+      lead.push(lines[index]);
+      index += 1;
+      continue;
+    }
+    if (!IMPORT_START.test(line)) break;
+
+    const from = index;
+    while (index < lines.length && !STATEMENT_END.test(lines[index])) {
+      index += 1;
+    }
+    const text = lines.slice(from, index + 1).join('\n');
+    const parsed = parseStatement(text.replace(STATEMENT_END, ''));
+    if (!parsed) return null;
+    const comments = [...lead, STATEMENT_END.exec(text)?.groups?.comment ?? '']
+      .map((comment) => comment.trim())
+      .filter(Boolean);
+    statements.push({
+      parsed,
+      bindings: bindingsOf(parsed),
+      text,
+      lead,
+      comments,
+    });
+    lead = [];
+    index += 1;
+    end = index;
+  }
+
+  const after = lines.slice(end);
+  if (after.some((line) => IMPORT_START.test(line))) return null;
+  return { before: lines.slice(0, start), statements, after };
+}
+
+/** Svelte: which script tag the block sits in, so a block in `<script module>` never merges with another. */
+const scriptTag = (block: ImportBlock) =>
+  block.before.findLast((line) => line.includes('<script'))?.trim();
+
+export interface MergedImports {
+  base: string;
+  ours: string;
+  theirs: string;
+  /** Local names one side stopped importing. The merged file must not use them any more. */
+  dropped: string[];
+}
+
+/**
+ * Three-way merge of the import block as a set of names: every name either side has, minus the names one side
+ * removed from the base. The same block goes into all three texts, so a text merge of them afterwards can only
+ * conflict on the code below. Null means "leave this file to the text merge": no import block on one side, code
+ * between the imports, a comment that would be lost, or two answers for one name.
+ */
+export function mergeImports(
+  base: string,
+  ours: string,
+  theirs: string,
+): MergedImports | null {
+  const blocks = [base, ours, theirs].map((text) => findImportBlock(text));
+  if (blocks.includes(null)) return null;
+  const [baseBlock, ourBlock, theirBlock] = blocks as ImportBlock[];
+  if (
+    scriptTag(baseBlock) !== scriptTag(ourBlock) ||
+    scriptTag(baseBlock) !== scriptTag(theirBlock)
+  ) {
+    return null;
+  }
+
+  // Our order is kept, so where Immich moved an import that is there for its effect, or one around it, a person decides.
+  const order = (block: ImportBlock, other: ImportBlock) =>
+    block.statements
+      .map(({ parsed }) => parsed.module)
+      .filter((module) =>
+        other.statements.some(({ parsed }) => parsed.module === module),
+      )
+      .join('\n');
+  if (
+    baseBlock.statements.some(({ parsed }) => parsed.sideEffectOnly) &&
+    order(baseBlock, theirBlock) !== order(theirBlock, baseBlock)
+  ) {
+    return null;
+  }
+
+  const merged = mergeBindings(baseBlock, ourBlock, theirBlock);
+  if (!merged) return null;
+  const lines = renderBlock(merged, ourBlock, theirBlock);
+
+  // Comments follow the same rule as names: all of them, minus what one side removed.
+  const [inBase, inOurs, inTheirs] = [baseBlock, ourBlock, theirBlock].map(
+    ({ statements }) => new Set(statements.flatMap(({ comments }) => comments)),
+  );
+  const rendered = lines.join('\n');
+  const isLost = (comment: string) =>
+    !rendered.includes(comment) &&
+    (!inBase.has(comment) || (inOurs.has(comment) && inTheirs.has(comment)));
+  if ([...inOurs, ...inTheirs].some(isLost)) return null;
+
+  const locals = [...merged.values()].map(localName).filter(Boolean);
+  if (new Set(locals).size !== locals.length) return null;
+
+  const withBlock = ({ before, after }: ImportBlock) =>
+    [...before, ...lines, ...after].join('\n');
+  return {
+    base: withBlock(baseBlock),
+    ours: withBlock(ourBlock),
+    theirs: withBlock(theirBlock),
+    dropped: [
+      ...new Set(
+        [baseBlock, ourBlock, theirBlock]
+          .flatMap(({ statements }) => statements)
+          .flatMap(({ bindings }) => bindings)
+          .map(localName)
+          .filter((name) => name && !locals.includes(name)),
+      ),
+    ],
+  };
+}
+
+function mergeBindings(
+  base: ImportBlock,
+  ours: ImportBlock,
+  theirs: ImportBlock,
+): Map<string, Binding> | null {
+  const [inBase, inOurs, inTheirs] = [base, ours, theirs].map(
+    ({ statements }) =>
+      new Map(
+        statements
+          .flatMap(({ bindings }) => bindings)
+          .map((binding) => [keyOf(binding), binding]),
+      ),
+  );
+  const merged = new Map<string, Binding>();
+  for (const key of new Set([...inOurs.keys(), ...inTheirs.keys()])) {
+    const [was, our, their] = [inBase, inOurs, inTheirs].map((side) =>
+      side.get(key),
     );
-    const rendered =
-      structured ??
-      resolveSpecifierOnlyRegion(region.ours, region.theirs, knownDirectories);
-
-    if (!rendered) {
-      refused += 1;
+    if (our && their) {
+      // Both import it: `type` follows the side that changed it. A name new on both sides is a value if either
+      // side needs the value.
+      const type = was
+        ? our.type === was.type
+          ? their.type
+          : our.type
+        : our.type && their.type;
+      merged.set(key, { ...our, type });
       continue;
     }
-
-    replacements.set(region.start, { end: region.end, lines: rendered });
-    resolved += 1;
-  }
-
-  const out: string[] = [];
-  let cursor = 0;
-  while (cursor < lines.length) {
-    const replacement = replacements.get(cursor);
-    if (replacement) {
-      out.push(...replacement.lines);
-      cursor = replacement.end + 1;
-      continue;
+    const present = (our ?? their)!;
+    if (!was) {
+      // Loaded for its effect, so its place counts, and what is added here goes to the end.
+      if (!our && present.form === 'side-effect') return null;
+      merged.set(key, present);
+    } else if (was.type !== present.type) {
+      return null; // one side removed it, the other changed how it is imported
     }
-    out.push(lines[cursor]);
-    cursor += 1;
+  }
+  return merged;
+}
+
+/** Keeps our statements and their comments where they are, then adds what only their side brings. */
+function renderBlock(
+  merged: Map<string, Binding>,
+  ours: ImportBlock,
+  theirs: ImportBlock,
+): string[] {
+  const pending = new Map(merged);
+  const kept: {
+    statement: Statement;
+    bindings: Binding[];
+    changed: boolean;
+  }[] = [];
+  for (const statement of ours.statements) {
+    const bindings = statement.bindings.filter(
+      (binding) => pending.get(keyOf(binding))?.type === binding.type,
+    );
+    for (const binding of bindings) pending.delete(keyOf(binding));
+    if (bindings.length === 0) continue;
+    kept.push({
+      statement,
+      bindings,
+      changed: bindings.length !== statement.bindings.length,
+    });
   }
 
-  return { text: out.join('\n'), resolved, refused };
+  const indent = /^\s*/.exec(ours.statements[0].text)![0];
+  const added: string[] = [];
+  for (const { bindings, lead } of theirs.statements) {
+    const fresh = bindings
+      .map((binding) => pending.get(keyOf(binding)))
+      .filter((binding) => binding !== undefined);
+    if (fresh.length === 0) continue;
+    for (const binding of fresh) pending.delete(keyOf(binding));
+
+    const host = kept.find(
+      ({ statement: { parsed } }) =>
+        parsed.module === fresh[0].module &&
+        !parsed.sideEffectOnly &&
+        !parsed.namespaceName &&
+        !(parsed.typeOnly && parsed.defaultName) && // `import type D, { X }` is not legal
+        fresh.every(
+          ({ form, type }) => form === 'named' && (type || !parsed.typeOnly),
+        ),
+    );
+    if (host) {
+      host.bindings.push(...fresh);
+      host.changed = true;
+    } else {
+      added.push(
+        ...lead.filter((line) => line.trim() !== ''),
+        indent + renderBindings(fresh),
+      );
+    }
+  }
+
+  return [
+    ...kept.flatMap(({ statement, bindings, changed }) => [
+      ...statement.lead,
+      changed ? indent + renderBindings(bindings) : statement.text,
+    ]),
+    ...added,
+  ];
+}
+
+/** One statement for these bindings, all of one module. */
+function renderBindings(bindings: Binding[]): string {
+  const typeOnly = bindings.every(({ type }) => type);
+  const nameOf = (form: Binding['form']) =>
+    bindings.find((binding) => binding.form === form)?.name;
+  return renderStatement({
+    module: bindings[0].module,
+    typeOnly,
+    defaultName: nameOf('default'),
+    namespaceName: nameOf('namespace'),
+    named: bindings
+      .filter(({ form }) => form === 'named')
+      .map(({ name, type }) => (type && !typeOnly ? `type ${name}` : name)),
+    sideEffectOnly: bindings[0].form === 'side-effect',
+  });
 }

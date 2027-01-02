@@ -1,0 +1,820 @@
+{
+  "format": 1,
+  "suite": "collection_access",
+  "source": "the server: shared-space.service.ts, access.ts, access-grants.ts; where it allows more than either app offers, what both apps offer",
+  "notes": "Columns: owner, editor, viewer, none. `a` offered, `o` offered and disabled without a connection, `-` hidden. See fixtures/README.md, \"Collection access\".",
+  "cases": [
+    {
+      "id": "a current Gallery",
+      "steps": [
+        {
+          "fn": "album",
+          "input": {},
+          "expected": {
+            "edit": "aa--",
+            "addPhotos": "aa--",
+            "removePhotos": "a---",
+            "setCover": "a---",
+            "changeOrder": "a---",
+            "setActivity": "a---",
+            "addUsers": "a---",
+            "removeUsers": "a---",
+            "leave": "-aa-",
+            "shareLink": "a---",
+            "linkToSpace": "a---",
+            "unlinkFromSpace": "a---",
+            "delete": "a---",
+            "pin": "a---"
+          }
+        },
+        {
+          "fn": "space",
+          "input": {},
+          "expected": {
+            "viewMembers": "aaa-",
+            "viewPeople": "aaa-",
+            "viewAlbums": "aaa-",
+            "showInTimeline": "aaa-",
+            "setPreferences": "aaa-",
+            "leave": "-aa-",
+            "edit": "aa--",
+            "setCover": "aa--",
+            "addPhotos": "aa--",
+            "removePhotos": "aa--",
+            "addMembers": "a---",
+            "changeRoles": "a---",
+            "setMemberPermissions": "----",
+            "removeMembers": "a---",
+            "delete": "a---"
+          }
+        },
+        {
+          "fn": "spaceAlbum",
+          "input": {},
+          "expected": {
+            "view": "aaaa aaaa aaaa ----",
+            "link": "aaaa aaaa ---- ----",
+            "createAlbum": "aaaa aaaa ---- ----",
+            "unlink": "aaaa aaaa a--- ----",
+            "showInSpace": "aaaa aaaa ---- ----",
+            "showInMyTimeline": "aaaa aaaa aaaa ----",
+            "manageFolders": "aaaa aaaa ---- ----",
+            "moveAlbum": "aaaa aaaa ---- ----",
+            "addPhotos": "aaaa aaaa aa-- ----",
+            "removePhotos": "aaaa aaaa aa-- ----",
+            "shareLink": "aaaa aaaa ---- ----"
+          }
+        }
+      ]
+    },
+    {
+      "id": "without a connection",
+      "note": "What was synced can be looked at. Members cannot be changed without the server, so those controls go rather than wait.",
+      "steps": [
+        {
+          "fn": "album",
+          "input": {"online": false},
+          "expected": {
+            "edit": "oo--",
+            "addPhotos": "oo--",
+            "removePhotos": "o---",
+            "setCover": "o---",
+            "changeOrder": "o---",
+            "setActivity": "o---",
+            "addUsers": "o---",
+            "removeUsers": "o---",
+            "leave": "-oo-",
+            "shareLink": "o---",
+            "linkToSpace": "o---",
+            "unlinkFromSpace": "o---",
+            "delete": "o---",
+            "pin": "o---"
+          }
+        },
+        {
+          "fn": "space",
+          "input": {"online": false},
+          "expected": {
+            "viewMembers": "aaa-",
+            "viewPeople": "aaa-",
+            "viewAlbums": "aaa-",
+            "showInTimeline": "ooo-",
+            "setPreferences": "ooo-",
+            "leave": "-oo-",
+            "edit": "oo--",
+            "setCover": "oo--",
+            "addPhotos": "oo--",
+            "removePhotos": "oo--",
+            "addMembers": "----",
+            "changeRoles": "----",
+            "setMemberPermissions": "----",
+            "removeMembers": "----",
+            "delete": "o---"
+          }
+        },
+        {
+          "fn": "spaceAlbum",
+          "input": {"online": false},
+          "expected": {
+            "view": "aaaa aaaa aaaa ----",
+            "link": "oooo oooo ---- ----",
+            "createAlbum": "oooo oooo ---- ----",
+            "unlink": "oooo oooo o--- ----",
+            "showInSpace": "oooo oooo ---- ----",
+            "showInMyTimeline": "oooo oooo oooo ----",
+            "manageFolders": "oooo oooo ---- ----",
+            "moveAlbum": "oooo oooo ---- ----",
+            "addPhotos": "oooo oooo oo-- ----",
+            "removePhotos": "oooo oooo oo-- ----",
+            "shareLink": "oooo oooo ---- ----"
+          }
+        }
+      ]
+    },
+    {
+      "id": "read-only mode",
+      "steps": [
+        {
+          "fn": "album",
+          "input": {"readOnly": true},
+          "expected": {
+            "edit": "----",
+            "addPhotos": "----",
+            "removePhotos": "----",
+            "setCover": "----",
+            "changeOrder": "----",
+            "setActivity": "----",
+            "addUsers": "----",
+            "removeUsers": "----",
+            "leave": "----",
+            "shareLink": "----",
+            "linkToSpace": "----",
+            "unlinkFromSpace": "----",
+            "delete": "----",
+            "pin": "----"
+          }
+        },
+        {
+          "fn": "space",
+          "input": {"readOnly": true},
+          "expected": {
+            "viewMembers": "----",
+            "viewPeople": "----",
+            "viewAlbums": "----",
+            "showInTimeline": "----",
+            "setPreferences": "----",
+            "leave": "----",
+            "edit": "----",
+            "setCover": "----",
+            "addPhotos": "----",
+            "removePhotos": "----",
+            "addMembers": "----",
+            "changeRoles": "----",
+            "setMemberPermissions": "----",
+            "removeMembers": "----",
+            "delete": "----"
+          }
+        },
+        {
+          "fn": "spaceAlbum",
+          "input": {"readOnly": true},
+          "expected": {
+            "view": "---- ---- ---- ----",
+            "link": "---- ---- ---- ----",
+            "createAlbum": "---- ---- ---- ----",
+            "unlink": "---- ---- ---- ----",
+            "showInSpace": "---- ---- ---- ----",
+            "showInMyTimeline": "---- ---- ---- ----",
+            "manageFolders": "---- ---- ---- ----",
+            "moveAlbum": "---- ---- ---- ----",
+            "addPhotos": "---- ---- ---- ----",
+            "removePhotos": "---- ---- ---- ----",
+            "shareLink": "---- ---- ---- ----"
+          }
+        }
+      ]
+    },
+    {
+      "id": "read-only mode without a connection",
+      "steps": [
+        {
+          "fn": "album",
+          "input": {"readOnly": true, "online": false},
+          "expected": {
+            "edit": "----",
+            "addPhotos": "----",
+            "removePhotos": "----",
+            "setCover": "----",
+            "changeOrder": "----",
+            "setActivity": "----",
+            "addUsers": "----",
+            "removeUsers": "----",
+            "leave": "----",
+            "shareLink": "----",
+            "linkToSpace": "----",
+            "unlinkFromSpace": "----",
+            "delete": "----",
+            "pin": "----"
+          }
+        },
+        {
+          "fn": "space",
+          "input": {"readOnly": true, "online": false},
+          "expected": {
+            "viewMembers": "----",
+            "viewPeople": "----",
+            "viewAlbums": "----",
+            "showInTimeline": "----",
+            "setPreferences": "----",
+            "leave": "----",
+            "edit": "----",
+            "setCover": "----",
+            "addPhotos": "----",
+            "removePhotos": "----",
+            "addMembers": "----",
+            "changeRoles": "----",
+            "setMemberPermissions": "----",
+            "removeMembers": "----",
+            "delete": "----"
+          }
+        },
+        {
+          "fn": "spaceAlbum",
+          "input": {"readOnly": true, "online": false},
+          "expected": {
+            "view": "---- ---- ---- ----",
+            "link": "---- ---- ---- ----",
+            "createAlbum": "---- ---- ---- ----",
+            "unlink": "---- ---- ---- ----",
+            "showInSpace": "---- ---- ---- ----",
+            "showInMyTimeline": "---- ---- ---- ----",
+            "manageFolders": "---- ---- ---- ----",
+            "moveAlbum": "---- ---- ---- ----",
+            "addPhotos": "---- ---- ---- ----",
+            "removePhotos": "---- ---- ---- ----",
+            "shareLink": "---- ---- ---- ----"
+          }
+        }
+      ]
+    },
+    {
+      "id": "a server without albumEditors",
+      "note": "Immich before 2.6.2 refuses an editor who changes the name.",
+      "steps": [
+        {
+          "fn": "album",
+          "input": {"without": ["albumEditors"]},
+          "expected": {
+            "edit": "a---",
+            "addPhotos": "aa--",
+            "removePhotos": "a---",
+            "setCover": "a---",
+            "changeOrder": "a---",
+            "setActivity": "a---",
+            "addUsers": "a---",
+            "removeUsers": "a---",
+            "leave": "-aa-",
+            "shareLink": "a---",
+            "linkToSpace": "a---",
+            "unlinkFromSpace": "a---",
+            "delete": "a---",
+            "pin": "a---"
+          }
+        }
+      ]
+    },
+    {
+      "id": "a server without albumPinning",
+      "steps": [
+        {
+          "fn": "album",
+          "input": {"without": ["albumPinning"]},
+          "expected": {
+            "edit": "aa--",
+            "addPhotos": "aa--",
+            "removePhotos": "a---",
+            "setCover": "a---",
+            "changeOrder": "a---",
+            "setActivity": "a---",
+            "addUsers": "a---",
+            "removeUsers": "a---",
+            "leave": "-aa-",
+            "shareLink": "a---",
+            "linkToSpace": "a---",
+            "unlinkFromSpace": "a---",
+            "delete": "a---",
+            "pin": "----"
+          }
+        }
+      ]
+    },
+    {
+      "id": "a server without spaceAlbums",
+      "steps": [
+        {
+          "fn": "album",
+          "input": {"without": ["spaceAlbums"]},
+          "expected": {
+            "edit": "aa--",
+            "addPhotos": "aa--",
+            "removePhotos": "a---",
+            "setCover": "a---",
+            "changeOrder": "a---",
+            "setActivity": "a---",
+            "addUsers": "a---",
+            "removeUsers": "a---",
+            "leave": "-aa-",
+            "shareLink": "a---",
+            "linkToSpace": "----",
+            "unlinkFromSpace": "----",
+            "delete": "a---",
+            "pin": "a---"
+          }
+        },
+        {
+          "fn": "space",
+          "input": {"without": ["spaceAlbums"]},
+          "expected": {
+            "viewMembers": "aaa-",
+            "viewPeople": "aaa-",
+            "viewAlbums": "----",
+            "showInTimeline": "aaa-",
+            "setPreferences": "aaa-",
+            "leave": "-aa-",
+            "edit": "aa--",
+            "setCover": "aa--",
+            "addPhotos": "aa--",
+            "removePhotos": "aa--",
+            "addMembers": "a---",
+            "changeRoles": "a---",
+            "setMemberPermissions": "----",
+            "removeMembers": "a---",
+            "delete": "a---"
+          }
+        },
+        {
+          "fn": "spaceAlbum",
+          "input": {"without": ["spaceAlbums"]},
+          "expected": {
+            "view": "---- ---- ---- ----",
+            "link": "---- ---- ---- ----",
+            "createAlbum": "---- ---- ---- ----",
+            "unlink": "---- ---- ---- ----",
+            "showInSpace": "---- ---- ---- ----",
+            "showInMyTimeline": "---- ---- ---- ----",
+            "manageFolders": "---- ---- ---- ----",
+            "moveAlbum": "---- ---- ---- ----",
+            "addPhotos": "---- ---- ---- ----",
+            "removePhotos": "---- ---- ---- ----"
+          }
+        }
+      ]
+    },
+    {
+      "id": "a server without spaceAlbumFolders",
+      "steps": [
+        {
+          "fn": "space",
+          "input": {"without": ["spaceAlbumFolders"]},
+          "expected": {
+            "viewMembers": "aaa-",
+            "viewPeople": "aaa-",
+            "viewAlbums": "aaa-",
+            "showInTimeline": "aaa-",
+            "setPreferences": "aaa-",
+            "leave": "-aa-",
+            "edit": "aa--",
+            "setCover": "aa--",
+            "addPhotos": "aa--",
+            "removePhotos": "aa--",
+            "addMembers": "a---",
+            "changeRoles": "a---",
+            "setMemberPermissions": "----",
+            "removeMembers": "a---",
+            "delete": "a---"
+          }
+        },
+        {
+          "fn": "spaceAlbum",
+          "input": {"without": ["spaceAlbumFolders"]},
+          "expected": {
+            "view": "aaaa aaaa aaaa ----",
+            "link": "aaaa aaaa ---- ----",
+            "createAlbum": "aaaa aaaa ---- ----",
+            "unlink": "aaaa aaaa a--- ----",
+            "showInSpace": "aaaa aaaa ---- ----",
+            "showInMyTimeline": "aaaa aaaa aaaa ----",
+            "manageFolders": "---- ---- ---- ----",
+            "moveAlbum": "---- ---- ---- ----",
+            "addPhotos": "aaaa aaaa aa-- ----",
+            "removePhotos": "aaaa aaaa aa-- ----",
+            "shareLink": "aaaa aaaa ---- ----"
+          }
+        }
+      ]
+    },
+    {
+      "id": "a server without spaceAlbumHiding",
+      "steps": [
+        {
+          "fn": "space",
+          "input": {"without": ["spaceAlbumHiding"]},
+          "expected": {
+            "viewMembers": "aaa-",
+            "viewPeople": "aaa-",
+            "viewAlbums": "aaa-",
+            "showInTimeline": "aaa-",
+            "setPreferences": "aaa-",
+            "leave": "-aa-",
+            "edit": "aa--",
+            "setCover": "aa--",
+            "addPhotos": "aa--",
+            "removePhotos": "aa--",
+            "addMembers": "a---",
+            "changeRoles": "a---",
+            "setMemberPermissions": "----",
+            "removeMembers": "a---",
+            "delete": "a---"
+          }
+        },
+        {
+          "fn": "spaceAlbum",
+          "input": {"without": ["spaceAlbumHiding"]},
+          "expected": {
+            "view": "aaaa aaaa aaaa ----",
+            "link": "aaaa aaaa ---- ----",
+            "createAlbum": "aaaa aaaa ---- ----",
+            "unlink": "aaaa aaaa a--- ----",
+            "showInSpace": "aaaa aaaa ---- ----",
+            "showInMyTimeline": "---- ---- ---- ----",
+            "manageFolders": "aaaa aaaa ---- ----",
+            "moveAlbum": "aaaa aaaa ---- ----",
+            "addPhotos": "aaaa aaaa aa-- ----",
+            "removePhotos": "aaaa aaaa aa-- ----",
+            "shareLink": "aaaa aaaa ---- ----"
+          }
+        }
+      ]
+    },
+    {
+      "id": "stock Immich",
+      "steps": [
+        {
+          "fn": "album",
+          "input": {"without": ["sharedSpaces", "spaceAlbums", "spaceAlbumFolders", "spaceAlbumHiding"]},
+          "expected": {
+            "edit": "aa--",
+            "addPhotos": "aa--",
+            "removePhotos": "a---",
+            "setCover": "a---",
+            "changeOrder": "a---",
+            "setActivity": "a---",
+            "addUsers": "a---",
+            "removeUsers": "a---",
+            "leave": "-aa-",
+            "shareLink": "a---",
+            "linkToSpace": "----",
+            "unlinkFromSpace": "----",
+            "delete": "a---",
+            "pin": "a---"
+          }
+        },
+        {
+          "fn": "space",
+          "input": {"without": ["sharedSpaces", "spaceAlbums", "spaceAlbumFolders", "spaceAlbumHiding"]},
+          "expected": {
+            "viewMembers": "----",
+            "viewPeople": "----",
+            "viewAlbums": "----",
+            "showInTimeline": "----",
+            "setPreferences": "----",
+            "leave": "----",
+            "edit": "----",
+            "setCover": "----",
+            "addPhotos": "----",
+            "removePhotos": "----",
+            "addMembers": "----",
+            "changeRoles": "----",
+            "setMemberPermissions": "----",
+            "removeMembers": "----",
+            "delete": "----"
+          }
+        },
+        {
+          "fn": "spaceAlbum",
+          "input": {"without": ["sharedSpaces", "spaceAlbums", "spaceAlbumFolders", "spaceAlbumHiding"]},
+          "expected": {
+            "view": "---- ---- ---- ----",
+            "link": "---- ---- ---- ----",
+            "createAlbum": "---- ---- ---- ----",
+            "unlink": "---- ---- ---- ----",
+            "showInSpace": "---- ---- ---- ----",
+            "showInMyTimeline": "---- ---- ---- ----",
+            "manageFolders": "---- ---- ---- ----",
+            "moveAlbum": "---- ---- ---- ----",
+            "addPhotos": "---- ---- ---- ----",
+            "removePhotos": "---- ---- ---- ----",
+            "shareLink": "---- ---- ---- ----"
+          }
+        }
+      ]
+    },
+    {
+      "id": "a server not read yet",
+      "steps": [
+        {
+          "fn": "album",
+          "input": {"capabilities": "unknown"},
+          "expected": {
+            "edit": "a---",
+            "addPhotos": "aa--",
+            "removePhotos": "a---",
+            "setCover": "a---",
+            "changeOrder": "a---",
+            "setActivity": "a---",
+            "addUsers": "a---",
+            "removeUsers": "a---",
+            "leave": "-aa-",
+            "shareLink": "a---",
+            "linkToSpace": "----",
+            "unlinkFromSpace": "----",
+            "delete": "a---",
+            "pin": "----"
+          }
+        },
+        {
+          "fn": "space",
+          "input": {"capabilities": "unknown"},
+          "expected": {
+            "viewMembers": "----",
+            "viewPeople": "----",
+            "viewAlbums": "----",
+            "showInTimeline": "----",
+            "setPreferences": "----",
+            "leave": "----",
+            "edit": "----",
+            "setCover": "----",
+            "addPhotos": "----",
+            "removePhotos": "----",
+            "addMembers": "----",
+            "changeRoles": "----",
+            "setMemberPermissions": "----",
+            "removeMembers": "----",
+            "delete": "----"
+          }
+        },
+        {
+          "fn": "spaceAlbum",
+          "input": {"capabilities": "unknown"},
+          "expected": {
+            "view": "---- ---- ---- ----",
+            "link": "---- ---- ---- ----",
+            "createAlbum": "---- ---- ---- ----",
+            "unlink": "---- ---- ---- ----",
+            "showInSpace": "---- ---- ---- ----",
+            "showInMyTimeline": "---- ---- ---- ----",
+            "manageFolders": "---- ---- ---- ----",
+            "moveAlbum": "---- ---- ---- ----",
+            "addPhotos": "---- ---- ---- ----",
+            "removePhotos": "---- ---- ---- ----",
+            "shareLink": "---- ---- ---- ----"
+          }
+        }
+      ]
+    },
+    {
+      "id": "a space that does not recognize faces",
+      "steps": [
+        {
+          "fn": "space",
+          "input": {"hasPeople": false},
+          "expected": {
+            "viewMembers": "aaa-",
+            "viewPeople": "----",
+            "viewAlbums": "aaa-",
+            "showInTimeline": "aaa-",
+            "setPreferences": "aaa-",
+            "leave": "-aa-",
+            "edit": "aa--",
+            "setCover": "aa--",
+            "addPhotos": "aa--",
+            "removePhotos": "aa--",
+            "addMembers": "a---",
+            "changeRoles": "a---",
+            "setMemberPermissions": "----",
+            "removeMembers": "a---",
+            "delete": "a---"
+          }
+        }
+      ]
+    },
+    {
+      "id": "editors may add members and may change roles",
+      "steps": [
+        {
+          "fn": "space",
+          "input": {"editors": {"canAddMembers": true, "canChangeRoles": true}},
+          "expected": {
+            "viewMembers": "aaa-",
+            "viewPeople": "aaa-",
+            "viewAlbums": "aaa-",
+            "showInTimeline": "aaa-",
+            "setPreferences": "aaa-",
+            "leave": "-aa-",
+            "edit": "aa--",
+            "setCover": "aa--",
+            "addPhotos": "aa--",
+            "removePhotos": "aa--",
+            "addMembers": "aa--",
+            "changeRoles": "aa--",
+            "setMemberPermissions": "a---",
+            "removeMembers": "a---",
+            "delete": "a---"
+          }
+        }
+      ]
+    },
+    {
+      "id": "editors may add members and may change roles, without a connection",
+      "steps": [
+        {
+          "fn": "space",
+          "input": {"editors": {"canAddMembers": true, "canChangeRoles": true}, "online": false},
+          "expected": {
+            "viewMembers": "aaa-",
+            "viewPeople": "aaa-",
+            "viewAlbums": "aaa-",
+            "showInTimeline": "ooo-",
+            "setPreferences": "ooo-",
+            "leave": "-oo-",
+            "edit": "oo--",
+            "setCover": "oo--",
+            "addPhotos": "oo--",
+            "removePhotos": "oo--",
+            "addMembers": "----",
+            "changeRoles": "----",
+            "setMemberPermissions": "----",
+            "removeMembers": "----",
+            "delete": "o---"
+          }
+        }
+      ]
+    },
+    {
+      "id": "editors may add members and may not change roles",
+      "steps": [
+        {
+          "fn": "space",
+          "input": {"editors": {"canAddMembers": true, "canChangeRoles": false}},
+          "expected": {
+            "viewMembers": "aaa-",
+            "viewPeople": "aaa-",
+            "viewAlbums": "aaa-",
+            "showInTimeline": "aaa-",
+            "setPreferences": "aaa-",
+            "leave": "-aa-",
+            "edit": "aa--",
+            "setCover": "aa--",
+            "addPhotos": "aa--",
+            "removePhotos": "aa--",
+            "addMembers": "aa--",
+            "changeRoles": "a---",
+            "setMemberPermissions": "a---",
+            "removeMembers": "a---",
+            "delete": "a---"
+          }
+        }
+      ]
+    },
+    {
+      "id": "editors may add members and may not change roles, without a connection",
+      "steps": [
+        {
+          "fn": "space",
+          "input": {"editors": {"canAddMembers": true, "canChangeRoles": false}, "online": false},
+          "expected": {
+            "viewMembers": "aaa-",
+            "viewPeople": "aaa-",
+            "viewAlbums": "aaa-",
+            "showInTimeline": "ooo-",
+            "setPreferences": "ooo-",
+            "leave": "-oo-",
+            "edit": "oo--",
+            "setCover": "oo--",
+            "addPhotos": "oo--",
+            "removePhotos": "oo--",
+            "addMembers": "----",
+            "changeRoles": "----",
+            "setMemberPermissions": "----",
+            "removeMembers": "----",
+            "delete": "o---"
+          }
+        }
+      ]
+    },
+    {
+      "id": "editors may not add members and may change roles",
+      "steps": [
+        {
+          "fn": "space",
+          "input": {"editors": {"canAddMembers": false, "canChangeRoles": true}},
+          "expected": {
+            "viewMembers": "aaa-",
+            "viewPeople": "aaa-",
+            "viewAlbums": "aaa-",
+            "showInTimeline": "aaa-",
+            "setPreferences": "aaa-",
+            "leave": "-aa-",
+            "edit": "aa--",
+            "setCover": "aa--",
+            "addPhotos": "aa--",
+            "removePhotos": "aa--",
+            "addMembers": "a---",
+            "changeRoles": "aa--",
+            "setMemberPermissions": "a---",
+            "removeMembers": "a---",
+            "delete": "a---"
+          }
+        }
+      ]
+    },
+    {
+      "id": "editors may not add members and may change roles, without a connection",
+      "steps": [
+        {
+          "fn": "space",
+          "input": {"editors": {"canAddMembers": false, "canChangeRoles": true}, "online": false},
+          "expected": {
+            "viewMembers": "aaa-",
+            "viewPeople": "aaa-",
+            "viewAlbums": "aaa-",
+            "showInTimeline": "ooo-",
+            "setPreferences": "ooo-",
+            "leave": "-oo-",
+            "edit": "oo--",
+            "setCover": "oo--",
+            "addPhotos": "oo--",
+            "removePhotos": "oo--",
+            "addMembers": "----",
+            "changeRoles": "----",
+            "setMemberPermissions": "----",
+            "removeMembers": "----",
+            "delete": "o---"
+          }
+        }
+      ]
+    },
+    {
+      "id": "editors may not add members and may not change roles",
+      "steps": [
+        {
+          "fn": "space",
+          "input": {"editors": {"canAddMembers": false, "canChangeRoles": false}},
+          "expected": {
+            "viewMembers": "aaa-",
+            "viewPeople": "aaa-",
+            "viewAlbums": "aaa-",
+            "showInTimeline": "aaa-",
+            "setPreferences": "aaa-",
+            "leave": "-aa-",
+            "edit": "aa--",
+            "setCover": "aa--",
+            "addPhotos": "aa--",
+            "removePhotos": "aa--",
+            "addMembers": "a---",
+            "changeRoles": "a---",
+            "setMemberPermissions": "a---",
+            "removeMembers": "a---",
+            "delete": "a---"
+          }
+        }
+      ]
+    },
+    {
+      "id": "editors may not add members and may not change roles, without a connection",
+      "steps": [
+        {
+          "fn": "space",
+          "input": {"editors": {"canAddMembers": false, "canChangeRoles": false}, "online": false},
+          "expected": {
+            "viewMembers": "aaa-",
+            "viewPeople": "aaa-",
+            "viewAlbums": "aaa-",
+            "showInTimeline": "ooo-",
+            "setPreferences": "ooo-",
+            "leave": "-oo-",
+            "edit": "oo--",
+            "setCover": "oo--",
+            "addPhotos": "oo--",
+            "removePhotos": "oo--",
+            "addMembers": "----",
+            "changeRoles": "----",
+            "setMemberPermissions": "----",
+            "removeMembers": "----",
+            "delete": "o---"
+          }
+        }
+      ]
+    }
+  ]
+}

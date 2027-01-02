@@ -120,7 +120,7 @@ struct MutationConformanceTests {
     try await scene { [self] s in
       try await s.photos(["a", "b", "c"])
       let result = await s.perform(.archive(ids("a", "c")))
-      #expect(s.assets.calls == [#"PUT /assets {"ids":["a","c"],"visibility":"archive"}"#])
+      #expect(s.assets.calls == [#"PATCH /assets {"ids":["a","c"],"visibility":"archive"}"#])
       #expect(result.done == ids("a", "c") && result.isSuccess)
       #expect(try await s.timeline() == ["b"])
       #expect(try await s.archive() == ["a", "c"])
@@ -189,7 +189,7 @@ struct MutationConformanceTests {
       s.capabilities.value = Capabilities([.trash], loaded: true)
       try await s.photos(["a"])
       _ = await s.perform(.favorite(ids("a"), true))
-      #expect(s.assets.calls == [#"PUT /assets {"ids":["a"],"isFavorite":true}"#])
+      #expect(s.assets.calls == [#"PATCH /assets {"ids":["a"],"isFavorite":true}"#])
       #expect(try await s.favorites() == ["a"])
     }
   }
@@ -205,7 +205,7 @@ struct MutationConformanceTests {
       #expect(try await s.timeline() == ["a", "b"])
       #expect(unlocked.undo == .lock(ids("a")))
       #expect(s.assets.calls == [
-        #"PUT /assets {"ids":["a"],"visibility":"locked"}"#, #"PUT /assets {"ids":["a"],"visibility":"timeline"}"#,
+        #"PATCH /assets {"ids":["a"],"visibility":"locked"}"#, #"PATCH /assets {"ids":["a"],"visibility":"timeline"}"#,
       ])
     }
   }

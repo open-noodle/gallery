@@ -127,7 +127,8 @@ final class ConnectModelTests {
   private let ours = "app.immich:///oauth-callback?code=c&state=state"
 
   private func server(
-    _ address: String = "https://photos.test", plain: Bool = false, features: ServerFeatures? = ServerFeatures(passwordLogin: true, oauth: true),
+    _ address: String = "https://photos.test", plain: Bool = false,
+    features: ServerFeatures? = ServerFeatures(passwordLogin: true, oauth: true, peopleStatistics: false),
     config: ServerConfig? = ServerConfig(oauthButtonText: "Sign in with Test IdP"), version: ServerVersion? = ServerVersion(5, 11, 1)
   ) -> FoundServer {
     FoundServer(endpoint: "\(address)/api", address: address, isPlainHTTP: plain, facts: ServerFacts(version: version, features: features, config: config))

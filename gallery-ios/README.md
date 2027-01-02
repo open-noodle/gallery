@@ -27,6 +27,11 @@ swift test --manifest-cache none --no-parallel   # core, fixtures, module graph,
 tools/build.sh [GalleryPreview ...]               # generates the project and builds for the simulator
 ```
 
+Without a Mac, `swift test --manifest-cache none --no-parallel` alone, in a `swift:6.4.4` container, builds and tests `CoreModel`,
+`CoreAPI`, the shared cases, the module graph and the source rules (`Package.swift`, `#if os(Linux)`). It needs nothing generated,
+and CI runs it on every pull request that touches the app or the shared cases ("Rules on Linux"). Code in those two modules has to build there: Foundation is
+another one, without CFBoolean for example (`isJSONFlag`).
+
 - Always pass `--manifest-cache none`: SwiftPM caches the manifest, so a new `Tests/<X>Tests` folder is otherwise not seen
   and `swift test` passes without running it. Check that a new suite appears in the output. Xcode caches it too;
   `tools/build.sh` puts a hash of `modules.json` in the environment for that reason.
@@ -93,8 +98,13 @@ store. Promoting a build to the App Store is manual.
   and filter is kept in `server_cache` and faces on disk (`KeptPeopleLists`, `KeptFaces`) for offline use.
 - **Sessions:** a 401 ends a session only when it is the server's own: its correlation id (`X-Correlation-ID`, `x-immich-cid`
   on Immich 2, or in the body) or "Invalid user token". A proxy's 401 does not sign anyone out.
+- **Which server it is** is decided in one place, `ServerKind`, by what `GET /server/features` says and never by a version
+  number: Immich will reach numbers that a Gallery has. While its features were not read, nothing of Gallery's is offered or
+  asked for. What each release can do is in `gallery-android/fixtures/server_facts`, which both apps replay.
 - **Server versions:** a stock server is compared with the Immich version this app is based on (`ImmichVersion` in
   `project.yml`), a Gallery server with the Gallery version.
+- **Changing photos, people and the account** goes by `PATCH`, which every Gallery from 5.0.0 and Immich from 3.0 has: Immich
+  removes the `PUT` calls of the same paths in version 5. Older servers refuse these changes.
 
 ## Platform pitfalls
 
@@ -109,7 +119,8 @@ store. Promoting a build to the App Store is manual.
 - Foundation's calendar is Julian before 1582 and Dart's is not: server times are parsed by hand, never with
   `ISO8601FormatStyle`.
 - Swift compares strings by grapheme, Dart and Kotlin by UTF-16 unit: use `utf16Order` wherever order or matching must
-  agree across the apps.
+  agree across the apps, and `unicodeScalars` where a word typed halfway must match (Hindi or Thai: a vowel sign that is not typed
+  yet is part of the same `Character`).
 - A hand-written continuation must check `Task.isCancelled` once; checked twice, it can be resumed twice and the app ends
   (`Later` in `CoreHTTP`).
 - `synchronous=FULL` alone leaves a commit in an Apple drive's cache: `fullfsync` is on (about 4 ms per commit).

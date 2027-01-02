@@ -6,6 +6,7 @@ import android.view.TextureView
 import androidx.annotation.OptIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.Saver
@@ -18,6 +19,7 @@ import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import de.opennoodle.gallery.core.api.AssetDetails
+import de.opennoodle.gallery.core.model.AccountKey
 import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.core.model.AppException
 import de.opennoodle.gallery.core.model.RemoteId
@@ -31,11 +33,15 @@ import de.opennoodle.gallery.feature.editor.EditorPorts
 import de.opennoodle.gallery.feature.editor.EditorStage
 import de.opennoodle.gallery.feature.editor.editorPicture
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 import okhttp3.Call
+import java.util.concurrent.ConcurrentHashMap
+import kotlin.time.Duration.Companion.minutes
 
 /** The editor of this session, over the viewer; it comes back after the process was ended, with what it showed. */
 @Composable
@@ -50,8 +56,47 @@ fun rememberEditor(core: AppCore, context: Context): EditorStage {
   return stage
 }
 
-/** Which tools [photo] has in the editor here and now; null: none, and no Edit button. */
-fun AppCore.editTools(photo: AssetDetails): EditTools? = EditTools.of(photo, viewer(), EditorServer.of(facts.state.value))
+/** Which tools [photo] has in the editor here and now; null: none, and no Edit button. One of somebody else's may get it once the server said so. */
+fun AppCore.editTools(photo: AssetDetails): EditTools? = editRights.tools(photo, viewer(), EditorServer.of(facts.state.value))
+
+/**
+ * Which photos of others the viewer may edit, a space's owners and editors those of its members. The server is asked about each photo
+ * when it is looked at, and until it said yes the answer is no. The answers are read while composing, which then runs again.
+ */
+internal class EditRights(
+  private val scope: CoroutineScope,
+  /** Whose the answers are; null while they cannot be asked for. */
+  private val account: () -> AccountKey?,
+  private val ask: suspend (RemoteId) -> Boolean,
+) {
+  private val known = mutableStateMapOf<Pair<AccountKey, RemoteId>, Boolean>()
+
+  /** Those being asked about, and for a while those the server said no to. */
+  private val asking = ConcurrentHashMap.newKeySet<Pair<AccountKey, RemoteId>>()
+
+  fun tools(photo: AssetDetails, viewer: RemoteId?, server: EditorServer): EditTools? =
+    EditTools.of(photo, viewer, server) { mayEdit(photo.ref.remote!!) }
+
+  fun mayEdit(photo: RemoteId): Boolean {
+    val key = (account() ?: return false) to photo
+    known[key]?.let { return it }
+    if (asking.add(key)) scope.launch {
+      try {
+        // A role can change while the app is open, so a no is asked again after a while. A yes the server checks when it is used.
+        if (ask(photo)) known[key] = true else delay(ASK_AGAIN)
+      } catch (_: AppException) {
+        // Asked again when it is looked at again.
+      } finally {
+        asking.remove(key)
+      }
+    }
+    return false
+  }
+
+  private companion object {
+    val ASK_AGAIN = 1.minutes
+  }
+}
 
 private class AppEditorPorts(private val core: AppCore, private val context: Context, scope: CoroutineScope) : EditorPorts {
   override val online: StateFlow<Boolean> =

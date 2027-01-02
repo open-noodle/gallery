@@ -383,7 +383,7 @@ final class Cloud: Sendable {
     guard let id = RemoteId(String(request.path.split(separator: "/").last ?? "")),
           let asset = state.withLock({ $0.assets[id] }), asset.owner == user, asset.visibility != "locked"
     else { return Self.error("Not found or no asset.read access") }
-    if request.method == "PUT" {
+    if request.method == "PATCH" {
       guard let video = (request.json["livePhotoVideoId"] as? String).flatMap({ RemoteId($0) }),
             let found = state.withLock({ $0.assets[video] }), found.owner == user
       else { return Self.error("Not found or no asset.update access") }

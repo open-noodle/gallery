@@ -1,0 +1,771 @@
+{
+  "format": 1,
+  "suite": "server_facts",
+  "source": "the API descriptions of the released servers (git tags of this repository and of Immich)",
+  "notes": "Written by hand from what each release has, not from an app's answer. See fixtures/README.md, \"Server facts\".",
+  "datasets": {
+    "immich 3.4.2": {"version": "3.4.2", "featureLevel": 2, "features": {"trash": true, "map": true, "smartSearch": false}},
+    "immich 4.0.1": {"version": "4.0.1", "featureLevel": 5, "features": {"trash": true, "map": true, "smartSearch": true}},
+    "immich 5.0.1": {"version": "5.0.1", "featureLevel": 5, "features": {"trash": true, "map": true, "smartSearch": true}},
+    "immich 6.0.1": {"version": "6.0.1", "featureLevel": 5, "features": {"trash": true, "map": true, "smartSearch": true}},
+    "gallery 5.0.1": {"version": "5.0.1", "features": {"trash": true, "map": true, "smartSearch": false, "peopleStatistics": false}},
+    "gallery 5.1.1": {"version": "5.1.1", "features": {"trash": true, "map": true, "smartSearch": false, "peopleStatistics": false}},
+    "gallery 5.2.0": {"version": "5.2.0", "features": {"trash": true, "map": true, "smartSearch": false, "peopleStatistics": false}},
+    "gallery 5.2.3": {
+      "version": "5.2.3",
+      "features": {
+        "trash": true,
+        "map": true,
+        "smartSearch": false,
+        "peopleStatistics": false,
+        "syncRequestTypes": [
+          "AlbumsV1", "AlbumsV2", "AlbumUsersV1", "AlbumToAssetsV1", "AlbumAssetsV1", "AlbumAssetsV2", "AlbumAssetExifsV1", "AssetsV1", "AssetsV2",
+          "AssetExifsV1", "AssetEditsV1", "AssetMetadataV1", "AssetOcrV1", "AuthUsersV1", "MemoriesV1", "MemoryToAssetsV1", "PartnersV1",
+          "PartnerAssetsV1", "PartnerAssetsV2", "PartnerAssetExifsV1", "PartnerStacksV1", "StacksV1", "UsersV1", "PeopleV1", "AssetFacesV1",
+          "AssetFacesV2", "UserMetadataV1", "SharedSpacesV1", "SharedSpaceMembersV1", "SharedSpaceAssetsV1", "SharedSpaceAssetExifsV1",
+          "SharedSpaceToAssetsV1", "LibrariesV1", "LibraryAssetsV1", "LibraryAssetExifsV1", "SharedSpaceLibrariesV1", "SharedSpaceAlbumsV1",
+          "SharedSpaceAlbumLinksV1", "SharedSpaceAlbumToAssetsV1", "SharedSpaceAlbumAssetsV1", "SharedSpaceAlbumAssetExifsV1"
+        ]
+      }
+    },
+    "gallery 5.5.0": {
+      "version": "5.5.0",
+      "features": {
+        "trash": true,
+        "map": true,
+        "smartSearch": false,
+        "peopleStatistics": false,
+        "syncRequestTypes": [
+          "AlbumsV1", "AlbumsV2", "AlbumUsersV1", "AlbumToAssetsV1", "AlbumAssetsV1", "AlbumAssetsV2", "AlbumAssetExifsV1", "AssetsV1", "AssetsV2",
+          "AssetExifsV1", "AssetEditsV1", "AssetMetadataV1", "AssetOcrV1", "AuthUsersV1", "MemoriesV1", "MemoryToAssetsV1", "PartnersV1",
+          "PartnerAssetsV1", "PartnerAssetsV2", "PartnerAssetExifsV1", "PartnerStacksV1", "StacksV1", "UsersV1", "PeopleV1", "AssetFacesV1",
+          "AssetFacesV2", "UserMetadataV1", "SharedSpacesV1", "SharedSpaceMembersV1", "SharedSpaceAssetsV1", "SharedSpaceAssetExifsV1",
+          "SharedSpaceToAssetsV1", "LibrariesV1", "LibraryAssetsV1", "LibraryAssetExifsV1", "SharedSpaceLibrariesV1", "SharedSpaceAlbumsV1",
+          "SharedSpaceAlbumLinksV1", "SharedSpaceAlbumToAssetsV1", "SharedSpaceAlbumAssetsV1", "SharedSpaceAlbumAssetExifsV1"
+        ]
+      }
+    },
+    "gallery 5.8.0": {
+      "version": "5.8.0",
+      "features": {
+        "trash": true,
+        "map": true,
+        "smartSearch": false,
+        "peopleStatistics": false,
+        "syncRequestTypes": [
+          "AlbumsV1", "AlbumsV2", "AlbumUsersV1", "AlbumToAssetsV1", "AlbumAssetsV1", "AlbumAssetsV2", "AlbumAssetExifsV1", "AssetsV1", "AssetsV2",
+          "AssetExifsV1", "AssetEditsV1", "AssetMetadataV1", "AssetOcrV1", "AssetFavoritesV1", "AuthUsersV1", "AuthUsersV2", "MemoriesV1",
+          "MemoriesV2", "MemoryToAssetsV1", "MemoryToAssetsV2", "PartnersV1", "PartnerAssetsV1", "PartnerAssetsV2", "PartnerAssetExifsV1",
+          "PartnerStacksV1", "StacksV1", "UsersV1", "PeopleV1", "AssetFacesV1", "AssetFacesV2", "AssetFacesV3", "UserMetadataV1", "SharedSpacesV1",
+          "SharedSpaceMembersV1", "SharedSpaceAssetsV1", "SharedSpaceAssetExifsV1", "SharedSpaceToAssetsV1", "LibrariesV1", "LibraryAssetsV1",
+          "LibraryAssetExifsV1", "SharedSpaceLibrariesV1", "SharedSpaceAlbumsV1", "SharedSpaceAlbumLinksV1", "SharedSpaceAlbumFoldersV1",
+          "SharedSpaceAlbumToAssetsV1", "SharedSpaceAlbumAssetsV1", "SharedSpaceAlbumAssetExifsV1", "SharedSpaceAlbumHiddensV1"
+        ],
+        "localTakenRange": true
+      }
+    },
+    "gallery 5.9.0-rc.0": {
+      "version": "5.9.0-rc.0",
+      "features": {
+        "trash": true,
+        "map": true,
+        "smartSearch": false,
+        "peopleStatistics": false,
+        "syncRequestTypes": [
+          "AlbumsV1", "AlbumsV2", "AlbumUsersV1", "AlbumToAssetsV1", "AlbumAssetsV1", "AlbumAssetsV2", "AlbumAssetExifsV1", "AssetsV1", "AssetsV2",
+          "AssetExifsV1", "AssetEditsV1", "AssetMetadataV1", "AssetOcrV1", "AssetFavoritesV1", "AuthUsersV1", "AuthUsersV2", "MemoriesV1",
+          "MemoriesV2", "MemoryToAssetsV1", "MemoryToAssetsV2", "PartnersV1", "PartnerAssetsV1", "PartnerAssetsV2", "PartnerAssetExifsV1",
+          "PartnerStacksV1", "StacksV1", "UsersV1", "PeopleV1", "AssetFacesV1", "AssetFacesV2", "AssetFacesV3", "UserMetadataV1", "SharedSpacesV1",
+          "SharedSpaceMembersV1", "SharedSpaceAssetsV1", "SharedSpaceAssetExifsV1", "SharedSpaceToAssetsV1", "LibrariesV1", "LibraryAssetsV1",
+          "LibraryAssetExifsV1", "SharedSpaceLibrariesV1", "SharedSpaceAlbumsV1", "SharedSpaceAlbumLinksV1", "SharedSpaceAlbumFoldersV1",
+          "SharedSpaceAlbumToAssetsV1", "SharedSpaceAlbumAssetsV1", "SharedSpaceAlbumAssetExifsV1", "SharedSpaceAlbumHiddensV1"
+        ],
+        "localTakenRange": true
+      }
+    },
+    "gallery 5.9.0-rc.1": {
+      "version": "5.9.0-rc.1",
+      "features": {
+        "trash": true,
+        "map": true,
+        "smartSearch": false,
+        "peopleStatistics": false,
+        "syncRequestTypes": [
+          "AlbumsV1", "AlbumsV2", "AlbumUsersV1", "AlbumToAssetsV1", "AlbumAssetsV1", "AlbumAssetsV2", "AlbumAssetExifsV1", "AssetsV1", "AssetsV2",
+          "AssetExifsV1", "AssetEditsV1", "AssetMetadataV1", "AssetOcrV1", "AssetFavoritesV1", "AuthUsersV1", "AuthUsersV2", "MemoriesV1",
+          "MemoriesV2", "MemoryToAssetsV1", "MemoryToAssetsV2", "PartnersV1", "PartnerAssetsV1", "PartnerAssetsV2", "PartnerAssetExifsV1",
+          "PartnerStacksV1", "StacksV1", "UsersV1", "PeopleV1", "AssetFacesV1", "AssetFacesV2", "AssetFacesV3", "UserMetadataV1", "SharedSpacesV1",
+          "SharedSpaceMembersV1", "SharedSpaceAssetsV1", "SharedSpaceAssetExifsV1", "SharedSpaceToAssetsV1", "LibrariesV1", "LibraryAssetsV1",
+          "LibraryAssetExifsV1", "SharedSpaceLibrariesV1", "SharedSpaceAlbumsV1", "SharedSpaceAlbumLinksV1", "SharedSpaceAlbumFoldersV1",
+          "SharedSpaceAlbumToAssetsV1", "SharedSpaceAlbumAssetsV1", "SharedSpaceAlbumAssetExifsV1", "SharedSpaceAlbumHiddensV1"
+        ],
+        "localTakenRange": true
+      }
+    },
+    "gallery 5.9.0": {
+      "version": "5.9.0",
+      "features": {
+        "trash": true,
+        "map": true,
+        "smartSearch": false,
+        "peopleStatistics": false,
+        "syncRequestTypes": [
+          "AlbumsV1", "AlbumsV2", "AlbumUsersV1", "AlbumToAssetsV1", "AlbumAssetsV1", "AlbumAssetsV2", "AlbumAssetExifsV1", "AssetsV1", "AssetsV2",
+          "AssetExifsV1", "AssetEditsV1", "AssetMetadataV1", "AssetOcrV1", "AssetFavoritesV1", "AuthUsersV1", "AuthUsersV2", "MemoriesV1",
+          "MemoriesV2", "MemoryToAssetsV1", "MemoryToAssetsV2", "PartnersV1", "PartnerAssetsV1", "PartnerAssetsV2", "PartnerAssetExifsV1",
+          "PartnerStacksV1", "StacksV1", "UsersV1", "PeopleV1", "AssetFacesV1", "AssetFacesV2", "AssetFacesV3", "UserMetadataV1", "SharedSpacesV1",
+          "SharedSpaceMembersV1", "SharedSpaceAssetsV1", "SharedSpaceAssetExifsV1", "SharedSpaceToAssetsV1", "LibrariesV1", "LibraryAssetsV1",
+          "LibraryAssetExifsV1", "SharedSpaceLibrariesV1", "SharedSpaceAlbumsV1", "SharedSpaceAlbumLinksV1", "SharedSpaceAlbumFoldersV1",
+          "SharedSpaceAlbumToAssetsV1", "SharedSpaceAlbumAssetsV1", "SharedSpaceAlbumAssetExifsV1", "SharedSpaceAlbumHiddensV1"
+        ],
+        "localTakenRange": true
+      }
+    },
+    "gallery 5.11.1": {
+      "version": "5.11.1",
+      "featureLevel": 2,
+      "features": {
+        "trash": true,
+        "map": true,
+        "smartSearch": false,
+        "peopleStatistics": false,
+        "syncRequestTypes": [
+          "AlbumsV1", "AlbumsV2", "AlbumUsersV1", "AlbumToAssetsV1", "AlbumAssetsV1", "AlbumAssetsV2", "AlbumAssetExifsV1", "AssetsV1", "AssetsV2",
+          "AssetExifsV1", "AssetEditsV1", "AssetMetadataV1", "AssetOcrV1", "AssetFavoritesV1", "AuthUsersV1", "AuthUsersV2", "MemoriesV1",
+          "MemoriesV2", "MemoryToAssetsV1", "MemoryToAssetsV2", "PartnersV1", "PartnerAssetsV1", "PartnerAssetsV2", "PartnerAssetExifsV1",
+          "PartnerStacksV1", "StacksV1", "UsersV1", "PeopleV1", "AssetFacesV1", "AssetFacesV2", "AssetFacesV3", "UserMetadataV1", "SharedSpacesV1",
+          "SharedSpaceMembersV1", "SharedSpaceAssetsV1", "SharedSpaceAssetExifsV1", "SharedSpaceToAssetsV1", "SharedSpaceStacksV1", "LibrariesV1",
+          "LibraryAssetsV1", "LibraryAssetExifsV1", "SharedSpaceLibrariesV1", "SharedSpaceAlbumsV1", "SharedSpaceAlbumLinksV1",
+          "SharedSpaceAlbumFoldersV1", "SharedSpaceAlbumToAssetsV1", "SharedSpaceAlbumAssetsV1", "SharedSpaceAlbumAssetExifsV1",
+          "SharedSpaceAlbumHiddensV1"
+        ],
+        "localTakenRange": true,
+        "searchOptions": true,
+        "spatialScene": true,
+        "dataSaverVideo": false
+      }
+    },
+    "gallery 6.0.1": {
+      "version": "6.0.1",
+      "featureLevel": 5,
+      "features": {
+        "trash": true,
+        "map": true,
+        "smartSearch": true,
+        "peopleStatistics": false,
+        "syncRequestTypes": [
+          "AlbumsV2", "AlbumsV3", "AlbumUsersV1", "AlbumToAssetsV1", "AlbumAssetsV2", "AlbumAssetExifsV1", "AssetsV2", "AssetExifsV1", "AssetEditsV1",
+          "AssetMetadataV1", "AssetOcrV1", "AssetFavoritesV1", "AuthUsersV1", "AuthUsersV2", "MemoriesV1", "MemoriesV2", "MemoryToAssetsV1",
+          "MemoryToAssetsV2", "PartnersV1", "PartnerAssetsV2", "PartnerAssetExifsV1", "PartnerStacksV1", "StacksV1", "UsersV1", "PeopleV1",
+          "AssetFacesV2", "AssetFacesV3", "UserMetadataV1", "PendingResetV1", "SharedSpacesV1", "SharedSpaceMembersV1", "SharedSpaceAssetsV1",
+          "SharedSpaceAssetExifsV1", "SharedSpaceToAssetsV1", "SharedSpaceStacksV1", "LibrariesV1", "LibraryAssetsV1", "LibraryAssetExifsV1",
+          "SharedSpaceLibrariesV1", "SharedSpaceAlbumsV1", "SharedSpaceAlbumLinksV1", "SharedSpaceAlbumFoldersV1", "SharedSpaceAlbumToAssetsV1",
+          "SharedSpaceAlbumAssetsV1", "SharedSpaceAlbumAssetExifsV1", "SharedSpaceAlbumHiddensV1", "SharedSpacePeopleV1", "SharedSpaceAssetFacesV1",
+          "SharedSpacePersonFacesV1", "SharedSpacePersonAliasesV1", "SpacePersonFavoritesV1"
+        ],
+        "localTakenRange": true,
+        "searchOptions": true,
+        "spatialScene": true,
+        "dataSaverVideo": true
+      }
+    },
+    "gallery built from source": {
+      "version": "4.0.1",
+      "featureLevel": 5,
+      "features": {
+        "trash": true,
+        "map": true,
+        "smartSearch": true,
+        "peopleStatistics": false,
+        "syncRequestTypes": [
+          "AlbumsV2", "AlbumsV3", "AlbumUsersV1", "AlbumToAssetsV1", "AlbumAssetsV2", "AlbumAssetExifsV1", "AssetsV2", "AssetExifsV1", "AssetEditsV1",
+          "AssetMetadataV1", "AssetOcrV1", "AssetFavoritesV1", "AuthUsersV1", "AuthUsersV2", "MemoriesV1", "MemoriesV2", "MemoryToAssetsV1",
+          "MemoryToAssetsV2", "PartnersV1", "PartnerAssetsV2", "PartnerAssetExifsV1", "PartnerStacksV1", "StacksV1", "UsersV1", "PeopleV1",
+          "AssetFacesV2", "AssetFacesV3", "UserMetadataV1", "PendingResetV1", "SharedSpacesV1", "SharedSpaceMembersV1", "SharedSpaceAssetsV1",
+          "SharedSpaceAssetExifsV1", "SharedSpaceToAssetsV1", "SharedSpaceStacksV1", "LibrariesV1", "LibraryAssetsV1", "LibraryAssetExifsV1",
+          "SharedSpaceLibrariesV1", "SharedSpaceAlbumsV1", "SharedSpaceAlbumLinksV1", "SharedSpaceAlbumFoldersV1", "SharedSpaceAlbumToAssetsV1",
+          "SharedSpaceAlbumAssetsV1", "SharedSpaceAlbumAssetExifsV1", "SharedSpaceAlbumHiddensV1", "SharedSpacePeopleV1", "SharedSpaceAssetFacesV1",
+          "SharedSpacePersonFacesV1", "SharedSpacePersonAliasesV1", "SpacePersonFavoritesV1"
+        ],
+        "localTakenRange": true,
+        "searchOptions": true,
+        "spatialScene": true,
+        "dataSaverVideo": true
+      }
+    },
+    "features not read": {"version": "5.11.1", "featureLevel": 2, "features": null},
+    "version not read": {"version": null, "features": {"trash": true, "map": true, "smartSearch": false, "peopleStatistics": false}}
+  },
+  "cases": [
+    {
+      "id": "immich 3.4.2",
+      "steps": [
+        {"fn": "kind", "input": {"server": {"dataset": "immich 3.4.2"}}, "expected": {"kind": "stock"}},
+        {
+          "fn": "capabilities",
+          "input": {"server": {"dataset": "immich 3.4.2"}},
+          "expected": {"loaded": true, "has": ["memories", "trash", "map", "albumEditors", "lockedFolder", "assetEdits"]}
+        },
+        {
+          "fn": "editor",
+          "input": {"server": {"dataset": "immich 3.4.2"}},
+          "expected": {"transform": true, "adjust": false, "trim": false, "othersPhotos": false}
+        },
+        {
+          "fn": "requestTypes",
+          "input": {"server": {"dataset": "immich 3.4.2"}},
+          "expected": {
+            "types": [
+              "AuthUsersV2", "UsersV1", "AssetsV2", "AssetExifsV1", "AssetEditsV1", "AssetMetadataV1", "PartnersV1", "PartnerAssetsV2",
+              "PartnerAssetExifsV1", "AlbumsV2", "AlbumUsersV1", "AlbumAssetsV2", "AlbumAssetExifsV1", "AlbumToAssetsV1", "MemoriesV2",
+              "MemoryToAssetsV2", "StacksV1", "PartnerStacksV1", "UserMetadataV1", "PeopleV1", "AssetFacesV3", "AssetOcrV1"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "immich 4.0.1",
+      "steps": [
+        {"fn": "kind", "input": {"server": {"dataset": "immich 4.0.1"}}, "expected": {"kind": "stock"}},
+        {
+          "fn": "capabilities",
+          "input": {"server": {"dataset": "immich 4.0.1"}},
+          "expected": {"loaded": true, "has": ["memories", "trash", "map", "smartSearch", "albumEditors", "lockedFolder", "assetEdits", "albumPinning"]}
+        },
+        {
+          "fn": "editor",
+          "input": {"server": {"dataset": "immich 4.0.1"}},
+          "expected": {"transform": true, "adjust": false, "trim": false, "othersPhotos": false}
+        },
+        {
+          "fn": "requestTypes",
+          "input": {"server": {"dataset": "immich 4.0.1"}},
+          "expected": {
+            "types": [
+              "AuthUsersV2", "UsersV1", "AssetsV2", "AssetExifsV1", "AssetEditsV1", "AssetMetadataV1", "PartnersV1", "PartnerAssetsV2",
+              "PartnerAssetExifsV1", "AlbumsV3", "AlbumUsersV1", "AlbumAssetsV2", "AlbumAssetExifsV1", "AlbumToAssetsV1", "MemoriesV2",
+              "MemoryToAssetsV2", "StacksV1", "PartnerStacksV1", "UserMetadataV1", "PeopleV1", "AssetFacesV3", "AssetOcrV1", "PendingResetV1"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "immich 5.0.1",
+      "note": "No such release yet. Its number is one that a Gallery could have; it has none of the marks, so it is asked for nothing of Gallery.",
+      "steps": [
+        {"fn": "kind", "input": {"server": {"dataset": "immich 5.0.1"}}, "expected": {"kind": "stock"}},
+        {
+          "fn": "capabilities",
+          "input": {"server": {"dataset": "immich 5.0.1"}},
+          "expected": {"loaded": true, "has": ["memories", "trash", "map", "smartSearch", "albumEditors", "lockedFolder", "assetEdits", "albumPinning"]}
+        },
+        {
+          "fn": "editor",
+          "input": {"server": {"dataset": "immich 5.0.1"}},
+          "expected": {"transform": true, "adjust": false, "trim": false, "othersPhotos": false}
+        },
+        {
+          "fn": "requestTypes",
+          "input": {"server": {"dataset": "immich 5.0.1"}},
+          "expected": {
+            "types": [
+              "AuthUsersV2", "UsersV1", "AssetsV2", "AssetExifsV1", "AssetEditsV1", "AssetMetadataV1", "PartnersV1", "PartnerAssetsV2",
+              "PartnerAssetExifsV1", "AlbumsV3", "AlbumUsersV1", "AlbumAssetsV2", "AlbumAssetExifsV1", "AlbumToAssetsV1", "MemoriesV2",
+              "MemoryToAssetsV2", "StacksV1", "PartnerStacksV1", "UserMetadataV1", "PeopleV1", "AssetFacesV3", "AssetOcrV1", "PendingResetV1"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "immich 6.0.1",
+      "note": "No such release yet. Its number is above every release that brought Gallery's editor tools, and it has none of them.",
+      "steps": [
+        {"fn": "kind", "input": {"server": {"dataset": "immich 6.0.1"}}, "expected": {"kind": "stock"}},
+        {
+          "fn": "capabilities",
+          "input": {"server": {"dataset": "immich 6.0.1"}},
+          "expected": {"loaded": true, "has": ["memories", "trash", "map", "smartSearch", "albumEditors", "lockedFolder", "assetEdits", "albumPinning"]}
+        },
+        {
+          "fn": "editor",
+          "input": {"server": {"dataset": "immich 6.0.1"}},
+          "expected": {"transform": true, "adjust": false, "trim": false, "othersPhotos": false}
+        },
+        {
+          "fn": "requestTypes",
+          "input": {"server": {"dataset": "immich 6.0.1"}},
+          "expected": {
+            "types": [
+              "AuthUsersV2", "UsersV1", "AssetsV2", "AssetExifsV1", "AssetEditsV1", "AssetMetadataV1", "PartnersV1", "PartnerAssetsV2",
+              "PartnerAssetExifsV1", "AlbumsV3", "AlbumUsersV1", "AlbumAssetsV2", "AlbumAssetExifsV1", "AlbumToAssetsV1", "MemoriesV2",
+              "MemoryToAssetsV2", "StacksV1", "PartnerStacksV1", "UserMetadataV1", "PeopleV1", "AssetFacesV3", "AssetOcrV1", "PendingResetV1"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery 5.0.1",
+      "note": "There was no 5.0.1; this is the first number that counts as having spaces. A server that declares nothing goes by its number.",
+      "steps": [
+        {"fn": "kind", "input": {"server": {"dataset": "gallery 5.0.1"}}, "expected": {"kind": "gallery"}},
+        {
+          "fn": "capabilities",
+          "input": {"server": {"dataset": "gallery 5.0.1"}},
+          "expected": {"loaded": true, "has": ["memories", "trash", "map", "albumEditors", "lockedFolder", "sharedSpaces", "assetEdits"]}
+        },
+        {
+          "fn": "editor",
+          "input": {"server": {"dataset": "gallery 5.0.1"}},
+          "expected": {"transform": true, "adjust": false, "trim": false, "othersPhotos": false}
+        },
+        {
+          "fn": "requestTypes",
+          "input": {"server": {"dataset": "gallery 5.0.1"}},
+          "expected": {
+            "types": [
+              "AuthUsersV1", "UsersV1", "AssetsV2", "AssetExifsV1", "AssetEditsV1", "AssetMetadataV1", "PartnersV1", "PartnerAssetsV2",
+              "PartnerAssetExifsV1", "AlbumsV2", "AlbumUsersV1", "AlbumAssetsV2", "AlbumAssetExifsV1", "AlbumToAssetsV1", "MemoriesV1",
+              "MemoryToAssetsV1", "StacksV1", "PartnerStacksV1", "UserMetadataV1", "PeopleV1", "AssetFacesV2", "AssetOcrV1", "SharedSpacesV1",
+              "SharedSpaceMembersV1", "SharedSpaceAssetsV1", "SharedSpaceAssetExifsV1", "SharedSpaceToAssetsV1", "LibrariesV1", "LibraryAssetsV1",
+              "LibraryAssetExifsV1", "SharedSpaceLibrariesV1"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery 5.1.1",
+      "note": "Albums of spaces came with 5.2.0: this one answers 400 to a stream that names them, and 404 to their calls.",
+      "steps": [
+        {"fn": "kind", "input": {"server": {"dataset": "gallery 5.1.1"}}, "expected": {"kind": "gallery"}},
+        {
+          "fn": "capabilities",
+          "input": {"server": {"dataset": "gallery 5.1.1"}},
+          "expected": {"loaded": true, "has": ["memories", "trash", "map", "albumEditors", "lockedFolder", "sharedSpaces", "assetEdits"]}
+        },
+        {
+          "fn": "editor",
+          "input": {"server": {"dataset": "gallery 5.1.1"}},
+          "expected": {"transform": true, "adjust": false, "trim": false, "othersPhotos": false}
+        },
+        {
+          "fn": "requestTypes",
+          "input": {"server": {"dataset": "gallery 5.1.1"}},
+          "expected": {
+            "types": [
+              "AuthUsersV1", "UsersV1", "AssetsV2", "AssetExifsV1", "AssetEditsV1", "AssetMetadataV1", "PartnersV1", "PartnerAssetsV2",
+              "PartnerAssetExifsV1", "AlbumsV2", "AlbumUsersV1", "AlbumAssetsV2", "AlbumAssetExifsV1", "AlbumToAssetsV1", "MemoriesV1",
+              "MemoryToAssetsV1", "StacksV1", "PartnerStacksV1", "UserMetadataV1", "PeopleV1", "AssetFacesV2", "AssetOcrV1", "SharedSpacesV1",
+              "SharedSpaceMembersV1", "SharedSpaceAssetsV1", "SharedSpaceAssetExifsV1", "SharedSpaceToAssetsV1", "LibrariesV1", "LibraryAssetsV1",
+              "LibraryAssetExifsV1", "SharedSpaceLibrariesV1"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery 5.2.0",
+      "steps": [
+        {"fn": "kind", "input": {"server": {"dataset": "gallery 5.2.0"}}, "expected": {"kind": "gallery"}},
+        {
+          "fn": "capabilities",
+          "input": {"server": {"dataset": "gallery 5.2.0"}},
+          "expected": {"loaded": true, "has": ["memories", "trash", "map", "albumEditors", "lockedFolder", "sharedSpaces", "spaceAlbums", "assetEdits"]}
+        },
+        {
+          "fn": "editor",
+          "input": {"server": {"dataset": "gallery 5.2.0"}},
+          "expected": {"transform": true, "adjust": false, "trim": false, "othersPhotos": false}
+        },
+        {
+          "fn": "requestTypes",
+          "input": {"server": {"dataset": "gallery 5.2.0"}},
+          "expected": {
+            "types": [
+              "AuthUsersV1", "UsersV1", "AssetsV2", "AssetExifsV1", "AssetEditsV1", "AssetMetadataV1", "PartnersV1", "PartnerAssetsV2",
+              "PartnerAssetExifsV1", "AlbumsV2", "AlbumUsersV1", "AlbumAssetsV2", "AlbumAssetExifsV1", "AlbumToAssetsV1", "MemoriesV1",
+              "MemoryToAssetsV1", "StacksV1", "PartnerStacksV1", "UserMetadataV1", "PeopleV1", "AssetFacesV2", "AssetOcrV1", "SharedSpacesV1",
+              "SharedSpaceMembersV1", "SharedSpaceAssetsV1", "SharedSpaceAssetExifsV1", "SharedSpaceToAssetsV1", "LibrariesV1", "LibraryAssetsV1",
+              "LibraryAssetExifsV1", "SharedSpaceLibrariesV1", "SharedSpaceAlbumsV1", "SharedSpaceAlbumLinksV1", "SharedSpaceAlbumToAssetsV1",
+              "SharedSpaceAlbumAssetsV1", "SharedSpaceAlbumAssetExifsV1"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery 5.2.3",
+      "note": "The first that declares its types.",
+      "steps": [
+        {"fn": "kind", "input": {"server": {"dataset": "gallery 5.2.3"}}, "expected": {"kind": "gallery"}},
+        {
+          "fn": "capabilities",
+          "input": {"server": {"dataset": "gallery 5.2.3"}},
+          "expected": {
+            "loaded": true,
+            "has": ["memories", "trash", "map", "declaredSyncTypes", "albumEditors", "lockedFolder", "sharedSpaces", "spaceAlbums", "assetEdits"]
+          }
+        },
+        {
+          "fn": "editor",
+          "input": {"server": {"dataset": "gallery 5.2.3"}},
+          "expected": {"transform": true, "adjust": false, "trim": false, "othersPhotos": false}
+        },
+        {
+          "fn": "requestTypes",
+          "input": {"server": {"dataset": "gallery 5.2.3"}},
+          "expected": {
+            "types": [
+              "AuthUsersV1", "UsersV1", "AssetsV2", "AssetExifsV1", "AssetEditsV1", "AssetMetadataV1", "PartnersV1", "PartnerAssetsV2",
+              "PartnerAssetExifsV1", "AlbumsV2", "AlbumUsersV1", "AlbumAssetsV2", "AlbumAssetExifsV1", "AlbumToAssetsV1", "MemoriesV1",
+              "MemoryToAssetsV1", "StacksV1", "PartnerStacksV1", "UserMetadataV1", "PeopleV1", "AssetFacesV2", "AssetOcrV1", "SharedSpacesV1",
+              "SharedSpaceMembersV1", "SharedSpaceAssetsV1", "SharedSpaceAssetExifsV1", "SharedSpaceToAssetsV1", "LibrariesV1", "LibraryAssetsV1",
+              "LibraryAssetExifsV1", "SharedSpaceLibrariesV1", "SharedSpaceAlbumsV1", "SharedSpaceAlbumLinksV1", "SharedSpaceAlbumToAssetsV1",
+              "SharedSpaceAlbumAssetsV1", "SharedSpaceAlbumAssetExifsV1"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery 5.5.0",
+      "note": "The first whose links cover a space.",
+      "steps": [
+        {"fn": "kind", "input": {"server": {"dataset": "gallery 5.5.0"}}, "expected": {"kind": "gallery"}},
+        {
+          "fn": "capabilities",
+          "input": {"server": {"dataset": "gallery 5.5.0"}},
+          "expected": {
+            "loaded": true,
+            "has": [
+              "memories", "trash", "map", "declaredSyncTypes", "albumEditors", "lockedFolder", "sharedSpaces", "spaceAlbums", "spaceLinks",
+              "assetEdits"
+            ]
+          }
+        },
+        {
+          "fn": "editor",
+          "input": {"server": {"dataset": "gallery 5.5.0"}},
+          "expected": {"transform": true, "adjust": false, "trim": false, "othersPhotos": false}
+        },
+        {
+          "fn": "requestTypes",
+          "input": {"server": {"dataset": "gallery 5.5.0"}},
+          "expected": {
+            "types": [
+              "AuthUsersV1", "UsersV1", "AssetsV2", "AssetExifsV1", "AssetEditsV1", "AssetMetadataV1", "PartnersV1", "PartnerAssetsV2",
+              "PartnerAssetExifsV1", "AlbumsV2", "AlbumUsersV1", "AlbumAssetsV2", "AlbumAssetExifsV1", "AlbumToAssetsV1", "MemoriesV1",
+              "MemoryToAssetsV1", "StacksV1", "PartnerStacksV1", "UserMetadataV1", "PeopleV1", "AssetFacesV2", "AssetOcrV1", "SharedSpacesV1",
+              "SharedSpaceMembersV1", "SharedSpaceAssetsV1", "SharedSpaceAssetExifsV1", "SharedSpaceToAssetsV1", "LibrariesV1", "LibraryAssetsV1",
+              "LibraryAssetExifsV1", "SharedSpaceLibrariesV1", "SharedSpaceAlbumsV1", "SharedSpaceAlbumLinksV1", "SharedSpaceAlbumToAssetsV1",
+              "SharedSpaceAlbumAssetsV1", "SharedSpaceAlbumAssetExifsV1"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery 5.8.0",
+      "note": "The first that says whose photos the viewer may edit.",
+      "steps": [
+        {"fn": "kind", "input": {"server": {"dataset": "gallery 5.8.0"}}, "expected": {"kind": "gallery"}},
+        {
+          "fn": "capabilities",
+          "input": {"server": {"dataset": "gallery 5.8.0"}},
+          "expected": {
+            "loaded": true,
+            "has": [
+              "memories", "trash", "map", "declaredSyncTypes", "viewerFavorites", "albumEditors", "lockedFolder", "sharedSpaces", "spaceAlbums",
+              "spaceAlbumFolders", "spaceAlbumHiding", "spaceLinks", "assetEdits"
+            ]
+          }
+        },
+        {
+          "fn": "editor",
+          "input": {"server": {"dataset": "gallery 5.8.0"}},
+          "expected": {"transform": true, "adjust": false, "trim": false, "othersPhotos": true}
+        },
+        {
+          "fn": "requestTypes",
+          "input": {"server": {"dataset": "gallery 5.8.0"}},
+          "expected": {
+            "types": [
+              "AuthUsersV2", "UsersV1", "AssetsV2", "AssetExifsV1", "AssetEditsV1", "AssetMetadataV1", "PartnersV1", "PartnerAssetsV2",
+              "PartnerAssetExifsV1", "AlbumsV2", "AlbumUsersV1", "AlbumAssetsV2", "AlbumAssetExifsV1", "AlbumToAssetsV1", "MemoriesV2",
+              "MemoryToAssetsV2", "StacksV1", "PartnerStacksV1", "UserMetadataV1", "PeopleV1", "AssetFacesV3", "AssetOcrV1", "SharedSpacesV1",
+              "SharedSpaceMembersV1", "SharedSpaceAssetsV1", "SharedSpaceAssetExifsV1", "SharedSpaceToAssetsV1", "LibrariesV1", "LibraryAssetsV1",
+              "LibraryAssetExifsV1", "SharedSpaceLibrariesV1", "SharedSpaceAlbumsV1", "SharedSpaceAlbumLinksV1", "SharedSpaceAlbumToAssetsV1",
+              "SharedSpaceAlbumAssetsV1", "SharedSpaceAlbumAssetExifsV1", "SharedSpaceAlbumHiddensV1", "SharedSpaceAlbumFoldersV1", "AssetFavoritesV1"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery 5.9.0-rc.0",
+      "note": "Trims got their own table and route here, colors one candidate later.",
+      "steps": [
+        {"fn": "kind", "input": {"server": {"dataset": "gallery 5.9.0-rc.0"}}, "expected": {"kind": "gallery"}},
+        {
+          "fn": "capabilities",
+          "input": {"server": {"dataset": "gallery 5.9.0-rc.0"}},
+          "expected": {
+            "loaded": true,
+            "has": [
+              "memories", "trash", "map", "declaredSyncTypes", "viewerFavorites", "albumEditors", "lockedFolder", "sharedSpaces", "spaceAlbums",
+              "spaceAlbumFolders", "spaceAlbumHiding", "spaceLinks", "assetEdits"
+            ]
+          }
+        },
+        {
+          "fn": "editor",
+          "input": {"server": {"dataset": "gallery 5.9.0-rc.0"}},
+          "expected": {"transform": true, "adjust": false, "trim": true, "othersPhotos": true}
+        },
+        {
+          "fn": "requestTypes",
+          "input": {"server": {"dataset": "gallery 5.9.0-rc.0"}},
+          "expected": {
+            "types": [
+              "AuthUsersV2", "UsersV1", "AssetsV2", "AssetExifsV1", "AssetEditsV1", "AssetMetadataV1", "PartnersV1", "PartnerAssetsV2",
+              "PartnerAssetExifsV1", "AlbumsV2", "AlbumUsersV1", "AlbumAssetsV2", "AlbumAssetExifsV1", "AlbumToAssetsV1", "MemoriesV2",
+              "MemoryToAssetsV2", "StacksV1", "PartnerStacksV1", "UserMetadataV1", "PeopleV1", "AssetFacesV3", "AssetOcrV1", "SharedSpacesV1",
+              "SharedSpaceMembersV1", "SharedSpaceAssetsV1", "SharedSpaceAssetExifsV1", "SharedSpaceToAssetsV1", "LibrariesV1", "LibraryAssetsV1",
+              "LibraryAssetExifsV1", "SharedSpaceLibrariesV1", "SharedSpaceAlbumsV1", "SharedSpaceAlbumLinksV1", "SharedSpaceAlbumToAssetsV1",
+              "SharedSpaceAlbumAssetsV1", "SharedSpaceAlbumAssetExifsV1", "SharedSpaceAlbumHiddensV1", "SharedSpaceAlbumFoldersV1", "AssetFavoritesV1"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery 5.9.0-rc.1",
+      "note": "The first with colors.",
+      "steps": [
+        {"fn": "kind", "input": {"server": {"dataset": "gallery 5.9.0-rc.1"}}, "expected": {"kind": "gallery"}},
+        {
+          "fn": "capabilities",
+          "input": {"server": {"dataset": "gallery 5.9.0-rc.1"}},
+          "expected": {
+            "loaded": true,
+            "has": [
+              "memories", "trash", "map", "declaredSyncTypes", "viewerFavorites", "albumEditors", "lockedFolder", "sharedSpaces", "spaceAlbums",
+              "spaceAlbumFolders", "spaceAlbumHiding", "spaceLinks", "assetEdits"
+            ]
+          }
+        },
+        {
+          "fn": "editor",
+          "input": {"server": {"dataset": "gallery 5.9.0-rc.1"}},
+          "expected": {"transform": true, "adjust": true, "trim": true, "othersPhotos": true}
+        },
+        {
+          "fn": "requestTypes",
+          "input": {"server": {"dataset": "gallery 5.9.0-rc.1"}},
+          "expected": {
+            "types": [
+              "AuthUsersV2", "UsersV1", "AssetsV2", "AssetExifsV1", "AssetEditsV1", "AssetMetadataV1", "PartnersV1", "PartnerAssetsV2",
+              "PartnerAssetExifsV1", "AlbumsV2", "AlbumUsersV1", "AlbumAssetsV2", "AlbumAssetExifsV1", "AlbumToAssetsV1", "MemoriesV2",
+              "MemoryToAssetsV2", "StacksV1", "PartnerStacksV1", "UserMetadataV1", "PeopleV1", "AssetFacesV3", "AssetOcrV1", "SharedSpacesV1",
+              "SharedSpaceMembersV1", "SharedSpaceAssetsV1", "SharedSpaceAssetExifsV1", "SharedSpaceToAssetsV1", "LibrariesV1", "LibraryAssetsV1",
+              "LibraryAssetExifsV1", "SharedSpaceLibrariesV1", "SharedSpaceAlbumsV1", "SharedSpaceAlbumLinksV1", "SharedSpaceAlbumToAssetsV1",
+              "SharedSpaceAlbumAssetsV1", "SharedSpaceAlbumAssetExifsV1", "SharedSpaceAlbumHiddensV1", "SharedSpaceAlbumFoldersV1", "AssetFavoritesV1"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery 5.9.0",
+      "steps": [
+        {"fn": "kind", "input": {"server": {"dataset": "gallery 5.9.0"}}, "expected": {"kind": "gallery"}},
+        {
+          "fn": "capabilities",
+          "input": {"server": {"dataset": "gallery 5.9.0"}},
+          "expected": {
+            "loaded": true,
+            "has": [
+              "memories", "trash", "map", "declaredSyncTypes", "viewerFavorites", "albumEditors", "lockedFolder", "sharedSpaces", "spaceAlbums",
+              "spaceAlbumFolders", "spaceAlbumHiding", "spaceLinks", "assetEdits"
+            ]
+          }
+        },
+        {
+          "fn": "editor",
+          "input": {"server": {"dataset": "gallery 5.9.0"}},
+          "expected": {"transform": true, "adjust": true, "trim": true, "othersPhotos": true}
+        },
+        {
+          "fn": "requestTypes",
+          "input": {"server": {"dataset": "gallery 5.9.0"}},
+          "expected": {
+            "types": [
+              "AuthUsersV2", "UsersV1", "AssetsV2", "AssetExifsV1", "AssetEditsV1", "AssetMetadataV1", "PartnersV1", "PartnerAssetsV2",
+              "PartnerAssetExifsV1", "AlbumsV2", "AlbumUsersV1", "AlbumAssetsV2", "AlbumAssetExifsV1", "AlbumToAssetsV1", "MemoriesV2",
+              "MemoryToAssetsV2", "StacksV1", "PartnerStacksV1", "UserMetadataV1", "PeopleV1", "AssetFacesV3", "AssetOcrV1", "SharedSpacesV1",
+              "SharedSpaceMembersV1", "SharedSpaceAssetsV1", "SharedSpaceAssetExifsV1", "SharedSpaceToAssetsV1", "LibrariesV1", "LibraryAssetsV1",
+              "LibraryAssetExifsV1", "SharedSpaceLibrariesV1", "SharedSpaceAlbumsV1", "SharedSpaceAlbumLinksV1", "SharedSpaceAlbumToAssetsV1",
+              "SharedSpaceAlbumAssetsV1", "SharedSpaceAlbumAssetExifsV1", "SharedSpaceAlbumHiddensV1", "SharedSpaceAlbumFoldersV1", "AssetFavoritesV1"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery 5.11.1",
+      "steps": [
+        {"fn": "kind", "input": {"server": {"dataset": "gallery 5.11.1"}}, "expected": {"kind": "gallery"}},
+        {
+          "fn": "capabilities",
+          "input": {"server": {"dataset": "gallery 5.11.1"}},
+          "expected": {
+            "loaded": true,
+            "has": [
+              "memories", "trash", "map", "declaredSyncTypes", "viewerFavorites", "albumEditors", "lockedFolder", "sharedSpaces", "spaceAlbums",
+              "spaceAlbumFolders", "spaceAlbumHiding", "spaceLinks", "spatialScene", "assetEdits"
+            ]
+          }
+        },
+        {
+          "fn": "editor",
+          "input": {"server": {"dataset": "gallery 5.11.1"}},
+          "expected": {"transform": true, "adjust": true, "trim": true, "othersPhotos": true}
+        },
+        {
+          "fn": "requestTypes",
+          "input": {"server": {"dataset": "gallery 5.11.1"}},
+          "expected": {
+            "types": [
+              "AuthUsersV2", "UsersV1", "AssetsV2", "AssetExifsV1", "AssetEditsV1", "AssetMetadataV1", "PartnersV1", "PartnerAssetsV2",
+              "PartnerAssetExifsV1", "AlbumsV2", "AlbumUsersV1", "AlbumAssetsV2", "AlbumAssetExifsV1", "AlbumToAssetsV1", "MemoriesV2",
+              "MemoryToAssetsV2", "StacksV1", "PartnerStacksV1", "UserMetadataV1", "PeopleV1", "AssetFacesV3", "AssetOcrV1", "SharedSpacesV1",
+              "SharedSpaceMembersV1", "SharedSpaceAssetsV1", "SharedSpaceAssetExifsV1", "SharedSpaceToAssetsV1", "LibrariesV1", "LibraryAssetsV1",
+              "LibraryAssetExifsV1", "SharedSpaceLibrariesV1", "SharedSpaceAlbumsV1", "SharedSpaceAlbumLinksV1", "SharedSpaceAlbumToAssetsV1",
+              "SharedSpaceAlbumAssetsV1", "SharedSpaceAlbumAssetExifsV1", "SharedSpaceAlbumHiddensV1", "SharedSpaceAlbumFoldersV1",
+              "AssetFavoritesV1", "SharedSpaceStacksV1"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery 6.0.1",
+      "steps": [
+        {"fn": "kind", "input": {"server": {"dataset": "gallery 6.0.1"}}, "expected": {"kind": "gallery"}},
+        {
+          "fn": "capabilities",
+          "input": {"server": {"dataset": "gallery 6.0.1"}},
+          "expected": {
+            "loaded": true,
+            "has": [
+              "memories", "trash", "map", "smartSearch", "declaredSyncTypes", "viewerFavorites", "albumEditors", "lockedFolder", "sharedSpaces",
+              "spaceAlbums", "spaceAlbumFolders", "spaceAlbumHiding", "spaceLinks", "dataSaverVideo", "spatialScene", "assetEdits", "albumPinning"
+            ]
+          }
+        },
+        {
+          "fn": "editor",
+          "input": {"server": {"dataset": "gallery 6.0.1"}},
+          "expected": {"transform": true, "adjust": true, "trim": true, "othersPhotos": true}
+        },
+        {
+          "fn": "requestTypes",
+          "input": {"server": {"dataset": "gallery 6.0.1"}},
+          "expected": {
+            "types": [
+              "AuthUsersV2", "UsersV1", "AssetsV2", "AssetExifsV1", "AssetEditsV1", "AssetMetadataV1", "PartnersV1", "PartnerAssetsV2",
+              "PartnerAssetExifsV1", "AlbumsV3", "AlbumUsersV1", "AlbumAssetsV2", "AlbumAssetExifsV1", "AlbumToAssetsV1", "MemoriesV2",
+              "MemoryToAssetsV2", "StacksV1", "PartnerStacksV1", "UserMetadataV1", "PeopleV1", "AssetFacesV3", "AssetOcrV1", "PendingResetV1",
+              "SharedSpacesV1", "SharedSpaceMembersV1", "SharedSpaceAssetsV1", "SharedSpaceAssetExifsV1", "SharedSpaceToAssetsV1", "LibrariesV1",
+              "LibraryAssetsV1", "LibraryAssetExifsV1", "SharedSpaceLibrariesV1", "SharedSpaceAlbumsV1", "SharedSpaceAlbumLinksV1",
+              "SharedSpaceAlbumToAssetsV1", "SharedSpaceAlbumAssetsV1", "SharedSpaceAlbumAssetExifsV1", "SharedSpaceAlbumHiddensV1",
+              "SharedSpaceAlbumFoldersV1", "AssetFavoritesV1", "SharedSpaceStacksV1", "SharedSpacePeopleV1", "SharedSpaceAssetFacesV1",
+              "SharedSpacePersonFacesV1", "SharedSpacePersonAliasesV1", "SpacePersonFavoritesV1"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery built from source",
+      "note": "A build that was not branded says Immich's version. What it declares counts; what goes by the number (links of a space, the editor's own tools) it is not known to have.",
+      "steps": [
+        {"fn": "kind", "input": {"server": {"dataset": "gallery built from source"}}, "expected": {"kind": "gallery"}},
+        {
+          "fn": "capabilities",
+          "input": {"server": {"dataset": "gallery built from source"}},
+          "expected": {
+            "loaded": true,
+            "has": [
+              "memories", "trash", "map", "smartSearch", "declaredSyncTypes", "viewerFavorites", "albumEditors", "lockedFolder", "sharedSpaces",
+              "spaceAlbums", "spaceAlbumFolders", "spaceAlbumHiding", "dataSaverVideo", "spatialScene", "assetEdits", "albumPinning"
+            ]
+          }
+        },
+        {
+          "fn": "editor",
+          "input": {"server": {"dataset": "gallery built from source"}},
+          "expected": {"transform": true, "adjust": false, "trim": false, "othersPhotos": false}
+        },
+        {
+          "fn": "requestTypes",
+          "input": {"server": {"dataset": "gallery built from source"}},
+          "expected": {
+            "types": [
+              "AuthUsersV2", "UsersV1", "AssetsV2", "AssetExifsV1", "AssetEditsV1", "AssetMetadataV1", "PartnersV1", "PartnerAssetsV2",
+              "PartnerAssetExifsV1", "AlbumsV3", "AlbumUsersV1", "AlbumAssetsV2", "AlbumAssetExifsV1", "AlbumToAssetsV1", "MemoriesV2",
+              "MemoryToAssetsV2", "StacksV1", "PartnerStacksV1", "UserMetadataV1", "PeopleV1", "AssetFacesV3", "AssetOcrV1", "PendingResetV1",
+              "SharedSpacesV1", "SharedSpaceMembersV1", "SharedSpaceAssetsV1", "SharedSpaceAssetExifsV1", "SharedSpaceToAssetsV1", "LibrariesV1",
+              "LibraryAssetsV1", "LibraryAssetExifsV1", "SharedSpaceLibrariesV1", "SharedSpaceAlbumsV1", "SharedSpaceAlbumLinksV1",
+              "SharedSpaceAlbumToAssetsV1", "SharedSpaceAlbumAssetsV1", "SharedSpaceAlbumAssetExifsV1", "SharedSpaceAlbumHiddensV1",
+              "SharedSpaceAlbumFoldersV1", "AssetFavoritesV1", "SharedSpaceStacksV1", "SharedSpacePeopleV1", "SharedSpaceAssetFacesV1",
+              "SharedSpacePersonFacesV1", "SharedSpacePersonAliasesV1", "SpacePersonFavoritesV1"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "features not read",
+      "note": "The number alone does not say which kind of server it is. It is not taken for stock Immich, nothing is offered, and it is asked only for what every server has.",
+      "steps": [
+        {"fn": "kind", "input": {"server": {"dataset": "features not read"}}, "expected": {"kind": "unknown"}},
+        {"fn": "capabilities", "input": {"server": {"dataset": "features not read"}}, "expected": {"loaded": false, "has": []}},
+        {
+          "fn": "editor",
+          "input": {"server": {"dataset": "features not read"}},
+          "expected": {"transform": false, "adjust": false, "trim": false, "othersPhotos": false}
+        },
+        {
+          "fn": "requestTypes",
+          "input": {"server": {"dataset": "features not read"}},
+          "expected": {
+            "types": [
+              "AuthUsersV1", "UsersV1", "AssetsV2", "AssetExifsV1", "AssetEditsV1", "AssetMetadataV1", "PartnersV1", "PartnerAssetsV2",
+              "PartnerAssetExifsV1", "AlbumsV2", "AlbumUsersV1", "AlbumAssetsV2", "AlbumAssetExifsV1", "AlbumToAssetsV1", "MemoriesV1",
+              "MemoryToAssetsV1", "StacksV1", "PartnerStacksV1", "UserMetadataV1", "PeopleV1", "AssetFacesV2", "AssetOcrV1"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "version not read",
+      "note": "The marks are enough for the kind. Without a version nothing is offered and nothing is synced.",
+      "steps": [
+        {"fn": "kind", "input": {"server": {"dataset": "version not read"}}, "expected": {"kind": "gallery"}},
+        {"fn": "capabilities", "input": {"server": {"dataset": "version not read"}}, "expected": {"loaded": false, "has": []}},
+        {
+          "fn": "editor",
+          "input": {"server": {"dataset": "version not read"}},
+          "expected": {"transform": false, "adjust": false, "trim": false, "othersPhotos": false}
+        },
+        {"fn": "requestTypes", "input": {"server": {"dataset": "version not read"}}, "expected": {"types": null}}
+      ]
+    }
+  ]
+}

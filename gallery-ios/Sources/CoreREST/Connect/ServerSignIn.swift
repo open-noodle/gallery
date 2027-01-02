@@ -280,7 +280,7 @@ public final class ServerSignIn: SignIn {
     // The password is changed; at worst it is asked for once more.
     guard let data = try? await transport.execute(ApiRequest(method: "GET", path: ["users", "me"])), let me: Me = try? decode(data),
           me.shouldChangePassword == true, let body = try? JSONEncoder().encode(["password": password]) else { return }
-    _ = try? await transport.execute(ApiRequest(method: "PUT", path: ["users", "me"], body: body))
+    _ = try? await transport.execute(ApiRequest(method: "PATCH", path: ["users", "me"], body: body))
   }
 
   public func forget(_ pending: PendingPassword) async {

@@ -1,5 +1,5 @@
 # The native iOS app (gallery-ios/). Nothing here signs or publishes one.
-# The jobs on macOS take a virtual machine on a maintainer's Mac while it is online (gallery-pick-mac-runner.yml), else
+# "Rules on Linux" needs no Mac. The jobs on macOS take a virtual machine on a maintainer's Mac while it is online (gallery-pick-mac-runner.yml), else
 # the xcode-27 runner image: the upload extension needs the iOS 27 SDK.
 name: Gallery iOS
 on:
@@ -33,6 +33,30 @@ jobs:
     name: Pick a runner
     permissions: {}
     uses: $/.github/workflows/gallery-pick-mac-runner.yml
+
+  # What needs no Mac: search, permissions, sorting, cleanup and the cases both apps replay. The job below runs these too,
+  # but often no Mac takes it, and it takes 20 minutes. Package.swift says what a Linux machine builds.
+  rules:
+    name: Rules on Linux
+    runs-on: ubuntu-latest
+    container:
+      image: swift:6.4.4@sha256:59c13ac6d7906b5e6ce9a8c2173c561ff8e21b9a0da3273a4953d880b3c89b1e
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
+        working-directory: ./gallery-ios
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          token: ${{ github.token }}
+
+      - name: Tests
+        run: swift test --manifest-cache none --no-parallel
 
   core:
     name: Core tests, fixtures, module graph, source rules

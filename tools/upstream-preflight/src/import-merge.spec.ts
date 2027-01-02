@@ -1,100 +1,11 @@
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import {
-  collectDirectoryImportSpecifiers,
-  mergeStatements,
-  normalizeLineSpecifiers,
-  normalizeModule,
-  parseStatement,
-  resolveConflictedSource,
-  specifierKeys,
-} from './import-merge';
-
-const conflict = (ours: string, theirs: string) =>
-  ['<<<<<<< HEAD', ours, '=======', theirs, '>>>>>>> upstream/main'].join('\n');
-
-describe('normalizeModule', () => {
-  it('appends .js to path-alias specifiers', () => {
-    expect(normalizeModule('src/services/base.service')).toBe(
-      'src/services/base.service.js',
-    );
-    expect(normalizeModule('test/utils')).toBe('test/utils.js');
-    expect(normalizeModule('../schema/tables/person.table')).toBe(
-      '../schema/tables/person.table.js',
-    );
-  });
-
-  it('leaves bare package specifiers and already-suffixed paths alone', () => {
-    expect(normalizeModule('node:fs')).toBe('node:fs');
-    expect(normalizeModule('kysely')).toBe('kysely');
-    expect(normalizeModule('lodash-es')).toBe('lodash-es');
-    expect(normalizeModule('src/enum.js')).toBe('src/enum.js');
-  });
-
-  // Deliberate default, not a bug: with no directory knowledge, normalizeModule cannot tell
-  // "src/schema" (a directory, needs /index.js) from "src/services/base.service" (a file, needs
-  // .js) — it stays filesystem-free so a caller with no tree to scan gets a pure, deterministic
-  // answer. Do not "fix" this by making the bare form directory-aware; give the caller a set instead.
-  it('without knownDirectories, appends .js even to a directory specifier (the pure default)', () => {
-    expect(normalizeModule('src/schema')).toBe('src/schema.js');
-  });
-
-  describe('with knownDirectories', () => {
-    const dirs = new Set(['src/schema']);
-
-    it('resolves a known directory specifier via its index', () => {
-      expect(normalizeModule('src/schema', dirs)).toBe('src/schema/index.js');
-    });
-
-    it('still appends a plain .js to a real file specifier', () => {
-      expect(normalizeModule('src/enum', dirs)).toBe('src/enum.js');
-    });
-
-    it('does not add /index.js to a directory with no index.ts, since no such module exists', () => {
-      // src/utils is a real directory but carries no index.ts — the set built from the tree would
-      // never include it, and even if a caller mistakenly did, only exact membership matters here.
-      expect(normalizeModule('src/utils', dirs)).toBe('src/utils.js');
-    });
-
-    it('leaves already-suffixed and bare package specifiers unchanged', () => {
-      expect(normalizeModule('src/enum.js', dirs)).toBe('src/enum.js');
-      expect(normalizeModule('kysely', dirs)).toBe('kysely');
-      expect(normalizeModule('node:fs', dirs)).toBe('node:fs');
-    });
-  });
-});
-
-describe('collectDirectoryImportSpecifiers', () => {
-  const here = dirname(fileURLToPath(import.meta.url));
-  const serverRoot = join(here, '../../../server');
-  const e2eRoot = join(here, '../../../e2e');
-
-  it('finds every server/src directory that resolves via an index.ts', () => {
-    const dirs = collectDirectoryImportSpecifiers(serverRoot);
-    expect(dirs.has('src/schema')).toBe(true);
-    expect(dirs.has('src/repositories')).toBe(true);
-    expect(dirs.has('src/services')).toBe(true);
-  });
-
-  it('excludes a real directory that has no index.ts', () => {
-    const dirs = collectDirectoryImportSpecifiers(serverRoot);
-    expect(dirs.has('src/utils')).toBe(false);
-    expect(dirs.has('src/dtos')).toBe(false);
-  });
-
-  it('builds an independent, and in this tree empty, set for e2e — src/foo means a different directory there', () => {
-    const dirs = collectDirectoryImportSpecifiers(e2eRoot);
-    expect(dirs.has('src/schema')).toBe(false);
-  });
-});
+import { mergeImports, parseStatement } from './import-merge';
 
 describe('parseStatement', () => {
   it('parses named, default, namespace, type-only and side-effect forms', () => {
     expect(
       parseStatement("import { A, B as C } from 'src/enum';"),
     ).toMatchObject({
-      kind: 'import',
       module: 'src/enum',
       typeOnly: false,
       named: ['A', 'B as C'],
@@ -116,208 +27,233 @@ describe('parseStatement', () => {
     });
   });
 
-  it('refuses anything that is not an import/export-from statement', () => {
+  it('refuses anything that is not an import', () => {
     expect(parseStatement('export const x = 1;')).toBeNull();
     expect(parseStatement('const y = 2;')).toBeNull();
   });
 });
 
-describe('mergeStatements', () => {
-  it('unions named specifiers from the same module and normalizes the specifier', () => {
-    const ours = [parseStatement("import { A } from 'src/enum';")!];
-    const theirs = [parseStatement("import { B } from 'src/enum.js';")!];
-    const merged = mergeStatements([ours, theirs])!;
-    expect(merged).toHaveLength(1);
-    expect(merged[0].module).toBe('src/enum.js');
-    expect(merged[0].named).toEqual(['A', 'B']);
-  });
+describe('mergeImports', () => {
+  const file = (...lines: string[]) => [...lines, '', 'run();', ''].join('\n');
+  const merge = (base: string, ours: string, theirs: string) => {
+    const merged = mergeImports(base, ours, theirs);
+    if (!merged) return null;
+    // the same block everywhere, so the text merge that follows cannot conflict on it
+    expect(new Set([merged.base, merged.ours, merged.theirs]).size).toBe(1);
+    return merged.ours.replace(/\n\nrun\(\);\n$/, '').split('\n');
+  };
 
-  it('refuses when two sides disagree on a default binding', () => {
-    const ours = [parseStatement("import A from 'src/x';")!];
-    const theirs = [parseStatement("import B from 'src/x';")!];
-    expect(mergeStatements([ours, theirs])).toBeNull();
-  });
-});
-
-describe('resolveConflictedSource', () => {
-  it('resolves an import-only region, preserving every specifier from both sides', () => {
-    const source = [
-      conflict(
-        "import { AssetFileType } from 'src/enum';\nimport { BaseService } from 'src/services/base.service';",
-        "import { AssetFileType, AssetStatus } from 'src/enum.js';\nimport { BaseService } from 'src/services/base.service.js';",
+  it('takes what each side added', () => {
+    expect(
+      merge(
+        file("import { A } from 'src/m';"),
+        file("import { A, Fork } from 'src/m';", "import { G } from 'src/g';"),
+        file("import { A, New } from 'src/m';", "import { H } from 'src/h';"),
       ),
+    ).toEqual([
+      "import { A, Fork, New } from 'src/m';",
+      "import { G } from 'src/g';",
+      "import { H } from 'src/h';",
+    ]);
+  });
+
+  it('does not bring back an import one side removed', () => {
+    expect(
+      merge(
+        file("import { A, Old } from 'src/m';", "import { X } from 'src/x';"),
+        file("import { A, Old, Fork } from 'src/m';"),
+        file("import { A } from 'src/m';", "import { X } from 'src/x';"),
+      ),
+    ).toEqual(["import { A, Fork } from 'src/m';"]);
+  });
+
+  it('follows a module Immich moved and names what is no longer imported', () => {
+    const base = file("import { A, Gone } from '$lib/m';");
+    const merged = mergeImports(
+      base,
+      file("import { A, Gone, Fork } from '$lib/m';"),
+      file("import { A } from '#lib/m';"),
+    );
+    expect(merged?.ours).toBe(
+      file("import { Fork } from '$lib/m';", "import { A } from '#lib/m';"),
+    );
+    expect(merged?.dropped).toEqual(['Gone']);
+  });
+
+  it('reads `import type { A }` and `{ type A }` as the same name, and follows the side that needs the value', () => {
+    expect(
+      merge(
+        file("import type { A, B } from 'src/m';"),
+        file("import { type A, type B, fork } from 'src/m';"),
+        file("import { A, type B } from 'src/m';"),
+      ),
+    ).toEqual(["import { type B, fork, A } from 'src/m';"]);
+  });
+
+  it('never writes a default and named types into one `import type`', () => {
+    expect(
+      merge(
+        file("import type D from 'm';"),
+        file("import type D from 'm';", "import { F } from 'f';"),
+        file("import type D from 'm';", "import type { T } from 'm';"),
+      ),
+    ).toEqual([
+      "import type D from 'm';",
+      "import { F } from 'f';",
+      "import type { T } from 'm';",
+    ]);
+  });
+
+  it("keeps our statements' text and the comments of both sides", () => {
+    expect(
+      merge(
+        file("import { A } from 'a';"),
+        file(
+          "import { A } from 'a';",
+          '// gallery-fork: loads the fork styles',
+          "import './fork.css';",
+          'import {',
+          '  B,',
+          "} from 'b';",
+        ),
+        file(
+          "import { A } from 'a';",
+          '/* eslint-disable-next-line */',
+          "import { C } from 'c';",
+        ),
+      ),
+    ).toEqual([
+      "import { A } from 'a';",
+      '// gallery-fork: loads the fork styles',
+      "import './fork.css';",
+      'import {',
+      '  B,',
+      "} from 'b';",
+      '/* eslint-disable-next-line */',
+      "import { C } from 'c';",
+    ]);
+  });
+
+  it('keeps a comment behind an import, and refuses when the import has to be rewritten', () => {
+    const base = file("import { A } from 'a';", "import 's'; // styles");
+    expect(
+      merge(
+        base,
+        file(
+          "import { A } from 'a';",
+          "import 's'; // styles",
+          "import { F } from 'f';",
+        ),
+        base,
+      ),
+    ).toEqual([
+      "import { A } from 'a';",
+      "import 's'; // styles",
+      "import { F } from 'f';",
+    ]);
+    expect(
+      merge(
+        file("import { A } from 'a'; // why"),
+        file("import { A } from 'a'; // why"),
+        file("import { A, B } from 'a'; // why"),
+      ),
+    ).toBeNull();
+  });
+
+  it('does not take `import(…)` or a property called `import` for an import between code', () => {
+    const base = [
+      "import { A } from 'a';",
       '',
-      'export class Foo {}',
+      'load({',
+      '  import: (file) => import(file),',
+      '});',
+      '',
     ].join('\n');
-
-    const result = resolveConflictedSource(source);
-
-    expect(result.refused).toBe(0);
-    expect(result.resolved).toBe(1);
-    expect(result.text).not.toContain('<<<<<<<');
-    expect(result.text).toContain(
-      "import { AssetFileType, AssetStatus } from 'src/enum.js';",
+    expect(mergeImports(base, `import 'x';\n${base}`, base)?.theirs).toBe(
+      `import 'x';\n${base}`,
     );
-    expect(result.text).toContain(
-      "import { BaseService } from 'src/services/base.service.js';",
-    );
-    expect(result.text).toContain('export class Foo {}');
   });
 
-  it('REFUSES a region containing non-import content and leaves it untouched', () => {
-    const source = conflict(
-      "import { A } from 'src/enum';\nconst forkOnly = 1;",
-      "import { A } from 'src/enum.js';",
+  it('keeps the indentation of a Svelte script', () => {
+    const svelte = (...imports: string[]) =>
+      ['<script lang="ts">', ...imports, '</script>', '<p />'].join('\n');
+    expect(
+      mergeImports(
+        svelte("  import A from './A.svelte';"),
+        svelte(
+          "  import A from './A.svelte';",
+          "  import B from './B.svelte';",
+        ),
+        svelte(
+          "  import A from './A.svelte';",
+          "  import C from './C.svelte';",
+        ),
+      )?.theirs,
+    ).toBe(
+      svelte(
+        "  import A from './A.svelte';",
+        "  import B from './B.svelte';",
+        "  import C from './C.svelte';",
+      ),
     );
-    const result = resolveConflictedSource(source);
-    expect(result.resolved).toBe(0);
-    expect(result.refused).toBe(1);
-    expect(result.text).toContain('<<<<<<<');
-    expect(result.text).toContain('const forkOnly = 1;');
   });
 
-  it('specifierKeys accounts for every binding on both sides', () => {
-    const ours = [parseStatement("import { Kept } from 'src/enum';")!];
-    const merged = mergeStatements([ours, []])!;
-    expect(specifierKeys(merged).has('src/enum.js::Kept')).toBe(true);
+  const plain = file("import { A } from 'a';");
+  it.each([
+    [
+      'code between the imports',
+      file("import { A } from 'a';", "vi.mock('a');", "import { B } from 'b';"),
+      plain,
+    ],
+    ['a file without imports', 'run();\n', plain],
+    [
+      'two answers for one local name',
+      file("import { A } from 'a';", "import { X } from 'x';"),
+      file("import { A } from 'a';", "import { X } from 'y';"),
+    ],
+    [
+      'a comment that would be lost',
+      plain,
+      file('import {', '  A, // keep me', "} from 'a';"),
+    ],
+    [
+      'a comment on a name that joins our statement',
+      file("import { A, B } from 'a';"),
+      file("import { A } from 'a';", '// why C', "import { C } from 'a';"),
+    ],
+    [
+      'an import removed here and turned into a type there',
+      file("import { B } from 'b';"),
+      file("import { type A } from 'a';"),
+    ],
+    [
+      'an import for its effect that Immich adds, whose place counts',
+      file("import { A, Fork } from 'a';"),
+      file("import 'first.css';", "import { A } from 'a';"),
+    ],
+    [
+      'an import with attributes',
+      file("import x from './x.json' with { type: 'json' };", 'const y = 1;'),
+      plain,
+    ],
+  ])('leaves the file alone: %s', (_reason, ours, theirs) => {
+    expect(mergeImports(plain, ours, theirs)).toBeNull();
   });
 
-  it('handles diff3-style regions with a base section', () => {
-    const source = [
-      '<<<<<<< HEAD',
-      "import { A } from 'src/enum';",
-      '||||||| base',
-      "import { A } from 'src/enum';",
-      '=======',
-      "import { A } from 'src/enum.js';",
-      '>>>>>>> upstream/main',
-    ].join('\n');
-    const result = resolveConflictedSource(source);
-    expect(result.refused).toBe(0);
-    expect(result.text).toContain("import { A } from 'src/enum.js';");
+  it('leaves the file alone when Immich moved an import that is there for its effect', () => {
+    expect(
+      mergeImports(
+        file("import 'a.css';", "import { A } from 'm';"),
+        file("import 'a.css';", "import { A, Fork } from 'm';"),
+        file("import { A } from 'm';", "import 'a.css';"),
+      ),
+    ).toBeNull();
   });
 
-  // Verbatim from the spike tree: e2e/src/specs/maintenance/server/database-backups.e2e-spec.ts.
-  // This is the shape that actually occurs — a fork-added binding on a bare package specifier,
-  // a fork-only import of a module upstream never mentions, and two modules upstream re-suffixed.
-  it('merges a real zdiff3 region without losing fork bindings', () => {
-    const source = [
-      '<<<<<<< HEAD',
-      "import { LoginResponseDto, ManualJobName, login } from '@immich/sdk';",
-      "import { loginDto } from 'src/fixtures';",
-      "import { errorDto } from 'src/responses';",
-      "import { app, utils } from 'src/utils';",
-      '||||||| 86ae0dd06c7',
-      "import { LoginResponseDto, ManualJobName } from '@immich/sdk';",
-      "import { errorDto } from 'src/responses';",
-      "import { app, utils } from 'src/utils';",
-      '=======',
-      "import { LoginResponseDto, ManualJobName } from '@immich/sdk';",
-      "import { errorDto } from 'src/responses.js';",
-      "import { app, utils } from 'src/utils.js';",
-      '>>>>>>> upstream/main',
-      "import request from 'supertest';",
-    ].join('\n');
-
-    const result = resolveConflictedSource(source);
-
-    expect(result.refused).toBe(0);
-    expect(result.resolved).toBe(1);
-    // fork's added binding survives on the bare specifier, which is NOT suffixed
-    expect(result.text).toContain(
-      "import { LoginResponseDto, ManualJobName, login } from '@immich/sdk';",
-    );
-    // fork-only import upstream never had, now suffixed
-    expect(result.text).toContain(
-      "import { loginDto } from 'src/fixtures.js';",
-    );
-    // upstream's suffixing adopted on the shared modules
-    expect(result.text).toContain(
-      "import { errorDto } from 'src/responses.js';",
-    );
-    expect(result.text).toContain("import { app, utils } from 'src/utils.js';");
-    // the shared tail zdiff3 left outside the region is untouched
-    expect(result.text).toContain("import request from 'supertest';");
-  });
-});
-
-describe('specifier-only fallback (zdiff3-truncated regions)', () => {
-  it('resolves a truncated import tail that differs only by the .js suffix', () => {
-    // The real shape found in the spike tree: zdiff3 hoisted the identical opening lines of a
-    // multi-line named import out of the region, leaving only the closing `} from '...';` line,
-    // which the structured path refuses because it does not start on a statement boundary.
-    const source = conflict(
-      "} from 'src/dtos/foo.dto';",
-      "} from 'src/dtos/foo.dto.js';",
-    );
-    const result = resolveConflictedSource(source);
-    expect(result.refused).toBe(0);
-    expect(result.resolved).toBe(1);
-    expect(result.text).toContain("} from 'src/dtos/foo.dto.js';");
-    expect(result.text).not.toContain('<<<<<<<');
-  });
-
-  it('resolves a multi-line truncated region that differs only by specifier form', () => {
-    const source = conflict(
-      "} from 'src/foo';\nimport { X } from 'src/bar';",
-      "} from 'src/foo.js';\nimport { X } from 'src/bar.js';",
-    );
-    const result = resolveConflictedSource(source);
-    expect(result.refused).toBe(0);
-    expect(result.resolved).toBe(1);
-    expect(result.text).toContain("} from 'src/foo.js';");
-    expect(result.text).toContain("import { X } from 'src/bar.js';");
-  });
-
-  it('REFUSES when one side has an added binding the other lacks (line count differs)', () => {
-    const source = conflict(
-      "} from 'src/foo';\n  Extra,\nimport { X } from 'src/bar';",
-      "} from 'src/foo.js';\nimport { X } from 'src/bar.js';",
-    );
-    const result = resolveConflictedSource(source);
-    expect(result.resolved).toBe(0);
-    expect(result.refused).toBe(1);
-    expect(result.text).toContain('<<<<<<<');
-    expect(result.text).toContain('Extra,');
-  });
-
-  it('REFUSES when the other side has a trailing added binding ours lacks (theirs longer)', () => {
-    // Mirror of the previous case, constructed so it actually exercises the length guard rather
-    // than an incidental same-index mismatch: every overlapping line matches after normalizing,
-    // and the extra line is APPENDED at the end of theirs. `resolveSpecifierOnlyRegion` compares
-    // via `normalizedOurs.every(...)`, which is bounded by ours's own (shorter) length — without
-    // the explicit `ours.length !== theirs.length` guard, `.every` would never even look at
-    // theirs' trailing extra line, and this region would falsely resolve, silently dropping the
-    // `Extra` import theirs added.
-    const source = conflict(
-      "} from 'src/foo';\nimport { X } from 'src/bar';",
-      "} from 'src/foo.js';\nimport { X } from 'src/bar.js';\nimport { Extra } from 'src/baz.js';",
-    );
-    const result = resolveConflictedSource(source);
-    expect(result.resolved).toBe(0);
-    expect(result.refused).toBe(1);
-    expect(result.text).toContain('<<<<<<<');
-    expect(result.text).toContain('Extra');
-  });
-
-  it('REFUSES when the sides differ in a non-specifier way on the same line', () => {
-    const source = conflict(
-      "} from 'src/foo';\nimport { A as B } from 'src/bar';",
-      "} from 'src/foo.js';\nimport { A as C } from 'src/bar.js';",
-    );
-    const result = resolveConflictedSource(source);
-    expect(result.resolved).toBe(0);
-    expect(result.refused).toBe(1);
-    expect(result.text).toContain('<<<<<<<');
-  });
-
-  it('normalizeLineSpecifiers leaves a bare package specifier unchanged', () => {
-    expect(normalizeLineSpecifiers("import x from 'kysely';")).toBe(
-      "import x from 'kysely';",
-    );
-    expect(normalizeLineSpecifiers("} from 'kysely';")).toBe(
-      "} from 'kysely';",
-    );
+  it('leaves the file alone when the blocks sit in different Svelte scripts', () => {
+    const instance = "<script>\nimport A from 'a';\n</script>";
+    const module = "<script module>\nimport A from 'a';\n</script>";
+    expect(mergeImports(instance, module, instance)).toBeNull();
   });
 });
 
@@ -328,20 +264,6 @@ describe('parseStatement refuses statements squished onto one physical line', ()
         "import { A } from 'src/m'; import { Lost } from 'src/m';",
       ),
     ).toBeNull();
-  });
-
-  it('resolveConflictedSource refuses a region built from the squished-statement case', () => {
-    const source = conflict(
-      "import { A } from 'src/m'; import { Lost } from 'src/m';",
-      "import { A } from 'src/m.js';",
-    );
-    const result = resolveConflictedSource(source);
-    expect(result.resolved).toBe(0);
-    expect(result.refused).toBe(1);
-    expect(result.text).toContain('<<<<<<<');
-    expect(result.text).not.toContain(
-      "import { A } from 'src/m'; import { Lost, A } from 'src/m.js';",
-    );
   });
 
   it('refuses an illegal named specifier that does not start with a letter', () => {

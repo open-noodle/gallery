@@ -89,6 +89,7 @@ features:
       # is replayed by hand and recorded in that cycle's specs/upstream-reports/ entry.
       - server/src/services/person.service.ts
       - server/src/repositories/person.repository.ts
+      - web/src/routes/*/people/**
       - web/src/lib/components/SchemaSpacePicker.svelte
       - web/src/lib/components/SchemaSpacePicker.test-wrapper.svelte
       - web/src/lib/components/SchemaSpacePicker.spec.ts
@@ -538,7 +539,6 @@ features:
       - .github/scripts/openvino-builder-tag*.mjs
       - .github/workflows/storage-migration*.yml
       - .github/workflows/docs-build.yml
-      - .github/workflows/docs-deploy.yml
       - server/src/schema/migrations-gallery/**
       - server/bin/sync-gallery-migrations.mjs
       - server/src/bin/gallery-migrations.ts
@@ -762,25 +762,16 @@ checks:
     required_for_domains: [e2e]
 
 ci_invariants:
-  - id: no-push-o-matic
-    title: No upstream PUSH_O_MATIC token dependency
-    forbidden_patterns: [PUSH_O_MATIC, create-workflow-token]
-    paths: [.github/workflows/**/*.yml, .github/workflows/**/*.yaml]
-    exceptions:
-      - .github/workflows/merge-translations.yml
-      # Upstream's release-line workflows, kept as upstream's text (OD-4) so upstream edits to them
-      # apply cleanly instead of stopping the replay on a modify/delete. None of them can run here:
-      # prepare-release is workflow_dispatch only, backport needs a `backport:release/*` label, and docs-destroy is disabled in
-      # the repository settings (see the docs-destroy note below).
-      - .github/workflows/backport.yml
-      - .github/workflows/docs-destroy.yml
-      - .github/workflows/prepare-release.yml
+  # Upstream's create-workflow-token step stays in every workflow Gallery shares with it, although
+  # Gallery has no PUSH_O_MATIC secret: the action then falls back to github.token, whose rights are
+  # the job's `permissions:`. Removing the step made every version bump of it a conflict.
   # Upstream builds some ML variants on its own self-hosted `pokedex-*` runners (immich-32020 put
   # OpenVINO on `pokedex-large` when it moved to an onnxruntime source build). The fork has no such
-  # runners, so a merged mapping leaves that matrix job queued forever with zero conflict.
+  # runners, so a merged mapping leaves that matrix job queued forever with zero conflict. test.yml's
+  # e2e-tests-ml job runs on them too and stays deleted; its web lint job runs on `mich`.
   - id: no-upstream-self-hosted-runners
     title: Workflows do not target upstream's self-hosted runners
-    forbidden_patterns: [pokedex-]
+    forbidden_patterns: [pokedex-, 'runs-on: mich']
     paths: [.github/workflows/**/*.yml, .github/workflows/**/*.yaml]
     exceptions: []
   - id: gallery-release-image-names
@@ -791,17 +782,13 @@ ci_invariants:
       - ghcr.io/immich-app/immich-machine-learning
     paths: [.github/workflows/gallery-*.yml]
     exceptions: [.github/workflows/gallery-revert-to-immich-validation.yml]
-  - id: gallery-docs-deploy-disabled-upstream
-    title: Upstream docs deploy stays workflow_dispatch only
-    forbidden_patterns: ['workflow_run:']
-    paths: [.github/workflows/docs-deploy.yml]
-    exceptions: []
-  # docs-destroy.yml (OD-4) is upstream's text, unedited, and triggers on every closed pull request
-  # (`pull_request_target: types: [closed]`); without Immich's Cloudflare and app secrets each run
-  # fails. Editing the trigger would bring back the modify/delete stops OD-4 removed, so the workflow
-  # is switched off in GitHub instead, by hand, once per repository:
-  #   gh workflow disable docs-destroy.yml --repo open-noodle/gallery
-  # A forbidden pattern cannot see a repository setting, so this is a record, not a check.
+  # These are upstream's text, unedited, so upstream's edits to them merge cleanly, and they are switched
+  # off in GitHub instead, by hand, once per repository (`gh workflow disable <file> --repo
+  # open-noodle/gallery`): backport, check-openapi, cli, docs-deploy, docs-destroy, fix-format,
+  # prepare-release, sdk, weblate-lock. Without Immich's secrets most of them fail (docs-destroy on every
+  # closed pull request); docs-deploy would run after each docs build beside gallery-docs-deploy.yml, and
+  # cli and sdk would try to publish on a release. No check here can see a repository setting, so this is
+  # a record.
 
   # Option M: a person_group holds exactly one person row — the owner's. Upstream filters its person
   # joins to the VIEWER's row, which is meaningful with cluster groups on and a silent nullifier here:

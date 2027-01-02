@@ -12,3 +12,8 @@ dependencies {
   testImplementation(libs.mockwebserver)
   testImplementation(libs.okhttp.tls)
 }
+
+tasks.test {
+  // OneClientRuleTest reads every file that ships.
+  inputs.files(fileTree(layout.settingsDirectory.asFile) { include("*/src/main/**/*.kt", "*/*/src/main/**/*.kt") }).withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("sources")
+}
