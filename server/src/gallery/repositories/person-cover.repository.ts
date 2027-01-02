@@ -15,7 +15,7 @@ import { DB } from 'src/schema/index.js';
 import type { PersonCoverTable } from 'src/schema/tables/person-cover.table.js';
 import type { SharedSpacePersonCoverTable } from 'src/schema/tables/shared-space-person-cover.table.js';
 import { withFilePath } from 'src/utils/database.js';
-import { spaceAssetPathBranches } from 'src/utils/shared-space-album-scope.js';
+import { spaceAssetPathBranches, spaceVisibilityGate } from 'src/utils/shared-space-album-scope.js';
 
 /** A candidate face with what reading its pixels needs. */
 export type CoverCandidateRow = CoverCandidate & {
@@ -289,6 +289,53 @@ export class PersonCoverRepository {
       .execute();
 
     return [...personal, ...space];
+  }
+
+  @GenerateSql({ params: [DummyValue.UUID, DummyValue.UUID] })
+  getSpaceCoversForOwner(personGroupId: string, ownerId: string) {
+    return this.db
+      .selectFrom('person_identity')
+      .innerJoin('person', 'person.personGroupId', 'person_identity.personGroupId')
+      .innerJoin('shared_space_person', 'shared_space_person.identityId', 'person_identity.identityId')
+      .innerJoin('shared_space_member', 'shared_space_member.spaceId', 'shared_space_person.spaceId')
+      .innerJoin('shared_space_person_face', (join) =>
+        join
+          .onRef('shared_space_person_face.personId', '=', 'shared_space_person.id')
+          .onRef('shared_space_person_face.assetFaceId', '=', 'shared_space_person.representativeFaceId'),
+      )
+      .innerJoin('asset_face', 'asset_face.id', 'shared_space_person_face.assetFaceId')
+      .innerJoin('asset', 'asset.id', 'asset_face.assetId')
+      .leftJoin('shared_space_person_cover', (join) =>
+        join
+          .onRef('shared_space_person_cover.spacePersonId', '=', 'shared_space_person.id')
+          .onRef('shared_space_person_cover.faceId', '=', 'asset_face.id'),
+      )
+      .selectAll('asset_face')
+      .where('person.personGroupId', '=', personGroupId)
+      .where('person.ownerId', '=', ownerId)
+      .where(({ not, exists, selectFrom }) =>
+        not(
+          exists(
+            selectFrom('person_cover')
+              .whereRef('person_cover.personGroupId', '=', 'person.personGroupId')
+              .whereRef('person_cover.faceId', '=', 'person.faceAssetId')
+              .where('person_cover.source', '=', 'manual'),
+          ),
+        ),
+      )
+      .where('shared_space_member.userId', '=', ownerId)
+      .where('shared_space_member.showInTimeline', '=', true)
+      .where('shared_space_person.isHidden', '=', false)
+      .where('shared_space_person.representativeFaceSource', '=', 'manual')
+      .where('asset_face.deletedAt', 'is', null)
+      .where('asset_face.isVisible', '=', true)
+      .where('asset.deletedAt', 'is', null)
+      .where('asset.isOffline', '=', false)
+      .where((eb) => spaceVisibilityGate(eb))
+      .where(inSpace)
+      .orderBy('shared_space_person_cover.pickedAt', (order) => order.desc().nullsLast())
+      .orderBy('shared_space_person.id')
+      .execute();
   }
 
   @GenerateSql({ params: [DummyValue.UUID, DummyValue.UUID] })

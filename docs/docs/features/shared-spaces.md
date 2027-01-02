@@ -459,6 +459,14 @@ The People page shows a grid of all recognized people in the space. From here:
 - **Editors** can merge duplicate people via the hover context menu.
 - Clicking a person opens their detail page with all their photos from the space.
 
+### Which cover appears on your People page
+
+When an owner or editor chooses a face for someone in a space, everyone sees that cover inside the space. If the person is linked to someone on your personal **People** page, you also see that cover there, even after you upload more photos of them.
+
+A face you choose on your personal page takes priority for you alone. To follow the space again, select **Choose representative face automatically**.
+
+Only visible people in spaces you show in your timeline can supply a cover. If several spaces have a cover for the same person, Gallery shows the most recently chosen one you can still open in its space. If none qualify, Gallery goes back to your personal thumbnail.
+
 ### Show and Hide People
 
 Editors can manage which people appear in the space by clicking **Show & hide people** in the top-right corner of the People page. This opens a full-screen modal where you can:
