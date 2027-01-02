@@ -24,6 +24,7 @@ import { DB } from 'src/schema/index.js';
 import { HlsService } from 'src/services/hls.service.js';
 import { StorageService } from 'src/services/storage.service.js';
 import { TranscodingService } from 'src/services/transcoding.service.js';
+import type { Bitmap } from 'src/types.js';
 import { ExifTestContext } from 'test/medium.factory.js';
 import { factory, newUuid } from 'test/small.factory.js';
 import { getKyselyDB, newTestService } from 'test/utils.js';
@@ -99,6 +100,17 @@ describe('Realtime HLS after trimming', () => {
       videoTrim: ctx.get(VideoTrimRepository),
       videoStream: new VideoStreamRepository(database),
     };
+    const size = { width: 640, height: 480 };
+    vi.spyOn(repositories.media, 'getImageMetadata').mockResolvedValue(size);
+    vi.spyOn(repositories.media, 'decodeImage').mockResolvedValue({
+      ...size,
+      isTransparent: false,
+      [Symbol.dispose]: () => {},
+    } as Bitmap);
+    vi.spyOn(repositories.media, 'generateThumbhash').mockResolvedValue(Buffer.from('thumbhash'));
+    vi.spyOn(repositories.media, 'generateThumbnail').mockImplementation((_input, _options, output) =>
+      writeFile(output, Buffer.from('thumbnail')),
+    );
     const trim = newTestService(VideoTrimService, repositories);
     const realtime = { enabled: true, videoCodecs: [VideoCodec.H264], resolutions: [HlsVideoResolution.p480] };
     trim.mocks.systemMetadata.get.mockResolvedValue({ ffmpeg: { realtime } });
